@@ -9,8 +9,7 @@ import {
 } from './vocabulary-suggestion.constants'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
-import { toObjectId } from '~/core/utils/mongoose.util'
-import { VocabularySuggestionType } from './vocabulary-suggestion.model'
+import type { VocabularySuggestionType } from './vocabulary-suggestion.model'
 import { IVocabularySuggestionRepository } from './vocabulary-suggestion.repository.interface'
 import {
   CreateVocabularySuggestionData,
@@ -38,7 +37,7 @@ export class VocabularySuggestionService {
   public async createManual(data: CreateVocabularySuggestionData) {
     const normalizedText = this.normalizeText(data.text)
     const existed = await this.vocabularySuggestionRepository.findOne({
-      questionId: toObjectId(data.questionId),
+      questionId: data.questionId,
       normalizedText
     })
 
@@ -47,7 +46,7 @@ export class VocabularySuggestionService {
     }
 
     const result = await this.vocabularySuggestionRepository.create({
-      questionId: toObjectId(data.questionId),
+      questionId: data.questionId,
       normalizedText,
       text: this.cleanText(data.text),
       type: data.type,
@@ -83,7 +82,7 @@ export class VocabularySuggestionService {
   public async getApprovedByQuestion(options: GetApprovedByQuestionOptions) {
     const limit = Math.min(Math.max(options.limit ?? 10, 1), 50)
     const filter: Record<string, unknown> = {
-      questionId: toObjectId(options.questionId),
+      questionId: options.questionId,
       status: VOCABULARY_SUGGESTION_STATUS.APPROVED
     }
 
@@ -107,7 +106,7 @@ export class VocabularySuggestionService {
 
     return await this.vocabularySuggestionRepository.updateOne(
       {
-        questionId: toObjectId(data.questionId),
+        questionId: data.questionId,
         normalizedText
       },
       {
@@ -115,7 +114,7 @@ export class VocabularySuggestionService {
           lastOccurredAt: new Date()
         },
         $setOnInsert: {
-          questionId: toObjectId(data.questionId),
+          questionId: data.questionId,
           normalizedText,
           text: this.cleanText(data.text),
           type: data.type,

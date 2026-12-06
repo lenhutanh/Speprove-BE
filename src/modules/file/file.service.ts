@@ -3,9 +3,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { IFileRepository } from './file.repository.interface'
 import { AUDIO_MIME_TYPES, AudioPurpose, FILE_KIND, FileKind, ImagePurpose, PURPOSE_TO_FOLDER } from './file.constants'
 import { STORAGE_PROVIDER, UploadPreset } from '~/modules/file/adapters/storage/storage.constants'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { generateFileName } from './file.util'
-import { FileType } from './file.model'
 import { CloudinaryStorageProvider } from '~/modules/file/adapters/storage/cloudinary-storage.provider'
 import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { AppError } from '~/core/errors/app.error'
@@ -46,10 +44,10 @@ export class FileService {
         fileName: finalFileName,
         fileSize: uploadResult.bytes,
         mimeType: file.mimetype,
-        ownerId: toObjectId(userId)
+        ownerId: userId
       })
 
-      return this.fileMapper.toResponse(result as FileType)
+      return this.fileMapper.toResponse(result)
     }
 
     if (kind === FILE_KIND.AUDIO) {
@@ -80,10 +78,10 @@ export class FileService {
           fileName: finalFileName.replace(/\.[^/.]+$/, '.mp3'),
           fileSize: mp3Buffer.length,
           mimeType: AUDIO_MIME_TYPES.MP3,
-          ownerId: toObjectId(userId)
+          ownerId: userId
         })
 
-        return this.fileMapper.toResponse(result as FileType)
+        return this.fileMapper.toResponse(result)
       } catch (err) {
         logger.error(err)
         throw new AppError('Could not process audio file.')

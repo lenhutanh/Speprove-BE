@@ -1,5 +1,5 @@
 import { singleton } from 'tsyringe'
-import { AssessmentIssue } from '~/modules/practice/attempt/attempt.model'
+import type { AssessmentIssue } from '~/modules/practice/attempt/attempt.model'
 import { VocabularyExtractionInput } from './vocabulary-extractor.service.interface'
 
 @singleton()

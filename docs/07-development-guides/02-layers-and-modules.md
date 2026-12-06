@@ -37,6 +37,7 @@ flowchart LR
 2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token in `src/core/di/di.constants.ts` and injected by that token. `src/main/container.ts` calls every module's register function.
 2.2. A service gets other modules and providers through the constructor, as an interface when one exists.
 2.3. Controllers are bound with `bindHandler`, which wraps the method so a thrown error reaches `errorMiddleware`.
+2.4. Outside the repository and the model, an id is a `string`: services, controllers and mappers read `id` from results (a filter still names the field `_id`) and do not build an `ObjectId`. A mapper tells a populated reference from a bare id with `isEntity`. ESLint and `pnpm deps` check this ([data persistence](../03-architecture/03-data-persistence.md), 3.7).
 
 ## 3. Module Rules
 
@@ -64,7 +65,7 @@ Known violations that the refactor removes are listed in section 11.1 of [the ar
 5.1. `authMiddleware.isAuthorized` reads the access token from the `accessToken` cookie or the `Authorization: Bearer` header and sets `req.user`. `isAuthorizedOptional` does the same but lets a guest through.
 5.2. `authMiddleware.hasPermission('RESOURCE:ACTION[:SCOPE]')` checks `req.user.permissions`. A user permission with scope `ALL` satisfies a required scope. A missing permission answers 403.
 5.3. A route that changes data or lists data of other users has a `hasPermission` check. A route that is public says so in a comment.
-5.4. A resource that belongs to a user is checked in the service against `req.user._id`.
+5.4. A resource that belongs to a user is checked in the service against `req.user.id`.
 
 ## 6. Configuration of the Process
 

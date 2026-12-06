@@ -1,7 +1,7 @@
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ILLMProvider } from '../llm/llm.provider.interface'
-import { AssessmentWord, Evaluation, SpeechAnalysis } from '~/modules/practice/attempt/attempt.model'
+import type { AssessmentWord, Evaluation, SpeechAnalysis } from '~/modules/practice/attempt/attempt.model'
 
 import { EvaluatorPromptBuilder } from './evaluator-prompt.builder'
 import { EvaluatorResponseParser } from './evaluator-response.parser'

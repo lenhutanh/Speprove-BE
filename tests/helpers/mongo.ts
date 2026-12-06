@@ -5,6 +5,7 @@ let replSet: MongoMemoryReplSet | undefined
 
 export async function startMongo() {
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+  mongoose.set('transactionAsyncLocalStorage', true)
   await mongoose.connect(replSet.getUri(), { dbName: 'speprove_test' })
 }
 

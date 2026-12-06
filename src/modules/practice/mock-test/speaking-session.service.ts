@@ -1,8 +1,9 @@
+import { Entity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { ISpeakingSessionRepository } from './speaking-session.repository.interface'
 import { CreateSpeakingSessionBodyType, SpeakingSessionQueryType } from './speaking-session.type'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { SpeakingSessionMapper } from './speaking-session.mapper'
 import { ForecastService } from '../../content/forecast/forecast.service'
 import { AppError } from '~/core/errors/app.error'
@@ -13,7 +14,7 @@ import { ForecastQuestionService } from '../../content/forecast-question/forecas
 import { AccountService } from '../../account/account.service'
 import { CreditLogService } from '../../billing/wallet/credit-log.service'
 import { QueryBuilder } from '~/core/persistence/query.builder'
-import { SpeakingSessionType } from './speaking-session.model'
+import type { SpeakingSessionType } from './speaking-session.model'
 import { AttemptService } from '../attempt/attempt.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { PART_KIND } from '../../content/question/question.constants'
@@ -23,7 +24,8 @@ import {
   MAX_RETRY,
   INSTRUCTION_KEYS,
   INSTRUCTION_SCRIPTS,
-  InstructionKey
+  InstructionKey,
+  MOCK_TEST_QUESTIONS
 } from './speaking-session.constants'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../../billing/wallet/credit-log.constants'
 import { calculateCreditCost } from '../../billing/wallet/credit.util'
@@ -43,7 +45,8 @@ export class SpeakingSessionService {
     private readonly creditLogService: CreditLogService,
     private readonly attemptService: AttemptService,
     private readonly generatedAudioService: GeneratedAudioService,
-    private readonly speakingProducer: SpeakingProducer
+    private readonly speakingProducer: SpeakingProducer,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async createNew(userId: string, data: CreateSpeakingSessionBodyType) {
@@ -61,20 +64,20 @@ export class SpeakingSessionService {
         .filter((id): id is string => !!id)
 
       const part1Topics = await this.forecastTopicService.getRandomTopics(
-        activeForecast._id.toString(),
+        activeForecast.id,
         excludeTopicIds,
-        3
+        MOCK_TEST_QUESTIONS.part1Topics
       )
 
       const part1QuestionsPromises = part1Topics.map((topic: any) =>
-        this.forecastQuestionService.getRandomPart1Questions(topic._id.toString(), 3)
+        this.forecastQuestionService.getRandomPart1Questions(topic.id, MOCK_TEST_QUESTIONS.part1PerTopic)
       )
 
       const part1QuestionsArray = await Promise.all(part1QuestionsPromises)
 
       questions.part1 = part1Topics.map((topic: any, index: number) => ({
-        forecastTopicId: topic._id,
-        forecastQuestionIds: part1QuestionsArray[index].map((q: any) => q._id)
+        forecastTopicId: topic.id,
+        forecastQuestionIds: part1QuestionsArray[index].map((q: any) => q.id)
       }))
     }
 
@@ -84,56 +87,50 @@ export class SpeakingSessionService {
         .filter((id): id is string => !!id)
 
       const part2Question = await this.forecastQuestionService.getRandomPart2Question(
-        activeForecast._id.toString(),
+        activeForecast.id,
         excludePart2QuestionIds
       )
 
       if (data.type !== SPEAKING_SESSION_TYPE.MOCK_PART_3) {
-        questions.part2 = part2Question._id
+        questions.part2 = part2Question.id
       }
 
       if (data.type !== SPEAKING_SESSION_TYPE.MOCK_PART_2) {
         const part3Questions = await this.forecastQuestionService.getRandomPart3Questions(
-          activeForecast._id.toString(),
+          activeForecast.id,
           part2Question.questionId.toString(),
-          4
+          MOCK_TEST_QUESTIONS.part3
         )
-        questions.part3 = part3Questions.map((q: any) => q._id)
+        questions.part3 = part3Questions.map((q: any) => q.id)
       }
     }
 
-    const speakingSession = await this.speakingSessionRepository.withTransaction(async (session) => {
+    const speakingSession = await this.transactionRunner.run(async () => {
       const pointsToDeduct = calculateCreditCost(data.type)
-      const account = await this.accountService.deductBalance(userId, pointsToDeduct, session)
+      const account = await this.accountService.deductBalance(userId, pointsToDeduct)
 
-      const createdSession = await this.speakingSessionRepository.create(
-        {
-          userId: toObjectId(userId),
-          forecastId: activeForecast._id,
-          voiceId: voice._id,
-          questions,
+      const createdSession = await this.speakingSessionRepository.create({
+        userId: userId,
+        forecastId: activeForecast.id,
+        voiceId: voice.id,
+        questions,
+        type: data.type
+      })
+
+      await this.creditLogService.create({
+        userId,
+        type: CREDIT_LOG_TYPE.MINUS,
+        amount: pointsToDeduct,
+        description: `Thi thử Speaking: ${data.type.replace(/_/g, ' ').toUpperCase()}`,
+        descriptionKey: 'credit_log.session_deduct',
+        descriptionMetadata: {
           type: data.type
         },
-        { session }
-      )
-
-      await this.creditLogService.create(
-        {
-          userId,
-          type: CREDIT_LOG_TYPE.MINUS,
-          amount: pointsToDeduct,
-          description: `Thi thử Speaking: ${data.type.replace(/_/g, ' ').toUpperCase()}`,
-          descriptionKey: 'credit_log.session_deduct',
-          descriptionMetadata: {
-            type: data.type
-          },
-          refType: CREDIT_LOG_REF_TYPE.USAGE,
-          refId: createdSession._id,
-          balanceBefore: account.balance + pointsToDeduct,
-          balanceAfter: account.balance
-        },
-        session
-      )
+        refType: CREDIT_LOG_REF_TYPE.USAGE,
+        refId: createdSession.id,
+        balanceBefore: account.balance + pointsToDeduct,
+        balanceAfter: account.balance
+      })
 
       return createdSession
     })
@@ -175,7 +172,7 @@ export class SpeakingSessionService {
   public async getActiveSession(userId: string) {
     return await this.speakingSessionRepository.findOne(
       {
-        userId: toObjectId(userId),
+        userId: userId,
         status: { $in: [SESSION_STATUS.NOT_STARTED, SESSION_STATUS.IN_PROGRESS] }
       },
       { sort: { createdAt: -1 } }
@@ -183,7 +180,7 @@ export class SpeakingSessionService {
   }
 
   private async getRecentSpeakingSessions(userId: string, limit: number) {
-    return await this.speakingSessionRepository.findMany({ userId }, { limit })
+    return await this.speakingSessionRepository.findMany({ userId }, { sort: { createdAt: -1 }, limit })
   }
 
   public async getCurrentQuestion(userId: string, speakingSessionId: string) {
@@ -301,8 +298,8 @@ export class SpeakingSessionService {
     }
   }
 
-  public async updateOne(filter: any, updateData: any, options?: { session?: any; [key: string]: any }) {
-    return this.speakingSessionRepository.updateOne(filter, updateData, options)
+  public async updateOne(filter: any, updateData: any) {
+    return this.speakingSessionRepository.updateOne(filter, updateData)
   }
 
   public getSessionTotalQuestions(questions: any): number {
@@ -364,40 +361,36 @@ export class SpeakingSessionService {
     }
   }
 
-  private async refundSession(session: SpeakingSessionType) {
+  private async refundSession(session: Entity<SpeakingSessionType>) {
     const pointsToRefund = calculateCreditCost(session.type)
 
-    await this.speakingSessionRepository.withTransaction(async (dbSession) => {
+    await this.transactionRunner.run(async () => {
       const updated = await this.speakingSessionRepository.updateOne(
-        { _id: session._id, refundedAt: null },
-        { $set: { refundedAt: new Date() } },
-        { session: dbSession }
+        { _id: session.id, refundedAt: null },
+        { $set: { refundedAt: new Date() } }
       )
 
       if (!updated) {
         return
       }
 
-      const account = await this.accountService.addBalance(session.userId.toString(), pointsToRefund, dbSession)
+      const account = await this.accountService.addBalance(session.userId.toString(), pointsToRefund)
 
-      await this.creditLogService.create(
-        {
-          userId: session.userId.toString(),
-          type: CREDIT_LOG_TYPE.PLUS,
-          amount: pointsToRefund,
-          description: `Hoàn tiền thi thử Speaking: ${session.type.replace(/_/g, ' ').toUpperCase()} (lỗi hệ thống)`,
-          descriptionKey: 'credit_log.session_refund',
-          descriptionMetadata: {
-            sessionId: session._id.toString(),
-            type: session.type
-          },
-          refType: CREDIT_LOG_REF_TYPE.REFUND,
-          refId: session._id,
-          balanceBefore: account.balance - pointsToRefund,
-          balanceAfter: account.balance
+      await this.creditLogService.create({
+        userId: session.userId.toString(),
+        type: CREDIT_LOG_TYPE.PLUS,
+        amount: pointsToRefund,
+        description: `Hoàn tiền thi thử Speaking: ${session.type.replace(/_/g, ' ').toUpperCase()} (lỗi hệ thống)`,
+        descriptionKey: 'credit_log.session_refund',
+        descriptionMetadata: {
+          sessionId: session.id,
+          type: session.type
         },
-        dbSession
-      )
+        refType: CREDIT_LOG_REF_TYPE.REFUND,
+        refId: session.id,
+        balanceBefore: account.balance - pointsToRefund,
+        balanceAfter: account.balance
+      })
     })
   }
 

@@ -14,17 +14,17 @@ export class AccountController {
   }
 
   public async getMe(req: AuthenticatedRequest, res: Response) {
-    const result = await this.accountService.getMe(req.user._id)
+    const result = await this.accountService.getMe(req.user.id)
     return ResponseTransformer.success(res, result, 'Get me successfully')
   }
 
   public async updateProfile(req: AuthenticatedRequest, res: Response) {
-    const result = await this.accountService.updateProfile(req.user._id, req.validated.body)
+    const result = await this.accountService.updateProfile(req.user.id, req.validated.body)
     return ResponseTransformer.success(res, result, 'Update profile successfully')
   }
 
   public async updateSelectedVoice(req: AuthenticatedRequest, res: Response) {
-    await this.accountService.updateSelectedVoice(req.user._id, req.validated.body)
+    await this.accountService.updateSelectedVoice(req.user.id, req.validated.body)
     return ResponseTransformer.successNoData(res, 'Select voice successfully')
   }
 }

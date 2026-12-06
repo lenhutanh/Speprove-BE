@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { idParamSchema, querySchema } from '~/core/persistence/base.validation'
+import { idParamSchema, listQuerySchema } from '~/core/persistence/base.validation'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
 import { VOICE_ROOM_CONFIG, VOICE_ROOM_LEVEL, VOICE_ROOM_POLICY, VOICE_ROOM_TOPIC_TYPE } from './voice-room.constants'
 
@@ -24,7 +24,7 @@ export const createVoiceRoomSchema = z.object({
     .strip()
 })
 
-export const getActiveVoiceRoomsSchema = querySchema({
+export const getActiveVoiceRoomsSchema = listQuerySchema({
   topicType: z.enum(Object.values(VOICE_ROOM_TOPIC_TYPE) as [string, ...string[]]).optional(),
   level: z.enum(Object.values(VOICE_ROOM_LEVEL) as [string, ...string[]]).optional(),
   isPrivate: z.coerce.boolean().optional()

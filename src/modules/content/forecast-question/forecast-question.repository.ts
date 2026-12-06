@@ -1,4 +1,5 @@
 import { BaseRepository } from '~/core/persistence/base.repository'
+import { MAX_PAGE_LIMIT } from '~/core/persistence/base.repository.interface'
 import { ForecastQuestion, ForecastQuestionType } from './forecast-question.model'
 import { IForecastQuestionRepository } from './forecast-question.repository.interface'
 import { singleton } from 'tsyringe'
@@ -6,6 +7,9 @@ import { PipelineStage, Types } from 'mongoose'
 import { ForecastQuestionQueryType } from './forecast-question.type'
 import { PART_KIND } from '../question/question.constants'
 import { PART_GROUP } from '../forecast/forecast.constants'
+import { toEntity } from '~/core/persistence/entity.util'
+
+const withQuestion = (row: any) => ({ ...toEntity(row), q: toEntity(row.q) })
 
 @singleton()
 export class ForecastQuestionRepository
@@ -34,7 +38,8 @@ export class ForecastQuestionRepository
         $project: { _id: 1, forecastTopicId: 1, questionId: 1, part: 1 }
       }
     ]
-    return await this.aggregate(pipeline)
+    const rows = await this.aggregate(pipeline)
+    return rows.map(toEntity)
   }
 
   public async getRandomPart2Question(forecastId: string, excludeIds: string[]): Promise<any> {
@@ -55,7 +60,7 @@ export class ForecastQuestionRepository
       }
     ]
     const result = await this.aggregate(pipeline)
-    return result.length > 0 ? result[0] : null
+    return result.length > 0 ? toEntity(result[0]) : null
   }
 
   public async getRandomPart3Questions(forecastId: string, parentId: string, limit: number): Promise<any> {
@@ -84,7 +89,8 @@ export class ForecastQuestionRepository
         $project: { _id: 1, questionId: 1, part: 1 }
       }
     ]
-    return await this.aggregate(pipeline)
+    const rows = await this.aggregate(pipeline)
+    return rows.map(toEntity)
   }
 
   public async getList(query: ForecastQuestionQueryType): Promise<any> {
@@ -145,6 +151,38 @@ export class ForecastQuestionRepository
       $sort: { order: 1 }
     })
 
-    return await this.aggregatePaginate(pipeline, page, limit)
+    const result = await this.paginateAggregate(pipeline, page, limit)
+    const data = result.data.map((row: any) => ({
+      ...withQuestion(row),
+      followUpForecastQuestions: row.followUpForecastQuestions.map(withQuestion)
+    }))
+    return { ...result, data }
+  }
+
+  private async paginateAggregate(pipeline: PipelineStage[], page: number = 1, limit: number = 10) {
+    const safeLimit = Math.min(limit, MAX_PAGE_LIMIT)
+    const safePage = Math.max(page, 1)
+    const [result] = await this.aggregate([
+      ...pipeline,
+      {
+        $facet: {
+          data: [{ $skip: (safePage - 1) * safeLimit }, { $limit: safeLimit }],
+          metadata: [{ $count: 'total' }]
+        }
+      }
+    ])
+    const total = result.metadata[0]?.total ?? 0
+    const totalPages = Math.max(1, Math.ceil(total / safeLimit))
+    return {
+      data: result.data,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages,
+        hasNext: safePage < totalPages,
+        hasPrev: safePage > 1
+      }
+    }
   }
 }

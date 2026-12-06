@@ -1,12 +1,13 @@
+import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { VoiceRoomType } from './voice-room.model'
+import type { VoiceRoomType } from './voice-room.model'
 import { VoiceRoomHostDto, VoiceRoomMemberDto, VoiceRoomResponseDto } from './voice-room.type'
 
 @singleton()
-export class VoiceRoomMapper extends BaseMapper<VoiceRoomType, VoiceRoomResponseDto> {
+export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoomResponseDto> {
   toResponse(
-    entity: VoiceRoomType,
+    entity: Entity<VoiceRoomType>,
     currentParticipants: number = 0,
     members: VoiceRoomMemberDto[] = [],
     includePinCode: boolean = false,
@@ -20,16 +21,16 @@ export class VoiceRoomMapper extends BaseMapper<VoiceRoomType, VoiceRoomResponse
         : hostDoc?.avatarUrl || null)
 
     const host: VoiceRoomHostDto = customHost || {
-      id: hostDoc?._id?.toString() || entity.hostId?.toString() || '',
+      id: isEntity(hostDoc) ? hostDoc.id : entity.hostId?.toString() || '',
       name: hostDoc?.fullName || hostDoc?.username || 'Host',
       avatar: hostAvatar
     }
 
     const pinnedDoc = (entity as any).pinnedQuestionId
     let pinnedQuestion = null
-    if (pinnedDoc && typeof pinnedDoc === 'object' && '_id' in pinnedDoc) {
+    if (isEntity(pinnedDoc)) {
       pinnedQuestion = {
-        questionId: pinnedDoc._id.toString(),
+        questionId: pinnedDoc.id,
         content: pinnedDoc.content,
         part: pinnedDoc.part,
         category: pinnedDoc.category || null,
@@ -40,7 +41,7 @@ export class VoiceRoomMapper extends BaseMapper<VoiceRoomType, VoiceRoomResponse
     }
 
     const response: VoiceRoomResponseDto = {
-      id: entity._id.toString(),
+      id: entity.id,
       title: entity.title,
       topicType: entity.topicType,
       level: entity.level,

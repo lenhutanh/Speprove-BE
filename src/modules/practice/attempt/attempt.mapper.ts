@@ -1,5 +1,6 @@
+import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { AssessmentIssue, AttemptAnalysisType, AttemptType, Evaluation, FluencyMetrics } from './attempt.model'
+import type { AssessmentIssue, AttemptAnalysisType, AttemptType, Evaluation, FluencyMetrics } from './attempt.model'
 import {
   AttemptDetailResponseDto,
   AttemptLeaderboardDto,
@@ -10,19 +11,19 @@ import { singleton } from 'tsyringe'
 import { ForecastQuestionMapper } from '../../content/forecast-question/forecast-question.mapper'
 
 @singleton()
-export class AttemptMapper extends BaseMapper<AttemptType, AttemptResponseDto> {
+export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptResponseDto> {
   constructor(private readonly forecastQuestionMapper: ForecastQuestionMapper) {
     super()
   }
 
-  toResponse(entity: AttemptType): AttemptResponseDto {
+  toResponse(entity: Entity<AttemptType>): AttemptResponseDto {
     const hasData = (obj: any) => obj && Object.keys(obj).length > 0
-    const forecastQuestionIdStr = entity.forecastQuestionId?._id
-      ? entity.forecastQuestionId._id.toString()
+    const forecastQuestionIdStr = isEntity(entity.forecastQuestionId)
+      ? entity.forecastQuestionId.id
       : entity.forecastQuestionId?.toString()
 
     const res: AttemptResponseDto = {
-      id: entity._id.toString(),
+      id: entity.id,
       speakingSessionId: entity?.speakingSessionId ? entity.speakingSessionId.toString() : undefined,
       mode: entity.mode,
       forecastQuestionId: forecastQuestionIdStr,
@@ -43,18 +44,17 @@ export class AttemptMapper extends BaseMapper<AttemptType, AttemptResponseDto> {
       updatedAt: entity.updatedAt
     }
 
-    if (
-      entity.forecastQuestionId &&
-      typeof entity.forecastQuestionId === 'object' &&
-      '_id' in entity.forecastQuestionId
-    ) {
+    if (isEntity(entity.forecastQuestionId)) {
       res.question = this.forecastQuestionMapper.toResponse(entity.forecastQuestionId)
     }
 
     return res
   }
 
-  toDetailResponse(entity: AttemptType, analysis?: AttemptAnalysisType | null): AttemptDetailResponseDto {
+  toDetailResponse(
+    entity: Entity<AttemptType>,
+    analysis?: Entity<AttemptAnalysisType> | null
+  ): AttemptDetailResponseDto {
     const summary = this.toResponse(entity)
     const fluencyMetrics = this._pickRecord(analysis?.speechAnalysis?.fluencyMetrics, [
       'speechDuration',
@@ -81,7 +81,7 @@ export class AttemptMapper extends BaseMapper<AttemptType, AttemptResponseDto> {
     }
   }
 
-  toLeaderboardResponse(entity: AttemptType): AttemptLeaderboardDto {
+  toLeaderboardResponse(entity: Entity<AttemptType>): AttemptLeaderboardDto {
     const avatarUrl =
       entity.userId && typeof entity.userId !== 'string' && (entity.userId as any).avatarId
         ? typeof (entity.userId as any).avatarId === 'object' && 'url' in (entity.userId as any).avatarId
@@ -92,14 +92,14 @@ export class AttemptMapper extends BaseMapper<AttemptType, AttemptResponseDto> {
     const userInfo =
       entity.userId && typeof entity.userId !== 'string'
         ? {
-            id: (entity.userId as any)._id.toString(),
+            id: (entity.userId as any).id,
             fullName: (entity.userId as any).fullName || 'Anonymous',
             avatar: avatarUrl
           }
         : null
 
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       audioUrl: entity.audioFileId ? ((entity.audioFileId as any).url ?? undefined) : undefined,
       duration: entity.audioFileId ? ((entity.audioFileId as any).duration ?? undefined) : undefined,
       transcript: entity.transcriptPreview ?? undefined,
@@ -115,11 +115,11 @@ export class AttemptMapper extends BaseMapper<AttemptType, AttemptResponseDto> {
     }
   }
 
-  toLeaderboardResponseList(entities: AttemptType[]): AttemptLeaderboardDto[] {
+  toLeaderboardResponseList(entities: Entity<AttemptType>[]): AttemptLeaderboardDto[] {
     return entities.map((entity) => this.toLeaderboardResponse(entity))
   }
 
-  private _mapWordAssessments(analysis?: AttemptAnalysisType | null): AttemptWordAssessmentDto[] | undefined {
+  private _mapWordAssessments(analysis?: Entity<AttemptAnalysisType> | null): AttemptWordAssessmentDto[] | undefined {
     const words = analysis?.pronunciationAssessment?.words
     if (!Array.isArray(words) || words.length === 0) return undefined
 

@@ -1,6 +1,6 @@
+import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { StatusCodes } from 'http-status-codes'
-import { Types } from 'mongoose'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { QueryBuilder } from '~/core/persistence/query.builder'
@@ -8,7 +8,7 @@ import { AccountService } from '~/modules/account/account.service'
 import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { IVoiceRoomRepository } from './voice-room.repository.interface'
-import { VoiceRoomType } from './voice-room.model'
+import type { VoiceRoomType } from './voice-room.model'
 import { VoiceRoomMapper } from './voice-room.mapper'
 import {
   CreateVoiceRoomBody,
@@ -46,7 +46,7 @@ export class VoiceRoomService {
 
   public async createRoom(hostId: string, body: CreateVoiceRoomBody) {
     const existingActiveRoom = await this.voiceRoomRepository.findOne({
-      hostId: new Types.ObjectId(hostId) as any,
+      hostId: hostId,
       status: VOICE_ROOM_STATUS.ACTIVE
     })
 
@@ -64,11 +64,11 @@ export class VoiceRoomService {
       maxParticipants: body.maxParticipants || 2,
       isPrivate: body.isPrivate || false,
       pinCode: body.isPrivate ? body.pinCode : null,
-      hostId: new Types.ObjectId(hostId) as any,
+      hostId: hostId,
       status: VOICE_ROOM_STATUS.ACTIVE
     })
 
-    const roomId = room._id.toString()
+    const roomId = room.id
 
     await this.liveKitProvider.createRoom(roomId, room.maxParticipants, 600)
 
@@ -116,7 +116,7 @@ export class VoiceRoomService {
       }
     }
 
-    const roomIds = rooms.map((r) => r._id.toString())
+    const roomIds = rooms.map((r) => r.id)
     const lkRooms = await this.liveKitProvider.listRooms(roomIds)
 
     if (!lkRooms) {
@@ -132,7 +132,7 @@ export class VoiceRoomService {
     const safeThresholdTime = Date.now() - 3 * 60 * 1000
 
     for (const room of rooms) {
-      const roomId = room._id.toString()
+      const roomId = room.id
       const lkRoom = lkRoomMap.get(roomId)
 
       if (!lkRoom) {
@@ -407,7 +407,7 @@ export class VoiceRoomService {
 
     const q = questionDoc as any
     const pinnedQuestionDto: PinnedQuestionDto = {
-      questionId: q._id.toString(),
+      questionId: q.id,
       content: q.content,
       part: q.part,
       category: q.category || null,
@@ -419,7 +419,7 @@ export class VoiceRoomService {
     }
 
     await this.voiceRoomRepository.updateById(roomId, {
-      pinnedQuestionId: q._id
+      pinnedQuestionId: q.id
     })
 
     this.socketService.toRoom(
@@ -581,7 +581,7 @@ export class VoiceRoomService {
 
     const updatedRoom = await this.voiceRoomRepository.updateById(
       roomId,
-      { hostId: new Types.ObjectId(targetUserId) as any },
+      { hostId: targetUserId },
       {
         populate: [
           {
@@ -685,9 +685,9 @@ export class VoiceRoomService {
     })
   }
 
-  private checkIsHost(room: VoiceRoomType, userId?: string): boolean {
+  private checkIsHost(room: Entity<VoiceRoomType>, userId?: string): boolean {
     if (!userId) return false
-    const rawHostId = (room.hostId as any)?._id?.toString() || room.hostId?.toString()
+    const rawHostId = isEntity(room.hostId) ? room.hostId.id : room.hostId?.toString()
     return rawHostId === userId
   }
 }

@@ -5,7 +5,7 @@ How a user registers, signs in, stays signed in and signs out. What a user may d
 ## 1. Tokens and Cookies
 
 1.1. Two JWTs are issued at sign-in: an **access token** (signed with `ACCESS_TOKEN_SECRET_SIGNATURE`, life `ACCESS_TOKEN_LIFE`) and a **refresh token** (signed with `REFRESH_TOKEN_SECRET_SIGNATURE`, life `REFRESH_TOKEN_LIFE`). Each carries a numeric `type` (access `1`, refresh `2`) that is checked on verification, so one cannot be used as the other.
-1.2. Payload: `_id`, `email`, `permissions`, `type`, `sid` (session id), and `jti` (refresh token id, refresh token only).
+1.2. Payload: `id`, `email`, `permissions`, `type`, `sid` (session id), and `jti` (refresh token id, refresh token only).
 1.3. Web clients receive both tokens as cookies: `accessToken` (life `ACCESS_TOKEN_COOKIE_LIFE`) and `refreshToken` (limited to `/api/v1/auth`). Both are `httpOnly`; in production they are `secure` with `sameSite=none`, otherwise `lax`.
 1.4. Mobile clients (`getClientType` is `mobile`) send the refresh token in the request body instead of a cookie.
 1.5. The server accepts the access token from the `accessToken` cookie or from `Authorization: Bearer`.

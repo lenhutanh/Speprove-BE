@@ -1,5 +1,5 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
-import { ForecastTopicType } from './forecast-topic.model'
+import type { ForecastTopicType } from './forecast-topic.model'
 import { ForecastTopicQueryType } from './forecast-topic.type'
 
 export interface IForecastTopicRepository extends IBaseRepository<ForecastTopicType> {

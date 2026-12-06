@@ -1,15 +1,16 @@
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { VocabularySuggestionType } from './vocabulary-suggestion.model'
+import { Entity, isEntity } from '~/core/persistence/entity.util'
+import type { VocabularySuggestionType } from './vocabulary-suggestion.model'
 import { singleton } from 'tsyringe'
 import { PublicVocabularySuggestionDto, VocabularySuggestionDto } from './vocabulary-suggestion.dto'
 
 @singleton()
-export class VocabularySuggestionMapper extends BaseMapper<VocabularySuggestionType, VocabularySuggestionDto> {
-  toResponse(entity: VocabularySuggestionType): VocabularySuggestionDto {
+export class VocabularySuggestionMapper extends BaseMapper<Entity<VocabularySuggestionType>, VocabularySuggestionDto> {
+  toResponse(entity: Entity<VocabularySuggestionType>): VocabularySuggestionDto {
     const question = this.getQuestionInfo(entity)
 
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       level: entity.level,
       example: entity.example,
       meaning: entity.meaningVi,
@@ -26,9 +27,9 @@ export class VocabularySuggestionMapper extends BaseMapper<VocabularySuggestionT
     }
   }
 
-  toPublicResponse(entity: VocabularySuggestionType): PublicVocabularySuggestionDto {
+  toPublicResponse(entity: Entity<VocabularySuggestionType>): PublicVocabularySuggestionDto {
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       questionId: this.getQuestionInfo(entity).id,
       text: entity.text,
       type: entity.type,
@@ -38,13 +39,13 @@ export class VocabularySuggestionMapper extends BaseMapper<VocabularySuggestionT
     }
   }
 
-  toPublicResponseList(entities: readonly VocabularySuggestionType[]): PublicVocabularySuggestionDto[] {
+  toPublicResponseList(entities: readonly Entity<VocabularySuggestionType>[]): PublicVocabularySuggestionDto[] {
     return entities.map((entity) => this.toPublicResponse(entity))
   }
 
-  private getQuestionInfo(entity: VocabularySuggestionType) {
+  private getQuestionInfo(entity: Entity<VocabularySuggestionType>) {
     const question = entity.questionId as any
-    const id = question?._id ? question._id.toString() : entity.questionId.toString()
+    const id = isEntity(question) ? question.id : entity.questionId.toString()
 
     return {
       id,

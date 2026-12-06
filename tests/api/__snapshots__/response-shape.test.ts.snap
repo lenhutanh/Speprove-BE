@@ -147,7 +147,6 @@ exports[`response shapes > practice history 1`] = `
         "mode": "practice",
         "order": 0,
         "part": 1,
-        "question": {},
         "retryCount": 0,
         "scores": {
           "fluency": 6.5,

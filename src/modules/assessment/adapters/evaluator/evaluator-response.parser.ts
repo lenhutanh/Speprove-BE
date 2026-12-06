@@ -1,5 +1,10 @@
 import { singleton } from 'tsyringe'
-import { AnalysisToken, AssessmentIssue, AssessmentWord, Evaluation } from '~/modules/practice/attempt/attempt.model'
+import type {
+  AnalysisToken,
+  AssessmentIssue,
+  AssessmentWord,
+  Evaluation
+} from '~/modules/practice/attempt/attempt.model'
 import { EvaluateInput, EvaluatorOutput } from './llm-evaluator.service'
 import { RuleBasedScorer } from './rule-based-scorer.service'
 

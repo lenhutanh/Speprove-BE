@@ -1,14 +1,14 @@
-import { createSchema, updateSchema } from '../../../core/persistence/base.validation'
+import { createBodySchema, updateBodySchema } from '../../../core/persistence/base.validation'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
 
-export const createPermissionSchema = createSchema({
+export const createPermissionSchema = createBodySchema({
   name: requiredString(3, 50),
   description: requiredString(0, 255).optional(),
   pCode: requiredString(2, 50),
   permissionGroupId: objectIdSchema
 })
 
-export const updatePermissionSchema = updateSchema({
+export const updatePermissionSchema = updateBodySchema({
   name: requiredString(3, 50).optional(),
   description: requiredString(0, 255).optional(),
   pCode: requiredString(2, 50).optional()

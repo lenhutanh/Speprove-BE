@@ -2,7 +2,7 @@ import {
   VocabularySuggestionLevel,
   VocabularySuggestionKind
 } from '~/modules/content/vocabulary/vocabulary-suggestion.constants'
-import { AssessmentIssue, AttemptScores } from '~/modules/practice/attempt/attempt.model'
+import type { AssessmentIssue, AttemptScores } from '~/modules/practice/attempt/attempt.model'
 
 export type VocabularyExtractionInput = {
   question: string

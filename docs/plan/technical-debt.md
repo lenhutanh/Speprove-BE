@@ -44,6 +44,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | 3.3 | An attempt is charged in a transaction, then its first job is added after the commit with no error handling. If Redis or the queue fails at that moment the credit is gone and the attempt stays `PENDING`; nothing refunds it | High | Open (checked) | `fix/resilience` |
 | 3.4 | Scoring stages retry every error 3 times (no `UnrecoverableError`), including errors that never fix themselves; a manual retry adds 3 more. Each retry is a paid call to Groq or Azure | High (cost) | Open (checked) | `fix/scoring-retry-policy` and the scoring v2 design |
 | 3.2 | Payment fields `webhookVerified` and `retryCount`, and `CreditLog.descriptionKey` and `descriptionMetadata`, are written or defaulted and never read | Low | Open | `refactor/billing-wallet` |
+| 3.5 | Sign-up by email (`AuthService.verifyRegister`) calls `AccountService.createUser` outside a transaction: the account is created with the free balance, then the `CreditLog` row is written separately, so a failure in between leaves a balance without its ledger row. Google sign-in calls the same method inside a transaction. Fix: `createUser` runs its own `transactionRunner.run`, which joins the Google sign-in transaction (found on 2026-12-06 during `refactor/core-persistence`) | High | Open (checked) | `refactor/account-auth` |
 
 ## 4. Structure and Maintainability
 

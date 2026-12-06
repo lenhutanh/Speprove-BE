@@ -1,6 +1,6 @@
 import { singleton } from 'tsyringe'
 import { PronunciationAssessmentResult } from '~/modules/assessment/adapters/speech-assessment/pronunciation-assessment.provider.interface'
-import { SpeechAnalysis } from '../practice/attempt/attempt.model'
+import type { SpeechAnalysis } from '../practice/attempt/attempt.model'
 
 const LONG_PAUSE_THRESHOLD = 1.0
 const LOW_WORD_SCORE_THRESHOLD = 75

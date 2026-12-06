@@ -1,3 +1,4 @@
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { StatusCodes } from 'http-status-codes'
 import { STATUS } from '~/core/persistence/status.constants'
 import { CLOUD_FOLDERS } from '~/modules/file/adapters/storage/storage.constants'
@@ -46,11 +47,14 @@ export class VoiceService {
   }
 
   public async getAll() {
-    return await this.voiceRepository.findMany({ status: STATUS.ACTIVE })
+    return await this.voiceRepository.findMany({ status: STATUS.ACTIVE }, { limit: MAX_READ })
   }
 
   public async getList() {
-    const voices = await this.voiceRepository.findMany({ status: STATUS.ACTIVE }, { populate: 'sampleAudioFileId' })
+    const voices = await this.voiceRepository.findMany(
+      { status: STATUS.ACTIVE },
+      { populate: 'sampleAudioFileId', limit: MAX_READ }
+    )
     return this.voiceMapper.toResponseList(voices)
   }
 
@@ -76,14 +80,14 @@ export class VoiceService {
     // Pre-warm the cache for instruction audios in the background
     Promise.all(
       Object.values(INSTRUCTION_SCRIPTS).map((text) =>
-        this.generatedAudioService.getOrCreate({ text, voiceId: voice._id.toString() }).catch((err) => {
+        this.generatedAudioService.getOrCreate({ text, voiceId: voice.id }).catch((err) => {
           logger.error(`Failed to pre-warm audio for text: "${text}"`, err)
         })
       )
     )
 
     return this.voiceRepository.updateById(id, {
-      sampleAudioFileId: audioFile._id,
+      sampleAudioFileId: audioFile.id,
       status: STATUS.ACTIVE
     })
   }
@@ -138,7 +142,7 @@ export class VoiceService {
     })
 
     await this.voiceRepository.updateById(id, {
-      sampleAudioFileId: audioFile._id
+      sampleAudioFileId: audioFile.id
     })
 
     return { audioUrl: audioFile.url }

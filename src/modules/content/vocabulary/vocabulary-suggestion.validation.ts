@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import {
-  createSchema,
+  createBodySchema,
   idParamSchema,
-  querySchema,
-  simpleQuerySchema,
-  updateSchema
+  listQuerySchema,
+  queryParamsSchema,
+  updateBodySchema
 } from '~/core/persistence/base.validation'
 import {
   VOCABULARY_SUGGESTION_KIND,
@@ -14,7 +14,7 @@ import {
 } from './vocabulary-suggestion.constants'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
 
-export const createVocabularySuggestionSchema = createSchema({
+export const createVocabularySuggestionSchema = createBodySchema({
   questionId: objectIdSchema,
   text: requiredString(1, 255),
   type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND),
@@ -24,7 +24,7 @@ export const createVocabularySuggestionSchema = createSchema({
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional()
 })
 
-export const updateVocabularySuggestionSchema = updateSchema({
+export const updateVocabularySuggestionSchema = updateBodySchema({
   text: requiredString(1, 255).optional(),
   type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
   meaningVi: requiredString(1, 500).optional(),
@@ -33,7 +33,7 @@ export const updateVocabularySuggestionSchema = updateSchema({
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional()
 })
 
-export const vocabularySuggestionQuerySchema = querySchema({
+export const vocabularySuggestionQuerySchema = listQuerySchema({
   questionId: objectIdSchema.optional(),
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional(),
   source: z.nativeEnum(VOCABULARY_SUGGESTION_SOURCE).optional(),
@@ -41,11 +41,11 @@ export const vocabularySuggestionQuerySchema = querySchema({
   level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
 })
 
-export const approvedVocabularySuggestionQuerySchema = querySchema({
+export const approvedVocabularySuggestionQuerySchema = listQuerySchema({
   questionId: objectIdSchema,
   level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
 })
 
-export const getVocabularyQuerySchema = simpleQuerySchema({
+export const getVocabularyQuerySchema = queryParamsSchema({
   voiceId: objectIdSchema
 }).merge(idParamSchema)

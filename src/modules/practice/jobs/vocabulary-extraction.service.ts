@@ -1,3 +1,4 @@
+import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { ATTEMPT_STATUS } from '../attempt/attempt.constants'
 import {
@@ -6,12 +7,11 @@ import {
   VocabularySuggestionLevel
 } from '../../content/vocabulary/vocabulary-suggestion.constants'
 import { TOKENS } from '~/core/di/di.constants'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { LLMVocabularyExtractor } from '~/modules/practice/adapters/vocabulary-extractor/llm-vocabulary-extractor.service'
 import { ExtractedVocabularyItem } from '~/modules/practice/adapters/vocabulary-extractor/vocabulary-extractor.service.interface'
 import { IAttemptAnalysisRepository } from '../../assessment/attempt-analysis.repository.interface'
 import { IAttemptRepository } from '../attempt/attempt.repository.interface'
-import { AssessmentIssue, AttemptScores, AttemptType, Evaluation } from '../attempt/attempt.model'
+import type { AssessmentIssue, AttemptScores, AttemptType, Evaluation } from '../attempt/attempt.model'
 import { IForecastQuestionRepository } from '../../content/forecast-question/forecast-question.repository.interface'
 import { VocabularySuggestionService } from '../../content/vocabulary/vocabulary-suggestion.service'
 import { IVocabularySuggestionRepository } from '../../content/vocabulary/vocabulary-suggestion.repository.interface'
@@ -43,7 +43,7 @@ export class VocabularyExtractionService {
     if (!attempt || attempt.status !== ATTEMPT_STATUS.DONE) return { skipped: true, count: 0 }
 
     const analysis = await this.attemptAnalysisRepository.findOne(
-      { attemptId: toObjectId(data.attemptId) },
+      { attemptId: data.attemptId },
       {
         select: 'transcription.scoringTranscript speechAnalysis.fluencyMetrics.wordCount evaluation'
       }
@@ -56,7 +56,7 @@ export class VocabularyExtractionService {
       return { skipped: true, count: 0 }
     }
 
-    const forecastQuestion = await this.forecastQuestionRepository.findById(attempt.forecastQuestionId, {
+    const forecastQuestion = await this.forecastQuestionRepository.findById(attempt.forecastQuestionId.toString(), {
       populate: {
         path: 'questionId',
         populate: { path: 'parentId' }
@@ -64,12 +64,9 @@ export class VocabularyExtractionService {
     })
 
     const question = (forecastQuestion as any)?.questionId
-    if (!question?._id) return { skipped: true, count: 0 }
+    if (!isEntity(question)) return { skipped: true, count: 0 }
 
-    const availableLevels = await this.getAvailableLevels(
-      question._id.toString(),
-      this.getLexicalBand(attempt, evaluation)
-    )
+    const availableLevels = await this.getAvailableLevels(question.id, this.getLexicalBand(attempt, evaluation))
     if (!availableLevels.length) return { skipped: true, count: 0 }
 
     const extractedItems = await this.vocabularyExtractor.extract({
@@ -85,7 +82,7 @@ export class VocabularyExtractionService {
 
     for (const item of safeItems) {
       await this.vocabularySuggestionService.upsertExtractedSuggestion({
-        questionId: question._id.toString(),
+        questionId: question.id,
         text: item.text,
         type: item.type,
         meaningVi: item.meaningVi,
@@ -97,7 +94,12 @@ export class VocabularyExtractionService {
     return { skipped: false, count: safeItems.length }
   }
 
-  private shouldExtract(attempt: AttemptType, evaluation: Evaluation, transcript: string, fluencyWordCount?: number) {
+  private shouldExtract(
+    attempt: Entity<AttemptType>,
+    evaluation: Evaluation,
+    transcript: string,
+    fluencyWordCount?: number
+  ) {
     const lexicalBand = this.getLexicalBand(attempt, evaluation)
     const grammarBand = this.getGrammarBand(attempt, evaluation)
     const seriousLexicalIssues = (evaluation.lexical?.issues ?? []).filter((issue) => issue.severity === 'major')
@@ -155,12 +157,12 @@ export class VocabularyExtractionService {
     for (const level of targetLevels) {
       const [approvedCount, pendingCount] = await Promise.all([
         this.vocabularySuggestionRepository.count({
-          questionId: toObjectId(questionId),
+          questionId: questionId,
           level,
           status: VOCABULARY_SUGGESTION_STATUS.APPROVED
         }),
         this.vocabularySuggestionRepository.count({
-          questionId: toObjectId(questionId),
+          questionId: questionId,
           level,
           status: VOCABULARY_SUGGESTION_STATUS.PENDING
         })
@@ -180,12 +182,12 @@ export class VocabularyExtractionService {
     return [VOCABULARY_SUGGESTION_LEVEL.BASIC]
   }
 
-  private getLexicalBand(attempt: AttemptType, evaluation: Evaluation) {
+  private getLexicalBand(attempt: Entity<AttemptType>, evaluation: Evaluation) {
     const scores = attempt.scores as Partial<AttemptScores> | undefined
     return scores?.lexical ?? evaluation.lexical?.band ?? 0
   }
 
-  private getGrammarBand(attempt: AttemptType, evaluation: Evaluation) {
+  private getGrammarBand(attempt: Entity<AttemptType>, evaluation: Evaluation) {
     const scores = attempt.scores as Partial<AttemptScores> | undefined
     return scores?.grammar ?? evaluation.grammar?.band ?? 0
   }

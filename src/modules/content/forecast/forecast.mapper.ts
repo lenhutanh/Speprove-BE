@@ -1,24 +1,22 @@
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { ForecastType } from './forecast.model'
+import { Entity, isEntity } from '~/core/persistence/entity.util'
+import type { ForecastType } from './forecast.model'
 import { ForecastResponseDto } from './forecast.dto'
-import { isPopulated } from '~/core/utils/mongoose.util'
-import { ImageFileType } from '../../file/file.model'
+import type { ImageFileType } from '../../file/file.model'
 
 @singleton()
-export class ForecastMapper extends BaseMapper<ForecastType, ForecastResponseDto> {
-  toResponse(entity: ForecastType): ForecastResponseDto {
+export class ForecastMapper extends BaseMapper<Entity<ForecastType>, ForecastResponseDto> {
+  toResponse(entity: Entity<ForecastType>): ForecastResponseDto {
     const { validFrom, validTo } = getQuarterRange(entity.quarter, entity.year)
 
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       name: entity.name,
       slug: entity.slug,
       quarter: entity.quarter,
       year: entity.year,
-      thumbnail: isPopulated<ForecastType, 'thumbnailId'>(entity.thumbnailId, 'url')
-        ? (entity.thumbnailId as unknown as ImageFileType).url
-        : null,
+      thumbnail: isEntity(entity.thumbnailId) ? (entity.thumbnailId as unknown as Entity<ImageFileType>).url : null,
       description: entity.description || null,
       validFrom: validFrom.toISOString(),
       validTo: validTo.toISOString(),

@@ -1,17 +1,15 @@
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Session, SessionType } from './session.model'
 import { ISessionRepository } from './session.repository.interface'
-import { QueryFilter, Types } from 'mongoose'
+import { QueryFilter } from 'mongoose'
+import { Entity, toEntity } from '~/core/persistence/entity.util'
 
 export class SessionRepository extends BaseRepository<SessionType> implements ISessionRepository {
   constructor() {
     super(Session)
   }
-  public async upsertByUserId(
-    userId: string | Types.ObjectId,
-    data: Partial<SessionType>
-  ): Promise<SessionType | null> {
-    return await this.model
+  public async upsertByUserId(userId: string, data: Partial<SessionType>): Promise<Entity<SessionType> | null> {
+    const session = await this.model
       .findOneAndUpdate(
         { userId },
         { $set: data },
@@ -22,14 +20,15 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
         }
       )
       .exec()
+    return session === null ? null : toEntity(session)
   }
 
   public async rotateRefreshToken(
-    userId: string | Types.ObjectId,
+    userId: string,
     currentHashedToken: string,
     data: Partial<SessionType>,
     sessionIdentifier?: { sid?: string; refreshTokenId?: string }
-  ): Promise<SessionType | null> {
+  ): Promise<Entity<SessionType> | null> {
     const filter: QueryFilter<SessionType> & { sid?: string; refreshTokenId?: string } = {
       userId,
       token: currentHashedToken,
@@ -45,7 +44,7 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
       filter.refreshTokenId = sessionIdentifier.refreshTokenId
     }
 
-    return await this.model
+    const session = await this.model
       .findOneAndUpdate(
         filter,
         { $set: data },
@@ -55,17 +54,18 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
         }
       )
       .exec()
+    return session === null ? null : toEntity(session)
   }
 
-  public async findOneByUserId(userId: string | Types.ObjectId): Promise<SessionType | null> {
+  public async findOneByUserId(userId: string): Promise<Entity<SessionType> | null> {
     return await this.findOne({ userId })
   }
 
-  public async findOneByUserIdAndSid(userId: string | Types.ObjectId, sid: string): Promise<SessionType | null> {
+  public async findOneByUserIdAndSid(userId: string, sid: string): Promise<Entity<SessionType> | null> {
     return await this.findOne({ userId, sid })
   }
 
-  public async revokeByUserId(userId: string | Types.ObjectId, reason?: string): Promise<unknown> {
+  public async revokeByUserId(userId: string, reason?: string): Promise<unknown> {
     return await this.model
       .updateOne(
         { userId, revokedAt: null },
@@ -79,7 +79,7 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
       .exec()
   }
 
-  public async revokeByUserIdAndSid(userId: string | Types.ObjectId, sid: string, reason?: string): Promise<unknown> {
+  public async revokeByUserIdAndSid(userId: string, sid: string, reason?: string): Promise<unknown> {
     return await this.model
       .updateOne(
         { userId, sid, revokedAt: null },

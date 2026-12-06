@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { createSchema } from '~/core/persistence/base.validation'
+import { createBodySchema } from '~/core/persistence/base.validation'
 import { GENDER_KIND, VOICES } from './voice.constants'
 
-export const createVoiceSchema = createSchema({
+export const createVoiceSchema = createBodySchema({
   name: z
     .string()
     .min(1)

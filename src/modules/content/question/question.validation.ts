@@ -2,9 +2,9 @@ import { z } from 'zod'
 import {
   createUnionSchema,
   idParamSchema,
-  querySchema,
-  simpleQuerySchema,
-  updateSchema
+  listQuerySchema,
+  queryParamsSchema,
+  updateBodySchema
 } from '~/core/persistence/base.validation'
 import { PART2_CATEGORY, PART_KIND } from './question.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
@@ -35,7 +35,7 @@ export const questionBodySchema = z.discriminatedUnion('part', [
 
 export const createQuestionSchema = createUnionSchema(questionBodySchema)
 
-export const updateQuestionSchema = updateSchema({
+export const updateQuestionSchema = updateBodySchema({
   content: z.string().optional(),
   part: z.number().optional(),
   status: z.number().optional(),
@@ -48,8 +48,8 @@ export const questionFilterSchema = z.object({
   topicId: objectIdSchema
 })
 
-export const getQuestionsSchema = querySchema(questionFilterSchema.shape)
+export const getQuestionsSchema = listQuerySchema(questionFilterSchema.shape)
 
-export const getQuestionAudioSchema = simpleQuerySchema({
+export const getQuestionAudioSchema = queryParamsSchema({
   voiceId: objectIdSchema
 }).merge(idParamSchema)

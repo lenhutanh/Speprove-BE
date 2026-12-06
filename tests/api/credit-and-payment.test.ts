@@ -3,6 +3,7 @@ import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TOKENS } from '~/core/di/di.constants'
 import { STATUS } from '~/core/persistence/status.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { Account } from '~/modules/account/account.model'
 import { IAccountRepository } from '~/modules/account/account.repository.interface'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -50,11 +51,10 @@ describe('credit balance and payment webhook', () => {
   it('never lets parallel deductions drive the balance below zero', async () => {
     const account = await createAccount(10)
     const repository = container.resolve<IAccountRepository>(TOKENS.IAccountRepository)
+    const transactionRunner = container.resolve<ITransactionRunner>(TOKENS.ITransactionRunner)
 
     const results = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        repository.withTransaction((session) => repository.deductBalance(account._id.toString(), 3, session))
-      )
+      Array.from({ length: 5 }, () => transactionRunner.run(() => repository.deductBalance(account._id.toString(), 3)))
     )
 
     expect(results.filter(Boolean)).toHaveLength(3) // 3 x 3 = 9 fits in 10, the other two are refused

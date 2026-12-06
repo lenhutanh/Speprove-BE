@@ -4,7 +4,6 @@ import { TOKENS } from '~/core/di/di.constants'
 import { IGroupRepository } from './group.repository.interface'
 import { CreateGroupBodyType, UpdateGroupBodyType } from './group.type'
 import { AppError } from '~/core/errors/app.error'
-import { toObjectIds } from '~/core/utils/mongoose.util'
 
 @singleton()
 export class GroupService {
@@ -17,7 +16,7 @@ export class GroupService {
 
     const createData = {
       ...data,
-      permissionIds: toObjectIds(data.permissionIds)
+      permissionIds: data.permissionIds ?? []
     }
     const group = await this.groupRepository.create(createData, {
       populate: 'permissionIds'
@@ -51,7 +50,7 @@ export class GroupService {
   }
 
   async remove(id: string) {
-    const deleted = await this.groupRepository.softDeleteById(id)
+    const deleted = await this.groupRepository.softDelete(id)
 
     if (!deleted) {
       throw new AppError('Group not found', StatusCodes.NOT_FOUND)

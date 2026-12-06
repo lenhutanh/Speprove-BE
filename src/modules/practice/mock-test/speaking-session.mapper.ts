@@ -1,14 +1,15 @@
+import { Entity } from '~/core/persistence/entity.util'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { SpeakingSessionType } from './speaking-session.model'
+import type { SpeakingSessionType } from './speaking-session.model'
 import { SpeakingSessionResponseDto } from './speaking-session.dto'
 import { singleton } from 'tsyringe'
 import { AttemptResponseDto } from '../attempt/attempt.dto'
 
 @singleton()
-export class SpeakingSessionMapper extends BaseMapper<SpeakingSessionType, SpeakingSessionResponseDto> {
-  toResponse(entity: SpeakingSessionType, attempts?: AttemptResponseDto[]): SpeakingSessionResponseDto {
+export class SpeakingSessionMapper extends BaseMapper<Entity<SpeakingSessionType>, SpeakingSessionResponseDto> {
+  toResponse(entity: Entity<SpeakingSessionType>, attempts?: AttemptResponseDto[]): SpeakingSessionResponseDto {
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       userId: entity.userId.toString(),
       forecastId: entity.forecastId.toString(),
       voiceId: entity.voiceId?.toString(),

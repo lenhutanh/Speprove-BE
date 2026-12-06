@@ -1,15 +1,15 @@
 import z from 'zod'
 import {
-  createSchema,
+  createBodySchema,
   idParamSchema,
-  querySchema,
-  simpleQuerySchema,
-  updateSchema
+  listQuerySchema,
+  queryParamsSchema,
+  updateBodySchema
 } from '~/core/persistence/base.validation'
 import { SPEAKING_SESSION_MODE } from '../mock-test/speaking-session.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
 
-export const createAttemptSchema = createSchema({
+export const createAttemptSchema = createBodySchema({
   speakingSessionId: objectIdSchema.optional(),
   forecastQuestionId: objectIdSchema,
   audioFileId: objectIdSchema,
@@ -27,21 +27,21 @@ export const createAttemptSchema = createSchema({
   }
 )
 
-export const attemptQuerySchema = querySchema({
+export const attemptQuerySchema = listQuerySchema({
   forecastQuestionId: objectIdSchema.optional(),
   speakingSessionId: objectIdSchema.optional()
 })
 
-export const getLeaderboardSchema = querySchema({
+export const getLeaderboardSchema = listQuerySchema({
   forecastQuestionId: objectIdSchema,
   band: z.coerce.number().int().min(6).max(8)
 })
 
-export const shareAttemptSchema = updateSchema({
+export const shareAttemptSchema = updateBodySchema({
   isPublic: z.boolean()
 })
 
-export const getWordAudioSchema = simpleQuerySchema({
+export const getWordAudioSchema = queryParamsSchema({
   wordIndex: z.coerce.number().int().min(0),
   voiceId: objectIdSchema
 }).merge(idParamSchema)

@@ -35,7 +35,7 @@ export class AuthController {
   }
 
   public async logout(req: Request, res: Response) {
-    await this.authService.logout(req.user?._id, req.user?.sid, this.getClientRefreshToken(req))
+    await this.authService.logout(req.user?.id, req.user?.sid, this.getClientRefreshToken(req))
 
     if (this.getClientType(req) === 'web') {
       this.clearAuthCookies(res)
@@ -162,18 +162,18 @@ export class AuthController {
   }
 
   public async changePassword(req: AuthenticatedRequest, res: Response) {
-    await this.authService.changePassword(req.user._id, req.validated.body)
+    await this.authService.changePassword(req.user.id, req.validated.body)
     this.clearAuthCookies(res)
     return ResponseTransformer.successNoData(res, 'Change password successfully')
   }
 
   public async setPassword(req: AuthenticatedRequest, res: Response) {
-    await this.authService.setPassword(req.user._id, req.validated.body)
+    await this.authService.setPassword(req.user.id, req.validated.body)
     return ResponseTransformer.successNoData(res, 'Set password successfully')
   }
 
   public async generateSocketTicket(req: AuthenticatedRequest, res: Response) {
-    const result = await this.authService.generateSocketTicket(req.user._id)
+    const result = await this.authService.generateSocketTicket(req.user.id)
     return ResponseTransformer.success(res, result, 'Get socket ticket successfully')
   }
 }

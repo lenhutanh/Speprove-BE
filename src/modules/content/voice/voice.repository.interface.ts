@@ -1,6 +1,7 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
-import { VoiceType } from './voice.model'
+import { Entity } from '~/core/persistence/entity.util'
+import type { VoiceType } from './voice.model'
 
 export interface IVoiceRepository extends IBaseRepository<VoiceType> {
-  getRandom(): Promise<VoiceType | null>
+  getRandom(): Promise<Entity<VoiceType> | null>
 }

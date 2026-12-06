@@ -3,7 +3,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { ICreditLogRepository } from './credit-log.repository.interface'
 import { GetListCreditLogQuery } from './credit-log.type'
 import { QueryBuilder } from '~/core/persistence/query.builder'
-import { CreditLogType } from './credit-log.model'
+import type { CreditLogType } from './credit-log.model'
 import { CreditLogMapper } from './credit-log.mapper'
 
 @singleton()
@@ -14,11 +14,11 @@ export class CreditLogService {
     private readonly creditLogMapper: CreditLogMapper
   ) {}
 
-  public async create(data: any, session: any) {
+  public async create(data: any) {
     if (data.amount !== undefined) {
       data.amount = Math.abs(data.amount)
     }
-    return await this.creditLogRepository.create(data, { session })
+    return await this.creditLogRepository.create(data)
   }
 
   public async getList(userId: string, query: GetListCreditLogQuery) {

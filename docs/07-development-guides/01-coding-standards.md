@@ -62,9 +62,9 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 ## 7. Data Access
 
 7.1. Only a module's own repository reads or writes its collections. Do not `.populate()` into another module's model (see [02-layers-and-modules.md](./02-layers-and-modules.md), section 3).
-7.2. Repositories extend `BaseRepository`. Queries return plain objects (`lean`) unless `lean: false` is passed. A model with a `deletedAt` path is filtered by soft delete automatically.
-7.3. A write that changes more than one document runs in a Mongo `session` transaction passed through `QueryOptions.session`.
-7.4. A list endpoint paginates. `BaseRepository` caps the page size at 100.
+7.2. Repositories extend `BaseRepository`. They take ids as strings and return plain objects with `id` as a string and no `_id`, populated documents included. A model with a `deletedAt` path is filtered by soft delete automatically.
+7.3. A write that changes more than one document runs inside `ITransactionRunner.run`; no session is passed by hand. The rules are in [data persistence](../03-architecture/03-data-persistence.md), section 4.
+7.4. A list endpoint paginates. `BaseRepository` caps the page size at 100, and `findMany` requires a `limit` no higher than 500.
 7.5. A new query on a large collection has an index in the model. Do not add an index that a compound index already covers by prefix.
 
 ## 8. Comments

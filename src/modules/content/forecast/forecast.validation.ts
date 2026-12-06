@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { createSchema, idParamSchema, querySchema, updateSchema } from '~/core/persistence/base.validation'
+import { createBodySchema, idParamSchema, listQuerySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { FORECAST_STATUS } from './forecast.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
 import { PART2_CATEGORY } from '~/modules/content/question/question.constants'
 
-export const createForecastSchema = createSchema({
+export const createForecastSchema = createBodySchema({
   description: z.string().optional(),
   thumbnailId: objectIdSchema.optional(),
   quarter: z.number().int().min(1).max(3),
@@ -16,7 +16,7 @@ export const createForecastSchema = createSchema({
   status: z.nativeEnum(FORECAST_STATUS).optional()
 })
 
-export const updateForecastSchema = updateSchema({
+export const updateForecastSchema = updateBodySchema({
   name: z.string().optional(),
   description: z.string().optional(),
   thumbnailId: objectIdSchema.optional(),
@@ -26,17 +26,17 @@ export const updateForecastSchema = updateSchema({
   status: z.number().optional()
 })
 
-export const forecastQuerySchema = querySchema({
+export const forecastQuerySchema = listQuerySchema({
   quarter: z.coerce.number().min(1).max(3).optional()
 })
 
 export const getForecastsSchema = forecastQuerySchema
 
-export const importTopicsSchema = createSchema({
+export const importTopicsSchema = createBodySchema({
   topics: z.array(objectIdSchema).default([])
 }).merge(idParamSchema)
 
-export const importForecastSchema = createSchema({
+export const importForecastSchema = createBodySchema({
   quarter: z.number().int().min(1).max(3),
   year: z
     .number()

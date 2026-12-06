@@ -1,7 +1,7 @@
-import { querySchema } from '~/core/persistence/base.validation'
+import { listQuerySchema } from '~/core/persistence/base.validation'
 import { objectIdSchema } from '~/core/utils/validators.util'
 
-export const forecastTopicQuerySchema = querySchema({
+export const forecastTopicQuerySchema = listQuerySchema({
   forecastId: objectIdSchema,
   topicId: objectIdSchema.optional()
 })

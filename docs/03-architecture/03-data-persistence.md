@@ -24,18 +24,21 @@ How the backend stores data: MongoDB through Mongoose, Redis for short-lived sta
 ## 3. Repositories
 
 3.1. A repository extends `BaseRepository<T>` (`src/core/persistence/base.repository.ts`) and implements the module's `I<Name>Repository` interface, registered under a token in `di.constants.ts`.
-3.2. `BaseRepository` offers: `findById`, `findOne`, `findMany`, `paginate`, `count`, `exists`, `create`, `createMany`, `updateById`, `updateOne`, `updateMany`, `softDeleteById`, `restoreById`, `hardDeleteById`, `hardDeleteMany`, `bulkWrite`, `withTransaction`.
-3.3. Reads return plain objects (`lean`) by default; pass `lean: false` when a Mongoose document is needed.
-3.4. A model with a `deletedAt` path is filtered by soft delete: queries add `deletedAt: null` unless `includeSoftDeleted` is set. Delete with `softDeleteById`; use `hardDelete*` only for data that must disappear.
-3.5. `paginate` caps the page size at 100.
+3.2. `BaseRepository` offers: `findById`, `findOne`, `findMany`, `paginate`, `count`, `create`, `updateById`, `updateOne`, `updateMany`, `softDelete`, `hardDeleteMany`, `bulkWrite`, and the protected `aggregate`. Transactions are not a repository method (section 4).
+3.3. Repository methods take ids as strings. Reads and `create` return plain objects (`lean`) with `id` as a string and no `_id`; a populated document has the same shape, and a reference to a deleted document becomes `null`. There is no `lean: false`. A pipeline that needs an `ObjectId` builds it inside the repository and maps its rows with `toEntity` (`src/core/persistence/entity.util.ts`).
+3.4. A model with a `deletedAt` path is filtered by soft delete: queries add `deletedAt: null` unless `includeSoftDeleted` is set. Delete with `softDelete`; use `hardDelete*` only for data that must disappear.
+3.5. `paginate` caps the page size at 100 (`MAX_PAGE_LIMIT`). `findMany` requires a `limit` and throws when it is above `MAX_READ` (500), so no read is unbounded or silently cut; give it the limit the caller needs. A paginated aggregation is written in its own repository (`paginateAggregate` in `forecast-question` and `forecast-topic`).
 3.6. A custom query goes in the module's repository, not in the service.
+3.7. Only repositories, models and `core/persistence` import `mongoose`, `mongodb`, `bson` or a model value; other files may import a model's types with `import type`. ESLint reports a breach as an error (two older files only warn until their module ticket). A `populate` names its fields with `select` and goes at most two levels deep; ESLint warns otherwise, and the current sites are counted in `docs/specs/core-persistence/populate-baseline.txt`, which may only shrink.
 
 ## 4. Transactions
 
-4.1. A write that changes more than one document runs in `withTransaction(async (session) => ...)` and passes `{ session }` to every repository call inside.
-4.2. Used today for: payment confirmation (status change and credit grant), the scoring aggregation and refund in `speaking-analysis.service.ts`, account creation through Google sign-in, and the import of forecast topics and questions.
+4.1. A write that changes more than one document runs inside `transactionRunner.run(async () => ...)`: the service injects `ITransactionRunner` (token `TOKENS.ITransactionRunner`, class `TransactionRunner` in `src/core/persistence`). `connectDB` turns on Mongoose's `transactionAsyncLocalStorage`, so Mongoose attaches the transaction's session to every query, `save`, `insertMany`, `bulkWrite` and `aggregate` made inside the work; no service or repository passes a session. A `run` started inside another `run` joins the outer transaction, so a service can call another module's service that has its own `run`.
+4.2. Used today for: payment confirmation (status change and credit grant), the credit charge when an attempt or a mock test is created, the refund of a failed attempt or mock test, account creation through Google sign-in, and the import of forecast topics and questions.
 4.3. **The balance invariant:** `Account.balance` and the `CreditLog` ledger change together in one transaction, and a charge is conditional on enough balance so two parallel requests cannot make it negative. The rules are in [payment and credit](../04-business-logic/02-payment-and-credit.md).
 4.4. A transaction contains database work only. Calls to a third-party service happen before or after it.
+4.5. The work may run more than once: MongoDB retries a transaction after a transient error. A queue job, a socket event, a mail or an HTTP call made inside the work could happen twice, so they all come after `run` returns.
+4.6. Inside the work, database operations run one after another, never in `Promise.all`: parallel operations in one transaction are not supported. Do not call `Model.collection.*` (a driver call that gets no session), and do not pass an options object with a `session` key, even `undefined`: Mongoose attaches the transaction's session only when the key is absent.
 
 ## 5. Indexes
 

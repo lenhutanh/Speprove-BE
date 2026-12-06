@@ -10,7 +10,7 @@
 1. Tests and the measurement harness come first and run against `main`, so their output is the baseline and each defect D1 to D22 has a test that fails before the change (or a recorded reason).
 2. The structure commit moves code without changing behavior: the transaction runner, the id shape, the removal of `session` and `ObjectId` from services.
 3. The behavior commit applies the list declarations, the base schema, the new errors and the index changes, and changes only what requirements 2.3 lists.
-4. The persistence types are plain TypeScript (no `mongoose` import). They are still shaped like MongoDB filters and updates: this is the accepted price of not wrapping every operator, and the design does not claim the database could be swapped by changing one file.
+4. The repository interface keeps Mongoose's `QueryFilter<T>` and `UpdateQuery<T>`; it lives in `core/persistence`, where AC1 allows `mongoose`, and services only pass object literals to it. Own `Filter<T>` and `Patch<T>` types were dropped on 2026-12-06 with the owner: the services use dotted paths (`'analysisMeta.currentStage'`), `$set`, `$unset`, `$inc`, `$setOnInsert` and string or `ObjectId` ids, so an own type would either need deep path types (hard to read) or be `Record<string, unknown>`, weaker than Mongoose's. The design does not claim the database could be swapped by changing one file.
 
 ## 2. Baseline (code of `main`)
 
@@ -38,7 +38,7 @@ Findings that shape the design:
 
 | Member | Decision | Reason |
 | :--- | :--- | :--- |
-| `findById`, `findOne` | keep; take `string` ids and a `ReadOptions` (`select`, `populate`) | used everywhere |
+| `findById`, `findOne` | keep; take `string` ids and the existing `QueryOptions` (`select`, `populate`) | used everywhere |
 | `findMany` | keep; `limit` is required; above `MAX_READ` (500) it throws instead of cutting the result | D17 |
 | `paginate` | replaced by `list` | 2.2.5 |
 | `count` | keep | 2 callers (vocabulary extraction), plus the total of `list` |
@@ -53,16 +53,18 @@ Findings that shape the design:
 | `aggregatePaginate` | removed from the base; the two callers build their pipeline and call `list`-style helper `paginateAggregate` in their own repository | D4; only 2 callers, both in `content` |
 | `withTransaction` | removed; replaced by `ITransactionRunner` | 2.2.9 |
 
-New types (no `mongoose` import) live in `core/persistence/persistence.types.ts`: `Filter<T>` (equality and `$in`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$exists`, `$or`, `$and`), `Patch<T>` (`$set`, `$inc`, `$unset`, `$push`, `$pull`, `$addToSet`), `ReadOptions`, `Page<T>`, `CursorPage<T>`. The repository passes them to Mongoose unchanged, so the type is only a narrower view.
+No own filter or update types (approach 4). `Page<T>` (today's `PaginatedResult`) and `CursorPage<T>` come in commit 4 with `list` and the cursor, which are their first callers (AC16); `QueryOptions` keeps its name until then.
 
 Results are plain objects. `lean()` gives no virtuals, so no `id`; its `transform` option works in 9.12.3 but is not documented, so it is not used. Instead, one function `toEntity(doc)` in the base repository maps the top level (`_id` becomes `id`; `version` stays, the mappers decide what the API shows), and the `populate` option of the repository always passes `populate()`'s documented `transform` with the same function, so a populated document has `id` too and a dangling reference stays `null` (probe). A child schema gets `_id: false` only where neither the backend nor the frontend reads the element's id (checked by a grep for each schema); elsewhere the element keeps its `_id` and its mapper reads it. Services and mappers never see `_id` at the top level or in a populated document.
+
+Found while moving the modules (T3.3): a bson `ObjectId` has an `_id` getter that returns itself and an `id` getter that returns its bytes, so neither `'_id' in value` nor `'id' in value` tells a populated reference from a bare id; the old checks treated a bare id as populated (the practice history answered `question: {}`). `isEntity(value)` checks for an object whose `id` is a string. Aggregation rows are mapped with `toEntity` in the repository, the `$lookup` documents too. `create` takes `CreateInput<T>`, where a reference may be a string, because Mongoose casts it.
 
 ### 3.2. `QueryBuilder`
 
 It is replaced, not patched. Today every service builds a filter and an options object, then hands both to the repository, which is the reason lists are written five ways. After the change:
 
 - A service calls `repository.list(config, query, where)`; it never builds sort, skip or limit.
-- A one-off read passes a `Filter<T>` literal.
+- A one-off read passes a filter literal (`QueryFilter<T>`).
 - Removed: the whole class, `castValue`, `applyFilters`, the suffix operators, `FieldPath` (D7 to D10). The frontend was checked: it does not send `_ne`, `_in`, `_nin`, `_lte`, `_exists`, `_gt`, `_lt`, `_gte` (7.2 is closed) and sends numeric `status` only for the attempt (0 to 3), which stays numeric until the `practice` ticket.
 - `search` keeps today's behavior: an escaped, case-insensitive "contains" over the `searchable` fields of the list (6 lists use it). It is not changed to a prefix search, which would change what users find. No index can serve a case-insensitive `$regex` (MongoDB documents), so a search runs only after the indexed part of the filter (the owner's `where`, a status) or on a small catalog; the harness shows its plan. A list whose search becomes slow gets a normalized field in its module ticket (`vocabularysuggestion` already has `normalizedText`).
 
@@ -184,7 +186,8 @@ The choice between plain Zod per list and `defineList` (the owner's option 2) is
 export interface ITransactionRunner { run<T>(work: () => Promise<T>): Promise<T> }
 ```
 
-- Implementation `MongoTransactionRunner` in `core/persistence`, registered under `TOKENS.ITransactionRunner`. `mongoose.set('transactionAsyncLocalStorage', true)` is set once at connection time, so repositories never pass a session.
+- Implementation `TransactionRunner` in `core/persistence/transaction-runner.service.ts` (coding standards 3.7 and 3.7.1: one implementation, so no technology in the name, and `service` as the role), registered under `TOKENS.ITransactionRunner`. `mongoose.set('transactionAsyncLocalStorage', true)` is set in `connectDB` and in the test harness before connecting, so repositories never pass a session; `run` throws if the option is off, instead of silently running outside the transaction.
+- Verified in the source of 9.12.3: the session is attached only by `connection.transaction()` (not `session.withTransaction()`), and only when the options object has no `session` key (`Object.hasOwn`), so `{ session: undefined }` turns it off. Every such key is removed, not set to `undefined`.
 - A second `AsyncLocalStorage<boolean>` marks "inside a run"; a nested `run` calls the work directly (join), because with `transactionAsyncLocalStorage` "nested transactions are also independent of each other" (documents) and Mongoose's own store is internal.
 - Rules written in the persistence document: no `Promise.all` of database operations inside `run` (parallel operations in one transaction are undefined); no `Model.collection.*` inside `run`; external calls (queues, sockets, HTTP) are made after `run` returns.
 - Retry of a transient error (7.5, closed): `withTransaction()` retries, and the source of 9.12.3 states that the function runs again, so the rule above is mandatory: nothing inside `run` may have an effect outside the database.
@@ -231,7 +234,7 @@ A test that `main` can load is written in commit 2 as `it.fails`: it passes on `
 | Defect | Test | Commit | Fails on `main` because |
 | :--- | :--- | :--- | :--- |
 | D1 | `tests/persistence/list.test.ts`: three pages of rows with equal sort value, no repeat or skip | 4 | no tie-breaker; on `main` the order of equal values is not stable, so no reliable failing test exists there |
-| D2 | `tests/persistence/repository.test.ts`: `create` and `findById` have the same keys; in commit 3 also `updateById` and `list`, and a populated document has `id` | 2 | `create` returns virtuals |
+| D2 | `tests/persistence/repository.test.ts`: `create` and `findById` have the same keys; in commit 3 also `updateById`, and a populated document has `id` (passes from commit 3, after the id shape); `list` in commit 4 | 2, 3 | `create` returns virtuals |
 | D3, D4 | no failing test: `restoreById` is deleted (7.4) and the double exclusion goes with `aggregatePaginate`; `tests/persistence/partial-index.test.ts` checks the partial index | 4 | `$unset`, double `$match` |
 | D5, D18 | `tests/persistence/repository.test.ts` | 2 | count semantics; empty filter accepted |
 | D6 | no test: closed by the Mongoose source (`updateValidators.js`: `const context = query`) and the 9.13.2 documents | - | option ignored |

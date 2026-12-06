@@ -9,7 +9,7 @@ export const BASE_QUERY_FIELDS = {
   search: z.string().optional()
 }
 
-export const createSchema = <T extends ZodRawShape>(fields: T) =>
+export const createBodySchema = <T extends ZodRawShape>(fields: T) =>
   z.object({
     body: z.object(fields).strip()
   })
@@ -19,7 +19,7 @@ export const createUnionSchema = <T extends ZodTypeAny>(schema: T) =>
     body: schema
   })
 
-export const updateSchema = <T extends ZodRawShape>(fields: T) =>
+export const updateBodySchema = <T extends ZodRawShape>(fields: T) =>
   z.object({
     params: z.object({
       id: objectIdSchema.optional()
@@ -27,7 +27,7 @@ export const updateSchema = <T extends ZodRawShape>(fields: T) =>
     body: z.object(fields).strip()
   })
 
-export const querySchema = <T extends ZodRawShape>(filterFields: T) =>
+export const listQuerySchema = <T extends ZodRawShape>(filterFields: T) =>
   z.object({
     query: z
       .object({
@@ -37,7 +37,7 @@ export const querySchema = <T extends ZodRawShape>(filterFields: T) =>
       .strip()
   })
 
-export const simpleQuerySchema = <T extends ZodRawShape>(fields: T) =>
+export const queryParamsSchema = <T extends ZodRawShape>(fields: T) =>
   z.object({
     query: z.object(fields).strip()
   })

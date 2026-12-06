@@ -1,3 +1,4 @@
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ICreditPackageRepository } from './credit-package.repository.interface'
@@ -18,7 +19,10 @@ export class CreditPackageService {
   }
 
   public async getAll() {
-    const result = await this.creditPackageRepository.findMany({ isActive: true }, { sort: { amount: 1 } })
+    const result = await this.creditPackageRepository.findMany(
+      { isActive: true },
+      { sort: { amount: 1 }, limit: MAX_READ }
+    )
     return result
   }
 

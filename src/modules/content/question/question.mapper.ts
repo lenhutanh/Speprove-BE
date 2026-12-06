@@ -1,15 +1,16 @@
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
+import { Entity, isEntity } from '~/core/persistence/entity.util'
+import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
 import { QuestionResponseDto } from './question.dto'
 
-export class QuestionMapper extends BaseMapper<QuestionType, QuestionResponseDto> {
+export class QuestionMapper extends BaseMapper<Entity<QuestionType>, QuestionResponseDto> {
   toResponse(entity: any): QuestionResponseDto {
     const response: QuestionResponseDto = {
-      id: entity._id.toString(),
+      id: entity.id,
       content: entity.content,
       part: entity.part,
       status: entity.status,
-      topicId: entity.topicId?._id?.toString() || entity.topicId?.toString(),
+      topicId: isEntity(entity.topicId) ? entity.topicId.id : entity.topicId?.toString(),
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt
     }
@@ -22,7 +23,7 @@ export class QuestionMapper extends BaseMapper<QuestionType, QuestionResponseDto
 
     if (entity.part === 3) {
       const p3 = entity as Part3QuestionType
-      response.parentId = p3.parentId?._id?.toString() || p3.parentId?.toString()
+      response.parentId = isEntity(p3.parentId) ? p3.parentId.id : p3.parentId?.toString()
     }
 
     return response

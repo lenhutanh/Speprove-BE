@@ -1,13 +1,13 @@
 import { emailSchema, otpSchema, passwordSchema } from '~/core/utils/validators.util'
-import { createSchema, querySchema, updateSchema } from '~/core/persistence/base.validation'
+import { createBodySchema, listQuerySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import z from 'zod'
 
-export const loginSchema = createSchema({
+export const loginSchema = createBodySchema({
   email: emailSchema,
   password: passwordSchema
 })
 
-export const registerSchema = createSchema({
+export const registerSchema = createBodySchema({
   email: emailSchema,
   password: passwordSchema,
   confirmPassword: passwordSchema
@@ -21,16 +21,16 @@ export const registerSchema = createSchema({
   }
 )
 
-export const verifySchema = createSchema({
+export const verifySchema = createBodySchema({
   email: emailSchema,
   otp: otpSchema
 })
 
-export const forgotPasswordSchema = createSchema({
+export const forgotPasswordSchema = createBodySchema({
   email: emailSchema
 })
 
-export const resetPasswordSchema = createSchema({
+export const resetPasswordSchema = createBodySchema({
   newPassword: passwordSchema,
   confirmPassword: passwordSchema,
   resetToken: z.string()
@@ -44,12 +44,12 @@ export const resetPasswordSchema = createSchema({
   }
 )
 
-export const googleCallbackSchema = querySchema({
+export const googleCallbackSchema = listQuerySchema({
   code: z.string(),
   state: z.string()
 })
 
-export const changePasswordSchema = updateSchema({
+export const changePasswordSchema = updateBodySchema({
   currentPassword: passwordSchema,
   newPassword: passwordSchema,
   confirmPassword: z.string()
@@ -63,7 +63,7 @@ export const changePasswordSchema = updateSchema({
   }
 )
 
-export const setPasswordSchema = updateSchema({
+export const setPasswordSchema = updateBodySchema({
   password: passwordSchema,
   confirmPassword: z.string()
 }).refine(

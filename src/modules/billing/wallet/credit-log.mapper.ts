@@ -1,13 +1,14 @@
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { CreditLogType } from './credit-log.model'
+import { Entity } from '~/core/persistence/entity.util'
+import type { CreditLogType } from './credit-log.model'
 import { CreditLogResponseDto } from './credit-log.dto'
 
 @singleton()
-export class CreditLogMapper extends BaseMapper<CreditLogType, CreditLogResponseDto> {
+export class CreditLogMapper extends BaseMapper<Entity<CreditLogType>, CreditLogResponseDto> {
   public toResponse(domain: any): CreditLogResponseDto {
     return {
-      id: domain._id.toString(),
+      id: domain.id,
       type: domain.type as 'plus' | 'minus',
       amount: domain.amount,
       description: domain.description,
@@ -25,7 +26,7 @@ export class CreditLogMapper extends BaseMapper<CreditLogType, CreditLogResponse
     }
   }
 
-  public toResponseList(domains: CreditLogType[]): CreditLogResponseDto[] {
+  public toResponseList(domains: Entity<CreditLogType>[]): CreditLogResponseDto[] {
     return domains.map((domain) => this.toResponse(domain))
   }
 }

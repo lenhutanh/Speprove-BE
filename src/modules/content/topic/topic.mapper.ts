@@ -1,13 +1,14 @@
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { TopicType } from './topic.model'
+import { Entity } from '~/core/persistence/entity.util'
+import type { TopicType } from './topic.model'
 import { TopicResponseDto } from './topic.dto'
 
 @singleton()
-export class TopicMapper extends BaseMapper<TopicType, TopicResponseDto> {
-  toResponse(entity: TopicType): TopicResponseDto {
+export class TopicMapper extends BaseMapper<Entity<TopicType>, TopicResponseDto> {
+  toResponse(entity: Entity<TopicType>): TopicResponseDto {
     return {
-      id: entity._id.toString(),
+      id: entity.id,
       name: entity.name,
       slug: entity.slug,
       status: entity.status

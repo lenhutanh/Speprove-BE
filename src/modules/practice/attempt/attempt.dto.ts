@@ -1,4 +1,4 @@
-import { AnalysisMeta, Evaluation, AttemptScores, FluencyMetrics } from './attempt.model'
+import type { AnalysisMeta, Evaluation, AttemptScores, FluencyMetrics } from './attempt.model'
 import { AnalysisProfile } from './attempt.constants'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
 
