@@ -2,12 +2,12 @@ import { z } from 'zod'
 import {
   createUnionSchema,
   idParamSchema,
-  listQuerySchema,
   queryParamsSchema,
   updateBodySchema
 } from '~/core/persistence/base.validation'
 import { PART2_CATEGORY, PART_KIND } from './question.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
+import { defineList } from '~/core/persistence/list'
 
 const commonFields = {
   content: z.string().trim().min(1),
@@ -43,12 +43,15 @@ export const updateQuestionSchema = updateBodySchema({
   bulletPoints: z.array(z.string()).optional()
 })
 
-export const questionFilterSchema = z.object({
-  part: z.coerce.number().min(1).max(3).optional(),
-  topicId: objectIdSchema
+export const QUESTION_LIST = defineList({
+  pagination: 'offset',
+  filters: { part: z.coerce.number().min(1).max(3).optional(), topicId: objectIdSchema },
+  searchable: ['content'],
+  sortable: ['createdAt'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const getQuestionsSchema = listQuerySchema(questionFilterSchema.shape)
+export const getQuestionsSchema = QUESTION_LIST.requestSchema
 
 export const getQuestionAudioSchema = queryParamsSchema({
   voiceId: objectIdSchema

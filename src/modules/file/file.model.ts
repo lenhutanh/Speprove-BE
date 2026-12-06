@@ -1,11 +1,11 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '../../core/persistence/base.model'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 import { STORAGE_PROVIDER } from '~/modules/file/adapters/storage/storage.constants'
 import { FILE_KIND } from './file.constants'
 
-const fileSchema = new Schema(
+const fileSchema = createBaseSchema(
   {
-    ...BASE_SCHEMA_CONTENT,
+    ...SOFT_DELETE_FIELDS,
     kind: {
       type: String,
       enum: Object.values(FILE_KIND),
@@ -27,10 +27,7 @@ const fileSchema = new Schema(
     status: { type: Number, required: true, default: 1 },
     ownerId: { type: Schema.Types.ObjectId, ref: 'Account', index: true }
   },
-  {
-    ...BASE_SCHEMA_OPTIONS,
-    discriminatorKey: 'kind'
-  }
+  { discriminatorKey: 'kind' }
 )
 
 fileSchema.index({ ownerId: 1, createdAt: -1 })

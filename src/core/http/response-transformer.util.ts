@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
-import { getRequestId } from '~/core/logging/request-context'
+import { getRequestId } from '~/core/context/request-context'
+import { CursorPage, Page } from '~/core/persistence/list'
 import { ApiResponse } from '../types/api-response.type'
 
 export class ResponseTransformer {
@@ -28,24 +29,16 @@ export class ResponseTransformer {
     })
   }
 
-  static paginate<T>(
+  static page<T>(
     res: Response,
-    data: T[],
-    pagination: {
-      page: number
-      limit: number
-      total: number
-      totalPages: number
-      hasNext: boolean
-      hasPrev: boolean
-    },
+    page: Page<T> | CursorPage<T>,
     message = 'Get list successfully'
   ): Response<ApiResponse<T[]>> {
     return res.status(StatusCodes.OK).json({
       success: true,
       message,
-      data,
-      meta: pagination
+      data: page.data,
+      meta: page.meta
     })
   }
 

@@ -1,5 +1,4 @@
 import { BaseRepository } from '~/core/persistence/base.repository'
-import { MAX_PAGE_LIMIT } from '~/core/persistence/base.repository.interface'
 import { ForecastQuestion, ForecastQuestionType } from './forecast-question.model'
 import { IForecastQuestionRepository } from './forecast-question.repository.interface'
 import { singleton } from 'tsyringe'
@@ -8,6 +7,8 @@ import { ForecastQuestionQueryType } from './forecast-question.type'
 import { PART_KIND } from '../question/question.constants'
 import { PART_GROUP } from '../forecast/forecast.constants'
 import { toEntity } from '~/core/persistence/entity.util'
+import { listSort, searchCondition } from '~/core/persistence/list'
+import { FORECAST_QUESTION_LIST } from './forecast-question.validation'
 
 const withQuestion = (row: any) => ({ ...toEntity(row), q: toEntity(row.q) })
 
@@ -94,7 +95,7 @@ export class ForecastQuestionRepository
   }
 
   public async getList(query: ForecastQuestionQueryType): Promise<any> {
-    const { page, limit, search, forecastId, forecastTopicId, part, category } = query ?? {}
+    const { page, limit, search, forecastId, forecastTopicId, part, category } = query
 
     const pipeline: PipelineStage[] = []
 
@@ -145,44 +146,16 @@ export class ForecastQuestionRepository
     })
 
     if (category) pipeline.push({ $match: { 'q.category': category } })
-    if (search) pipeline.push({ $match: { 'q.content': { $regex: search, $options: 'i' } } })
+    const searchMatch = searchCondition(FORECAST_QUESTION_LIST, search)
+    if (searchMatch) pipeline.push({ $match: searchMatch })
 
-    pipeline.push({
-      $sort: { order: 1 }
-    })
+    pipeline.push({ $sort: listSort(FORECAST_QUESTION_LIST, query).sort })
 
-    const result = await this.paginateAggregate(pipeline, page, limit)
+    const result = await this.aggregatePage<any>(pipeline, page, limit)
     const data = result.data.map((row: any) => ({
       ...withQuestion(row),
       followUpForecastQuestions: row.followUpForecastQuestions.map(withQuestion)
     }))
     return { ...result, data }
-  }
-
-  private async paginateAggregate(pipeline: PipelineStage[], page: number = 1, limit: number = 10) {
-    const safeLimit = Math.min(limit, MAX_PAGE_LIMIT)
-    const safePage = Math.max(page, 1)
-    const [result] = await this.aggregate([
-      ...pipeline,
-      {
-        $facet: {
-          data: [{ $skip: (safePage - 1) * safeLimit }, { $limit: safeLimit }],
-          metadata: [{ $count: 'total' }]
-        }
-      }
-    ])
-    const total = result.metadata[0]?.total ?? 0
-    const totalPages = Math.max(1, Math.ceil(total / safeLimit))
-    return {
-      data: result.data,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages,
-        hasNext: safePage < totalPages,
-        hasPrev: safePage > 1
-      }
-    }
   }
 }

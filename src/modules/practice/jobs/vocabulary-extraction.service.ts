@@ -56,7 +56,7 @@ export class VocabularyExtractionService {
       return { skipped: true, count: 0 }
     }
 
-    const forecastQuestion = await this.forecastQuestionRepository.findById(attempt.forecastQuestionId.toString(), {
+    const forecastQuestion = await this.forecastQuestionRepository.findById(attempt.forecastQuestionId, {
       populate: {
         path: 'questionId',
         populate: { path: 'parentId' }

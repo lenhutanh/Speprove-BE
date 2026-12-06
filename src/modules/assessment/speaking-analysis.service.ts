@@ -75,9 +75,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttempt && updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttempt.forecastQuestionId,
         status: updatedAttempt.status,
         currentStage: updatedAttempt.analysisMeta?.currentStage
       })
@@ -144,9 +144,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttempt && updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttempt.forecastQuestionId,
         status: updatedAttempt.status,
         currentStage: updatedAttempt.analysisMeta?.currentStage
       })
@@ -221,9 +221,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttemptStage && updatedAttemptStage.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttemptStage.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttemptStage.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttemptStage.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttemptStage.forecastQuestionId,
         status: updatedAttemptStage.status,
         currentStage: updatedAttemptStage.analysisMeta?.currentStage
       })
@@ -300,9 +300,9 @@ export class SpeakingAnalysisService {
       if (!updatedAttempt) throw new Error(`Attempt not found: ${attemptId}`)
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
           attemptId,
-          forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+          forecastQuestionId: updatedAttempt.forecastQuestionId,
           status: updatedAttempt.status
         })
       }
@@ -316,7 +316,7 @@ export class SpeakingAnalysisService {
       }
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.MOCK && updatedAttempt.speakingSessionId) {
-        const sessionId = updatedAttempt.speakingSessionId.toString()
+        const sessionId = updatedAttempt.speakingSessionId
         await this.speakingSessionService.refreshSessionStatus(sessionId)
       }
     } catch (error) {
@@ -380,7 +380,7 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedSpeakingSession) {
-      this.socketService.emit(attempts[0].userId.toString(), SOCKET_EVENTS.MOCK_TEST_UPDATED, {
+      this.socketService.emit(attempts[0].userId, SOCKET_EVENTS.MOCK_TEST_UPDATED, {
         speakingSessionId: updatedSpeakingSession.id,
         status: updatedSpeakingSession.status
       })
@@ -408,19 +408,19 @@ export class SpeakingAnalysisService {
 
     if (updatedAttempt) {
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
           attemptId,
-          forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+          forecastQuestionId: updatedAttempt.forecastQuestionId,
           status: updatedAttempt.status
         })
       }
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.MOCK && updatedAttempt.speakingSessionId) {
-        const sessionId = updatedAttempt.speakingSessionId.toString()
+        const sessionId = updatedAttempt.speakingSessionId
         await this.speakingSessionService.refreshSessionStatus(sessionId)
         await this.speakingSessionService.checkAndRefund(sessionId)
 
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.MOCK_TEST_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.MOCK_TEST_UPDATED, {
           speakingSessionId: sessionId,
           status: SESSION_STATUS.FAILED
         })
@@ -449,10 +449,10 @@ export class SpeakingAnalysisService {
         return
       }
 
-      const account = await this.accountService.addBalance(attempt.userId.toString(), pointsToRefund)
+      const account = await this.accountService.addBalance(attempt.userId, pointsToRefund)
 
       await this.creditLogService.create({
-        userId: attempt.userId.toString(),
+        userId: attempt.userId,
         type: CREDIT_LOG_TYPE.PLUS,
         amount: pointsToRefund,
         description: `Hoàn tiền luyện tập Speaking Part ${attempt.part} (lỗi hệ thống)`,

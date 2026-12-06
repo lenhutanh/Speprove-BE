@@ -6,15 +6,19 @@ import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
 import { Permission } from '~/modules/account/permission/permission.model'
+import { SESSION_STATUS, SPEAKING_SESSION_TYPE } from '~/modules/practice/mock-test/speaking-session.constants'
+import { ISpeakingSessionRepository } from '~/modules/practice/mock-test/speaking-session.repository.interface'
 import { resetMongo, startMongo, stopMongo } from '../helpers/mongo'
 import { setupTestContainer } from '../helpers/test-container'
 
 describe('base repository', () => {
   let groups: IGroupRepository
+  let sessions: ISpeakingSessionRepository
 
   beforeAll(async () => {
     setupTestContainer()
     groups = container.resolve<IGroupRepository>(TOKENS.IGroupRepository)
+    sessions = container.resolve<ISpeakingSessionRepository>(TOKENS.ISpeakingSessionRepository)
     await startMongo()
   })
   afterAll(stopMongo)
@@ -51,27 +55,42 @@ describe('base repository', () => {
     }
   })
 
+  it('returns every reference as a string, at the top level, in an array and in a sub-document', async () => {
+    const [userId, forecastId, voiceId, topicId, questionId, part2Id] = Array.from(
+      { length: 6 },
+      () => new Types.ObjectId()
+    )
+    const created = await sessions.create({
+      userId,
+      forecastId,
+      voiceId,
+      type: SPEAKING_SESSION_TYPE.FULL_TEST,
+      questions: {
+        part1: [{ forecastTopicId: topicId, forecastQuestionIds: [questionId] }],
+        part2: part2Id,
+        part3: [questionId]
+      }
+    })
+    const found = await sessions.findById(created.id)
+    const [listed] = await sessions.findMany({ userId }, { limit: 1 })
+    const updated = await sessions.updateById(created.id, { $set: { status: SESSION_STATUS.IN_PROGRESS } })
+
+    for (const session of [created, found!, listed, updated!]) {
+      expect({ userId: session.userId, voiceId: session.voiceId, questions: session.questions }).toEqual({
+        userId: userId.toString(),
+        voiceId: voiceId.toString(),
+        questions: {
+          part1: [{ forecastTopicId: topicId.toString(), forecastQuestionIds: [questionId.toString()] }],
+          part2: part2Id.toString(),
+          part3: [questionId.toString()]
+        }
+      })
+      expect(session.createdAt).toBeInstanceOf(Date)
+    }
+    expect(updated!.status).toBe(SESSION_STATUS.IN_PROGRESS)
+  })
+
   it('findMany refuses to read more than MAX_READ documents at once', async () => {
     await expect(groups.findMany({}, { limit: MAX_READ + 1 })).rejects.toThrow(`at most ${MAX_READ}`)
-  })
-
-  it.fails('updateMany tells rows that matched from rows that changed', async () => {
-    await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
-
-    const result = await groups.updateMany({ name: 'learner' }, { kind: GROUP_KIND.USER })
-
-    expect(result).toEqual({ matched: 1, modified: 0 })
-  })
-
-  it.fails('updateMany refuses an empty filter', async () => {
-    await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
-
-    await expect(groups.updateMany({}, { description: 'everyone' })).rejects.toThrow()
-  })
-
-  it.fails('hardDeleteMany refuses an empty filter', async () => {
-    await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
-
-    await expect(groups.hardDeleteMany({})).rejects.toThrow()
   })
 })

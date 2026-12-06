@@ -114,7 +114,7 @@ export class PaymentService {
       }
 
       if (data.status === PAYMENT_STATUS.SUCCESS) {
-        const account = await this.accountService.addBalance(payment.userId.toString(), payment.points)
+        const account = await this.accountService.addBalance(payment.userId, payment.points)
         if (account) {
           await this.creditLogService.create({
             userId: payment.userId,
@@ -140,7 +140,7 @@ export class PaymentService {
   public async getDetails(userId: string, paymentId: string) {
     const payment = await this.paymentRepository.findById(paymentId)
     if (!payment) throw new AppError('Payment not found', StatusCodes.NOT_FOUND)
-    if (payment.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (payment.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
     if (payment.status === PAYMENT_STATUS.PENDING && new Date() > payment.expiredAt) {
       await this.paymentRepository.updateById(payment.id, { status: PAYMENT_STATUS.EXPIRED })
       payment.status = PAYMENT_STATUS.EXPIRED

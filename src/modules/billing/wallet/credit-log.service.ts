@@ -2,9 +2,8 @@ import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ICreditLogRepository } from './credit-log.repository.interface'
 import { GetListCreditLogQuery } from './credit-log.type'
-import { QueryBuilder } from '~/core/persistence/query.builder'
-import type { CreditLogType } from './credit-log.model'
 import { CreditLogMapper } from './credit-log.mapper'
+import { CREDIT_LOG_LIST } from './credit-log.validation'
 
 @singleton()
 export class CreditLogService {
@@ -22,20 +21,7 @@ export class CreditLogService {
   }
 
   public async getList(userId: string, query: GetListCreditLogQuery) {
-    const { limit, page, sortBy, sortOrder, search, ...filters } = query
-    const qb = new QueryBuilder<CreditLogType>()
-
-    const { filter, options } = qb
-      .applyFilters({ userId, ...filters })
-      .search(['description'], search || '')
-      .sort(sortBy, 'desc')
-      .build()
-
-    const { data, pagination } = await this.creditLogRepository.paginate(filter, page, limit, options)
-
-    return {
-      data: this.creditLogMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.creditLogRepository.list(CREDIT_LOG_LIST, query, { userId })
+    return { data: this.creditLogMapper.toResponseList(data), meta }
   }
 }

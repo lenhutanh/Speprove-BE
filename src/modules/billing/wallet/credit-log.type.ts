@@ -1,4 +1,4 @@
-import { z } from 'zod'
-import { getListCreditLogSchema } from './credit-log.validation'
+import { ListQuery } from '~/core/persistence/list'
+import { CREDIT_LOG_LIST } from './credit-log.validation'
 
-export type GetListCreditLogQuery = z.infer<typeof getListCreditLogSchema>['query']
+export type GetListCreditLogQuery = ListQuery<typeof CREDIT_LOG_LIST>

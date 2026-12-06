@@ -16,13 +16,13 @@ export class VocabularySuggestionController {
   }
 
   public async getApproved(req: Request, res: Response) {
-    const result = await this.vocabularySuggestionService.getApprovedByQuestion((req as any).validated.query)
+    const result = await this.vocabularySuggestionService.getApprovedByQuestion(req.validated.query)
     return ResponseTransformer.success(res, result, 'Get approved vocabulary suggestions successfully')
   }
 
   public async getList(req: AuthenticatedRequest, res: Response) {
     const result = await this.vocabularySuggestionService.getList(req.validated.query)
-    return ResponseTransformer.success(res, result, 'Get vocabulary suggestions successfully')
+    return ResponseTransformer.page(res, result, 'Get vocabulary suggestions successfully')
   }
 
   public async update(req: AuthenticatedRequest, res: Response) {

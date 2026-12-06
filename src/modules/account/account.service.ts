@@ -1,5 +1,5 @@
 import { StatusCodes } from 'http-status-codes'
-import { Account, AccountType } from '~/modules/account/account.model'
+import type { AccountType } from '~/modules/account/account.model'
 import { Entity } from '~/core/persistence/entity.util'
 import { STATUS } from '~/core/persistence/status.constants'
 import { FREE_SIGNUP_BALANCE } from './account.constants'
@@ -13,7 +13,8 @@ import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
 import { UpdateProfileBodyType } from '../auth/auth.type'
-import { UpdateSelectedVoiceBodyType } from './account.type'
+import { AccountListQuery, UpdateSelectedVoiceBodyType } from './account.type'
+import { ACCOUNT_LIST } from './account.validation'
 import { CreditLogService } from '~/modules/billing/wallet/credit-log.service'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '~/modules/billing/wallet/credit-log.constants'
 
@@ -74,8 +75,17 @@ export class AccountService {
     return user
   }
 
-  public async getList() {
-    return await Account.find({}).select('-password').populate('groupId', 'name description')
+  public async getList(query: AccountListQuery) {
+    const { data, meta } = await this.accountRepository.list(
+      ACCOUNT_LIST,
+      query,
+      {},
+      {
+        path: 'groupId',
+        select: 'name description kind permissionIds'
+      }
+    )
+    return { data: this.accountMapper.toResponseList(data), meta }
   }
 
   public async getMe(id: string) {

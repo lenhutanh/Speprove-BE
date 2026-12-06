@@ -3,18 +3,18 @@ import { inject, singleton } from 'tsyringe'
 import { StatusCodes } from 'http-status-codes'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
-import { QueryBuilder } from '~/core/persistence/query.builder'
 import { AccountService } from '~/modules/account/account.service'
 import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { IVoiceRoomRepository } from './voice-room.repository.interface'
 import type { VoiceRoomType } from './voice-room.model'
+import { VOICE_ROOM_LIST } from './voice-room.validation'
+import { Page } from '~/core/persistence/list'
 import { VoiceRoomMapper } from './voice-room.mapper'
 import {
   CreateVoiceRoomBody,
   GetActiveVoiceRoomsQuery,
   JoinVoiceRoomBody,
-  PaginatedVoiceRoomsResponse,
   PinnedQuestionDto,
   UpdateVoiceRoomBody,
   VoiceRoomMemberDto,
@@ -30,7 +30,7 @@ import {
   VOICE_ROOM_SOCKET_ROOMS,
   VOICE_ROOM_STATUS
 } from './voice-room.constants'
-import { Question } from '~/modules/content/question/question.model'
+import { QuestionService } from '~/modules/content/question/question.service'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -41,7 +41,8 @@ export class VoiceRoomService {
     private readonly voiceRoomMapper: VoiceRoomMapper,
     private readonly liveKitProvider: LiveKitProvider,
     private readonly accountService: AccountService,
-    private readonly socketService: SocketService
+    private readonly socketService: SocketService,
+    private readonly questionService: QuestionService
   ) {}
 
   public async createRoom(hostId: string, body: CreateVoiceRoomBody) {
@@ -88,42 +89,23 @@ export class VoiceRoomService {
     }
   }
 
-  public async getActiveRooms(query?: GetActiveVoiceRoomsQuery): Promise<PaginatedVoiceRoomsResponse> {
-    const { page = 1, limit = 12, sortBy = 'createdAt', sortOrder = 'desc', search, ...filters } = query || {}
-
-    const qb = new QueryBuilder<VoiceRoomType>()
-    qb.applyFilters(filters, ['topicType', 'level', 'isPrivate'])
-      .populate({
-        path: 'hostId',
-        select: 'fullName username avatarId',
-        populate: { path: 'avatarId', select: 'url' }
-      })
-      .sort(sortBy as any, sortOrder)
-
-    if (search) {
-      qb.search(['title'], search)
-    }
-
-    const { filter, options } = qb.build()
-    filter.status = VOICE_ROOM_STATUS.ACTIVE
-
-    const { data: rooms, pagination } = await this.voiceRoomRepository.paginate(filter, page, limit, options)
+  public async getActiveRooms(query: GetActiveVoiceRoomsQuery): Promise<Page<VoiceRoomResponseDto>> {
+    const { data: rooms, meta } = await this.voiceRoomRepository.list(
+      VOICE_ROOM_LIST,
+      query,
+      { status: VOICE_ROOM_STATUS.ACTIVE },
+      { path: 'hostId', select: 'fullName username avatarId', populate: { path: 'avatarId', select: 'url' } }
+    )
 
     if (rooms.length === 0) {
-      return {
-        data: [],
-        pagination
-      }
+      return { data: [], meta }
     }
 
     const roomIds = rooms.map((r) => r.id)
     const lkRooms = await this.liveKitProvider.listRooms(roomIds)
 
     if (!lkRooms) {
-      return {
-        data: rooms.map((room) => this.voiceRoomMapper.toResponse(room, 0, [], false)),
-        pagination
-      }
+      return { data: rooms.map((room) => this.voiceRoomMapper.toResponse(room, 0, [], false)), meta }
     }
 
     const lkRoomMap = new Map(lkRooms.map((r) => [r.name, r]))
@@ -156,10 +138,7 @@ export class VoiceRoomService {
         })
     }
 
-    return {
-      data: validRooms,
-      pagination
-    }
+    return { data: validRooms, meta }
   }
 
   public async getRoomById(id: string, userId?: string): Promise<VoiceRoomResponseDto> {
@@ -399,27 +378,21 @@ export class VoiceRoomService {
       throw new AppError('Only the host can pin questions in this room', StatusCodes.FORBIDDEN)
     }
 
-    const questionDoc = await Question.findById(questionId).populate('topicId', 'name').populate('parentId', 'content')
-
-    if (!questionDoc) {
-      throw new AppError('Question not found', StatusCodes.NOT_FOUND)
-    }
-
-    const q = questionDoc as any
+    const question = await this.questionService.getSummary(questionId)
     const pinnedQuestionDto: PinnedQuestionDto = {
-      questionId: q.id,
-      content: q.content,
-      part: q.part,
-      category: q.category || null,
-      topicName: q.topicId?.name || null,
-      bulletPoints: q.bulletPoints || [],
-      parentContent: q.parentId?.content || null,
+      questionId: question.id,
+      content: question.content,
+      part: question.part,
+      category: question.category,
+      topicName: question.topicName,
+      bulletPoints: question.bulletPoints,
+      parentContent: question.parentContent,
       pinnedBy: userId,
       pinnedAt: new Date()
     }
 
     await this.voiceRoomRepository.updateById(roomId, {
-      pinnedQuestionId: q.id
+      pinnedQuestionId: question.id
     })
 
     this.socketService.toRoom(
@@ -687,7 +660,7 @@ export class VoiceRoomService {
 
   private checkIsHost(room: Entity<VoiceRoomType>, userId?: string): boolean {
     if (!userId) return false
-    const rawHostId = isEntity(room.hostId) ? room.hostId.id : room.hostId?.toString()
+    const rawHostId = isEntity(room.hostId) ? room.hostId.id : room.hostId
     return rawHostId === userId
   }
 }

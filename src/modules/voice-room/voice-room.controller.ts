@@ -13,14 +13,14 @@ export class VoiceRoomController {
   constructor(private readonly voiceRoomService: VoiceRoomService) {}
 
   public async createRoom(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     const result = await this.voiceRoomService.createRoom(userId, req.validated.body)
     return ResponseTransformer.success(res, result, 'Create voice room successfully', StatusCodes.CREATED)
   }
 
   public async getActiveRooms(req: Request, res: Response) {
     const rooms = await this.voiceRoomService.getActiveRooms(req.validated?.query)
-    return ResponseTransformer.paginate(res, rooms.data, rooms.pagination, 'Get active voice rooms successfully')
+    return ResponseTransformer.page(res, rooms, 'Get active voice rooms successfully')
   }
 
   public async getRoomById(req: Request, res: Response) {
@@ -30,31 +30,31 @@ export class VoiceRoomController {
   }
 
   public async joinRoom(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     const result = await this.voiceRoomService.joinRoom(req.validated.params.id, userId, req.validated.body)
     return ResponseTransformer.success(res, result, 'Join voice room successfully')
   }
 
   public async leaveRoom(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.leaveRoom(req.validated.params.id, userId)
     return ResponseTransformer.successNoData(res, 'Leave voice room successfully')
   }
 
   public async closeRoom(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.closeRoom(req.validated.params.id, userId)
     return ResponseTransformer.successNoData(res, 'Close voice room successfully')
   }
 
   public async updateRoom(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     const result = await this.voiceRoomService.updateRoom(req.validated.params.id, userId, req.validated.body)
     return ResponseTransformer.success(res, result, 'Update voice room successfully')
   }
 
   public async pinQuestion(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     const result = await this.voiceRoomService.pinQuestion(
       req.validated.params.id,
       userId,
@@ -64,13 +64,13 @@ export class VoiceRoomController {
   }
 
   public async unpinQuestion(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.unpinQuestion(req.validated.params.id, userId)
     return ResponseTransformer.successNoData(res, 'Unpin question successfully')
   }
 
   public async transferHost(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     const result = await this.voiceRoomService.transferHost(
       req.validated.params.id,
       userId,
@@ -80,19 +80,19 @@ export class VoiceRoomController {
   }
 
   public async muteParticipant(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.muteParticipant(req.validated.params.id, userId, req.validated.body.targetUserId)
     return ResponseTransformer.successNoData(res, 'Participant muted successfully')
   }
 
   public async unmuteParticipant(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.unmuteParticipant(req.validated.params.id, userId, req.validated.body.targetUserId)
     return ResponseTransformer.successNoData(res, 'Participant unmuted successfully')
   }
 
   public async kickParticipant(req: AuthenticatedRequest, res: Response) {
-    const userId = req.user.id.toString()
+    const userId = req.user.id
     await this.voiceRoomService.kickParticipant(req.validated.params.id, userId, req.validated.body.targetUserId)
     return ResponseTransformer.successNoData(res, 'Participant removed from room successfully')
   }

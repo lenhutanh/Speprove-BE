@@ -18,11 +18,6 @@ const PERSISTENCE_IMPORTS = {
   patterns: [{ group: ['**/*.model'], allowTypeImports: true, message: ONLY_THE_REPOSITORY }]
 }
 
-const PERSISTENCE_IMPORT_BASELINE = [
-  'src/modules/account/account.service.ts',
-  'src/modules/voice-room/voice-room.service.ts'
-]
-
 const POPULATE_NEEDS_SELECT = 'Give this populate a select (docs/03-architecture/03-data-persistence.md, 3.7).'
 const POPULATE_TOO_DEEP =
   'A populate deeper than two levels is not allowed (docs/03-architecture/03-data-persistence.md, 3.7).'
@@ -42,23 +37,19 @@ const POPULATE_RULES = [
 ]
 
 export default tseslint.config(
-  // Cấu hình Global Ignores (Phải là object riêng ở đầu)
   {
     ignores: ['dist', 'node_modules', 'bin', 'build']
   },
 
-  // Kế thừa các bộ quy tắc (Spread trực tiếp vào mảng)
   js.configs.recommended,
   ...tseslint.configs.recommended,
   eslintPluginPrettierRecommended,
 
-  // CommonJS config files (for example .dependency-cruiser.cjs) use module.exports
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
   },
 
-  // Cấu hình chi tiết cho các file TS
   {
     files: ['**/*.ts', '**/*.mts'],
     languageOptions: {
@@ -75,7 +66,6 @@ export default tseslint.config(
       'prefer-const': 'off',
       '@typescript-eslint/no-explicit-any': 'warn',
 
-      // Rule của Prettier
       'prettier/prettier': 'warn'
     }
   },
@@ -84,10 +74,6 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     ignores: PERSISTENCE_FILES,
     rules: { '@typescript-eslint/no-restricted-imports': ['error', PERSISTENCE_IMPORTS] }
-  },
-  {
-    files: PERSISTENCE_IMPORT_BASELINE,
-    rules: { '@typescript-eslint/no-restricted-imports': ['warn', PERSISTENCE_IMPORTS] }
   },
 
   {

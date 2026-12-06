@@ -1,7 +1,8 @@
 import mongoose from 'mongoose'
+import { createBaseSchema } from '~/core/persistence/base.schema'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from './credit-log.constants'
 
-const creditLogSchema = new mongoose.Schema({
+const creditLogSchema = createBaseSchema({
   userId: { type: mongoose.Types.ObjectId, ref: 'Account', required: true },
   type: { type: String, enum: Object.values(CREDIT_LOG_TYPE), required: true },
   amount: { type: Number, required: true },
@@ -13,11 +14,10 @@ const creditLogSchema = new mongoose.Schema({
   refId: { type: mongoose.Schema.Types.ObjectId },
 
   balanceBefore: { type: Number, required: true },
-  balanceAfter: { type: Number, required: true },
-  createdAt: { type: Date, default: Date.now }
+  balanceAfter: { type: Number, required: true }
 })
 
-creditLogSchema.index({ userId: 1, createdAt: -1 })
+creditLogSchema.index({ userId: 1, createdAt: -1, _id: -1 })
 
 export type CreditLogType = mongoose.InferSchemaType<typeof creditLogSchema> & {
   _id: mongoose.Types.ObjectId

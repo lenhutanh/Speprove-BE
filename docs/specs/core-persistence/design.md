@@ -1,6 +1,7 @@
 # Core Persistence: Design (Backend)
 
 > Branch: `refactor/core-persistence`. Requirements: [requirements.md](requirements.md) (approved). Status: **Step 2: Design (approved 2026-12-06; revised the same day after a review against the Mongoose 9.13.2 documents)**.
+> Scope change (owner, 2026-12-07): this ticket ends with the base schema, the identifiers, the transaction runner and the lists. Moved to `core-runtime`: the error catalog (AC14, 2.3.2, 2.3.3), safe writes and `deletedBy` (AC9 for `deletedBy`, AC11), the time limit (AC19), `db:sync-indexes` and `autoIndex` (part of AC17), typed populate. Moved to the module tickets: the index of each collection (the rest of AC17). AC18 is judged here as "not slower than `main`"; the in-memory `SORT` of the history and of the credit history goes with their indexes. Sections 3.5 (errors), 4.5 (safe writes and time limit) and 6 (indexes) are kept as the design for those tickets. Details and the deleted waiting tests: [tasks.md](tasks.md), before T4.3.
 > Every choice below names the observed problem it answers. Numbers come from the harness `tests/perf/data-layer-baseline.test.ts` run on the code of `main`, with 30,000 attempts, 20,000 credit logs and 2,000 rooms; one user owns 12,000 of the attempts.
 
 ---
@@ -55,7 +56,7 @@ Findings that shape the design:
 
 No own filter or update types (approach 4). `Page<T>` (today's `PaginatedResult`) and `CursorPage<T>` come in commit 4 with `list` and the cursor, which are their first callers (AC16); `QueryOptions` keeps its name until then.
 
-Results are plain objects. `lean()` gives no virtuals, so no `id`; its `transform` option works in 9.12.3 but is not documented, so it is not used. Instead, one function `toEntity(doc)` in the base repository maps the top level (`_id` becomes `id`; `version` stays, the mappers decide what the API shows), and the `populate` option of the repository always passes `populate()`'s documented `transform` with the same function, so a populated document has `id` too and a dangling reference stays `null` (probe). A child schema gets `_id: false` only where neither the backend nor the frontend reads the element's id (checked by a grep for each schema); elsewhere the element keeps its `_id` and its mapper reads it. Services and mappers never see `_id` at the top level or in a populated document.
+Results are plain objects. `lean()` gives no virtuals, so no `id`; its `transform` option works in 9.12.3 but is not documented, so it is not used. Instead, one function `toEntity(doc)` in the base repository maps the result (`_id` becomes `id`; every other `ObjectId` at any depth becomes its hex string, as Mongoose's documented `toObject({ flattenObjectIds: true })` does for a hydrated document, which `lean()` does not offer; the type is Mongoose's `ObjectIdToString` with `FlattenMaps`; `version` stays, the mappers decide what the API shows), and the `populate` option of the repository always passes `populate()`'s documented `transform` with the same function, so a populated document has `id` too and a dangling reference stays `null` (probe). A child schema gets `_id: false` only where neither the backend nor the frontend reads the element's id (checked by a grep for each schema); elsewhere the element keeps its `_id` and its mapper reads it. Services and mappers never see `_id` at the top level or in a populated document.
 
 Found while moving the modules (T3.3): a bson `ObjectId` has an `_id` getter that returns itself and an `id` getter that returns its bytes, so neither `'_id' in value` nor `'id' in value` tells a populated reference from a bare id; the old checks treated a bare id as populated (the practice history answered `question: {}`). `isEntity(value)` checks for an object whose `id` is a string. Aggregation rows are mapped with `toEntity` in the repository, the `$lookup` documents too. `create` takes `CreateInput<T>`, where a reference may be a string, because Mongoose casts it.
 
@@ -143,6 +144,7 @@ export const createBaseSchema = <T>(definition: SchemaDefinition<T>, options: Sc
 ```
 
 - Every model file builds its schema with it; a model with soft delete adds `...SOFT_DELETE_FIELDS` to its definition. It lives in `core/persistence/base.schema.ts`.
+- Signature as built (T4.1): `createBaseSchema<const D extends SchemaDefinition>(definition: D, options: { discriminatorKey?: string } = {})`. A general `SchemaOptions` argument made `InferSchemaType` lose every field (probe on 9.12.3), so the factory takes only the option the models use.
 - Why not a global plugin (it was the first idea): Mongoose applies a global plugin to child schemas by default, so the score sub-document and every array element got `createdBy`, `createdAt` and `updatedAt`; a plugin that sets `timestamps` overrode a model's own `timestamps: false`; and a plugin reaches only the models compiled after it is registered (probe on 9.12.3; documents of 9.13.2: "`applyPluginsToChildSchemas`: `true` by default", "apply plugins **before** you call `mongoose.model()`"). The factory has none of these problems and is visible in every model file. A test walks `mongoose.models` and fails for a model without the fields (AC7).
 - Fields: `createdBy` and `updatedBy` are nullable `ObjectId` references to `Account`; `null` means the system (jobs and webhooks have no actor).
 - Version: `versionKey: 'version'` renames Mongoose's own counter, so there is one field and no `__v`; a new document starts at 0. Mongoose updates it only in `save()` ("If you use `update()`, `findOneAndUpdate()`, etc. Mongoose will **not** update the version key"), so every repository update adds `$inc: { version: 1 }` (probe: the counter, a filter on it, and `save()` all work with the renamed key). `optimisticConcurrency` is **not** set: it only guards `save()` of a loaded document, which no code does. The check `expectedVersion` (a filter on the same field) is the `content` ticket (6.4). Updates use `returnDocument: 'after'` (`new: true` is deprecated since 9.2.0).
@@ -163,7 +165,7 @@ export const attemptQuerySchema = ATTEMPT_LIST.requestSchema // { query: ... } f
 export type AttemptQuery = ListQuery<typeof ATTEMPT_LIST>   // z.infer of the same schema
 ```
 
-- The request schema is `page`, `limit`, `sortBy` (a `z.enum` of `sortable`), `sortOrder`, `search` (only if `searchable`), and the declared `filters`. Unknown keys are stripped (7.3); a `sortBy` outside the list is `422`.
+- The request schema is `page` and `limit` (or `cursor` and `limit`; nothing for `none`), `sortBy` (a `z.enum` of `sortable`) and `sortOrder` only if `sortable` is declared, `search` only if `searchable` is declared, and the declared `filters`. A list that declares neither always uses `defaultSort` (owner, 2026-12-07; AIP-132: ordering and filtering are added only when there is a need). A `limit` above `LIST_LIMIT` answers `422` like any wrong value of a declared key (7.3), not a silent cut; the web app asks for at most 100. Unknown keys are stripped (7.3); a `sortBy` outside the list is `422`.
 - The repository call is `repository.list(ATTEMPT_LIST, query, where)`. `where` is the part the server imposes (`{ userId }`); it is combined with the client filters by `$and` after them, so the request cannot replace it (AC6).
 - Client filters, the server `where`, the search and the cursor condition are each one element of a single `$and`, so none overwrites another (D9).
 - `list` appends `_id` to the sort in the same direction (D1) and checks the filter keys against `ATTEMPT_LIST.filters` again, so a service that skips Zod still cannot filter on an unlisted field.
@@ -174,7 +176,7 @@ The choice between plain Zod per list and `defineList` (the owner's option 2) is
 
 ### 4.3. Cursor
 
-- Encoding: `base64url(JSON([sortValue, id]))`, version byte first. It is not signed: the cursor only narrows a query that already carries the server's `where`, so a forged cursor cannot reach another user's rows; it can only fail validation.
+- Encoding: `base64url(JSON([sortValue, id]))`, version byte first. The API documents it as an opaque string that a client never parses (AIP-158 asks for opaque tokens so that clients do not depend on their content). It is not signed: the cursor only narrows a query that already carries the server's `where`, so a forged cursor cannot reach another user's rows; it can only fail validation.
 - Decoding: Zod parses `sortValue` with the declared type of the sort field (`date`, `number` or `string`) and `id` with `objectIdSchema`; any failure is `422` (AC5).
 - Filter: for a descending sort, `{ $or: [{ f: { $lt: v } }, { f: v, _id: { $lt: id } }] }`; ascending uses `$gt`. The repository reads `limit + 1` rows, drops the extra one and sets `hasNext`.
 - Rules: a cursor list has one sort field plus `_id`, both in the same direction, the field is never null, and the list declares the index `(…where fields, sortField, _id)`. `explain` in the test must show no `SORT`.
@@ -238,7 +240,7 @@ A test that `main` can load is written in commit 2 as `it.fails`: it passes on `
 | D3, D4 | no failing test: `restoreById` is deleted (7.4) and the double exclusion goes with `aggregatePaginate`; `tests/persistence/partial-index.test.ts` checks the partial index | 4 | `$unset`, double `$match` |
 | D5, D18 | `tests/persistence/repository.test.ts` | 2 | count semantics; empty filter accepted |
 | D6 | no test: closed by the Mongoose source (`updateValidators.js`: `const context = query`) and the 9.13.2 documents | - | option ignored |
-| D7 to D9 | `tests/persistence/query-filters.test.ts`: `'true'`, `'007'`, `'0x10'`, `format`, range cast, `or()` after `search`; rewritten against `list` in commit 4 | 2 | `castValue`, `or()` overwrite |
+| D7 to D9 | `tests/persistence/query-filters.test.ts` in commit 2 (`'true'`, `'007'`, `'0x10'`, `format`, range cast, `or()` after `search`); in commit 4 `QueryBuilder` is deleted and the file with it, and `list.test.ts` checks the current behavior: a declared filter keeps its text, the server condition survives a client filter and a search, the search is literal | 2, 4 | `castValue`, `or()` overwrite |
 | D10 | `tests/persistence/list.test.ts`: ownership cannot be overridden whatever the order of the keys; `status[$ne]` is refused | 4 | filter built by key order |
 | D11 | `tests/persistence/repository.test.ts`: string ids in every method, no `ObjectId` built by the repository | 3 | `findById` builds `new Types.ObjectId(id)` itself |
 | D12 | `tests/unit/base-validation.test.ts` | 2 | optional id |
@@ -282,3 +284,22 @@ A test that `main` can load is written in commit 2 as `it.fails`: it passes on `
 - **D-2.** Decided by the owner: unknown keys are stripped without an error; declared keys are validated; a write body logs the names of the stripped keys at `warn`.
 - **D-3.** Decided by the owner: `scores.overall` is not sortable in the history list.
 - **D-4.** Names of delete operations: `softDelete(id)` and `hardDeleteMany(filter)`, the two with callers; `hardDelete(id)` is not added (no caller). Replaces the earlier `hardDelete(filter)`, whose name did not say it deletes many.
+
+## 12. Measured result (T4.7, 2026-12-07)
+
+Same harness and data as `baseline-main.json` (30,000 attempts, 20,000 credit logs, 2,000 rooms). Documents and keys examined by the list query; times in milliseconds vary with the machine and are not compared.
+
+| Screen | `main` | This branch |
+| :--- | :--- | :--- |
+| History, first page | `SORT` in memory, 12,000 keys | `IXSCAN(userId, createdAt, _id)`, 12 keys, no `SORT` |
+| History, deep page | `SORT` in memory, 12,000 keys | 1,200 keys (the skip of offset paging), no `SORT` |
+| History, `sortBy=scores.overall` | `SORT` in memory, 12,000 documents | not sortable (D-3), served like the first page |
+| Credit history | 12 | 12, index `(userId, createdAt, _id)` |
+| Room list | 12 | 12, index `(status, createdAt, _id)` |
+| Leaderboard, login, question detail | unchanged | unchanged (the leaderboard `SORT` is reviewed in the `practice` ticket) |
+
+Query count per screen is the same as on `main`. The `_id` tie-breaker needs the three indexes above; without them the history read 12,000 documents, the credit history 8,000 and the room list 100, so they stay in this ticket while the other index changes of section 6 move to the module tickets. The only index sync failure is the duplicate `Payment.orderCode`, as on `main` (module ticket).
+
+Write cost, 10,000 writes on an attempt-like model, median of 5 runs, with and without the audit fields, `version` and the new index: `insertMany` 753 ms plain, 722 ms with them; `updateOne` one by one 24,429 ms plain, 24,675 ms with `updatedBy` and `$inc version` (+1 percent, under the 20 percent limit).
+
+Gates: `tsc` 0 errors; `pnpm lint` 0 errors and 175 warnings (211 on `main`); `pnpm deps` 0 errors and 62 warnings; `pnpm build` passes; 82 tests pass, 1 skipped (the harness); line coverage of `core/persistence` 95.1 percent.

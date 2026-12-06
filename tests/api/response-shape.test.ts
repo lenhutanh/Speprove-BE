@@ -6,6 +6,7 @@ import { createApp } from '~/main/app'
 import { Account } from '~/modules/account/account.model'
 import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
+import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { CREDIT_LOG_TYPE } from '~/modules/billing/wallet/credit-log.constants'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { FORECAST_STATUS } from '~/modules/content/forecast/forecast.constants'
@@ -108,6 +109,7 @@ async function seed() {
     hostId: LEARNER_ID,
     status: VOICE_ROOM_STATUS.ACTIVE
   })
+  await CreditPackage.create({ amount: 50000, points: 100, isActive: true })
   return { questionId: forecastQuestions[1]._id.toString(), groupId: group._id.toString() }
 }
 
@@ -127,6 +129,7 @@ describe('response shapes', () => {
   it.each([
     ['practice history', () => request(app).get('/api/v1/attempt').set(asLearner())],
     ['credit history', () => request(app).get('/api/v1/credit-log').set(asLearner())],
+    ['credit package list', () => request(app).get('/api/v1/credit-package')],
     ['voice room list', () => request(app).get('/api/v1/voice-room')],
     ['forecast list', () => request(app).get('/api/v1/forecast')],
     ['question detail', () => request(app).get(`/api/v1/forecast-question/${seeded.questionId}`)],

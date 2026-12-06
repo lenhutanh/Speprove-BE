@@ -10,9 +10,9 @@ export class SpeakingSessionMapper extends BaseMapper<Entity<SpeakingSessionType
   toResponse(entity: Entity<SpeakingSessionType>, attempts?: AttemptResponseDto[]): SpeakingSessionResponseDto {
     return {
       id: entity.id,
-      userId: entity.userId.toString(),
-      forecastId: entity.forecastId.toString(),
-      voiceId: entity.voiceId?.toString(),
+      userId: entity.userId,
+      forecastId: entity.forecastId,
+      voiceId: entity.voiceId,
       type: entity.type,
       status: entity.status,
       result: entity.result

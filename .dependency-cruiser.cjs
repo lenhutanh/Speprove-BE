@@ -1,4 +1,3 @@
-/** Module boundary rules of the modular monolith. All rules only warn for now; see docs/specs/module-layout/design.md, section 7. */
 module.exports = {
   forbidden: [
     {
@@ -34,7 +33,7 @@ module.exports = {
       from: { path: '^src/modules/', pathNot: '\\.(repository|model)\\.ts$' },
       to: {
         path: '^src/core/persistence/',
-        pathNot: '(\\.interface|entity\\.util|status\\.constants|base\\.mapper|base\\.validation)\\.ts$'
+        pathNot: '(\\.interface|entity\\.util|status\\.constants|base\\.mapper|base\\.validation|list)\\.ts$'
       }
     },
     {

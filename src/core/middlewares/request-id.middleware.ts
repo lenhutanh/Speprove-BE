@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { NextFunction, Request, Response } from 'express'
 import { logger } from '~/core/logging/logger'
-import { runWithRequestId } from '~/core/logging/request-context'
+import { runWithRequestId } from '~/core/context/request-context'
 
 const VALID_REQUEST_ID = /^[\w.-]{8,64}$/
 const QUIET_PATHS = new Set(['/health', '/ready'])
@@ -14,14 +14,12 @@ export const requestIdMiddleware = (req: Request, res: Response, next: NextFunct
   res.setHeader('X-Request-Id', requestId)
   res.on('finish', () => {
     if (QUIET_PATHS.has(req.path)) return
-    runWithRequestId(requestId, () =>
-      logger.info('request', {
-        method: req.method,
-        path: req.originalUrl.split('?')[0],
-        status: res.statusCode,
-        durationMs: Date.now() - startedAt
-      })
-    )
+    logger.info('request', {
+      method: req.method,
+      path: req.originalUrl.split('?')[0],
+      status: res.statusCode,
+      durationMs: Date.now() - startedAt
+    })
   })
 
   runWithRequestId(requestId, next)

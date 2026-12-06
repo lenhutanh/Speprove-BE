@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { BASE_SCHEMA_OPTIONS } from '~/core/persistence/base.model'
+import { createBaseSchema } from '~/core/persistence/base.schema'
 
 const analysisProviderInfoSchema = new mongoose.Schema(
   {
@@ -177,23 +177,20 @@ const evaluationSchema = new mongoose.Schema(
   { _id: false }
 )
 
-const attemptAnalysisSchema = new mongoose.Schema(
-  {
-    attemptId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Attempt',
-      required: true,
-      unique: true,
-      index: true
-    },
-    providers: { type: analysisProvidersSchema, default: {} },
-    transcription: { type: transcriptionSchema, default: {} },
-    pronunciationAssessment: { type: pronunciationAssessmentSchema, default: {} },
-    speechAnalysis: { type: speechAnalysisSchema, default: {} },
-    evaluation: { type: evaluationSchema, default: {} }
+const attemptAnalysisSchema = createBaseSchema({
+  attemptId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Attempt',
+    required: true,
+    unique: true,
+    index: true
   },
-  BASE_SCHEMA_OPTIONS
-)
+  providers: { type: analysisProvidersSchema, default: {} },
+  transcription: { type: transcriptionSchema, default: {} },
+  pronunciationAssessment: { type: pronunciationAssessmentSchema, default: {} },
+  speechAnalysis: { type: speechAnalysisSchema, default: {} },
+  evaluation: { type: evaluationSchema, default: {} }
+})
 
 export type AnalysisProviderInfo = {
   name?: string

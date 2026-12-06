@@ -12,7 +12,7 @@ The contract between the backend and any client (the web frontend, tests, tools)
 
 ### 1.1. Pagination
 
-1.1.1. A list endpoint takes `page` (from 1, default 1) and `limit` (1 to 100, default 12), and usually `sortBy` (default `createdAt`), `sortOrder` (`asc` or `desc`, default `asc`) and `search`.
+1.1.1. A list endpoint takes `page` (from 1, default 1) and `limit` (1 to 100, default 12; above 100 answers `422`). Each list says which of `sortBy` (only the fields it lists; another value answers `422`), `sortOrder` (`asc` or `desc`) and `search` it accepts; without them it answers in its default order, newest first unless the list says otherwise. A cursor list takes `cursor` instead of `page` and answers `meta: { limit, hasNext, nextCursor }`; `nextCursor` is an opaque string sent back as it is, and `null` at the end of the list.
 1.1.2. A list answers with the paginated envelope of section 2.2.
 
 ## 2. Response

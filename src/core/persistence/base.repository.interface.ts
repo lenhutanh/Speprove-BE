@@ -1,8 +1,10 @@
-import { UpdateQuery, QueryFilter } from 'mongoose'
+import { Model, UpdateQuery, QueryFilter } from 'mongoose'
 import { CreateInput, Entity, PopulateInput } from './entity.util'
+import { CatalogList, CursorList, CursorPage, ListRequest, OffsetList, Page } from './list'
 
-export const MAX_PAGE_LIMIT = 100
 export const MAX_READ = 500
+
+export type BulkWriteOperation<T> = Parameters<Model<T>['bulkWrite']>[0][number]
 
 export interface QueryOptions {
   populate?: PopulateInput
@@ -14,28 +16,23 @@ export interface QueryOptions {
   upsert?: boolean
 }
 
-export interface PaginatedResult<T> {
-  data: T[]
-  pagination: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-    hasNext: boolean
-    hasPrev: boolean
-  }
-}
-
 export interface IBaseRepository<T> {
   findById(id: string, options?: QueryOptions): Promise<Entity<T> | null>
   findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<Entity<T> | null>
   findMany(filter: QueryFilter<T>, options: QueryOptions & { limit: number }): Promise<Entity<T>[]>
-  paginate(
-    filter: QueryFilter<T>,
-    page: number,
-    limit: number,
-    options?: QueryOptions
-  ): Promise<PaginatedResult<Entity<T>>>
+  list(
+    config: OffsetList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<Page<Entity<T>>>
+  list(
+    config: CursorList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<CursorPage<Entity<T>>>
+  listAll(config: CatalogList, where?: QueryFilter<T>, populate?: PopulateInput): Promise<Entity<T>[]>
 
   count(filter: QueryFilter<T>, options?: QueryOptions): Promise<number>
 
@@ -48,5 +45,5 @@ export interface IBaseRepository<T> {
   softDelete(id: string): Promise<boolean>
   hardDeleteMany(filter: QueryFilter<T>): Promise<number>
 
-  bulkWrite(operations: any[]): Promise<any>
+  bulkWrite(operations: BulkWriteOperation<T>[]): Promise<unknown>
 }

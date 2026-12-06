@@ -45,7 +45,7 @@ export class VocabularySuggestionMapper extends BaseMapper<Entity<VocabularySugg
 
   private getQuestionInfo(entity: Entity<VocabularySuggestionType>) {
     const question = entity.questionId as any
-    const id = isEntity(question) ? question.id : entity.questionId.toString()
+    const id = isEntity(question) ? question.id : entity.questionId
 
     return {
       id,

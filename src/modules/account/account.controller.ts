@@ -8,9 +8,9 @@ import { AuthenticatedRequest } from '~/core/types/request.type'
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}
 
-  public async getList(_req: Request, res: Response) {
-    const accounts = await this.accountService.getList()
-    return ResponseTransformer.success(res, accounts, 'Get account list successfully')
+  public async getList(req: Request, res: Response) {
+    const accounts = await this.accountService.getList(req.validated.query)
+    return ResponseTransformer.page(res, accounts, 'Get account list successfully')
   }
 
   public async getMe(req: AuthenticatedRequest, res: Response) {

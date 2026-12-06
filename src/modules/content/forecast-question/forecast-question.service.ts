@@ -65,11 +65,8 @@ export class ForecastQuestionService {
   }
 
   public async getList(query: ForecastQuestionQueryType) {
-    const { data, pagination } = await this.forecastQuestionRepository.getList(query)
-    return {
-      data: this.forecastQuestionMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.forecastQuestionRepository.getList(query)
+    return { data: this.forecastQuestionMapper.toResponseList(data), meta }
   }
 
   public async getDetails(id: string) {

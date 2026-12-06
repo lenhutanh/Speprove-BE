@@ -1,5 +1,5 @@
 import { emailSchema, otpSchema, passwordSchema } from '~/core/utils/validators.util'
-import { createBodySchema, listQuerySchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { createBodySchema, queryParamsSchema, updateBodySchema } from '~/core/persistence/base.validation'
 import z from 'zod'
 
 export const loginSchema = createBodySchema({
@@ -44,7 +44,7 @@ export const resetPasswordSchema = createBodySchema({
   }
 )
 
-export const googleCallbackSchema = listQuerySchema({
+export const googleCallbackSchema = queryParamsSchema({
   code: z.string(),
   state: z.string()
 })

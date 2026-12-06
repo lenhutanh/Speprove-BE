@@ -9,7 +9,7 @@ State of the work for whoever continues it, for example on another machine or in
 2.1. `AGENTS.md` (commands, architecture, modularity rules, workflow).
 2.2. [backlog.md](./backlog.md): the progress board (order and status of every ticket).
 2.3. This file: the state of the branches, what waits for the owner, the next step.
-2.4. The spec of the current ticket: [specs/app-foundation](../specs/app-foundation/) (`tasks.md` first).
+2.4. The spec of the current ticket (`tasks.md` first): [specs/core-persistence](../specs/core-persistence/) until it is merged, then the next row of the board.
 2.5. [docs-update-guidelines.md](../docs-update-guidelines.md) before writing any document.
 
 ## 3. Working Agreement with the Owner
@@ -24,6 +24,8 @@ State of the work for whoever continues it, for example on another machine or in
 3.8. **Docs follow code.** A statement is corrected by the pull request that makes it wrong, and every new document is registered in `layout-and-index.md`.
 
 ## 4. State of the Repositories
+
+**Update of 2026-12-07 (backend):** `refactor/core-persistence` is based on `main` (merge of pull request #67) and holds four local commits: spec, tests and harness, runner and id shape, base schema and lists. Its scope was cut on 2026-12-07; what moved is in row 11b of the board. The next step is the owner's review of its numbers (T5.1 of its tasks), then `refactor/billing` is brought onto it.
 
 **Update of 2026-11-28 (backend):** `origin/main` contains the CI, quality-gate and Dependabot work (pull requests up to #65). `refactor/module-layout` (3 commits on `origin/main`) and `refactor/billing` (the same commits plus the billing spec) are local and not pushed. The owner has checked startup, shutdown, `/health`, `/ready`, login and one socket connection with the ticket; one practice is not checked yet. The table below is the state of 2026-11-26 and is older than this note.
 

@@ -1,5 +1,7 @@
 import request from 'supertest'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { getRequestId } from '~/core/context/request-context'
+import { logger } from '~/core/logging/logger'
 import { createApp } from '~/main/app'
 import { setupTestContainer } from '../helpers/test-container'
 import { accessTokenFor } from '../helpers/tokens'
@@ -49,6 +51,18 @@ describe('HTTP basics', () => {
 
     const replaced = await request(app).get('/health').set('X-Request-Id', 'bad id with spaces')
     expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('writes the request log line inside the context of its request', async () => {
+    const logged: (string | undefined)[] = []
+    const info = vi.spyOn(logger, 'info').mockImplementation((message) => {
+      if (message === 'request') logged.push(getRequestId())
+    })
+
+    await request(app).get('/api/v1/attempt').set('X-Request-Id', 'trace-log-12345')
+    info.mockRestore()
+
+    expect(logged).toEqual(['trace-log-12345'])
   })
 
   it('rejects a protected route without a token and returns the request id in the error', async () => {

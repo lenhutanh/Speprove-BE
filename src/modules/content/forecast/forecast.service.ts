@@ -1,14 +1,13 @@
 import { StatusCodes } from 'http-status-codes'
-import { CreateForecastBodyType } from '~/modules/content/forecast/forecast.type'
+import { CreateForecastBodyType, ForecastQueryType } from '~/modules/content/forecast/forecast.type'
 import { inject, singleton } from 'tsyringe'
-import { QueryBuilder } from '~/core/persistence/query.builder'
 import { TOKENS } from '~/core/di/di.constants'
 import { IForecastRepository } from './forecast.repository.interface'
-import type { ForecastType } from './forecast.model'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastMapper } from './forecast.mapper'
 import { generateSlug } from '~/core/utils/slugify.util'
 import { FORECAST_STATUS } from './forecast.constants'
+import { FORECAST_LIST } from './forecast.validation'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { TopicService } from '../topic/topic.service'
 import { QuestionService } from '../question/question.service'
@@ -50,21 +49,9 @@ export class ForecastService {
     return this.forecastMapper.toResponse(forecast)
   }
 
-  public async getList(query?: any) {
-    const { page, limit, sortBy, sortOrder, search, ...filters } = query
-    const qb = new QueryBuilder<ForecastType>()
-
-    const { filter, options } = qb
-      .applyFilters(filters, ['quarter', 'year', 'status', 'createdAt'])
-      .search(['name'], search)
-      .sort(sortBy, sortOrder)
-      .build()
-
-    const { data, pagination } = await this.forecastRepository.paginate(filter, page, limit, options)
-    return {
-      data: this.forecastMapper.toResponseList(data),
-      pagination
-    }
+  public async getList(query: ForecastQueryType) {
+    const { data, meta } = await this.forecastRepository.list(FORECAST_LIST, query)
+    return { data: this.forecastMapper.toResponseList(data), meta }
   }
 
   public async getDetails(id: string) {

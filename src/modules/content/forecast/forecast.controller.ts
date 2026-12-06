@@ -24,7 +24,7 @@ export class ForecastController {
 
   public async getList(req: Request, res: Response) {
     const result = await this.forecastService.getList(req.validated.query)
-    return ResponseTransformer.paginate(res, result.data, result.pagination, 'Get forecast list successfully')
+    return ResponseTransformer.page(res, result, 'Get forecast list successfully')
   }
 
   public async importTopics(req: Request, res: Response) {

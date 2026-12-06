@@ -20,11 +20,11 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
     const hasData = (obj: any) => obj && Object.keys(obj).length > 0
     const forecastQuestionIdStr = isEntity(entity.forecastQuestionId)
       ? entity.forecastQuestionId.id
-      : entity.forecastQuestionId?.toString()
+      : entity.forecastQuestionId
 
     const res: AttemptResponseDto = {
       id: entity.id,
-      speakingSessionId: entity?.speakingSessionId ? entity.speakingSessionId.toString() : undefined,
+      speakingSessionId: entity?.speakingSessionId ? entity.speakingSessionId : undefined,
       mode: entity.mode,
       forecastQuestionId: forecastQuestionIdStr,
       audioUrl: entity.audioFileId ? ((entity.audioFileId as any).url ?? undefined) : undefined,

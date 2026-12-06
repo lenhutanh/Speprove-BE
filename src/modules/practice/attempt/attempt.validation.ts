@@ -2,12 +2,12 @@ import z from 'zod'
 import {
   createBodySchema,
   idParamSchema,
-  listQuerySchema,
   queryParamsSchema,
   updateBodySchema
 } from '~/core/persistence/base.validation'
 import { SPEAKING_SESSION_MODE } from '../mock-test/speaking-session.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
+import { defineList } from '~/core/persistence/list'
 
 export const createAttemptSchema = createBodySchema({
   speakingSessionId: objectIdSchema.optional(),
@@ -27,12 +27,15 @@ export const createAttemptSchema = createBodySchema({
   }
 )
 
-export const attemptQuerySchema = listQuerySchema({
-  forecastQuestionId: objectIdSchema.optional(),
-  speakingSessionId: objectIdSchema.optional()
+export const ATTEMPT_LIST = defineList({
+  pagination: 'offset',
+  filters: { forecastQuestionId: objectIdSchema.optional(), speakingSessionId: objectIdSchema.optional() },
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const getLeaderboardSchema = listQuerySchema({
+export const attemptQuerySchema = ATTEMPT_LIST.requestSchema
+
+export const getLeaderboardSchema = queryParamsSchema({
   forecastQuestionId: objectIdSchema,
   band: z.coerce.number().int().min(6).max(8)
 })

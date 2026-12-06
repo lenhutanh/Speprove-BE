@@ -20,7 +20,7 @@ export class AttemptController {
 
   public async getList(req: AuthenticatedRequest, res: Response) {
     const result = await this.attemptService.getList(req.user.id, req.validated.query)
-    return ResponseTransformer.paginate(res, result.data, result.pagination, 'Get attempt list successfully')
+    return ResponseTransformer.page(res, result, 'Get attempt list successfully')
   }
 
   public async getLeaderboard(req: Request, res: Response) {

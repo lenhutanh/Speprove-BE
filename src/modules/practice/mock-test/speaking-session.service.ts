@@ -13,7 +13,7 @@ import { ForecastTopicService } from '../../content/forecast-topic/forecast-topi
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
 import { AccountService } from '../../account/account.service'
 import { CreditLogService } from '../../billing/wallet/credit-log.service'
-import { QueryBuilder } from '~/core/persistence/query.builder'
+import { SPEAKING_SESSION_LIST } from './speaking-session.validation'
 import type { SpeakingSessionType } from './speaking-session.model'
 import { AttemptService } from '../attempt/attempt.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
@@ -60,7 +60,7 @@ export class SpeakingSessionService {
 
     if (data.type === SPEAKING_SESSION_TYPE.MOCK_PART_1 || data.type === SPEAKING_SESSION_TYPE.FULL_TEST) {
       const excludeTopicIds = recentSpeakingSessions
-        .flatMap((s) => s.questions?.part1?.map((t) => t.forecastTopicId?.toString()) || [])
+        .flatMap((s) => s.questions?.part1?.map((t) => t.forecastTopicId) || [])
         .filter((id): id is string => !!id)
 
       const part1Topics = await this.forecastTopicService.getRandomTopics(
@@ -98,7 +98,7 @@ export class SpeakingSessionService {
       if (data.type !== SPEAKING_SESSION_TYPE.MOCK_PART_2) {
         const part3Questions = await this.forecastQuestionService.getRandomPart3Questions(
           activeForecast.id,
-          part2Question.questionId.toString(),
+          part2Question.questionId,
           MOCK_TEST_QUESTIONS.part3
         )
         questions.part3 = part3Questions.map((q: any) => q.id)
@@ -146,23 +146,13 @@ export class SpeakingSessionService {
   }
 
   public async getList(userId: string, queryOptions: SpeakingSessionQueryType) {
-    const { limit, page, sortBy, sortOrder, forecastId } = queryOptions || {}
-
-    const qb = new QueryBuilder<SpeakingSessionType>()
-
-    const { filter, options } = qb.applyFilters({ userId, forecastId }).sort(sortBy, sortOrder).build()
-
-    const { data, pagination } = await this.speakingSessionRepository.paginate(filter, page, limit, options)
-
-    return {
-      data: this.speakingSessionMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.speakingSessionRepository.list(SPEAKING_SESSION_LIST, queryOptions, { userId })
+    return { data: this.speakingSessionMapper.toResponseList(data), meta }
   }
 
   public async getDetails(userId: string, speakingSessionId: string) {
     const session = await this.findById(speakingSessionId)
-    if (session.userId.toString() !== userId) {
+    if (session.userId !== userId) {
       throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
     }
     const attempts = await this.attemptService.getAttemptsBySessionId(speakingSessionId)
@@ -186,14 +176,14 @@ export class SpeakingSessionService {
   public async getCurrentQuestion(userId: string, speakingSessionId: string) {
     const speakingSession = await this.findById(speakingSessionId)
 
-    if (speakingSession.userId.toString() !== userId) {
+    if (speakingSession.userId !== userId) {
       throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
     }
 
     if (speakingSession.status === SESSION_STATUS.COMPLETED || speakingSession.status === SESSION_STATUS.PROCESSING) {
       const wellDoneAudio = await this.generatedAudioService.getOrCreate({
         text: INSTRUCTION_SCRIPTS.wellDone,
-        voiceId: speakingSession.voiceId.toString()
+        voiceId: speakingSession.voiceId
       })
       return {
         isFinished: true,
@@ -207,9 +197,9 @@ export class SpeakingSessionService {
     if (speakingSession.questions.part1 && speakingSession.questions.part1.length > 0) {
       const p1 = speakingSession.questions.part1.flatMap((topic) =>
         topic.forecastQuestionIds.map((qId) => ({
-          id: qId.toString(),
+          id: qId,
           part: PART_KIND.ONE,
-          forecastTopicId: topic.forecastTopicId?.toString() || null
+          forecastTopicId: topic.forecastTopicId ?? null
         }))
       )
       flatQuestions.push(...p1)
@@ -217,7 +207,7 @@ export class SpeakingSessionService {
 
     if (speakingSession.questions.part2) {
       flatQuestions.push({
-        id: speakingSession.questions.part2.toString(),
+        id: speakingSession.questions.part2,
         part: PART_KIND.TWO,
         forecastTopicId: null
       })
@@ -225,7 +215,7 @@ export class SpeakingSessionService {
 
     if (speakingSession.questions.part3 && speakingSession.questions.part3.length > 0) {
       const p3 = speakingSession.questions.part3.map((qId) => ({
-        id: qId.toString(),
+        id: qId,
         part: PART_KIND.THREE,
         forecastTopicId: null
       }))
@@ -236,7 +226,7 @@ export class SpeakingSessionService {
     if (index >= flatQuestions.length) {
       const wellDoneAudio = await this.generatedAudioService.getOrCreate({
         text: INSTRUCTION_SCRIPTS.wellDone,
-        voiceId: speakingSession.voiceId.toString()
+        voiceId: speakingSession.voiceId
       })
       return {
         isFinished: true,
@@ -271,14 +261,14 @@ export class SpeakingSessionService {
       const text = INSTRUCTION_SCRIPTS[playTransitionKey]
       const transitionAudio = await this.generatedAudioService.getOrCreate({
         text,
-        voiceId: speakingSession.voiceId.toString()
+        voiceId: speakingSession.voiceId
       })
       transitionAudioUrl = transitionAudio.audioUrl
     }
 
     const questionAudio = await this.generatedAudioService.getOrCreate({
       text: questionDetails.content,
-      voiceId: speakingSession.voiceId.toString()
+      voiceId: speakingSession.voiceId
     })
 
     return {
@@ -374,10 +364,10 @@ export class SpeakingSessionService {
         return
       }
 
-      const account = await this.accountService.addBalance(session.userId.toString(), pointsToRefund)
+      const account = await this.accountService.addBalance(session.userId, pointsToRefund)
 
       await this.creditLogService.create({
-        userId: session.userId.toString(),
+        userId: session.userId,
         type: CREDIT_LOG_TYPE.PLUS,
         amount: pointsToRefund,
         description: `Hoàn tiền thi thử Speaking: ${session.type.replace(/_/g, ' ').toUpperCase()} (lỗi hệ thống)`,
@@ -398,7 +388,7 @@ export class SpeakingSessionService {
     const session = await this.speakingSessionRepository.findById(speakingSessionId)
     if (!session) throw new AppError('Speaking session not found', StatusCodes.NOT_FOUND)
 
-    if (session.userId.toString() !== userId) {
+    if (session.userId !== userId) {
       throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
     }
 

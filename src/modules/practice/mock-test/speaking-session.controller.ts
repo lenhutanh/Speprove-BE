@@ -25,7 +25,7 @@ export class SpeakingSessionController {
 
   public async getList(req: AuthenticatedRequest, res: Response) {
     const result = await this.speakingSessionService.getList(req.user.id, req.validated.query)
-    return ResponseTransformer.paginate(res, result.data, result.pagination, 'Get speaking session list successfully')
+    return ResponseTransformer.page(res, result, 'Get speaking session list successfully')
   }
 
   public async getDetails(req: AuthenticatedRequest, res: Response) {

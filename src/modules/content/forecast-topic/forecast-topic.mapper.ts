@@ -16,7 +16,7 @@ export class ForecastTopicMapper extends BaseMapper<Entity<ForecastTopicType>, F
       id: entity.id,
       order: entity.order,
       topic: {
-        id: isTopicPopulated ? topic.id : entity.topicId.toString(),
+        id: isTopicPopulated ? topic.id : entity.topicId,
         name: isTopicPopulated ? topic.name : '',
         slug: isTopicPopulated ? topic.slug : ''
       },

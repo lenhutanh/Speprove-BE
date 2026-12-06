@@ -3,6 +3,7 @@
 > Repository: `speprove-be`. Branch: `refactor/core-persistence`, based on `main` (merge of pull request #67, `90c0fa4`). Frontend: the allowed `sortBy` values, the default order, `requestId` and the error answers change (section 2.3); the frontend changes follow in a frontend commit.
 > Part of: [architecture refactor design](../architecture-refactor/design.md), sections 5 and 7, and the conventions item and the error catalog of row 17 of [the backlog](../../plan/backlog.md). `refactor/billing` is rebased on this branch after it is merged.
 > Status: **Step 1: Requirements (approved 2026-12-06; revised the same day after a review against the Mongoose 9.13.2 documents)**.
+> Scope change (owner, 2026-12-07): this ticket ends with the base schema, the identifiers, the transaction runner and the lists. Moved to `core-runtime`: the error catalog (AC14, 2.3.2, 2.3.3), safe writes and `deletedBy` (AC9 for `deletedBy`, AC11), the time limit (AC19), `db:sync-indexes` and `autoIndex` (part of AC17), typed populate. Moved to the module tickets: the index of each collection (the rest of AC17). AC18 is judged here as "not slower than `main`"; the in-memory `SORT` of the history and of the credit history goes with their indexes. Details and the deleted waiting tests: [tasks.md](tasks.md), before T4.3.
 
 ---
 
@@ -86,7 +87,7 @@ Give every module one correct, small and measured way to reach the database. The
 2.3.2. A malformed JSON body answers `400 REQ_002`, a body over the limit `413 REQ_003`, a duplicate `409 RES_002` with the field names but without the values (also for `bulkWrite`), a query that timed out or a database that cannot be reached `503` with the new code `SYS_004` (`SERVICE_UNAVAILABLE`). A Mongoose `ValidationError` or `CastError` answers the generic `500 SYS_001` without its text (it was `400` with Mongoose's messages, and `500` for a cast error). A request that fails Zod keeps answering `422 REQ_001`.
 2.3.3. Success answers carry `requestId` (a new field; nothing is removed).
 2.3.4. An offset list keeps today's `meta` (`page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev`). A list that opts in to cursor paging answers `meta` with `nextCursor`, `hasNext` and `limit` instead of `page` and `total`, and takes `cursor` instead of `page`. No existing list changes kind in this ticket unless AC5 says so.
-2.3.5. The names of the fields in the JSON answers do not change; the mappers keep the public names. Status values change in each module ticket, with its frontend commit.
+2.3.5. The names of the fields in the JSON answers do not change; the mappers keep the public names. Status values change in each module ticket, with its frontend commit. One exception, decided by the owner on 2026-12-06: an answer that returned a raw entity now names the identifier `id`, as every other answer does (the credit package list, T4.9).
 2.3.6. The `errorCode` of the 142 answers of D22 changes from `SYS_001` to the code of their error (for example `RES_001` with a 404, `PERM_001` for a missing permission). The HTTP statuses and the codes the frontend reads today (`BUS_003`, the `AUTH_` codes, the OAuth codes) do not change.
 
 ## 3. User Stories

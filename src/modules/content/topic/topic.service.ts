@@ -2,12 +2,11 @@ import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITopicRepository } from './topic.repository.interface'
-import { QueryBuilder } from '~/core/persistence/query.builder'
-import type { TopicType } from './topic.model'
-import { CreateTopicBodyType, UpdateTopicBodyType } from './topic.type'
+import { CreateTopicBodyType, TopicsQueryType, UpdateTopicBodyType } from './topic.type'
 import { AppError } from '~/core/errors/app.error'
 import { TopicMapper } from './topic.mapper'
 import { generateSlug } from '~/core/utils/slugify.util'
+import { TOPIC_LIST } from './topic.validation'
 
 @singleton()
 export class TopicService {
@@ -46,19 +45,8 @@ export class TopicService {
     return topic
   }
 
-  public async getList(query?: any) {
-    const { page, limit, sortBy, sortOrder, search, ...filters } = query || {}
-    const qb = new QueryBuilder<TopicType>()
-
-    qb.applyFilters(filters, ['status', 'createdAt']).search(['name'], search).sort(sortBy, sortOrder)
-
-    const { filter, options } = qb.build()
-
-    const { data, pagination } = await this.topicRepository.paginate(filter, page, limit, options)
-
-    return {
-      data: this.topicMapper.toResponseList(data),
-      pagination
-    }
+  public async getList(query: TopicsQueryType) {
+    const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query)
+    return { data: this.topicMapper.toResponseList(data), meta }
   }
 }

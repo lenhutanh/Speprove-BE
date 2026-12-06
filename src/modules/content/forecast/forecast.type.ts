@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { ListQuery } from '~/core/persistence/list'
 import {
   createForecastSchema,
-  getForecastsSchema,
+  FORECAST_LIST,
   updateForecastSchema
 } from '~/modules/content/forecast/forecast.validation'
 
 export type CreateForecastBodyType = z.infer<typeof createForecastSchema>['body']
 export type UpdateForecastBodyType = z.infer<typeof updateForecastSchema>['body']
-export type ForecastQueryType = z.infer<typeof getForecastsSchema>['query']
+export type ForecastQueryType = ListQuery<typeof FORECAST_LIST>

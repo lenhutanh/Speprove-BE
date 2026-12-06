@@ -2,25 +2,14 @@ import { BaseRepository } from '~/core/persistence/base.repository'
 import { Session, SessionType } from './session.model'
 import { ISessionRepository } from './session.repository.interface'
 import { QueryFilter } from 'mongoose'
-import { Entity, toEntity } from '~/core/persistence/entity.util'
+import { Entity } from '~/core/persistence/entity.util'
 
 export class SessionRepository extends BaseRepository<SessionType> implements ISessionRepository {
   constructor() {
     super(Session)
   }
   public async upsertByUserId(userId: string, data: Partial<SessionType>): Promise<Entity<SessionType> | null> {
-    const session = await this.model
-      .findOneAndUpdate(
-        { userId },
-        { $set: data },
-        {
-          upsert: true,
-          returnDocument: 'after',
-          lean: true
-        }
-      )
-      .exec()
-    return session === null ? null : toEntity(session)
+    return await this.updateOne({ userId }, { $set: data }, { upsert: true })
   }
 
   public async rotateRefreshToken(
@@ -44,17 +33,7 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
       filter.refreshTokenId = sessionIdentifier.refreshTokenId
     }
 
-    const session = await this.model
-      .findOneAndUpdate(
-        filter,
-        { $set: data },
-        {
-          returnDocument: 'after',
-          lean: true
-        }
-      )
-      .exec()
-    return session === null ? null : toEntity(session)
+    return await this.updateOne(filter, { $set: data })
   }
 
   public async findOneByUserId(userId: string): Promise<Entity<SessionType> | null> {
@@ -66,30 +45,13 @@ export class SessionRepository extends BaseRepository<SessionType> implements IS
   }
 
   public async revokeByUserId(userId: string, reason?: string): Promise<unknown> {
-    return await this.model
-      .updateOne(
-        { userId, revokedAt: null },
-        {
-          $set: {
-            revokedAt: new Date(),
-            revokedReason: reason
-          }
-        }
-      )
-      .exec()
+    return await this.updateOne({ userId, revokedAt: null }, { $set: { revokedAt: new Date(), revokedReason: reason } })
   }
 
   public async revokeByUserIdAndSid(userId: string, sid: string, reason?: string): Promise<unknown> {
-    return await this.model
-      .updateOne(
-        { userId, sid, revokedAt: null },
-        {
-          $set: {
-            revokedAt: new Date(),
-            revokedReason: reason
-          }
-        }
-      )
-      .exec()
+    return await this.updateOne(
+      { userId, sid, revokedAt: null },
+      { $set: { revokedAt: new Date(), revokedReason: reason } }
+    )
   }
 }

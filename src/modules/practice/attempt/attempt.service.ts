@@ -22,13 +22,16 @@ import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../../billing/wallet/credi
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
 import type { AudioFileType } from '../../file/file.model'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
-import { QueryBuilder } from '~/core/persistence/query.builder'
+import { ATTEMPT_LIST } from './attempt.validation'
 import type { AttemptType } from './attempt.model'
 import { AccountService } from '../../account/account.service'
 import { CreditLogService } from '../../billing/wallet/credit-log.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { calculateCreditCost } from '../../billing/wallet/credit.util'
 import { AttemptResponseDto } from './attempt.dto'
+
+const AUDIO_FIELDS = { path: 'audioFileId', select: 'url duration' }
+const LEADERBOARD_SIZE = 10
 
 @singleton()
 export class AttemptService {
@@ -52,10 +55,10 @@ export class AttemptService {
   public async createNew(userId: string, data: CreateAttemptBodyType) {
     const [forecastQuestion, audioFile] = await Promise.all([
       this.forecastQuestionService.getDetails(data.forecastQuestionId),
-      this.fileService.findById(data.audioFileId) as unknown as AudioFileType
+      this.fileService.findById(data.audioFileId) as Promise<Entity<AudioFileType>>
     ])
 
-    if (audioFile.ownerId?.toString() !== userId) {
+    if (audioFile.ownerId !== userId) {
       throw new AppError('You do not own this audio file', StatusCodes.FORBIDDEN)
     }
 
@@ -69,7 +72,7 @@ export class AttemptService {
 
       speakingSession = await this.speakingSessionService.findById(data.speakingSessionId)
 
-      if (speakingSession.userId.toString() !== userId) {
+      if (speakingSession.userId !== userId) {
         throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
       }
 
@@ -183,7 +186,7 @@ export class AttemptService {
       populate: 'audioFileId'
     })
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
     const analysis = await this.attemptAnalysisRepository.findOne(
       { attemptId: attemptId },
       {
@@ -212,53 +215,34 @@ export class AttemptService {
   }
 
   public async getList(userId: string, queryOptions: AttemptQueryType) {
-    const { limit, page, sortBy, forecastQuestionId, speakingSessionId } = queryOptions || {}
-
-    const qb = new QueryBuilder<AttemptType>()
-
-    const { filter, options } = qb
-      .applyFilters({ userId, forecastQuestionId, speakingSessionId })
-      .populate('audioFileId')
-      .sort(sortBy, 'desc')
-      .build()
-
-    const { data, pagination } = await this.attemptRepository.paginate(filter, page, limit, options)
-
-    return {
-      data: this.attemptMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.attemptRepository.list(ATTEMPT_LIST, queryOptions, { userId }, AUDIO_FIELDS)
+    return { data: this.attemptMapper.toResponseList(data), meta }
   }
 
-  public async getTopAttemptsByQuestion(data: GetTopAttemptQueryType) {
-    const qb = new QueryBuilder<AttemptType>()
-
-    const { filter, options } = qb
-      .where('forecastQuestionId', data.forecastQuestionId)
-      .where('status', ATTEMPT_STATUS.DONE)
-      .where('isPublic', true)
-      .whereGte('scores.overall', data.band)
-      .whereLt('scores.overall', data.band + 1)
-      .sort('scores.overall', 'desc')
-      .sort('createdAt', 'desc')
-      .limit(10)
-      .populate('audioFileId')
-      .populate({
-        path: 'userId',
-        populate: {
-          path: 'avatarId'
-        }
-      })
-      .build()
-
-    const result = await this.attemptRepository.findMany(filter, options)
+  public async getTopAttemptsByQuestion({ forecastQuestionId, band }: GetTopAttemptQueryType) {
+    const result = await this.attemptRepository.findMany(
+      {
+        forecastQuestionId,
+        status: ATTEMPT_STATUS.DONE,
+        isPublic: true,
+        'scores.overall': { $gte: band, $lt: band + 1 }
+      },
+      {
+        sort: { 'scores.overall': -1, _id: -1 },
+        limit: LEADERBOARD_SIZE,
+        populate: [
+          AUDIO_FIELDS,
+          { path: 'userId', select: 'fullName avatarId', populate: { path: 'avatarId', select: 'url' } }
+        ]
+      }
+    )
     return this.attemptMapper.toLeaderboardResponseList(result)
   }
 
   public async toggleShareStatus(userId: string, attemptId: string, isPublic: boolean) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) {
+    if (attempt.userId !== userId) {
       throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
     }
     if (attempt.status !== ATTEMPT_STATUS.DONE) {
@@ -275,7 +259,7 @@ export class AttemptService {
   public async getWordAudio(userId: string, attemptId: string, data: GetWordAudioQueryType) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
 
     const analysis = await this.attemptAnalysisRepository.findOne(
       { attemptId: attemptId },
@@ -341,7 +325,7 @@ export class AttemptService {
   public async retryAttemptById(userId: string, attemptId: string) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) {
+    if (attempt.userId !== userId) {
       throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
     }
     if (attempt.status !== ATTEMPT_STATUS.FAILED) {
@@ -377,8 +361,8 @@ export class AttemptService {
       }
     })
 
-    const questionDetails = await this.forecastQuestionService.getDetails(attempt.forecastQuestionId.toString())
-    const audioFile = (await this.fileService.findById(attempt.audioFileId?.toString() || '')) as any
+    const questionDetails = await this.forecastQuestionService.getDetails(attempt.forecastQuestionId)
+    const audioFile = (await this.fileService.findById(attempt.audioFileId)) as Entity<AudioFileType>
     const audioUrl = audioFile.aiAudioUrl ?? audioFile.url
     const questionContent = this._getQuestionContent(questionDetails)
 

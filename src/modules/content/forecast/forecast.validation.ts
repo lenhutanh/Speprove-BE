@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { createBodySchema, idParamSchema, listQuerySchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { createBodySchema, idParamSchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { defineList } from '~/core/persistence/list'
 import { FORECAST_STATUS } from './forecast.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
 import { PART2_CATEGORY } from '~/modules/content/question/question.constants'
@@ -26,11 +27,15 @@ export const updateForecastSchema = updateBodySchema({
   status: z.number().optional()
 })
 
-export const forecastQuerySchema = listQuerySchema({
-  quarter: z.coerce.number().min(1).max(3).optional()
+export const FORECAST_LIST = defineList({
+  pagination: 'offset',
+  filters: { quarter: z.coerce.number().min(1).max(3).optional() },
+  searchable: ['name'],
+  sortable: ['createdAt'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const getForecastsSchema = forecastQuerySchema
+export const forecastQuerySchema = FORECAST_LIST.requestSchema
 
 export const importTopicsSchema = createBodySchema({
   topics: z.array(objectIdSchema).default([])

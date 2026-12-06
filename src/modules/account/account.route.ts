@@ -3,7 +3,7 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { AccountController } from './account.controller'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
-import { updateProfileSchema, updateSelectedVoiceSchema } from './account.validation'
+import { accountListSchema, updateProfileSchema, updateSelectedVoiceSchema } from './account.validation'
 
 const router = express.Router()
 
@@ -12,6 +12,7 @@ router
   .get(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('ACCOUNT:VIEW:ALL'),
+    validateMiddleware(accountListSchema),
     bindHandler(AccountController, 'getList')
   )
 

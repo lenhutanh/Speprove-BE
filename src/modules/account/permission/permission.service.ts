@@ -1,10 +1,10 @@
-import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { IPermissionRepository } from './permission.repository.interface'
 import { CreatePermissionBodyType, UpdatePermissionBodyType } from './permission.type'
 import { AppError } from '~/core/errors/app.error'
+import { PERMISSION_LIST } from './permission.validation'
 
 @singleton()
 export class PermissionService {
@@ -22,7 +22,7 @@ export class PermissionService {
   }
 
   public async getList() {
-    return await this.permissionRepository.findMany({}, { limit: MAX_READ })
+    return await this.permissionRepository.listAll(PERMISSION_LIST)
   }
 
   public async getDetails(id: string) {

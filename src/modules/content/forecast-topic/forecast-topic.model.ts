@@ -1,26 +1,23 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '~/core/persistence/base.model'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 
-const forecastTopicSchema = new Schema(
-  {
-    ...BASE_SCHEMA_CONTENT,
-    forecastId: {
-      type: Schema.Types.ObjectId,
-      ref: 'Forecast',
-      required: true
-    },
-    topicId: {
-      type: Schema.Types.ObjectId,
-      ref: 'Topic',
-      required: true
-    },
-    order: {
-      type: Number,
-      default: 0
-    }
+const forecastTopicSchema = createBaseSchema({
+  ...SOFT_DELETE_FIELDS,
+  forecastId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Forecast',
+    required: true
   },
-  BASE_SCHEMA_OPTIONS
-)
+  topicId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Topic',
+    required: true
+  },
+  order: {
+    type: Number,
+    default: 0
+  }
+})
 
 forecastTopicSchema.index({ forecastId: 1, topicId: 1 }, { unique: true })
 

@@ -15,28 +15,44 @@ exports[`response shapes > attempt that does not exist 1`] = `
 exports[`response shapes > credit history 1`] = `
 {
   "body": {
-    "data": {
-      "data": [
-        {
-          "amount": 10,
-          "balanceAfter": 40,
-          "balanceBefore": 50,
-          "createdAt": "<date>",
-          "description": "Practice scoring",
-          "id": "<id>",
-          "type": "minus",
-        },
-      ],
-      "pagination": {
-        "hasNext": false,
-        "hasPrev": false,
-        "limit": 12,
-        "page": 1,
-        "total": 1,
-        "totalPages": 1,
+    "data": [
+      {
+        "amount": 10,
+        "balanceAfter": 40,
+        "balanceBefore": 50,
+        "createdAt": "<date>",
+        "description": "Practice scoring",
+        "id": "<id>",
+        "type": "minus",
       },
-    },
+    ],
     "message": "Get credit log list successfully",
+    "meta": {
+      "hasNext": false,
+      "hasPrev": false,
+      "limit": 12,
+      "page": 1,
+      "total": 1,
+      "totalPages": 1,
+    },
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > credit package list 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "amount": 50000,
+        "id": "<id>",
+        "isActive": true,
+        "points": 100,
+      },
+    ],
+    "message": "Get all credit packages successfully",
     "success": true,
   },
   "status": 200,

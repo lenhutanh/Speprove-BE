@@ -10,7 +10,7 @@ export class QuestionMapper extends BaseMapper<Entity<QuestionType>, QuestionRes
       content: entity.content,
       part: entity.part,
       status: entity.status,
-      topicId: isEntity(entity.topicId) ? entity.topicId.id : entity.topicId?.toString(),
+      topicId: isEntity(entity.topicId) ? entity.topicId.id : entity.topicId,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt
     }
@@ -23,7 +23,7 @@ export class QuestionMapper extends BaseMapper<Entity<QuestionType>, QuestionRes
 
     if (entity.part === 3) {
       const p3 = entity as Part3QuestionType
-      response.parentId = isEntity(p3.parentId) ? p3.parentId.id : p3.parentId?.toString()
+      response.parentId = isEntity(p3.parentId) ? p3.parentId.id : p3.parentId
     }
 
     return response

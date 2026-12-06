@@ -1,4 +1,3 @@
-import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { StatusCodes } from 'http-status-codes'
 import { STATUS } from '~/core/persistence/status.constants'
 import { CLOUD_FOLDERS } from '~/modules/file/adapters/storage/storage.constants'
@@ -12,6 +11,7 @@ import { VoiceMapper } from './voice.mapper'
 import { INSTRUCTION_SCRIPTS } from '../../practice/mock-test/speaking-session.constants'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { VOICE_SAMPLE_TEXT } from './voice.constants'
+import { VOICE_LIST } from './voice.validation'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -46,14 +46,11 @@ export class VoiceService {
     return await this.voiceRepository.updateById(id, updateData)
   }
 
-  public async getAll() {
-    return await this.voiceRepository.findMany({ status: STATUS.ACTIVE }, { limit: MAX_READ })
-  }
-
   public async getList() {
-    const voices = await this.voiceRepository.findMany(
+    const voices = await this.voiceRepository.listAll(
+      VOICE_LIST,
       { status: STATUS.ACTIVE },
-      { populate: 'sampleAudioFileId', limit: MAX_READ }
+      { path: 'sampleAudioFileId', select: 'url' }
     )
     return this.voiceMapper.toResponseList(voices)
   }

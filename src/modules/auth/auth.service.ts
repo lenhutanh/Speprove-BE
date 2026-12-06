@@ -110,7 +110,7 @@ export class AuthService {
       await this.accountService.createUser(tempUserData)
 
       await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(data.email)])
-    } catch (error) {
+    } catch {
       throw new AppError('Failed to create account, please try again later', StatusCodes.INTERNAL_SERVER_ERROR)
     }
   }
@@ -292,7 +292,7 @@ export class AuthService {
       const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
       if (provider) {
-        account = await this.accountService.getById(provider.accountId.toString())
+        account = await this.accountService.getById(provider.accountId)
       } else {
         account = await this.transactionRunner.run(async () => {
           const existedAccount = await this.accountService.findByEmail(userInfo.email)
@@ -332,7 +332,7 @@ export class AuthService {
     const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
     if (provider) {
-      return await this.accountService.getById(provider.accountId.toString())
+      return await this.accountService.getById(provider.accountId)
     }
 
     const account = await this.accountService.findByEmail(userInfo.email)
@@ -359,7 +359,7 @@ export class AuthService {
       )
       if (!recoveredProvider) return null
 
-      return await this.accountService.getById(recoveredProvider.accountId.toString())
+      return await this.accountService.getById(recoveredProvider.accountId)
     }
   }
 

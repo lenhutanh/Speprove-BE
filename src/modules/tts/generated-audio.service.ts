@@ -6,7 +6,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { Entity } from '~/core/persistence/entity.util'
 import { FileService } from '../file/file.service'
 import { VoiceService } from '../content/voice/voice.service'
-import type { GeneratedAudioType, GeneratedAudioWithFile } from './generated-audio.model'
+import type { GeneratedAudioWithFile } from './generated-audio.model'
 import { IGeneratedAudioRepository } from './generated-audio.repository.interface'
 import { GeneratedAudioResult } from './generated-audio.type'
 
@@ -63,19 +63,14 @@ export class GeneratedAudioService {
     return this._normalizeText(text)
   }
 
-  private _toResult(
-    generatedAudio: Entity<GeneratedAudioType> | Entity<GeneratedAudioWithFile>,
-    cached: boolean
-  ): GeneratedAudioResult {
-    const file = generatedAudio.fileId as any
-
+  private _toResult(generatedAudio: Entity<GeneratedAudioWithFile>, cached: boolean): GeneratedAudioResult {
     return {
       id: generatedAudio.id,
-      fileId: file?.id ?? generatedAudio.fileId.toString(),
-      audioUrl: file?.url ?? '',
+      fileId: generatedAudio.fileId.id,
+      audioUrl: generatedAudio.fileId.url,
       text: generatedAudio.text,
       normalizedText: generatedAudio.normalizedText,
-      voiceId: generatedAudio.voiceId.toString(),
+      voiceId: generatedAudio.voiceId,
       cacheKey: generatedAudio.cacheKey,
       cached
     }

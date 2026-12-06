@@ -1,9 +1,10 @@
 import z from 'zod'
-import { attemptQuerySchema, createAttemptSchema, getLeaderboardSchema, getWordAudioSchema } from './attempt.validation'
+import { ListQuery } from '~/core/persistence/list'
+import { ATTEMPT_LIST, createAttemptSchema, getLeaderboardSchema, getWordAudioSchema } from './attempt.validation'
 
 export type CreateAttemptBodyType = z.infer<typeof createAttemptSchema>['body']
 
-export type AttemptQueryType = z.infer<typeof attemptQuerySchema>['query']
+export type AttemptQueryType = ListQuery<typeof ATTEMPT_LIST>
 
 export type GetTopAttemptQueryType = z.infer<typeof getLeaderboardSchema>['query']
 

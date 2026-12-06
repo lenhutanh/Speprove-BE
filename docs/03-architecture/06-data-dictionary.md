@@ -4,7 +4,7 @@ Every MongoDB collection of the backend, what it stores, its key fields, its rel
 
 ## 1. Conventions
 
-1.1. `_id` is an `ObjectId` in the database; repositories return it as `id`, a string. Models that spread `BASE_SCHEMA_CONTENT` have `deletedAt` (soft delete, `null` when live). Models that use `BaseSchemaOptions` have `createdAt` and `updatedAt`. The field lists below do not repeat them.
+1.1. `_id` is an `ObjectId` in the database; repositories return it as `id`, a string. Every model has `createdAt`, `updatedAt`, `createdBy`, `updatedBy` and `version` from `createBaseSchema`; models that spread `SOFT_DELETE_FIELDS` also have `deletedAt` and `deletedBy` (`null` when live). The field lists below do not repeat them. The attempt `scores` and the speaking session `result` use one score sub-schema (`overall`, `fluency`, `pronunciation`, `lexical`, `grammar`).
 1.2. Statuses and kinds are small numbers or strings from the module's `*.constants.ts`.
 1.3. A field named `<x>Id` is a reference to another collection and is resolved through that module's service.
 1.4. "Unique" lists unique indexes. Other indexes are listed when they matter for a query.
@@ -144,7 +144,7 @@ The detailed result of one attempt (1 to 1, `attemptId` unique). Sections: `prov
 
 ### 6.1. `CreditLog`
 
-The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `minus`), `amount`, `description`, `descriptionKey`, `descriptionMetadata`, `refType` (`payment`, `usage`, `manual`, `refund`), `refId`, `balanceBefore`, `balanceAfter`, `createdAt`. Index: `(userId, createdAt)`.
+The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `minus`), `amount`, `description`, `descriptionKey`, `descriptionMetadata`, `refType` (`payment`, `usage`, `manual`, `refund`), `refId`, `balanceBefore`, `balanceAfter`. Index: `(userId, createdAt)`.
 
 ### 6.2. `CreditPackage`
 
@@ -152,7 +152,7 @@ A purchasable bundle. Fields: `amount` (price), `points` (credit), `isActive`.
 
 ### 6.3. `Payment`
 
-A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId`, `packageId`, `amount`, `points`, `method`, `provider`, `status` (`pending`, `success`, `failed`, `canceled`, `expired`), `expiredAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `webhookVerified`, `webhookReceivedAt`, `retryCount`, `paidAt`, `createdAt`. Indexes: `(userId, createdAt)`, `(status, expiredAt)`. The `orderCode` index is declared twice (finding F15). `webhookVerified` and `retryCount` are written or defaulted but never read.
+A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId`, `packageId`, `amount`, `points`, `method`, `provider`, `status` (`pending`, `success`, `failed`, `canceled`, `expired`), `expiredAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `webhookVerified`, `webhookReceivedAt`, `retryCount`, `paidAt`. Indexes: `(userId, createdAt)`, `(status, expiredAt)`. The `orderCode` index is declared twice (finding F15). `webhookVerified` and `retryCount` are written or defaulted but never read.
 
 ## 7. Files and Audio
 

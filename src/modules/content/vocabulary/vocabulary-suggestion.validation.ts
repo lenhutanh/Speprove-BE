@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   createBodySchema,
   idParamSchema,
-  listQuerySchema,
   queryParamsSchema,
   updateBodySchema
 } from '~/core/persistence/base.validation'
@@ -13,6 +12,7 @@ import {
   VOCABULARY_SUGGESTION_SOURCE
 } from './vocabulary-suggestion.constants'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
+import { defineList } from '~/core/persistence/list'
 
 export const createVocabularySuggestionSchema = createBodySchema({
   questionId: objectIdSchema,
@@ -33,17 +33,26 @@ export const updateVocabularySuggestionSchema = updateBodySchema({
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional()
 })
 
-export const vocabularySuggestionQuerySchema = listQuerySchema({
-  questionId: objectIdSchema.optional(),
-  status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional(),
-  source: z.nativeEnum(VOCABULARY_SUGGESTION_SOURCE).optional(),
-  type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
-  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+export const VOCABULARY_SUGGESTION_LIST = defineList({
+  pagination: 'offset',
+  filters: {
+    questionId: objectIdSchema.optional(),
+    status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional(),
+    source: z.nativeEnum(VOCABULARY_SUGGESTION_SOURCE).optional(),
+    type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
+    level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+  },
+  searchable: ['text', 'normalizedText', 'meaningVi', 'example'],
+  sortable: ['createdAt'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const approvedVocabularySuggestionQuerySchema = listQuerySchema({
+export const vocabularySuggestionQuerySchema = VOCABULARY_SUGGESTION_LIST.requestSchema
+
+export const approvedVocabularySuggestionQuerySchema = queryParamsSchema({
   questionId: objectIdSchema,
-  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(12)
 })
 
 export const getVocabularyQuerySchema = queryParamsSchema({

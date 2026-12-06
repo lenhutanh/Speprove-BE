@@ -3,14 +3,20 @@ import { PART_KIND } from './question.constants'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { IQuestionRepository } from './question.repository.interface'
-import { QueryBuilder } from '~/core/persistence/query.builder'
-import type { QuestionType } from './question.model'
-import { CreateQuestionBodyType, UpdateQuestionBodyType } from './question.type'
+import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
+import { CreateQuestionBodyType, QuestionsQueryType, UpdateQuestionBodyType } from './question.type'
+import { QUESTION_LIST } from './question.validation'
 import { AppError } from '~/core/errors/app.error'
 import { Entity } from '~/core/persistence/entity.util'
 import { QuestionMapper } from './question.mapper'
+import { QuestionSummaryDto } from './question.dto'
 import { checkSpelling, getSuggestions } from './question-spelling.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
+
+type QuestionWithContext = Omit<Entity<Part2QuestionType & Part3QuestionType>, 'topicId' | 'parentId'> & {
+  topicId?: { name: string } | null
+  parentId?: { content: string } | null
+}
 
 @singleton()
 export class QuestionService {
@@ -117,6 +123,26 @@ export class QuestionService {
     return createdQuestion
   }
 
+  public async getSummary(id: string): Promise<QuestionSummaryDto> {
+    const question = (await this.questionRepository.findById(id, {
+      populate: [
+        { path: 'topicId', select: 'name' },
+        { path: 'parentId', select: 'content' }
+      ]
+    })) as QuestionWithContext | null
+    if (!question) throw new AppError('Question not found', StatusCodes.NOT_FOUND)
+
+    return {
+      id: question.id,
+      content: question.content,
+      part: question.part,
+      category: question.category ?? null,
+      bulletPoints: question.bulletPoints ?? [],
+      topicName: question.topicId?.name ?? null,
+      parentContent: question.parentId?.content ?? null
+    }
+  }
+
   public async update(id: string, data: UpdateQuestionBodyType) {
     const question = await this.questionRepository.updateById(id, data)
     if (!question) {
@@ -125,21 +151,9 @@ export class QuestionService {
     return question
   }
 
-  public async getList(query: any) {
-    const { page, limit, sortBy, sortOrder, search, ...filters } = query || {}
-    const qb = new QueryBuilder<QuestionType>()
-
-    const { filter, options } = qb
-      .applyFilters(filters, ['topicId', 'part', 'status', 'createdAt'])
-      .search(['content'], search)
-      .sort(sortBy, sortOrder)
-      .build()
-
-    const { data, pagination } = await this.questionRepository.paginate(filter, page, limit, options)
-    return {
-      data: this.questionMapper.toResponseList(data),
-      pagination
-    }
+  public async getList(query: QuestionsQueryType) {
+    const { data, meta } = await this.questionRepository.list(QUESTION_LIST, query)
+    return { data: this.questionMapper.toResponseList(data), meta }
   }
 
   public async getQuestionAudio(questionId: string, voiceId: string) {

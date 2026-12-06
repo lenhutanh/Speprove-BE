@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { createBodySchema, listQuerySchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { defineList } from '~/core/persistence/list'
 
 export const createTopicSchema = createBodySchema({
   name: z.string()
@@ -10,8 +11,11 @@ export const updateTopicSchema = updateBodySchema({
   status: z.number().optional()
 })
 
-export const topicFilterSchema = z.object({
-  name: z.string().optional()
+export const TOPIC_LIST = defineList({
+  pagination: 'offset',
+  searchable: ['name'],
+  sortable: ['createdAt', 'name'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const getTopicsSchema = listQuerySchema(topicFilterSchema.shape)
+export const getTopicsSchema = TOPIC_LIST.requestSchema

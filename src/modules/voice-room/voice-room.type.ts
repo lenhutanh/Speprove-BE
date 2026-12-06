@@ -1,5 +1,6 @@
-import { PaginatedResult } from '~/core/persistence/base.repository.interface'
+import { ListQuery } from '~/core/persistence/list'
 import { VoiceRoomLevelType, VoiceRoomPolicyType, VoiceRoomTopicType } from './voice-room.constants'
+import { VOICE_ROOM_LIST } from './voice-room.validation'
 
 export interface CreateVoiceRoomBody {
   title: string
@@ -42,16 +43,7 @@ export interface JoinVoiceRoomBody {
   pinCode?: string
 }
 
-export interface GetActiveVoiceRoomsQuery {
-  page?: number
-  limit?: number
-  sortBy?: string
-  sortOrder?: 'asc' | 'desc'
-  search?: string
-  topicType?: VoiceRoomTopicType
-  level?: VoiceRoomLevelType
-  isPrivate?: boolean
-}
+export type GetActiveVoiceRoomsQuery = ListQuery<typeof VOICE_ROOM_LIST>
 
 export interface VoiceRoomHostDto {
   id: string
@@ -83,5 +75,3 @@ export interface VoiceRoomResponseDto {
   pinnedQuestion?: PinnedQuestionDto | null
   createdAt: Date
 }
-
-export type PaginatedVoiceRoomsResponse = PaginatedResult<VoiceRoomResponseDto>

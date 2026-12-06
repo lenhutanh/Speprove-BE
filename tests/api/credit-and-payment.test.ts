@@ -18,7 +18,6 @@ import { setupTestContainer } from '../helpers/test-container'
 
 const ORDER_CODE = 1700000000001
 
-// PaymentService is a singleton, so the provider stub is registered once and the payload changes per test
 let webhookResult = {
   orderCode: ORDER_CODE,
   amount: 50000,

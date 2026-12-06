@@ -24,7 +24,7 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
       group: isEntity(entity.groupId) ? this.groupMapper.toResponse(entity.groupId as any) : null,
       isSuperAdmin: !!entity.isSuperAdmin,
       createdAt: entity.createdAt?.toISOString() || '',
-      selectedVoiceId: entity?.selectedVoiceId ? entity?.selectedVoiceId.toString() : undefined,
+      selectedVoiceId: entity?.selectedVoiceId ? entity?.selectedVoiceId : undefined,
       balance: entity.balance,
       hasPassword: Boolean(entity.password)
     }

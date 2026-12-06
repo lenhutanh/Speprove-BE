@@ -10,6 +10,6 @@ export class CreditLogController {
 
   public async getList(req: AuthenticatedRequest, res: Response) {
     const result = await this.creditLogService.getList(req.user.id, req.validated.query)
-    return ResponseTransformer.success(res, result, 'Get credit log list successfully')
+    return ResponseTransformer.page(res, result, 'Get credit log list successfully')
   }
 }

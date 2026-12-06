@@ -30,7 +30,7 @@ describe('GET /api/v1/account', () => {
   })
   afterAll(stopMongo)
 
-  it.fails('answers one page, not every account', async () => {
+  it('answers one page, not every account', async () => {
     const res = await request(app)
       .get('/api/v1/account')
       .set({ Authorization: `Bearer ${accessTokenFor(['ACCOUNT:VIEW:ALL'])}` })

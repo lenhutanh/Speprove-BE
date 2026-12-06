@@ -1,7 +1,7 @@
 import { Job, Worker, WorkerOptions } from 'bullmq'
 import { WorkerRegistry } from './worker.registry'
 import { getRedisOptions } from '~/config/redis.config'
-import { runWithRequestId } from '~/core/logging/request-context'
+import { runWithRequestId } from '~/core/context/request-context'
 import { logger } from '~/core/logging/logger'
 
 export abstract class BaseConsumer<T = any> {

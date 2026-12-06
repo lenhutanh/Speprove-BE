@@ -37,7 +37,7 @@ flowchart LR
 2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token in `src/core/di/di.constants.ts` and injected by that token. `src/main/container.ts` calls every module's register function.
 2.2. A service gets other modules and providers through the constructor, as an interface when one exists.
 2.3. Controllers are bound with `bindHandler`, which wraps the method so a thrown error reaches `errorMiddleware`.
-2.4. Outside the repository and the model, an id is a `string`: services, controllers and mappers read `id` from results (a filter still names the field `_id`) and do not build an `ObjectId`. A mapper tells a populated reference from a bare id with `isEntity`. ESLint and `pnpm deps` check this ([data persistence](../03-architecture/03-data-persistence.md), 3.7).
+2.4. Outside the repository and the model, an id is a `string`: services, controllers and mappers read `id` from results (a filter still names the field `_id`) and do not build an `ObjectId`. References in a result are strings as well, so an id is compared with `===` and never converted with `.toString()`. A mapper tells a populated reference from a bare id with `isEntity`. ESLint and `pnpm deps` check this ([data persistence](../03-architecture/03-data-persistence.md), 3.7).
 
 ## 3. Module Rules
 

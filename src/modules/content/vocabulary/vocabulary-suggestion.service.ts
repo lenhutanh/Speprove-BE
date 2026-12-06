@@ -1,29 +1,22 @@
 import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
-import { QueryBuilder } from '~/core/persistence/query.builder'
 import {
-  VocabularySuggestionLevel,
   VocabularySuggestionStatus,
   VOCABULARY_SUGGESTION_SOURCE,
   VOCABULARY_SUGGESTION_STATUS
 } from './vocabulary-suggestion.constants'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
-import type { VocabularySuggestionType } from './vocabulary-suggestion.model'
 import { IVocabularySuggestionRepository } from './vocabulary-suggestion.repository.interface'
 import {
+  ApprovedVocabularySuggestionQuery,
   CreateVocabularySuggestionData,
   UpdateVocabularySuggestionData,
   VocabularySuggestionQuery
 } from './vocabulary-suggestion.type'
+import { VOCABULARY_SUGGESTION_LIST } from './vocabulary-suggestion.validation'
 import { VocabularySuggestionMapper } from './vocabulary-suggestion.mapper'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
-
-type GetApprovedByQuestionOptions = {
-  questionId: string
-  level?: VocabularySuggestionLevel
-  limit?: number
-}
 
 @singleton()
 export class VocabularySuggestionService {
@@ -62,35 +55,21 @@ export class VocabularySuggestionService {
   }
 
   public async getList(query: VocabularySuggestionQuery) {
-    const { page, limit, sortBy, sortOrder, search, ...filters } = query
-
-    const qb = new QueryBuilder<VocabularySuggestionType>()
-    const { filter, options } = qb
-      .applyFilters(filters, ['questionId', 'status', 'source', 'type', 'level'])
-      .search(['text', 'normalizedText', 'meaningVi', 'example'], search ?? '')
-      .sort(sortBy ?? 'createdAt', sortOrder ?? 'desc')
-      .populate({ path: 'questionId', select: 'content part' })
-      .build()
-
-    const { data, pagination } = await this.vocabularySuggestionRepository.paginate(filter, page, limit, options)
-    return {
-      data: this.vocabularySuggestionMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.vocabularySuggestionRepository.list(
+      VOCABULARY_SUGGESTION_LIST,
+      query,
+      {},
+      {
+        path: 'questionId',
+        select: 'content part'
+      }
+    )
+    return { data: this.vocabularySuggestionMapper.toResponseList(data), meta }
   }
 
-  public async getApprovedByQuestion(options: GetApprovedByQuestionOptions) {
-    const limit = Math.min(Math.max(options.limit ?? 10, 1), 50)
-    const filter: Record<string, unknown> = {
-      questionId: options.questionId,
-      status: VOCABULARY_SUGGESTION_STATUS.APPROVED
-    }
-
-    if (options.level) {
-      filter.level = options.level
-    }
-
-    const result = await this.vocabularySuggestionRepository.findMany(filter as any, {
+  public async getApprovedByQuestion({ questionId, level, limit }: ApprovedVocabularySuggestionQuery) {
+    const filter = { questionId, status: VOCABULARY_SUGGESTION_STATUS.APPROVED, ...(level && { level }) }
+    const result = await this.vocabularySuggestionRepository.findMany(filter, {
       limit,
       sort: {
         occurrenceCount: -1,
