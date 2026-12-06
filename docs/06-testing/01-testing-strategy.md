@@ -17,6 +17,7 @@ How `speprove-be` is tested, what a change must add, and how a test traces back 
 | :--- | :--- | :--- | :--- |
 | Unit | `tests/unit` | One function or class with its collaborators faked (shutdown sequence, Redis factory, LiveKit timeout, log sanitizing) | Milliseconds |
 | API | `tests/api` | The Express app through `supertest` with an in-memory MongoDB replica set: status, error code, stored data, transactions | Seconds |
+| Persistence | `tests/persistence` | The shared data-layer code (base repository, list filters, transactions, base schema, indexes) against an in-memory MongoDB replica set, without HTTP | Seconds |
 | Database | `tests/db` | The in-memory MongoDB harness itself | Seconds |
 | End to end and API on a deployed system | `speprove-testing` (Playwright) | Whole flows in a browser and the public API: register, login, practice, upload | Minutes |
 | Non-functional | later | Load of the scoring flow (k6 or similar) | Minutes |
@@ -38,6 +39,8 @@ How `speprove-be` is tested, what a change must add, and how a test traces back 
 4.4. Assert the status and the `errorCode` of an error, not the message text.
 4.5. A concurrency case runs the operation in parallel (`Promise.all`) and checks the invariant afterwards (balance never negative, one ledger row per charge).
 4.6. Third-party providers are faked behind their interface. A fake is registered once per file because singletons keep their first dependency.
+4.7. A defect found before its fix is proved by a test written with `it.fails`: it passes while the defect is there, and the fixing commit changes it to `it`. Run it once as a plain `it` to check that it fails for the reason of the defect, not for a typo. The spec, not the test name, says which defect it proves.
+4.8. Exception to 4.3 and 4.4: a characterization snapshot (`tests/api/response-shape.test.ts`) records whole answers, the message included, from one shared data set that its cases only read. Its purpose is to show that a refactor changes no answer; a change of a snapshot is reviewed, never accepted with `-u` alone.
 
 ## 5. What Must Be Tested
 

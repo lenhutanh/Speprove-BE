@@ -21,6 +21,8 @@
 | Leaderboard | 3 (find, files, accounts) | `SORT > FETCH > IXSCAN(forecastQuestionId, status, isPublic, scores.overall)` | 476 keys for 10 rows |
 | Credit history | 2 | `LIMIT > FETCH > IXSCAN(userId, createdAt)` | 12 for 12 |
 | Voice room list | 3 | `LIMIT > FETCH > IXSCAN(status, createdAt)` | 12 for 12 |
+| Login | 2 (account by email, group) | `EXPRESS_IXSCAN(email)` | 1 for 1 |
+| Question detail | 9 (question, 4 populated documents, previous and next with their questions) | previous and next: `SORT > FETCH > IXSCAN(forecastTopicId)` | 5 for 1 |
 
 Findings that shape the design:
 
@@ -28,7 +30,7 @@ Findings that shape the design:
 - **F2.** The count of an offset page scans every key of the user (12,000 and 8,000). It is linear, but at this size it is cheap. It is **not** a reason to change a list to cursor paging now (5.5 of the requirements); it is recorded so the decision can be made with a number when the data grows.
 - **F3.** `populate` costs one extra query per list, not one per row (Mongoose batches with `$in`). The leaderboard populates `accounts` and `files`: two queries to build 10 rows.
 - **F4.** `syncIndexes` fails on `Payment`: `orderCode` is declared both `unique` and as a plain index, with the same name. This is a real defect of 2.1.12, not only noise.
-- **F5.** Not yet measured: login and the question detail (they need hashed passwords and forecast data). The harness adds them in the test commit.
+- **F5.** Login reads two documents through unique indexes and is fast. The question detail makes 9 queries: one per populated reference, and two reads plus two populates for the previous and next question; each is small (at most 5 documents examined), so the cost is the number of round trips, not a plan. It is listed for the `content` ticket (one read for the navigation instead of four).
 
 ## 3. Review of each generic: keep, change, remove
 
@@ -224,29 +226,32 @@ Rule: an index is added only with the `explain` that needs it, and is removed on
 
 ## 7. Defect to test map
 
-| Defect | Test (new file under `tests/persistence/`) | Fails on `main` because |
-| :--- | :--- | :--- |
-| D1 | `list.test.ts`: three pages of rows with equal sort value, no repeat or skip | no tie-breaker |
-| D2 | `shape.test.ts`: `create`, `findById`, `updateById`, `list` have the same keys; a populated document has `id` | `create` returns virtuals |
-| D3, D4 | `soft-delete.test.ts`: lookup uses the partial index; aggregation excludes once | `$unset`, double `$match` |
-| D5, D18 | `write-safety.test.ts` | count semantics; empty filter accepted |
-| D6 | no test: closed by the Mongoose source (`updateValidators.js`: `const context = query`) and the 9.13.2 documents | option ignored |
-| D7 to D10 | `filters.test.ts`: `'true'`, `'007'`, `'0x10'`, `format`, ownership override, `status[$ne]` | `castValue`, `or()` overwrite |
-| D11 | `ids.test.ts`: a malformed id from a client answers 422 (Zod); the repository passes string ids to Mongoose and never builds an `ObjectId` | `findById` builds `new Types.ObjectId(id)` itself |
-| D12 | `validation.test.ts` | optional id |
-| D13 | `validation.test.ts`: one constant | two copies |
-| D14, D15, D20, D21, D22 | `errors.test.ts`: one case per row of the table of 3.5, each built with a real error (database, body-parser); a test that every catalog code is unique; a grep that no `new AppError(` passes a status | leaked value and Mongoose text, middleware throws, 500 for a bad body, 500 for an unavailable database, `SYS_001` with a 404, no `requestId` |
-| D16 | removed with the file | dead filter |
-| D17 | `list.test.ts`: `findMany` without limit does not compile; `listAll` stops at the cap | unbounded |
-| D19 | `timeout.test.ts` with a deliberately slow query and a small `maxTimeMS` | no limit |
-| AC10 | `transaction.test.ts`: each operation rolled back, nested join, no parallel use | per 2.1.13 |
-| AC5 | `cursor.test.ts` | new |
-| AC7 | `base-model.test.ts` walks `mongoose.models`; a child schema has no audit field | no base schema |
-| 5.1 | `tests/api/response-shape.test.ts`: the body of the history, credit history, room list, forecast list, question detail and `account/me`, with ids and dates normalized, saved as snapshots | the only snapshot today is the route list, which cannot show that the structure commit changed no answer |
+A test that `main` can load is written in commit 2 as `it.fails`: it passes on `main` by failing, and each was run once as a plain `it` to check that it fails for the reason of its defect. A test of a new component cannot load on `main` (its module does not exist) and is written with its code.
+
+| Defect | Test | Commit | Fails on `main` because |
+| :--- | :--- | :--- | :--- |
+| D1 | `tests/persistence/list.test.ts`: three pages of rows with equal sort value, no repeat or skip | 4 | no tie-breaker; on `main` the order of equal values is not stable, so no reliable failing test exists there |
+| D2 | `tests/persistence/repository.test.ts`: `create` and `findById` have the same keys; in commit 3 also `updateById` and `list`, and a populated document has `id` | 2 | `create` returns virtuals |
+| D3, D4 | no failing test: `restoreById` is deleted (7.4) and the double exclusion goes with `aggregatePaginate`; `tests/persistence/partial-index.test.ts` checks the partial index | 4 | `$unset`, double `$match` |
+| D5, D18 | `tests/persistence/repository.test.ts` | 2 | count semantics; empty filter accepted |
+| D6 | no test: closed by the Mongoose source (`updateValidators.js`: `const context = query`) and the 9.13.2 documents | - | option ignored |
+| D7 to D9 | `tests/persistence/query-filters.test.ts`: `'true'`, `'007'`, `'0x10'`, `format`, range cast, `or()` after `search`; rewritten against `list` in commit 4 | 2 | `castValue`, `or()` overwrite |
+| D10 | `tests/persistence/list.test.ts`: ownership cannot be overridden whatever the order of the keys; `status[$ne]` is refused | 4 | filter built by key order |
+| D11 | `tests/persistence/repository.test.ts`: string ids in every method, no `ObjectId` built by the repository | 3 | `findById` builds `new Types.ObjectId(id)` itself |
+| D12 | `tests/unit/base-validation.test.ts` | 2 | optional id |
+| D13 | `tests/persistence/list.test.ts`: the limit comes from `LIST_LIMIT` | 4 | two copies |
+| D14, D15, D20, D21, D22 | `tests/api/errors.test.ts`: one case per row of the table of 3.5, each built with a real error (database, body-parser); a test that every catalog code is unique; a grep that no `new AppError(` passes a status (the catalog test and the grep come with the catalog) | 2, 4 | see 3.5 |
+| D16 | removed with the file | - | dead filter |
+| D17 | `tests/api/account.test.ts` (commit 2); `tests/persistence/list.test.ts`: `findMany` without limit does not compile, `listAll` stops at the cap (commit 4) | 2, 4 | unbounded |
+| D19 | `tests/persistence/timeout.test.ts` with a deliberately slow query and a small `maxTimeMS` | 4 | no limit |
+| AC10 | `tests/persistence/transaction.test.ts`: each operation rolled back, nested join, no parallel use | 3 | per 2.1.13 |
+| AC5 | `tests/persistence/cursor.test.ts` | 4 | new |
+| AC7 | `tests/persistence/base-model.test.ts` walks `mongoose.models`; a child schema has no audit field; `versioning.test.ts` | 4 | no base schema |
+| 5.1 | `tests/api/response-shape.test.ts`: the body of the history, credit history, room list, forecast list, question detail and `account/me`, and three error answers, with ids and dates normalized, saved as snapshots | 2 | passes on `main`; must not change in commit 3 |
 
 ## 8. Measurement plan (AC18)
 
-- The harness of the baseline stays in `tests/perf/` and is run with `PERF=1`. The test commit adds login and the question detail (F5) and prints one table; the numbers of `main` are saved in `docs/specs/core-persistence/baseline-main.json` (small file) in that commit.
+- The harness of the baseline stays in `tests/perf/` and runs only when `PERF_REPORT` names the file to write (`PERF_REPORT=<path> pnpm exec vitest run tests/perf`). The numbers of `main` are saved in `docs/specs/core-persistence/baseline-main.json` (7 KB) in the test commit.
 - Pass rule per screen: no `COLLSCAN`, no `SORT` stage, `docsExamined` at most 10 times the rows returned, and a query count not above the baseline. History must go from 12,000 examined keys with `SORT` to 12 and no `SORT`.
 - Write cost: 10,000 `insertMany` and 10,000 `updateOne` on `attempt` with and without the base schema fields and the extra index, median of 5 runs; the result and the verdict go in the pull request. A slowdown above 20 percent is reported to the owner before the index is kept.
 - The free space of `/` is checked before each run (3 GB is the usual floor for builds; the in-memory database needs far less, and the data is dropped at the end).
@@ -258,7 +263,7 @@ Rule: an index is added only with the `explain` that needs it, and is removed on
 ## 10. Commit plan on this branch
 
 1. `docs(core-persistence): spec` (requirements, design, tasks).
-2. `test(core-persistence): defect tests and measurement harness` (the defect tests of new behavior are written as `it.fails`, so they pass on `main` by failing, which records the proof; harness; `baseline-main.json`).
+2. `test(core-persistence): defect tests and measurement harness` (the characterization snapshots; the defect tests that run through the HTTP API or an API that exists on `main`, written as `it.fails` so they pass on `main` by failing, which records the proof; harness; `baseline-main.json`). Tests of new components cannot load on `main` and come with their code in commits 3 and 4 (decided with the owner on 2026-12-06).
 3. `refactor(core-persistence): runner, id shape, layering` (no behavior change; populate baseline file; lint rules).
 4. `refactor(core-persistence): list, cursor, base schema, error catalog, indexes` (behavior; docs; every `it.fails` becomes `it`).
 
