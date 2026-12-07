@@ -13,7 +13,9 @@ function connectionFromUrl(url: string): RedisOptions {
   }
 }
 
-export function getRedisOptions(connectionName?: string): RedisOptions {
+export type RedisClientMode = 'client' | 'worker'
+
+export function getRedisOptions(connectionName?: string, mode: RedisClientMode = 'client'): RedisOptions {
   return {
     ...(env.REDIS.URL
       ? connectionFromUrl(env.REDIS.URL)
@@ -22,7 +24,7 @@ export function getRedisOptions(connectionName?: string): RedisOptions {
           port: env.REDIS.PORT,
           password: env.REDIS.PASSWORD
         }),
-    maxRetriesPerRequest: null,
+    maxRetriesPerRequest: mode === 'worker' ? null : 2,
     enableReadyCheck: false,
     connectionName
   }

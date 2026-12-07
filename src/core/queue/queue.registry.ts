@@ -3,6 +3,7 @@ import Redis from 'ioredis'
 import { singleton } from 'tsyringe'
 import { createRedisClient } from '../redis/redis-client.util'
 import { QUEUE_NAME, QueueName } from './queue.constants'
+import { env } from '~/config/env.config'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -17,6 +18,7 @@ export class QueueRegistry {
     if (!this.queues.has(name)) {
       const queue = new Queue(name, {
         connection: this.sharedConnection as any,
+        prefix: `${env.REDIS.KEY_PREFIX}:bull`,
         defaultJobOptions: {
           attempts: 5,
           backoff: { type: 'exponential', delay: 2000 },

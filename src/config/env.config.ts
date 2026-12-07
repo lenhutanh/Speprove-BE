@@ -40,6 +40,7 @@ const envSchema = z.object({
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
   REDIS_PASSWORD: z.string().default(''),
   REDIS_URL: z.string().optional(),
+  REDIS_KEY_PREFIX: z.string().min(1).optional(),
 
   // Mail
   BREVO_API_KEY: external,
@@ -99,7 +100,8 @@ export const env = {
     HOST: parsed.data.REDIS_HOST,
     PORT: parsed.data.REDIS_PORT,
     PASSWORD: parsed.data.REDIS_PASSWORD,
-    URL: parsed.data.REDIS_URL
+    URL: parsed.data.REDIS_URL,
+    KEY_PREFIX: parsed.data.REDIS_KEY_PREFIX ?? `speprove:${parsed.data.NODE_ENV}`
   },
   MAIL: {
     BREVO_API_KEY: parsed.data.BREVO_API_KEY,

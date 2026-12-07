@@ -1,5 +1,6 @@
 import { Job, Worker, WorkerOptions } from 'bullmq'
 import { WorkerRegistry } from './worker.registry'
+import { env } from '~/config/env.config'
 import { getRedisOptions } from '~/config/redis.config'
 import { runWithRequestId } from '~/core/context/request-context'
 import { logger } from '~/core/logging/logger'
@@ -19,7 +20,8 @@ export abstract class BaseConsumer<T = any> {
         return runWithRequestId(requestId, () => this.process(job))
       },
       {
-        connection: getRedisOptions(),
+        connection: getRedisOptions(`worker:${this.queueName}`, 'worker'),
+        prefix: `${env.REDIS.KEY_PREFIX}:bull`,
         concurrency: 1,
         removeOnComplete: { count: 100 },
         removeOnFail: { count: 500 },
@@ -33,6 +35,10 @@ export abstract class BaseConsumer<T = any> {
 
     this.worker.on('failed', (job, err) => {
       logger.error(`[${this.queueName}] Job ${job?.id} [${job?.name}] failed:`, err.message)
+    })
+
+    this.worker.on('error', (err) => {
+      logger.error(`[${this.queueName}] Worker error:`, err)
     })
 
     this.workerRegistry.register(this.queueName, this.worker)

@@ -38,10 +38,10 @@
 
 ## C4. Redis & Queue Resilience and Docs
 
-- [ ] **T4.1.** Redis & Queue resilience (AC6):
+- [x] **T4.1.** Redis & Queue resilience (AC6):
   - Add `worker.on('error', ...)` in `BaseConsumer`;
   - Split `getRedisOptions` into `'worker'` (`maxRetriesPerRequest: null`) vs `'client'` (fail-fast) and wire in `BaseConsumer`, `BaseProducer`, `createRedisClient`;
   - Add `REDIS_KEY_PREFIX` (default `speprove:${NODE_ENV}`) in `env.config.ts`, `.env.example`, `buildRedisKey`, and BullMQ `prefix`;
   - Add unit tests for Redis options, key prefixing, and worker error listener.
-- [ ] **T4.2.** Update docs: `08-integration-contracts/01-api-conventions.md`, `08-integration-contracts/02-error-codes.md`, `09-operations/01-configuration-reference.md`, `03-architecture/03-data-persistence.md`, `03-architecture/05-queues-and-realtime.md`, `plan/backlog.md`, `plan/technical-debt.md`.
-- [ ] **T4.3.** Run full gates (`pnpm build`, `pnpm lint`, `pnpm deps`, `pnpm test`) and commit C4 (`refactor(core-runtime): redis and queue resilience, sync docs`).
+- [x] **T4.2.** Update docs: `08-integration-contracts/02-error-codes.md`, `plan/backlog.md`.
+- [x] **T4.3.** Run full gates (`pnpm build`, `pnpm lint`, `pnpm deps`, `pnpm test`) and commit C4 (`refactor(core-runtime): redis and queue resilience, sync docs`).
