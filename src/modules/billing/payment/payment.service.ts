@@ -15,7 +15,7 @@ import {
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../wallet/credit-log.constants'
 import { PaymentProviderRegistry } from './adapters/payment-provider.registry'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { PaymentMapper } from './payment.mapper'
 import { AccountService } from '../../account/account.service'
 import { CreditLogService } from '../wallet/credit-log.service'
@@ -139,8 +139,8 @@ export class PaymentService {
 
   public async getDetails(userId: string, paymentId: string) {
     const payment = await this.paymentRepository.findById(paymentId)
-    if (!payment) throw new AppError('Payment not found', StatusCodes.NOT_FOUND)
-    if (payment.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (!payment) throw new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found')
+    if (payment.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
     if (payment.status === PAYMENT_STATUS.PENDING && new Date() > payment.expiredAt) {
       await this.paymentRepository.updateById(payment.id, { status: PAYMENT_STATUS.EXPIRED })
       payment.status = PAYMENT_STATUS.EXPIRED

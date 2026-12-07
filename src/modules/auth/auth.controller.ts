@@ -151,7 +151,7 @@ export class AuthController {
 
       return res.redirect(`${env.APP_URL}/auth/callback`)
     } catch (error) {
-      const errorCode = error instanceof AppError ? error.errorCode : ERROR_CODES.INTERNAL_SERVER_ERROR
+      const errorCode = error instanceof AppError ? error.code : ERROR_CODES.INTERNAL_SERVER_ERROR.code
 
       const params = new URLSearchParams({
         errorCode

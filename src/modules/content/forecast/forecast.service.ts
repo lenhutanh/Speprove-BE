@@ -1,4 +1,3 @@
-import { StatusCodes } from 'http-status-codes'
 import { CreateForecastBodyType, ForecastQueryType } from '~/modules/content/forecast/forecast.type'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
@@ -32,7 +31,7 @@ export class ForecastService {
       year: data.year
     })
     if (existed) {
-      throw new AppError(`Forecast for Q${data.quarter} ${data.year} already exists`, StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, `Forecast for Q${data.quarter} ${data.year} already exists`)
     }
 
     const name = `IELTS Speaking Forecast Q${data.quarter} ${data.year}`
@@ -58,13 +57,13 @@ export class ForecastService {
     const forecast = await this.forecastRepository.findById(id, {
       populate: 'thumbnailId'
     })
-    if (!forecast) throw new AppError('Forecast not found', StatusCodes.NOT_FOUND)
+    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast not found')
     return this.forecastMapper.toResponse(forecast)
   }
 
   public async findById(id: string) {
     const forecast = await this.forecastRepository.findById(id)
-    if (!forecast) throw new AppError('Forecast not found', StatusCodes.NOT_FOUND)
+    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast not found')
     return forecast
   }
 
@@ -82,7 +81,7 @@ export class ForecastService {
     }
 
     if (!forecast) {
-      throw new AppError('No active forecast is currently available', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'No active forecast is currently available')
     }
 
     return forecast

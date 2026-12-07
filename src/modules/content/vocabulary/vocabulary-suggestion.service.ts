@@ -1,4 +1,3 @@
-import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import {
   VocabularySuggestionStatus,
@@ -7,6 +6,7 @@ import {
 } from './vocabulary-suggestion.constants'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { IVocabularySuggestionRepository } from './vocabulary-suggestion.repository.interface'
 import {
   ApprovedVocabularySuggestionQuery,
@@ -35,7 +35,7 @@ export class VocabularySuggestionService {
     })
 
     if (existed) {
-      throw new AppError('Vocabulary suggestion already exists for this question', StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Vocabulary suggestion already exists for this question')
     }
 
     const result = await this.vocabularySuggestionRepository.create({
@@ -123,7 +123,7 @@ export class VocabularySuggestionService {
     if (data.example) updateData.example = data.example.trim()
 
     const updated = await this.vocabularySuggestionRepository.updateById(id, updateData)
-    if (!updated) throw new AppError('Vocabulary suggestion not found', StatusCodes.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Vocabulary suggestion not found')
 
     return updated
   }
@@ -146,7 +146,7 @@ export class VocabularySuggestionService {
 
   private async changeStatus(id: string, status: VocabularySuggestionStatus) {
     const updated = await this.vocabularySuggestionRepository.updateById(id, { status })
-    if (!updated) throw new AppError('Vocabulary suggestion not found', StatusCodes.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Vocabulary suggestion not found')
 
     return updated
   }
@@ -161,7 +161,7 @@ export class VocabularySuggestionService {
       status: VOCABULARY_SUGGESTION_STATUS.APPROVED
     })
 
-    if (!vocab) throw new AppError('Vocabulary suggestion not found', StatusCodes.NOT_FOUND)
+    if (!vocab) throw new AppError(ERROR_CODES.NOT_FOUND, 'Vocabulary suggestion not found')
 
     const audio = await this.generatedAudioService.getOrCreate({ text: vocab.text, voiceId })
 

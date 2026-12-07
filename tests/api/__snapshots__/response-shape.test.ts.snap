@@ -3,7 +3,7 @@
 exports[`response shapes > attempt that does not exist 1`] = `
 {
   "body": {
-    "errorCode": "SYS_001",
+    "errorCode": "RES_001",
     "message": "Attempt not found",
     "requestId": "<uuid>",
     "success": false,
@@ -35,6 +35,7 @@ exports[`response shapes > credit history 1`] = `
       "total": 1,
       "totalPages": 1,
     },
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -53,6 +54,7 @@ exports[`response shapes > credit package list 1`] = `
       },
     ],
     "message": "Get all credit packages successfully",
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -62,7 +64,7 @@ exports[`response shapes > credit package list 1`] = `
 exports[`response shapes > duplicate group name 1`] = `
 {
   "body": {
-    "errorCode": "SYS_001",
+    "errorCode": "RES_002",
     "message": "Group name already exists",
     "requestId": "<uuid>",
     "success": false,
@@ -97,6 +99,7 @@ exports[`response shapes > forecast list 1`] = `
       "total": 1,
       "totalPages": 1,
     },
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -106,7 +109,7 @@ exports[`response shapes > forecast list 1`] = `
 exports[`response shapes > group without permission 1`] = `
 {
   "body": {
-    "errorCode": "SYS_001",
+    "errorCode": "PERM_001",
     "message": "Permission denied",
     "requestId": "<uuid>",
     "success": false,
@@ -139,6 +142,7 @@ exports[`response shapes > own account 1`] = `
       "username": "learner",
     },
     "message": "Get me successfully",
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -184,6 +188,7 @@ exports[`response shapes > practice history 1`] = `
       "total": 1,
       "totalPages": 1,
     },
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -219,6 +224,7 @@ exports[`response shapes > question detail 1`] = `
       "questionId": "<id>",
     },
     "message": "Get forecast question details successfully",
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,
@@ -260,6 +266,7 @@ exports[`response shapes > voice room list 1`] = `
       "total": 1,
       "totalPages": 1,
     },
+    "requestId": "<uuid>",
     "success": true,
   },
   "status": 200,

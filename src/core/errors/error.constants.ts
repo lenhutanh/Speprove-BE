@@ -1,53 +1,210 @@
+import { StatusCodes } from 'http-status-codes'
+
+export interface ErrorCode {
+  readonly code: string
+  readonly status: number
+  readonly message: string
+}
+
 export const ERROR_CODES = {
   // SYSTEM
-  INTERNAL_SERVER_ERROR: 'SYS_001',
-  MAINTENANCE_MODE: 'SYS_002',
-  TOO_MANY_REQUESTS: 'SYS_003',
+  INTERNAL_SERVER_ERROR: {
+    code: 'SYS_001',
+    status: StatusCodes.INTERNAL_SERVER_ERROR,
+    message: 'Internal server error'
+  },
+  MAINTENANCE_MODE: {
+    code: 'SYS_002',
+    status: StatusCodes.SERVICE_UNAVAILABLE,
+    message: 'Service is under maintenance'
+  },
+  TOO_MANY_REQUESTS: {
+    code: 'SYS_003',
+    status: StatusCodes.TOO_MANY_REQUESTS,
+    message: 'Too many requests'
+  },
+  SERVICE_UNAVAILABLE: {
+    code: 'SYS_004',
+    status: StatusCodes.SERVICE_UNAVAILABLE,
+    message: 'Service temporarily unavailable'
+  },
 
   // REQUEST
-  VALIDATION_ERROR: 'REQ_001',
-  BAD_REQUEST: 'REQ_002',
-  PAYLOAD_TOO_LARGE: 'REQ_003',
-  UNSUPPORTED_MEDIA_TYPE: 'REQ_004',
+  VALIDATION_ERROR: {
+    code: 'REQ_001',
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: 'Validation failed'
+  },
+  BAD_REQUEST: {
+    code: 'REQ_002',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Bad request'
+  },
+  PAYLOAD_TOO_LARGE: {
+    code: 'REQ_003',
+    status: StatusCodes.REQUEST_TOO_LONG,
+    message: 'Request payload is too large'
+  },
+  UNSUPPORTED_MEDIA_TYPE: {
+    code: 'REQ_004',
+    status: StatusCodes.UNSUPPORTED_MEDIA_TYPE,
+    message: 'Unsupported media type'
+  },
 
   // RESOURCE
-  NOT_FOUND: 'RES_001',
-  DUPLICATE_ENTRY: 'RES_002',
-  CONFLICT: 'RES_003',
-  RESOURCE_GONE: 'RES_004',
+  NOT_FOUND: {
+    code: 'RES_001',
+    status: StatusCodes.NOT_FOUND,
+    message: 'Resource not found'
+  },
+  DUPLICATE_ENTRY: {
+    code: 'RES_002',
+    status: StatusCodes.CONFLICT,
+    message: 'Duplicate entry already exists'
+  },
+  CONFLICT: {
+    code: 'RES_003',
+    status: StatusCodes.CONFLICT,
+    message: 'Resource conflict'
+  },
+  RESOURCE_GONE: {
+    code: 'RES_004',
+    status: StatusCodes.GONE,
+    message: 'Resource is no longer available'
+  },
 
   // AUTH
-  UNAUTHORIZED: 'AUTH_001',
-  FORBIDDEN: 'AUTH_002',
-  INVALID_TOKEN: 'AUTH_003',
-  TOKEN_EXPIRED: 'AUTH_004',
-  SESSION_EXPIRED: 'AUTH_005',
-  SESSION_REPLACED: 'AUTH_006',
-  TOKEN_MISSING: 'AUTH_007',
-  OAUTH_STATE_INVALID: 'AUTH_008',
-  GOOGLE_EMAIL_NOT_VERIFIED: 'AUTH_009',
-  GOOGLE_ACCOUNT_CONFLICT: 'AUTH_010',
-  GOOGLE_ACCOUNT_MISMATCH: 'AUTH_011',
-  GOOGLE_TOKEN_INVALID: 'AUTH_012',
-  TOKEN_REUSED: 'AUTH_013',
+  UNAUTHORIZED: {
+    code: 'AUTH_001',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Unauthorized'
+  },
+  FORBIDDEN: {
+    code: 'AUTH_002',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Forbidden'
+  },
+  INVALID_TOKEN: {
+    code: 'AUTH_003',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Invalid token'
+  },
+  TOKEN_EXPIRED: {
+    code: 'AUTH_004',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Token expired'
+  },
+  SESSION_EXPIRED: {
+    code: 'AUTH_005',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Session expired'
+  },
+  SESSION_REPLACED: {
+    code: 'AUTH_006',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Session was replaced by a new login'
+  },
+  TOKEN_MISSING: {
+    code: 'AUTH_007',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Authentication token is missing'
+  },
+  OAUTH_STATE_INVALID: {
+    code: 'AUTH_008',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Invalid OAuth state'
+  },
+  GOOGLE_EMAIL_NOT_VERIFIED: {
+    code: 'AUTH_009',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Google email is not verified'
+  },
+  GOOGLE_ACCOUNT_CONFLICT: {
+    code: 'AUTH_010',
+    status: StatusCodes.CONFLICT,
+    message: 'Google account conflict'
+  },
+  GOOGLE_ACCOUNT_MISMATCH: {
+    code: 'AUTH_011',
+    status: StatusCodes.CONFLICT,
+    message: 'Google account mismatch'
+  },
+  GOOGLE_TOKEN_INVALID: {
+    code: 'AUTH_012',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Invalid Google token'
+  },
+  TOKEN_REUSED: {
+    code: 'AUTH_013',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Refresh token reuse detected'
+  },
 
   // PERMISSION
-  PERMISSION_DENIED: 'PERM_001',
-  ROLE_NOT_ALLOWED: 'PERM_002',
+  PERMISSION_DENIED: {
+    code: 'PERM_001',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Permission denied'
+  },
+  ROLE_NOT_ALLOWED: {
+    code: 'PERM_002',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Role is not allowed'
+  },
 
   // ACCOUNT
-  ACCOUNT_NOT_VERIFIED: 'ACC_001',
-  ACCOUNT_LOCKED: 'ACC_002',
-  INVALID_CREDENTIALS: 'ACC_003',
-  OTP_INVALID: 'ACC_004',
-  OTP_EXPIRED: 'ACC_005',
+  ACCOUNT_NOT_VERIFIED: {
+    code: 'ACC_001',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Account is not verified'
+  },
+  ACCOUNT_LOCKED: {
+    code: 'ACC_002',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Account is locked'
+  },
+  INVALID_CREDENTIALS: {
+    code: 'ACC_003',
+    status: StatusCodes.UNAUTHORIZED,
+    message: 'Invalid email or password'
+  },
+  OTP_INVALID: {
+    code: 'ACC_004',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Invalid OTP'
+  },
+  OTP_EXPIRED: {
+    code: 'ACC_005',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'OTP expired'
+  },
 
   // BUSINESS
-  BUSINESS_RULE_VIOLATION: 'BUS_001',
-  OPERATION_NOT_ALLOWED: 'BUS_002',
-  INSUFFICIENT_BALANCE: 'BUS_003',
+  BUSINESS_RULE_VIOLATION: {
+    code: 'BUS_001',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Business rule violation'
+  },
+  OPERATION_NOT_ALLOWED: {
+    code: 'BUS_002',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Operation is not allowed'
+  },
+  INSUFFICIENT_BALANCE: {
+    code: 'BUS_003',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Insufficient balance'
+  },
 
   // EXTERNAL
-  EXTERNAL_SERVICE_ERROR: 'EXT_001',
-  SERVICE_TIMEOUT: 'EXT_002'
-} as const
+  EXTERNAL_SERVICE_ERROR: {
+    code: 'EXT_001',
+    status: StatusCodes.BAD_GATEWAY,
+    message: 'External service error'
+  },
+  SERVICE_TIMEOUT: {
+    code: 'EXT_002',
+    status: StatusCodes.GATEWAY_TIMEOUT,
+    message: 'External service timed out'
+  }
+} as const satisfies Record<string, ErrorCode>

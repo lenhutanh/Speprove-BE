@@ -2,7 +2,7 @@ import { singleton } from 'tsyringe'
 import Groq from 'groq-sdk'
 import { env } from '~/config/env.config'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ISTTProvider, STTResult } from './stt.provider.interface'
 import { logger } from '~/core/logging/logger'
 
@@ -38,7 +38,7 @@ export class GroqSTTProvider implements ISTTProvider {
 
   public async transcribe(audioUrl: string, question?: string): Promise<STTResult> {
     try {
-      if (!audioUrl) throw new AppError('Audio file not found', StatusCodes.NOT_FOUND)
+      if (!audioUrl) throw new AppError(ERROR_CODES.NOT_FOUND, 'Audio file not found')
 
       const whisperPrompt = question
         ? `${question}. Um, uh, I think... you know, I believe... like, it is really...`

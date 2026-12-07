@@ -1,7 +1,7 @@
 import { CorsOptions } from 'cors'
-import { StatusCodes } from 'http-status-codes'
 import { env } from '~/config/env.config'
 import { AppError } from '../core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 
 export const corsOptions: CorsOptions = {
   origin: function (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
@@ -14,7 +14,7 @@ export const corsOptions: CorsOptions = {
       return callback(null, true)
     }
 
-    return callback(new AppError(`${origin} not allowed by our CORS Policy.`, StatusCodes.FORBIDDEN))
+    return callback(new AppError(ERROR_CODES.FORBIDDEN, `${origin} not allowed by our CORS Policy.`))
   },
 
   credentials: true,

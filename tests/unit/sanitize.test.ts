@@ -32,10 +32,14 @@ describe('sanitize', () => {
     expect(sanitize({ account: document })).toEqual({ account: { name: 'learner', password: '[redacted]' } })
   })
 
-  it('keeps only the name, message and stack of an error', () => {
+  it('keeps only the name, message and stack of an error, plus cause when present', () => {
     const error = Object.assign(new Error('boom'), { config: { headers: { authorization: 'Bearer abc' } } })
-
     expect(Object.keys(sanitize(error) as object)).toEqual(['name', 'message', 'stack'])
+
+    const root = new Error('root db error')
+    const wrapped = new Error('outer', { cause: root })
+    const serialized = sanitize(wrapped) as { name: string; message: string; cause?: { message: string } }
+    expect(serialized.cause?.message).toBe('root db error')
   })
 
   it('stops at a maximum depth, even for circular objects', () => {

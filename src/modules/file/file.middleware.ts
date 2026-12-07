@@ -1,9 +1,9 @@
 import { NextFunction, Request, Response } from 'express'
 import { fileTypeFromBuffer } from 'file-type'
-import { StatusCodes } from 'http-status-codes'
 import multer from 'multer'
 import path from 'path'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ALLOWED_AUDIO_TYPES, ALLOWED_IMAGE_TYPES, LIMIT_AUDIO_SIZE, LIMIT_IMAGE_SIZE } from './file.constants'
 
 const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif']
@@ -20,12 +20,12 @@ const createUploadMiddleware = (
     limits: { fileSize: limitSize },
     fileFilter(_req: Request, file: Express.Multer.File, callback: any) {
       if (!allowedTypes.includes(file.mimetype)) {
-        return callback(new AppError('File type is invalid.', StatusCodes.UNPROCESSABLE_ENTITY), false)
+        return callback(new AppError(ERROR_CODES.VALIDATION_ERROR, 'File type is invalid.'), false)
       }
 
       const ext = path.extname(file.originalname).toLowerCase()
       if (!allowedExtensions.includes(ext)) {
-        return callback(new AppError('File extension is mismatch.', StatusCodes.UNPROCESSABLE_ENTITY), false)
+        return callback(new AppError(ERROR_CODES.VALIDATION_ERROR, 'File extension is mismatch.'), false)
       }
 
       callback(null, true)
@@ -36,14 +36,14 @@ const createUploadMiddleware = (
     multerInstance.single(fieldName)(req, res, (err: any) => {
       if (err) {
         if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-          return next(new AppError('File key is invalid', StatusCodes.BAD_REQUEST))
+          return next(new AppError(ERROR_CODES.BAD_REQUEST, 'File key is invalid'))
         }
 
         return next(err)
       }
 
       if (!req.file) {
-        return next(new AppError('File is required', StatusCodes.BAD_REQUEST))
+        return next(new AppError(ERROR_CODES.BAD_REQUEST, 'File is required'))
       }
 
       next()
@@ -58,7 +58,7 @@ const createValidateFileContent = (allowedTypes: string[]) => {
     const detected = await fileTypeFromBuffer(req.file.buffer as any)
 
     if (!detected || !allowedTypes.includes(detected.mime)) {
-      return next(new AppError('File content is invalid!', StatusCodes.UNPROCESSABLE_ENTITY))
+      return next(new AppError(ERROR_CODES.VALIDATION_ERROR, 'File content is invalid!'))
     }
 
     next()

@@ -3,7 +3,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { IForecastTopicRepository } from './forecast-topic.repository.interface'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ForecastTopicMapper } from './forecast-topic.mapper'
 import { ForecastTopicQueryType } from './forecast-topic.type'
 
@@ -54,7 +54,7 @@ export class ForecastTopicService {
         { path: 'forecastId', select: 'name slug' }
       ]
     })
-    if (!forecastTopic) throw new AppError('Forecast topic not found', StatusCodes.NOT_FOUND)
+    if (!forecastTopic) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast topic not found')
     return this.forecastTopicMapper.toResponse(forecastTopic)
   }
 

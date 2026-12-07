@@ -1,4 +1,3 @@
-import { StatusCodes } from 'http-status-codes'
 import { AccountService } from '../account/account.service'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
@@ -48,11 +47,7 @@ export class AuthService {
   ) {}
 
   public async login(data: LoginBodyType, metadata: { ipAddress?: string; deviceInfo?: string }) {
-    const loginError = new AppError(
-      'Invalid email or password',
-      StatusCodes.UNAUTHORIZED,
-      ERROR_CODES.INVALID_CREDENTIALS
-    )
+    const loginError = new AppError(ERROR_CODES.INVALID_CREDENTIALS, 'Invalid email or password')
 
     const account = await this.accountService.findByEmailForLogin(data.email)
 
@@ -73,7 +68,7 @@ export class AuthService {
     const account = await this.accountService.findByEmail(data.email)
 
     if (account) {
-      throw new AppError('Account already exists', StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Account already exists')
     }
 
     const otp = generateOtp()
@@ -91,19 +86,19 @@ export class AuthService {
   public async verifyRegister(data: VerifyBodyType) {
     const existedAccount = await this.accountService.findByEmail(data.email)
     if (existedAccount) {
-      throw new AppError('Your account is already verified!', StatusCodes.NOT_ACCEPTABLE)
+      throw new AppError(ERROR_CODES.CONFLICT, 'Your account is already verified!')
     }
 
     const cacheKey = buildRedisKey(CACHE_CONFIG.REGISTER, data.email)
     const tempUserData = await this.cacheService.get(cacheKey)
 
     if (!tempUserData) {
-      throw new AppError('Registration request expired or not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Registration request expired or not found')
     }
 
     const isOtpValid = await this.otpService.verifyOtp(data.email, data.otp)
     if (!isOtpValid) {
-      throw new AppError('OTP is invalid or has expired', StatusCodes.NOT_ACCEPTABLE)
+      throw new AppError(ERROR_CODES.OTP_INVALID, 'OTP is invalid or has expired')
     }
 
     try {
@@ -111,13 +106,13 @@ export class AuthService {
 
       await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(data.email)])
     } catch {
-      throw new AppError('Failed to create account, please try again later', StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create account, please try again later')
     }
   }
 
   async refreshToken(token: string | undefined, metadata: { ipAddress?: string; deviceInfo?: string }) {
     if (!token) {
-      throw new AppError('Refresh token not found', StatusCodes.UNAUTHORIZED, ERROR_CODES.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Refresh token not found')
     }
 
     const decoded = this.tokenService.verifyRefreshToken(token) as TokenPayload
@@ -125,7 +120,7 @@ export class AuthService {
     const account = await this.accountService.findByEmailForToken(decoded.email)
 
     if (!account) {
-      throw new AppError('User not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found')
     }
 
     this.ensureAccountCanAuthenticate(account)
@@ -213,7 +208,7 @@ export class AuthService {
 
   public async forgotPassword(data: { email: string }): Promise<void> {
     const account = await this.accountService.findByEmail(data.email)
-    if (!account) throw new AppError('Account not found', StatusCodes.NOT_FOUND)
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
 
     const otp = generateOtp()
     await this.otpService.storeOtp(data.email, otp)
@@ -225,11 +220,11 @@ export class AuthService {
   public async verifyForgotPassword(data: VerifyBodyType) {
     const account = await this.accountService.findByEmail(data.email)
 
-    if (!account) throw new AppError('Account not found', StatusCodes.NOT_FOUND)
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
 
     const isOtpValid = await this.otpService.verifyOtp(data.email, data.otp)
     if (!isOtpValid) {
-      throw new AppError('OTP is invalid or has expired', StatusCodes.NOT_ACCEPTABLE)
+      throw new AppError(ERROR_CODES.OTP_INVALID, 'OTP is invalid or has expired')
     }
 
     await this.otpService.deleteOtp(data.email)
@@ -243,10 +238,10 @@ export class AuthService {
   public async resetPassword(data: ResetPasswordBodyType) {
     const cacheKey = buildRedisKey(CACHE_CONFIG.RESET_PASSWORD_TOKEN, data.resetToken)
     const email = await this.cacheService.get<string>(cacheKey)
-    if (!email) throw new AppError('Reset token is invalid or has expired', StatusCodes.BAD_REQUEST)
+    if (!email) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Reset token is invalid or has expired')
 
     const account = await this.accountService.findByEmail(email)
-    if (!account) throw new AppError('Account not found', StatusCodes.NOT_FOUND)
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
     await this.accountService.updatePassword(email, hashedPassword)
@@ -268,7 +263,7 @@ export class AuthService {
     const storedState = await this.cacheService.get<string>(cacheKey)
 
     if (!storedState) {
-      throw new AppError('Invalid Google OAuth state', StatusCodes.UNAUTHORIZED, ERROR_CODES.OAUTH_STATE_INVALID)
+      throw new AppError(ERROR_CODES.OAUTH_STATE_INVALID, 'Invalid Google OAuth state')
     }
 
     await this.cacheService.delete(cacheKey)
@@ -279,11 +274,7 @@ export class AuthService {
 
   public async loginWithGoogle(userInfo: UserInfoGoogleDto, metadata: { ipAddress?: string; deviceInfo?: string }) {
     if (!userInfo.emailVerified) {
-      throw new AppError(
-        'Google email is not verified',
-        StatusCodes.UNAUTHORIZED,
-        ERROR_CODES.GOOGLE_EMAIL_NOT_VERIFIED
-      )
+      throw new AppError(ERROR_CODES.GOOGLE_EMAIL_NOT_VERIFIED, 'Google email is not verified')
     }
 
     let account = null
@@ -320,7 +311,7 @@ export class AuthService {
     }
 
     if (!account) {
-      throw new AppError('Google account conflict', StatusCodes.CONFLICT, ERROR_CODES.GOOGLE_ACCOUNT_CONFLICT)
+      throw new AppError(ERROR_CODES.GOOGLE_ACCOUNT_CONFLICT, 'Google account conflict')
     }
 
     account = await this.accountService.getById(account.id)
@@ -371,11 +362,11 @@ export class AuthService {
     const account = await this.accountService.getById(userId)
 
     if (!account.password)
-      throw new AppError('This account does not have a password. Please set a password first.', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This account does not have a password. Please set a password first.')
 
     const isCurrentPasswordValid = await this.passwordHasher.compare(data.currentPassword, account.password)
 
-    if (!isCurrentPasswordValid) throw new AppError('Current password is wrong', StatusCodes.BAD_REQUEST)
+    if (!isCurrentPasswordValid) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Current password is wrong')
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
     await this.accountService.updatePassword(account.email, hashedPassword)
@@ -390,42 +381,22 @@ export class AuthService {
     if (!session) {
       const activeSession = await this.sessionService.findByUserId(decoded.id)
       if (activeSession) {
-        throw new AppError(
-          'Your account has been logged in from another device.',
-          StatusCodes.UNAUTHORIZED,
-          ERROR_CODES.SESSION_REPLACED
-        )
+        throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
       }
 
-      throw new AppError(
-        'Your session has expired. Please log in again.',
-        StatusCodes.UNAUTHORIZED,
-        ERROR_CODES.SESSION_EXPIRED
-      )
+      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
     }
 
     if (session.revokedAt || new Date(session.expiresAt).getTime() <= Date.now()) {
-      throw new AppError(
-        'Your session has expired. Please log in again.',
-        StatusCodes.UNAUTHORIZED,
-        ERROR_CODES.SESSION_EXPIRED
-      )
+      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
     }
 
     if (decoded.sid) {
       await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, 'TOKEN_REUSE_DETECTED')
-      throw new AppError(
-        'Refresh token reuse detected. Please log in again.',
-        StatusCodes.UNAUTHORIZED,
-        ERROR_CODES.TOKEN_REUSED
-      )
+      throw new AppError(ERROR_CODES.TOKEN_REUSED, 'Refresh token reuse detected. Please log in again.')
     }
 
-    throw new AppError(
-      'Your account has been logged in from another device.',
-      StatusCodes.UNAUTHORIZED,
-      ERROR_CODES.SESSION_REPLACED
-    )
+    throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
   }
 
   private async issueAuthTokens(account: any, metadata: { ipAddress?: string; deviceInfo?: string }) {
@@ -470,24 +441,23 @@ export class AuthService {
   private ensureAccountCanAuthenticate(account: { status: number }) {
     if (account.status === STATUS.PENDING) {
       throw new AppError(
-        'Your account has not been verified. Please check your email.',
-        StatusCodes.FORBIDDEN,
-        ERROR_CODES.ACCOUNT_NOT_VERIFIED
+        ERROR_CODES.ACCOUNT_NOT_VERIFIED,
+        'Your account has not been verified. Please check your email.'
       )
     }
 
     if (account.status === STATUS.LOCKED || account.status === STATUS.DELETED) {
-      throw new AppError('Your account is locked or deleted', StatusCodes.FORBIDDEN, ERROR_CODES.ACCOUNT_LOCKED)
+      throw new AppError(ERROR_CODES.ACCOUNT_LOCKED, 'Your account is locked or deleted')
     }
 
     if (account.status !== STATUS.ACTIVE) {
-      throw new AppError('Your account is not active', StatusCodes.FORBIDDEN, ERROR_CODES.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Your account is not active')
     }
   }
 
   public async setPassword(userId: string, data: SetPasswordBodyType) {
     const account = await this.accountService.getById(userId)
-    if (account.password) throw new AppError('Account already has password')
+    if (account.password) throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Account already has password')
 
     const hashedPassword = await this.passwordHasher.hash(data.password)
 

@@ -3,7 +3,7 @@ import { IPaymentProvider } from './payment.provider.interface'
 import { env } from '~/config/env.config'
 import { CreatePaymentLinkParams, CreatePaymentLinkResult, NormalizedWebhookData } from '../payment.type'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { PAYMENT_STATUS } from '../payment.constants'
 import { singleton } from 'tsyringe'
 
@@ -52,7 +52,7 @@ export class PayOSProvider implements IPaymentProvider {
         raw: payload
       }
     } catch {
-      throw new AppError('Invalid webhook payload', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Invalid webhook payload')
     }
   }
 }

@@ -1,4 +1,3 @@
-import { StatusCodes } from 'http-status-codes'
 import type { AccountType } from '~/modules/account/account.model'
 import { Entity } from '~/core/persistence/entity.util'
 import { STATUS } from '~/core/persistence/status.constants'
@@ -37,7 +36,7 @@ export class AccountService {
       }
     })
 
-    if (!account) throw new AppError('Account not found', StatusCodes.NOT_FOUND)
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return account
   }
 
@@ -46,7 +45,7 @@ export class AccountService {
     const defaultVoice = await this.voiceService.getDefault()
 
     if (!group) {
-      throw new AppError('Default user group not found', StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Default user group not found')
     }
 
     const newData = {
@@ -92,7 +91,7 @@ export class AccountService {
     const account = await this.accountRepository.getAccountWithPermissions(id)
 
     if (!account) {
-      throw new AppError('Account not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     }
 
     return this.accountMapper.toResponse(account)
@@ -112,31 +111,31 @@ export class AccountService {
 
   public async addBalance(userId: string, amount: number) {
     const updated = await this.accountRepository.addBalance(userId, amount)
-    if (!updated) throw new AppError('Account not found', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return updated
   }
 
   public async deductBalance(userId: string, amount: number) {
     const updated = await this.accountRepository.deductBalance(userId, amount)
-    if (!updated) throw new AppError('Insufficient balance', StatusCodes.BAD_REQUEST, ERROR_CODES.INSUFFICIENT_BALANCE)
+    if (!updated) throw new AppError(ERROR_CODES.INSUFFICIENT_BALANCE, 'Insufficient balance')
     return updated
   }
 
   public async updatePassword(email: string, password: string) {
     const updated = await this.accountRepository.updateOne({ email }, { password })
-    if (!updated) throw new AppError('Account not found', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return updated
   }
 
   public async updateProfile(userId: string, data: UpdateProfileBodyType) {
     const updated = await this.accountRepository.updateById(userId, data)
-    if (!updated) throw new AppError('Account not found', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return this.getMe(userId)
   }
 
   public async updateSelectedVoice(userId: string, data: UpdateSelectedVoiceBodyType) {
     const voice = await this.voiceService.findActiveById(data.selectedVoiceId)
     const updated = await this.accountRepository.updateById(userId, { selectedVoiceId: voice.id })
-    if (!updated) throw new AppError('Account not found', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
   }
 }

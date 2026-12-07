@@ -30,11 +30,11 @@
 
 ## C3. Error Catalog, HTTP Middleware, and Logging
 
-- [ ] **T3.1.** `ErrorCode` interface, `ERROR_CODES` (`{ code, status, message }` using `StatusCodes.*`, plus `SYS_004`), and `AppError(error, message?, { errors?, cause? })` (AC1).
-- [ ] **T3.2.** Rewrite all 173 `new AppError(` call sites across modules + `auth.middleware.ts` (`hasPermission`) to pass `ERROR_CODES.*` (AC1). Verify with grep that no `new AppError(` passes a status number.
-- [ ] **T3.3.** Update `error.middleware.ts` (`toAppError` + render, 4xx `warn` without stack, 5xx `error` with `cause`), `sanitize.ts` (serialize `cause`), `response-transformer.util.ts` (`requestId` on success responses), and `validate.middleware.ts` (`warn` on stripped write-body keys) (AC2).
-- [ ] **T3.4.** Write `tests/api/errors.test.ts` covering every row of design §2.1, unique catalog codes, and `requestId` on success responses; update `tests/api/response-shape.test.ts` snapshots for `requestId` and specific error codes.
-- [ ] **T3.5.** Commit C3 (`refactor(core-runtime): error catalog, middleware, requestId, cause logging`).
+- [x] **T3.1.** `ErrorCode` interface, `ERROR_CODES` (`{ code, status, message }` using `StatusCodes.*`, plus `SYS_004`), and `AppError(error, message?, { errors?, cause? })` (AC1).
+- [x] **T3.2.** Rewrite all 173 `new AppError(` call sites across modules + `auth.middleware.ts` (`hasPermission`) to pass `ERROR_CODES.*` (AC1). Verify with grep that no `new AppError(` passes a status number.
+- [x] **T3.3.** Update `error.middleware.ts` (`toAppError` + render, 4xx `warn` without stack, 5xx `error` with `cause`), `sanitize.ts` (serialize `cause`), `response-transformer.util.ts` (`requestId` on success responses), and `validate.middleware.ts` (`warn` on stripped write-body keys) (AC2).
+- [x] **T3.4.** Write `tests/api/errors.test.ts` covering every row of design §2.1, unique catalog codes, and `requestId` on success responses; update `tests/api/response-shape.test.ts` snapshots for `requestId` and specific error codes.
+- [x] **T3.5.** Commit C3 (`refactor(core-runtime): error catalog, middleware, requestId, cause logging`).
 
 ## C4. Redis & Queue Resilience and Docs
 

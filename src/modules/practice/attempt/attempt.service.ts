@@ -7,7 +7,7 @@ import { IAttemptAnalysisRepository } from '../../assessment/attempt-analysis.re
 import { AttemptQueryType, CreateAttemptBodyType, GetTopAttemptQueryType, GetWordAudioQueryType } from './attempt.type'
 import { SpeakingSessionService } from '../mock-test/speaking-session.service'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
 import { FileService } from '../../file/file.service'
 import { AttemptMapper } from './attempt.mapper'
@@ -59,7 +59,7 @@ export class AttemptService {
     ])
 
     if (audioFile.ownerId !== userId) {
-      throw new AppError('You do not own this audio file', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this audio file')
     }
 
     let speakingSession = null
@@ -67,17 +67,17 @@ export class AttemptService {
 
     if (data.mode === SPEAKING_SESSION_MODE.MOCK) {
       if (!data.speakingSessionId) {
-        throw new AppError('Speaking session ID is required for mock mode', StatusCodes.BAD_REQUEST)
+        throw new AppError(ERROR_CODES.BAD_REQUEST, 'Speaking session ID is required for mock mode')
       }
 
       speakingSession = await this.speakingSessionService.findById(data.speakingSessionId)
 
       if (speakingSession.userId !== userId) {
-        throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this session')
       }
 
       if (speakingSession.status === SESSION_STATUS.COMPLETED) {
-        throw new AppError('This speaking session is already finished', StatusCodes.BAD_REQUEST)
+        throw new AppError(ERROR_CODES.BAD_REQUEST, 'This speaking session is already finished')
       }
 
       order = speakingSession.currentQuestionIndex
@@ -147,7 +147,7 @@ export class AttemptService {
       })
     } catch (error: any) {
       if (error.code === 11000) {
-        throw new AppError('You have already submitted an answer for this question', StatusCodes.CONFLICT)
+        throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
       }
       throw error
     }
@@ -185,8 +185,8 @@ export class AttemptService {
     const attempt = await this.attemptRepository.findById(attemptId, {
       populate: 'audioFileId'
     })
-    if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
+    if (attempt.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
     const analysis = await this.attemptAnalysisRepository.findOne(
       { attemptId: attemptId },
       {
@@ -241,12 +241,12 @@ export class AttemptService {
 
   public async toggleShareStatus(userId: string, attemptId: string, isPublic: boolean) {
     const attempt = await this.attemptRepository.findById(attemptId)
-    if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
+    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
     if (attempt.userId !== userId) {
-      throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this attempt')
     }
     if (attempt.status !== ATTEMPT_STATUS.DONE) {
-      throw new AppError('You can only share fully evaluated attempts', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'You can only share fully evaluated attempts')
     }
     const updatedAttempt = await this.attemptRepository.updateById(attemptId, { isPublic })
     return this.attemptMapper.toResponse(updatedAttempt!)
@@ -258,8 +258,8 @@ export class AttemptService {
 
   public async getWordAudio(userId: string, attemptId: string, data: GetWordAudioQueryType) {
     const attempt = await this.attemptRepository.findById(attemptId)
-    if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
+    if (attempt.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
 
     const analysis = await this.attemptAnalysisRepository.findOne(
       { attemptId: attemptId },
@@ -276,14 +276,14 @@ export class AttemptService {
     )
 
     const word = analysis?.pronunciationAssessment?.words?.find((item) => item.wordIndex === data.wordIndex)
-    if (!word) throw new AppError('Word assessment not found', StatusCodes.NOT_FOUND)
+    if (!word) throw new AppError(ERROR_CODES.NOT_FOUND, 'Word assessment not found')
 
     if (!this._shouldGenerateWordAudio(word)) {
-      throw new AppError('This word does not need pronunciation audio', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This word does not need pronunciation audio')
     }
 
     const text = word.word?.trim()
-    if (!text) throw new AppError('Word text is empty', StatusCodes.BAD_REQUEST)
+    if (!text) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Word text is empty')
 
     const audio = await this.generatedAudioService.getOrCreate({ text, voiceId: data.voiceId })
 
@@ -324,18 +324,18 @@ export class AttemptService {
 
   public async retryAttemptById(userId: string, attemptId: string) {
     const attempt = await this.attemptRepository.findById(attemptId)
-    if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
+    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
     if (attempt.userId !== userId) {
-      throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this attempt')
     }
     if (attempt.status !== ATTEMPT_STATUS.FAILED) {
-      throw new AppError('Only failed attempts can be retried', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Only failed attempts can be retried')
     }
     if (attempt.refundedAt) {
-      throw new AppError('Cannot retry a refunded attempt', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot retry a refunded attempt')
     }
     if (attempt.retryCount != null && attempt.retryCount >= MAX_RETRY) {
-      throw new AppError('Max retry attempts reached for this attempt', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Max retry attempts reached for this attempt')
     }
 
     const updatedAttempt = await this.attemptRepository.updateById(attemptId, {

@@ -1,9 +1,9 @@
-import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITopicRepository } from './topic.repository.interface'
 import { CreateTopicBodyType, TopicsQueryType, UpdateTopicBodyType } from './topic.type'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { TopicMapper } from './topic.mapper'
 import { generateSlug } from '~/core/utils/slugify.util'
 import { TOPIC_LIST } from './topic.validation'
@@ -19,7 +19,7 @@ export class TopicService {
 
     const existed = await this.topicRepository.findOne({ slug })
     if (existed) {
-      throw new AppError('Topic already exists', StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Topic already exists')
     }
 
     const topic = await this.topicRepository.create({ ...data, slug })
@@ -40,7 +40,7 @@ export class TopicService {
   public async update(id: string, data: UpdateTopicBodyType) {
     const topic = await this.topicRepository.updateById(id, data)
     if (!topic) {
-      throw new AppError('Topic not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Topic not found')
     }
     return topic
   }

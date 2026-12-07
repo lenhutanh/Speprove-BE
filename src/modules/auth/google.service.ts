@@ -3,7 +3,6 @@ import { env } from '~/config/env.config'
 import { UserInfoGoogleDto } from './google.type'
 import { OAuth2Client } from 'google-auth-library'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 
 @singleton()
@@ -33,7 +32,7 @@ export class GoogleService {
   public async getUserInfo(code: string): Promise<UserInfoGoogleDto> {
     const { tokens } = await this.oauth2Client.getToken(code)
     if (!tokens.id_token) {
-      throw new AppError('Missing Google id_token', StatusCodes.UNAUTHORIZED, ERROR_CODES.GOOGLE_TOKEN_INVALID)
+      throw new AppError(ERROR_CODES.GOOGLE_TOKEN_INVALID, 'Missing Google id_token')
     }
     return await this.verifyIdToken(tokens.id_token)
   }
@@ -47,15 +46,11 @@ export class GoogleService {
     const payload = ticket.getPayload()
 
     if (!payload) {
-      throw new AppError('Invalid Google token payload', StatusCodes.UNAUTHORIZED, ERROR_CODES.GOOGLE_TOKEN_INVALID)
+      throw new AppError(ERROR_CODES.GOOGLE_TOKEN_INVALID, 'Invalid Google token payload')
     }
 
     if (!payload.email) {
-      throw new AppError(
-        'Google account does not have email',
-        StatusCodes.UNAUTHORIZED,
-        ERROR_CODES.GOOGLE_TOKEN_INVALID
-      )
+      throw new AppError(ERROR_CODES.GOOGLE_TOKEN_INVALID, 'Google account does not have email')
     }
 
     return {

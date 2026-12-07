@@ -6,7 +6,6 @@ import { IForecastQuestionRepository } from './forecast-question.repository.inte
 import { isEntity } from '~/core/persistence/entity.util'
 import { ForecastQuestionMapper } from './forecast-question.mapper'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
 import { ForecastQuestionQueryType, ImportQuestionType } from './forecast-question.type'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { IQuestionRepository } from '../question/question.repository.interface'
@@ -26,7 +25,7 @@ export class ForecastQuestionService {
   public async importQuestions(data: ImportQuestionType) {
     const { forecastId, part, questionIds, forecastTopicId } = data
     if (part === PART_KIND.ONE && !forecastTopicId) {
-      throw new AppError('forecastTopicId is required for Part 1', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'forecastTopicId is required for Part 1')
     }
 
     const validQuestions = await this.questionRepository.findMany(
@@ -35,7 +34,7 @@ export class ForecastQuestionService {
     )
 
     if (validQuestions.length !== questionIds.length) {
-      throw new AppError(`Dữ liệu câu hỏi Part ${part} không khớp hoặc không tồn tại`, StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, `Dữ liệu câu hỏi Part ${part} không khớp hoặc không tồn tại`)
     }
 
     const topicId = part === PART_KIND.ONE && forecastTopicId ? forecastTopicId : undefined
@@ -89,7 +88,7 @@ export class ForecastQuestionService {
     })
 
     if (!current) {
-      throw new AppError('Question not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
     }
 
     const navigation = await this.getPrevNext(current)
@@ -202,7 +201,7 @@ export class ForecastQuestionService {
 
   public async getRandomPart2Question(forecastId: string, excludeIds: string[]) {
     const result = await this.forecastQuestionRepository.getRandomPart2Question(forecastId, excludeIds)
-    if (!result) throw new AppError('No part 2 question can be found', StatusCodes.NOT_FOUND, ERROR_CODES.NOT_FOUND)
+    if (!result) throw new AppError(ERROR_CODES.NOT_FOUND, 'No part 2 question can be found')
     return result
   }
 

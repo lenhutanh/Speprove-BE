@@ -6,7 +6,7 @@ import path from 'path'
 import os from 'os'
 import crypto from 'crypto'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -48,8 +48,8 @@ export class EdgeTTSProvider {
     } catch (error) {
       logger.error('EdgeTTS Provider Error:', error)
       throw new AppError(
-        `TTS failed: ${error instanceof Error ? error.message : String(error)}`,
-        StatusCodes.INTERNAL_SERVER_ERROR
+        ERROR_CODES.INTERNAL_SERVER_ERROR,
+        `TTS failed: ${error instanceof Error ? error.message : String(error)}`
       )
     } finally {
       try {
