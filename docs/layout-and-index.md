@@ -49,7 +49,9 @@ docs/
 │   ├── scoring-pipeline-v2/             # hybrid feature-based scoring design (draft, partly superseded)
 │   ├── measure-baseline/                # task list of the baseline measurement (tasks only, with results)
 │   ├── ci-quality-gates/                # task list of the CI quality gates (tasks only, with results)
-│   └── module-layout/                   # move into core, config, main and ten modules without changing behavior (done on one branch, waiting for merge)
+│   ├── module-layout/                   # move into core, config, main and ten modules without changing behavior
+│   ├── core-persistence/                # base schema, string ids, transaction runner, declared lists and cursor
+│   └── core-runtime/                    # error catalog, HTTP middleware, safe writes, timeout, index sync, typed populate, Redis/Queue resilience
 ├── plan/
 │   ├── backlog.md                       # epics and checklists until the thesis defense
 │   ├── baseline-2026-11-22.md           # measured code-quality, structure and test numbers
