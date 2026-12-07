@@ -99,9 +99,9 @@ Two small functions: `toAppError(err)` and one render step.
 - `database.config.ts`: set `mongoose.set('maxTimeMS', env.DB.QUERY_TIMEOUT_MS)` and `autoIndex: env.DB.AUTO_INDEX` on connect; `BaseRepository.aggregate` attaches `.option({ maxTimeMS: env.DB.QUERY_TIMEOUT_MS })`.
 - `src/scripts/sync-indexes.ts` (`pnpm db:sync-indexes`): loads all models, calls `model.syncIndexes()` per model, and prints dropped/created indexes.
 
-### 3.3. Typed Populate
+### 3.3. Typed Populate Helper
 
-- Add an optional generic parameter `<P = Record<string, never>>` on `findById`, `findOne`, `findMany`, `list`, `listAll` (e.g., `Entity<Omit<T, keyof P> & P>`) so mappers reading populated paths drop `as any`.
+- Add a small runtime + type helper `asPopulated<T>(value): T | null` in `src/core/persistence/entity.util.ts` (backed by `isEntity(value)`, zero Mongoose leakage) so mappers reading populated references drop `as any` without cluttering `BaseRepository` with per-call generics.
 
 ## 4. Redis and Queue Resilience (AC6)
 

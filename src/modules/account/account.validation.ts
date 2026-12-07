@@ -1,13 +1,13 @@
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
-import { updateBodySchema } from '../../core/persistence/base.validation'
+import { createBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
 
-export const updateProfileSchema = updateBodySchema({
+export const updateProfileSchema = createBodySchema({
   avatarId: objectIdSchema.nullable().optional(),
   fullName: requiredString(1, 56).optional()
 })
 
-export const updateSelectedVoiceSchema = updateBodySchema({
+export const updateSelectedVoiceSchema = createBodySchema({
   selectedVoiceId: objectIdSchema
 })
 

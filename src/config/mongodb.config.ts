@@ -5,10 +5,12 @@ import { logger } from '~/core/logging/logger'
 export const connectDB = async (): Promise<void> => {
   try {
     mongoose.set('transactionAsyncLocalStorage', true)
+    mongoose.set('maxTimeMS', env.DB.QUERY_TIMEOUT_MS)
     await mongoose.connect(env.MONGODB_URI, {
       dbName: env.DATABASE_NAME,
       maxPoolSize: env.MONGO_MAX_POOL_SIZE,
-      serverSelectionTimeoutMS: env.MONGO_SERVER_SELECTION_TIMEOUT_MS
+      serverSelectionTimeoutMS: env.MONGO_SERVER_SELECTION_TIMEOUT_MS,
+      autoIndex: env.DB.AUTO_INDEX
     })
     logger.info('2. Connected to MongoDB successfully!')
   } catch (error) {

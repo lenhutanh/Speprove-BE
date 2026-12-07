@@ -1,5 +1,12 @@
-import { Model, UpdateQuery, QueryFilter, PipelineStage } from 'mongoose'
-import { BulkWriteOperation, IBaseRepository, MAX_READ, QueryOptions } from './base.repository.interface'
+import { Model, UpdateQuery, QueryFilter, PipelineStage, PopulateOptions } from 'mongoose'
+import { env } from '~/config/env.config'
+import {
+  BulkWriteOperation,
+  IBaseRepository,
+  MAX_READ,
+  QueryOptions,
+  UpdateManyResult
+} from './base.repository.interface'
 import { CreateInput, Entity, PopulateInput, populateAsEntities, toEntity } from './entity.util'
 import {
   CatalogList,
@@ -33,15 +40,16 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
     const finalFilter: QueryFilter<T> = { ...filter }
 
     if (!options?.includeSoftDeleted) {
-      if ((finalFilter as any).deletedAt === undefined) {
-        ;(finalFilter as any).deletedAt = null
+      const record = finalFilter as Record<string, unknown>
+      if (record.deletedAt === undefined) {
+        record.deletedAt = null
       }
     }
 
     return finalFilter
   }
 
-  protected applyOptions(query: any, options?: QueryOptions): any {
+  protected applyOptions<Q extends ChainableQuery<R>, R>(query: Q, options?: QueryOptions): ExecutableQuery<R> {
     if (!options) return query.lean()
 
     if (options.populate) query.populate(populateAsEntities(options.populate))
@@ -62,7 +70,7 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
   async findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<Entity<T> | null> {
     const appliedFilter = this.getFilter(filter, options)
     const document = await this.applyOptions(this.model.findOne(appliedFilter), options).exec()
-    return document === null ? null : toEntity<T>(document)
+    return document === null ? null : toEntity<T>(document as T)
   }
 
   async findMany(filter: QueryFilter<T>, options: QueryOptions & { limit: number }): Promise<Entity<T>[]> {
@@ -71,7 +79,7 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
     }
     const appliedFilter = this.getFilter(filter, options)
     const documents = await this.applyOptions(this.model.find(appliedFilter), options).exec()
-    return documents.map(toEntity)
+    return (documents as T[]).map((doc) => toEntity<T>(doc))
   }
 
   list(
@@ -180,25 +188,27 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
       upsert
     })
     const document = await this.applyOptions(query, options).exec()
-    return document === null ? null : toEntity<T>(document)
+    return document === null ? null : toEntity<T>(document as T)
   }
 
-  async updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<number> {
+  async updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<UpdateManyResult> {
+    assertNonEmptyFilter(filter, 'updateMany')
     const appliedFilter = this.getFilter(filter, options)
     const result = await this.model.updateMany(appliedFilter, this.withAudit(update, false), { runValidators: true })
-    return result.modifiedCount
+    return { matched: result.matchedCount, modified: result.modifiedCount }
   }
 
   async softDelete(id: string): Promise<boolean> {
     if (!this.HAS_SOFT_DELETE) {
       throw new Error('This model does not support soft delete (missing deletedAt field)')
     }
-    const update = { deletedAt: new Date() } as UpdateQuery<T>
+    const update = { deletedAt: new Date(), deletedBy: getActorId() } as UpdateQuery<T>
     const result = await this.updateById(id, update)
     return !!result
   }
 
   async hardDeleteMany(filter: QueryFilter<T>): Promise<number> {
+    assertNonEmptyFilter(filter, 'hardDeleteMany')
     const result = await this.model.deleteMany(filter)
     return result.deletedCount
   }
@@ -242,7 +252,7 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
     return { data: result.data, meta: pageMeta(page, limit, result.metadata[0]?.total ?? 0) }
   }
 
-  protected async aggregate<R = any>(
+  protected async aggregate<R = Record<string, unknown>>(
     pipeline: PipelineStage[],
     options?: { includeSoftDeleted?: boolean }
   ): Promise<R[]> {
@@ -252,7 +262,30 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
       finalPipeline = [{ $match: { deletedAt: null } }, ...finalPipeline]
     }
 
-    return this.model.aggregate<R>(finalPipeline).allowDiskUse(true).exec()
+    return this.model
+      .aggregate<R>(finalPipeline)
+      .allowDiskUse(true)
+      .option({ maxTimeMS: env.DB.QUERY_TIMEOUT_MS })
+      .exec()
+  }
+}
+
+interface ExecutableQuery<R> {
+  exec(): Promise<R>
+}
+
+interface ChainableQuery<R> {
+  populate(options: PopulateOptions[]): unknown
+  select(fields: string | string[] | Record<string, number>): unknown
+  sort(order: string | Record<string, 1 | -1>): unknown
+  skip(count: number): unknown
+  limit(count: number): unknown
+  lean(): ExecutableQuery<R>
+}
+
+function assertNonEmptyFilter(filter: object, operation: string): void {
+  if (Object.keys(filter).length === 0) {
+    throw new Error(`${operation} requires a non-empty filter`)
   }
 }
 

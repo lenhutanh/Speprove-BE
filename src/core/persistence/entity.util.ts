@@ -12,6 +12,10 @@ export function isEntity<V>(value: V): value is V & { id: string } {
   return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
 }
 
+export function asPopulated<T extends object>(value: unknown): T | null {
+  return isEntity(value) ? (value as unknown as T) : null
+}
+
 export function toEntity<T>(document: T): Entity<T> {
   const { _id, ...fields } = document as T & { _id: unknown }
   return { ...(flattenObjectIds(fields) as object), id: String(_id) } as Entity<T>

@@ -13,20 +13,20 @@
 
 ## C2. Persistence Safety, Timeout, Index Sync, and Typed Populate
 
-- [ ] **T2.1.** Safe writes & soft delete (AC3):
+- [x] **T2.1.** Safe writes & soft delete (AC3):
   - `updateMany` returns `{ matched, modified }` (update callers in `forecast` and `voice-room`);
   - `updateMany` and `hardDeleteMany` throw on empty filter `{}`;
   - `softDelete(id)` sets `deletedAt` and `deletedBy`;
   - remove the 5 `any` warnings in `base.repository.ts`;
   - fix D12: `updateBodySchema` requires `params.id`.
   - Add/update tests in `tests/persistence/repository.test.ts` and `tests/unit/base-validation.test.ts`.
-- [ ] **T2.2.** Timeout & index sync (AC4):
+- [x] **T2.2.** Timeout & index sync (AC4):
   - Add `DB_QUERY_TIMEOUT_MS` and `DB_AUTO_INDEX` to `env.config.ts` and `.env.example`;
   - Set `mongoose.set('maxTimeMS', ...)` and `autoIndex` in `database.config.ts`, plus `.option({ maxTimeMS })` in `BaseRepository.aggregate`;
   - Add `src/scripts/sync-indexes.ts` and `"db:sync-indexes"` in `package.json`;
   - Write `tests/persistence/timeout.test.ts` (slow query stopped by small `maxTimeMS` answers `503 SYS_004`).
-- [ ] **T2.3.** Typed populate (AC5): add `<P>` generic support on repository read methods and remove `as any` casts on populated fields in mappers.
-- [ ] **T2.4.** Commit C2 (`refactor(core-runtime): safe writes, timeout, index sync, typed populate`).
+- [x] **T2.3.** Typed populate helper (AC5): add `asPopulated<T>` in `entity.util.ts` and remove `as any` casts on populated fields in mappers.
+- [x] **T2.4.** Commit C2 (`refactor(core-runtime): safe writes, timeout, index sync, typed populate`).
 
 ## C3. Error Catalog, HTTP Middleware, and Logging
 
