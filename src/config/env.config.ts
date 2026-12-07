@@ -40,7 +40,7 @@ const envSchema = z.object({
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
   REDIS_PASSWORD: z.string().default(''),
   REDIS_URL: z.string().optional(),
-  REDIS_KEY_PREFIX: z.string().min(1).optional(),
+  REDIS_KEY_PREFIX: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
 
   // Mail
   BREVO_API_KEY: external,

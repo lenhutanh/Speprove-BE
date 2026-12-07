@@ -45,6 +45,7 @@ export class QueueRegistry {
 
   async shutdown(): Promise<void> {
     await Promise.all([...this.queues.values()].map((q) => q.close()))
+    await this.sharedConnection.quit()
     logger.info('[QueueRegistry] All queues closed')
   }
 }

@@ -65,5 +65,10 @@ export const errorMiddleware = (err: unknown, req: Request, res: Response, _next
     })
   }
 
-  return ResponseTransformer.error(res, appError.message, appError.statusCode, appError.code, appError.errors)
+  const clientMessage =
+    appError.statusCode === StatusCodes.INTERNAL_SERVER_ERROR
+      ? ERROR_CODES.INTERNAL_SERVER_ERROR.message
+      : appError.message
+
+  return ResponseTransformer.error(res, clientMessage, appError.statusCode, appError.code, appError.errors)
 }
