@@ -1,37 +1,42 @@
 import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
-import { PAYMENT_METHOD, PAYMENT_PROVIDER, PAYMENT_STATUS } from './payment.constants'
+import { PAYMENT_METHOD, PAYMENT_STATUS } from './payment.constants'
 
 const paymentSchema = createBaseSchema({
   userId: { type: mongoose.Types.ObjectId, ref: 'Account', required: true },
   orderCode: { type: Number, unique: true, required: true },
   externalId: { type: String, required: true },
 
-  packageId: { type: mongoose.Types.ObjectId, ref: 'CreditPackage', required: true },
-  amount: { type: Number, required: true },
-  points: { type: Number, required: true },
+    packageId: { type: mongoose.Types.ObjectId, ref: 'CreditPackage', required: true },
+    amount: { type: Number, required: true },
+    points: { type: Number, required: true },
 
-  method: { type: String, enum: Object.values(PAYMENT_METHOD) as [string, ...string[]], required: true },
-  provider: { type: String, enum: Object.values(PAYMENT_PROVIDER) as [string, ...string[]], required: true },
+    method: { type: String, enum: Object.values(PAYMENT_METHOD) as [string, ...string[]], required: true },
 
-  status: { type: String, enum: Object.values(PAYMENT_STATUS), default: PAYMENT_STATUS.PENDING },
-  expiredAt: { type: Date, required: true },
+    status: { type: String, enum: Object.values(PAYMENT_STATUS), default: PAYMENT_STATUS.PENDING },
+    expiresAt: { type: Date, required: true },
 
-  qrCode: { type: String, required: true },
-  accountName: { type: String, required: true },
-  accountNumber: { type: String, required: true },
-  bin: { type: String, required: true },
-  description: { type: String, required: true },
+    qrCode: { type: String, required: true },
+    accountName: { type: String, required: true },
+    accountNumber: { type: String, required: true },
+    bin: { type: String, required: true },
+    description: { type: String, required: true },
 
-  webhookVerified: { type: Boolean, default: false },
-  webhookReceivedAt: { type: Date },
-  retryCount: { type: Number, default: 0 },
-  paidAt: { type: Date }
+  paidAt: { type: Date },
+  bankReferences: { type: [String], default: undefined }
 })
 
-paymentSchema.index({ orderCode: 1 })
+
 paymentSchema.index({ userId: 1, createdAt: -1 })
-paymentSchema.index({ status: 1, expiredAt: 1 })
+paymentSchema.index({ status: 1, expiresAt: 1 })
+paymentSchema.index(
+  { userId: 1, packageId: 1, method: 1 },
+  { unique: true, partialFilterExpression: { status: PAYMENT_STATUS.PENDING } }
+)
+paymentSchema.index(
+  { bankReferences: 1 },
+  { unique: true, partialFilterExpression: { bankReferences: { $exists: true } } }
+)
 
 export type PaymentType = mongoose.InferSchemaType<typeof paymentSchema> & {
   _id: mongoose.Types.ObjectId

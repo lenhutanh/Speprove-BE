@@ -3,7 +3,7 @@ import { Entity } from '~/core/persistence/entity.util'
 import { STATUS } from '~/core/persistence/status.constants'
 import { FREE_SIGNUP_BALANCE } from './account.constants'
 import { GROUP_NAME } from './group/group.constants'
-import { inject, singleton } from 'tsyringe'
+import { delay, inject, singleton } from 'tsyringe'
 import { GroupService } from './group/group.service'
 import { TOKENS } from '~/core/di/di.constants'
 import { IAccountRepository } from './account.repository.interface'
@@ -14,8 +14,7 @@ import { AccountMapper } from './account.mapper'
 import { UpdateProfileBodyType } from '../auth/auth.type'
 import { AccountListQuery, UpdateSelectedVoiceBodyType } from './account.type'
 import { ACCOUNT_LIST } from './account.validation'
-import { CreditLogService } from '~/modules/billing/wallet/credit-log.service'
-import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '~/modules/billing/wallet/credit-log.constants'
+import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 
 @singleton()
 export class AccountService {
@@ -24,7 +23,7 @@ export class AccountService {
     @inject(TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
     private readonly voiceService: VoiceService,
     private readonly accountMapper: AccountMapper,
-    private readonly creditLogService: CreditLogService
+    @inject(delay(() => WalletService)) private readonly walletService: WalletService
   ) {}
 
   public async getById(id: string): Promise<Entity<AccountType>> {
@@ -53,21 +52,16 @@ export class AccountService {
       username: data.email.split('@')[0],
       status: STATUS.ACTIVE,
       groupId: group.id,
-      selectedVoiceId: defaultVoice.id,
-      balance: FREE_SIGNUP_BALANCE
+      selectedVoiceId: defaultVoice.id
     }
     const user = await this.accountRepository.create(newData)
 
     if (FREE_SIGNUP_BALANCE > 0) {
-      await this.creditLogService.create({
+      await this.walletService.grant({
         userId: user.id,
-        type: CREDIT_LOG_TYPE.PLUS,
-        amount: FREE_SIGNUP_BALANCE,
-        description: 'Quà tặng thành viên mới',
-        descriptionKey: 'credit_log.signup_gift',
+        points: FREE_SIGNUP_BALANCE,
         refType: CREDIT_LOG_REF_TYPE.MANUAL,
-        balanceBefore: 0,
-        balanceAfter: FREE_SIGNUP_BALANCE
+        ...LEDGER_NOTE.signupGift()
       })
     }
 
@@ -109,16 +103,19 @@ export class AccountService {
     return await this.accountRepository.findByEmailForToken(email)
   }
 
-  public async addBalance(userId: string, amount: number) {
-    const updated = await this.accountRepository.addBalance(userId, amount)
-    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+  public async adjustBalance(userId: string, delta: number) {
+    const updated = await this.accountRepository.adjustBalance(userId, delta)
+    if (!updated) {
+      if (delta < 0) throw new AppError(ERROR_CODES.INSUFFICIENT_BALANCE, 'Insufficient balance')
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    }
     return updated
   }
 
-  public async deductBalance(userId: string, amount: number) {
-    const updated = await this.accountRepository.deductBalance(userId, amount)
-    if (!updated) throw new AppError(ERROR_CODES.INSUFFICIENT_BALANCE, 'Insufficient balance')
-    return updated
+  public async getBalance(userId: string): Promise<number> {
+    const balance = await this.accountRepository.getBalance(userId)
+    if (balance === null) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    return balance
   }
 
   public async updatePassword(email: string, password: string) {

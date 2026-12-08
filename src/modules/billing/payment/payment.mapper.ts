@@ -14,7 +14,7 @@ export class PaymentMapper extends BaseMapper<Entity<PaymentType>, PaymentRespon
       points: entity.points,
       status: entity.status,
       method: entity.method,
-      expiredAt: entity.expiredAt,
+      expiresAt: entity.expiresAt,
       createdAt: entity.createdAt,
       qrCode: entity.qrCode,
       accountName: entity.accountName,

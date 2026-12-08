@@ -11,8 +11,6 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { VoiceService } from '../../content/voice/voice.service'
 import { ForecastTopicService } from '../../content/forecast-topic/forecast-topic.service'
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
-import { AccountService } from '../../account/account.service'
-import { CreditLogService } from '../../billing/wallet/credit-log.service'
 import { SPEAKING_SESSION_LIST } from './speaking-session.validation'
 import type { SpeakingSessionType } from './speaking-session.model'
 import { AttemptService } from '../attempt/attempt.service'
@@ -25,10 +23,10 @@ import {
   INSTRUCTION_KEYS,
   INSTRUCTION_SCRIPTS,
   InstructionKey,
+  SESSION_TYPE_PRICING_ACTION,
   MOCK_TEST_QUESTIONS
 } from './speaking-session.constants'
-import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../../billing/wallet/credit-log.constants'
-import { calculateCreditCost } from '../../billing/wallet/credit.util'
+import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { ATTEMPT_STATUS } from '../attempt/attempt.constants'
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
 
@@ -41,8 +39,7 @@ export class SpeakingSessionService {
     private readonly voiceService: VoiceService,
     private readonly forecastTopicService: ForecastTopicService,
     private readonly forecastQuestionService: ForecastQuestionService,
-    private readonly accountService: AccountService,
-    private readonly creditLogService: CreditLogService,
+    private readonly walletService: WalletService,
     private readonly attemptService: AttemptService,
     private readonly generatedAudioService: GeneratedAudioService,
     private readonly speakingProducer: SpeakingProducer,
@@ -106,30 +103,20 @@ export class SpeakingSessionService {
     }
 
     const speakingSession = await this.transactionRunner.run(async () => {
-      const pointsToDeduct = calculateCreditCost(data.type)
-      const account = await this.accountService.deductBalance(userId, pointsToDeduct)
-
       const createdSession = await this.speakingSessionRepository.create({
-        userId: userId,
+        userId,
         forecastId: activeForecast.id,
         voiceId: voice.id,
         questions,
         type: data.type
       })
 
-      await this.creditLogService.create({
+      await this.walletService.charge({
         userId,
-        type: CREDIT_LOG_TYPE.MINUS,
-        amount: pointsToDeduct,
-        description: `Thi thử Speaking: ${data.type.replace(/_/g, ' ').toUpperCase()}`,
-        descriptionKey: 'credit_log.session_deduct',
-        descriptionMetadata: {
-          type: data.type
-        },
+        action: SESSION_TYPE_PRICING_ACTION[data.type],
         refType: CREDIT_LOG_REF_TYPE.USAGE,
         refId: createdSession.id,
-        balanceBefore: account.balance + pointsToDeduct,
-        balanceAfter: account.balance
+        ...LEDGER_NOTE.mockCharge(data.type)
       })
 
       return createdSession
@@ -352,8 +339,6 @@ export class SpeakingSessionService {
   }
 
   private async refundSession(session: Entity<SpeakingSessionType>) {
-    const pointsToRefund = calculateCreditCost(session.type)
-
     await this.transactionRunner.run(async () => {
       const updated = await this.speakingSessionRepository.updateOne(
         { _id: session.id, refundedAt: null },
@@ -364,22 +349,10 @@ export class SpeakingSessionService {
         return
       }
 
-      const account = await this.accountService.addBalance(session.userId, pointsToRefund)
-
-      await this.creditLogService.create({
+      await this.walletService.refund({
         userId: session.userId,
-        type: CREDIT_LOG_TYPE.PLUS,
-        amount: pointsToRefund,
-        description: `Hoàn tiền thi thử Speaking: ${session.type.replace(/_/g, ' ').toUpperCase()} (lỗi hệ thống)`,
-        descriptionKey: 'credit_log.session_refund',
-        descriptionMetadata: {
-          sessionId: session.id,
-          type: session.type
-        },
-        refType: CREDIT_LOG_REF_TYPE.REFUND,
         refId: session.id,
-        balanceBefore: account.balance - pointsToRefund,
-        balanceAfter: account.balance
+        ...LEDGER_NOTE.mockRefund(session.id, session.type)
       })
     })
   }

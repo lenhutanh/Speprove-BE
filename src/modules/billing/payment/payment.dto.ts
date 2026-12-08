@@ -5,7 +5,7 @@ export type PaymentResponseDto = {
   points: number
   status: string
   method: string
-  expiredAt: Date
+  expiresAt: Date
   createdAt: Date
   qrCode: string
   accountName: string

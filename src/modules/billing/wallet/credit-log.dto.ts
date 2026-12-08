@@ -4,7 +4,7 @@ export interface CreditLogResponseDto {
   amount: number
   description: string
   descriptionKey?: string
-  descriptionMetadata?: Record<string, any>
+  descriptionMetadata?: Record<string, unknown>
   refType?: string
   refId?: string
   balanceBefore: number

@@ -1,3 +1,6 @@
+// type only: loading billing here would create an import cycle
+import type { PricingAction } from '~/modules/billing/public'
+
 export const SPEAKING_SESSION_MODE = {
   PRACTICE: 'practice',
   MOCK: 'mock'
@@ -21,6 +24,13 @@ export const SPEAKING_SESSION_TYPE = {
 } as const
 
 export const MAX_RETRY = 1
+
+export const SESSION_TYPE_PRICING_ACTION: Record<string, PricingAction> = {
+  [SPEAKING_SESSION_TYPE.MOCK_PART_1]: 'MOCK_PART_1',
+  [SPEAKING_SESSION_TYPE.MOCK_PART_2]: 'MOCK_PART_2',
+  [SPEAKING_SESSION_TYPE.MOCK_PART_3]: 'MOCK_PART_3',
+  [SPEAKING_SESSION_TYPE.FULL_TEST]: 'FULL_TEST'
+}
 
 export const MOCK_TEST_QUESTIONS = { part1Topics: 3, part1PerTopic: 3, part3: 4 }
 

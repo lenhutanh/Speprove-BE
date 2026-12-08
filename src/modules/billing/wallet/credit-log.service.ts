@@ -1,23 +1,41 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { BILLING_TOKENS } from '../billing.constants'
+import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from './credit-log.constants'
 import { ICreditLogRepository } from './credit-log.repository.interface'
-import { GetListCreditLogQuery } from './credit-log.type'
+import { GetListCreditLogQuery, LedgerEntryInput } from './credit-log.type'
 import { CreditLogMapper } from './credit-log.mapper'
 import { CREDIT_LOG_LIST } from './credit-log.validation'
 
 @singleton()
 export class CreditLogService {
   constructor(
-    @inject(TOKENS.ICreditLogRepository)
+    @inject(BILLING_TOKENS.ICreditLogRepository)
     private readonly creditLogRepository: ICreditLogRepository,
     private readonly creditLogMapper: CreditLogMapper
   ) {}
 
-  public async create(data: any) {
-    if (data.amount !== undefined) {
-      data.amount = Math.abs(data.amount)
-    }
-    return await this.creditLogRepository.create(data)
+  public async create(entry: LedgerEntryInput) {
+    return await this.creditLogRepository.create({
+      userId: entry.userId,
+      type: entry.type,
+      amount: entry.amount,
+      description: entry.description,
+      descriptionKey: entry.descriptionKey,
+      descriptionMetadata: entry.descriptionMetadata ? new Map(Object.entries(entry.descriptionMetadata)) : undefined,
+      refType: entry.refType,
+      refId: entry.refId,
+      balanceBefore: entry.balanceBefore,
+      balanceAfter: entry.balanceAfter
+    })
+  }
+
+  public async findCharge(userId: string, refId: string) {
+    return await this.creditLogRepository.findOne({
+      userId,
+      type: CREDIT_LOG_TYPE.MINUS,
+      refType: CREDIT_LOG_REF_TYPE.USAGE,
+      refId
+    })
   }
 
   public async getList(userId: string, query: GetListCreditLogQuery) {

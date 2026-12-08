@@ -1,5 +1,5 @@
 import z from 'zod'
-import { PaymentStatusType } from './payment.constants'
+import { ProviderPaymentStatus } from './payment.constants'
 import { createPaymentSchema } from './payment.validation'
 
 export type CreatePaymentLinkParams = {
@@ -13,21 +13,18 @@ export type CreatePaymentLinkParams = {
 
 export type CreatePaymentLinkResult = {
   externalId: string
-  paymentUrl: string
   qrCode: string
   accountName: string
   accountNumber: string
   bin: string
-  amount: number
   description: string
 }
 
-export type NormalizedWebhookData = {
-  orderCode: number
-  status: PaymentStatusType
+export type ProviderPayment = {
+  status: ProviderPaymentStatus
   amount: number
-  externalId: string
-  raw?: unknown
+  amountPaid: number
+  references: string[]
 }
 
 export type CreatePaymentBodyType = z.infer<typeof createPaymentSchema>['body']

@@ -1,0 +1,21 @@
+export const PRICING_ACTION = {
+  PRACTICE_PART_1: 'PRACTICE_PART_1',
+  PRACTICE_PART_2: 'PRACTICE_PART_2',
+  PRACTICE_PART_3: 'PRACTICE_PART_3',
+  MOCK_PART_1: 'MOCK_PART_1',
+  MOCK_PART_2: 'MOCK_PART_2',
+  MOCK_PART_3: 'MOCK_PART_3',
+  FULL_TEST: 'FULL_TEST'
+} as const
+
+export type PricingAction = (typeof PRICING_ACTION)[keyof typeof PRICING_ACTION]
+
+export const PRICES: Record<PricingAction, number> = {
+  PRACTICE_PART_1: 5,
+  PRACTICE_PART_2: 20,
+  PRACTICE_PART_3: 10,
+  MOCK_PART_1: 40,
+  MOCK_PART_2: 20,
+  MOCK_PART_3: 50,
+  FULL_TEST: 100
+}
