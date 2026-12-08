@@ -34,7 +34,7 @@ flowchart LR
 | Model | `*.model.ts` | Mongoose schema, indexes | Be imported by another module |
 | DI | `*.di.ts` | Registers interface tokens in `register<Module>Module` | Contain logic |
 
-2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token in `src/core/di/di.constants.ts` and injected by that token. `src/main/container.ts` calls every module's register function.
+2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token and injected by that token. A token used by one module lives in that module (`billing/billing.constants.ts`: `BILLING_TOKENS`); `src/core/di/di.constants.ts` keeps only the tokens shared by several modules or defined by `core`. `src/main/container.ts` calls every module's register function.
 2.2. A service gets other modules and providers through the constructor, as an interface when one exists.
 2.3. Controllers are bound with `bindHandler`, which wraps the method so a thrown error reaches `errorMiddleware`.
 2.4. Outside the repository and the model, an id is a `string`: services, controllers and mappers read `id` from results (a filter still names the field `_id`) and do not build an `ObjectId`. References in a result are strings as well, so an id is compared with `===` and never converted with `.toString()`. A mapper tells a populated reference from a bare id with `isEntity`. ESLint and `pnpm deps` check this ([data persistence](../03-architecture/03-data-persistence.md), 3.7).
@@ -55,7 +55,7 @@ Known violations that the refactor removes are listed in section 11.1 of [the ar
 ## 4. Adding a Module
 
 4.1. Create `src/modules/<name>/` with the files of section 2 that the module needs. A module without HTTP has no route, controller or validation. Keep the module flat; add one folder per entity only when the module has two or more entities with their own model, route and service (one level, no folders grouped by layer).
-4.2. Register the repository token in `di.constants.ts` and a `register<Name>Module` function in `<name>.di.ts`; call it from `src/main/container.ts`.
+4.2. Define the repository token in `<name>.constants.ts` (or in `di.constants.ts` while the module is not refactored) and a `register<Name>Module` function in `<name>.di.ts`; call it from `src/main/container.ts`.
 4.3. Mount the router in `src/main/routes.ts` with a singular resource name.
 4.4. Add the model's indexes in the model file. Add the permissions it needs (section 5) to the seed.
 4.5. Add an API test for the endpoints ([testing strategy](../06-testing/01-testing-strategy.md)), then update [layout-and-index.md](../layout-and-index.md).

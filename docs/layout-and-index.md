@@ -51,7 +51,8 @@ docs/
 │   ├── ci-quality-gates/                # task list of the CI quality gates (tasks only, with results)
 │   ├── module-layout/                   # move into core, config, main and ten modules without changing behavior
 │   ├── core-persistence/                # base schema, string ids, transaction runner, declared lists and cursor
-│   └── core-runtime/                    # error catalog, HTTP middleware, safe writes, timeout, index sync, typed populate, Redis/Queue resilience
+│   ├── core-runtime/                    # error catalog, HTTP middleware, safe writes, timeout, index sync, typed populate, Redis/Queue resilience
+│   └── billing/                         # code review and refactor of billing: wallet API, webhook, packages, ledger
 ├── plan/
 │   ├── backlog.md                       # epics and checklists until the thesis defense
 │   ├── baseline-2026-11-22.md           # measured code-quality, structure and test numbers

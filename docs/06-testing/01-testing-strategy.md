@@ -55,7 +55,7 @@ How `speprove-be` is tested, what a change must add, and how a test traces back 
 ## 6. Traceability
 
 6.1. Every acceptance criterion in a spec (`AC1`, `AC2`, ...) names the test that proves it in the **Evidence** column of `tasks.md` (for example `test: tests/api/credit-and-payment.test.ts`). A criterion proved only by reading code says `code`; one with no proof says `none`.
-6.2. A test file does not need to list the criteria; the spec does.
+6.2. The title of a test starts with the criteria it proves, for example `[AC9, AC12] mock refund: ...`, so `grep -rn "\[AC12" tests` and `pnpm vitest run -t "AC12"` find the tests of one criterion. A test of a module that follows this rule (`billing`) without a tag is not accepted. The spec keeps the table of criteria and test files.
 6.3. Defects are tracked as GitHub issues with a severity label. A fixed defect links the commit and the regression test.
 
 ## 7. Coverage

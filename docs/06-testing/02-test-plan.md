@@ -40,13 +40,13 @@ What is tested, at which level, by which test, and what must be added. The user 
 | US-04 Password | none | `auth-password.test.ts`: forgot and reset flow, change password | Medium |
 | US-05 Browse | none | `content.test.ts`: list, filter, search, 404 | Medium |
 | US-06 Question audio | none | `question-audio.test.ts` with a fake text-to-speech provider: generated once, reused | Low |
-| US-07 Practice | `credit-and-payment.test.ts` (parallel deduction) | `practice-attempt.test.ts`: charge, insufficient balance, stage progression with fake providers, retry, refund once, submit twice | **Critical** |
+| US-07 Practice | `credit-and-payment.test.ts`, `billing-wallet.test.ts`, `billing-callers.test.ts` (charge, refund once, parallel) | `practice-attempt.test.ts`: charge, insufficient balance, stage progression with fake providers, retry, refund once, submit twice | **Critical** |
 | US-08 Mock test | none | `mock-session.test.ts`: charge once, current question, session band and rounding, failure, retry, whole-session refund | **Critical** |
 | US-09 Result | none | `attempt-result.test.ts`: scores returned, another user's attempt refused, word audio owner only | High |
 | US-10 Share and leaderboard | none | `attempt-share.test.ts`: owner only, `DONE` only, leaderboard limited to public `DONE` attempts | Medium |
 | US-11 Profile | none | `account-profile.test.ts`: allowed fields only; upload rules in `file-upload.test.ts` | Medium |
 | US-12 Credit history | none | `credit-log.test.ts`: own rows only, balance arithmetic of each row | High |
-| US-13 Payment | `credit-and-payment.test.ts` (webhook twice, wrong amount) | `payment-webhook.test.ts`: bad signature, non-pending payment, expiry; `payment-create.test.ts`: reuse of a pending payment | **Critical** |
+| US-13 Payment | `billing-payment.test.ts`, `billing-reconcile.test.ts`, `billing-package.test.ts`, `billing-scripts.test.ts`, `payos-provider.test.ts` | End-to-end payment on the PayOS sandbox (`speprove-testing`) | **Critical** |
 | US-14 Voice rooms | none | `voice-room.test.ts`: list, create, join, PIN, host-only actions with a fake LiveKit | Medium |
 | US-15 Administration | `http-basics.test.ts` (403 without permission) | `permissions.test.ts`: walks every route of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) and checks `403` without the listed permission and `401` without a token | **Critical** |
 | US-16 Operation | `http-basics.test.ts`, `shutdown.test.ts`, `mongo-ping.test.ts`, `sanitize.test.ts` | none | Done |

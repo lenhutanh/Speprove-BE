@@ -22,6 +22,7 @@ flowchart LR
 | Queue | Jobs (`JOB_NAME`) | Does |
 | :--- | :--- | :--- |
 | `mail-queue` | `mail:send-otp` | Sends the OTP email through Brevo |
+| `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
 | `speaking-queue` | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate`, `speaking:score-session`, `speaking:extract-vocabulary` | The scoring pipeline stages, session scoring, vocabulary extraction |
 
 2.1. Names are constants in `src/core/queue/queue.constants.ts`. Do not write a queue or job name as a string elsewhere.
@@ -41,6 +42,7 @@ flowchart LR
 | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate` | 3 attempts, exponential backoff starting at 5000 ms; transcribe has priority 1 | `SpeakingProducer` |
 | `speaking:score-session` | 3 attempts | `SpeakingProducer` |
 | `speaking:extract-vocabulary` | 2 attempts | `SpeakingProducer` |
+| `billing:reconcile-payments` | 1 attempt (the next run is the retry); every 60 s | `PaymentReconcileProducer.schedule()` at start |
 | `mail:send-otp` | 5 attempts, priority 1 | `MailProducer` |
 | Queue fallback | 5 attempts, backoff 2000 ms, keep the last 100 completed and 500 failed | `QueueRegistry` |
 | Worker concurrency | 1 (one job at a time per queue) | `BaseConsumer` |

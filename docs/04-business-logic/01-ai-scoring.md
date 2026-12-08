@@ -8,7 +8,7 @@
 
 - **Practice:** the learner answers one question. Credits are deducted when the attempt is created (`POST /api/v1/attempt`).
 - **Mock test:** the learner creates a speaking session (`POST /api/v1/speaking-session`). Credits for the whole session are deducted once, at creation. Each answer is then an attempt with a `speakingSessionId`.
-- Prices are in `CREDIT_COST` (`src/modules/billing/wallet/credit-log.constants.ts`), computed by `calculateCreditCost()`.
+- Prices are in `PRICES` (`src/modules/billing/wallet/pricing.constants.ts`), read through `WalletService.quote()`.
 
 ## Flow
 
