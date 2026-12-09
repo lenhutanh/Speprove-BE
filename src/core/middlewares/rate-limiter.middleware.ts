@@ -5,17 +5,20 @@ import { RateLimiterService } from '~/core/rate-limiter/rate-limiter.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { logger } from '~/core/logging/logger'
 
+export type RateLimitKeyBuilder = (req: Request) => string
+
 export const rateLimitMiddleware = (
   limit: number,
   windowMs: number,
   actionName: string,
   isStrict = false,
-  message?: string
+  message?: string,
+  keyBuilder?: RateLimitKeyBuilder
 ) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const limiter = container.resolve(RateLimiterService)
-      const identifier = (req.user as any)?.id || req.ip || 'anonymous'
+      const identifier = keyBuilder ? keyBuilder(req) : (req.user as any)?.id || req.ip || 'anonymous'
       const key = `${actionName}:${identifier}`
 
       const { allowed, remaining, retryAfter } = isStrict

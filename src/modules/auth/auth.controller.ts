@@ -4,6 +4,8 @@ import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { injectable } from 'tsyringe'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 import { AuthService } from './auth.service'
+import { AuthPasswordService } from './auth-password.service'
+import { AuthOAuthService } from './auth-oauth.service'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { tokenLifeToMs } from '~/core/security/token-duration.util'
@@ -13,7 +15,11 @@ type AuthTokens = { accessToken: string; refreshToken: string; refreshTokenExpir
 
 @injectable()
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly authPasswordService: AuthPasswordService,
+    private readonly authOAuthService: AuthOAuthService
+  ) {}
 
   public async login(req: Request, res: Response) {
     const metadata = {
@@ -25,8 +31,13 @@ export class AuthController {
   }
 
   public async register(req: Request, res: Response) {
-    await this.authService.register(req.validated.body)
-    return ResponseTransformer.successNoData(res, 'OTP sent to your email.')
+    const result = await this.authService.register(req.validated.body)
+    return ResponseTransformer.success(res, result, 'OTP sent to your email.')
+  }
+
+  public async resendOtp(req: Request, res: Response) {
+    const result = await this.authService.resendOtp(req.validated.body)
+    return ResponseTransformer.success(res, result, 'OTP sent to your email.')
   }
 
   public async verifyRegister(req: Request, res: Response) {
@@ -62,8 +73,8 @@ export class AuthController {
   }
 
   public async forgotPassword(req: Request, res: Response) {
-    await this.authService.forgotPassword(req.validated.body)
-    return ResponseTransformer.successNoData(res, 'OTP sent to your email.')
+    const result = await this.authPasswordService.forgotPassword(req.validated.body)
+    return ResponseTransformer.success(res, result, 'OTP sent to your email.')
   }
 
   private respondWithAuthTokens(req: Request, res: Response, tokens: AuthTokens, message: string) {
@@ -123,18 +134,18 @@ export class AuthController {
   }
 
   public async verifyForgotPassword(req: Request, res: Response) {
-    const result = await this.authService.verifyForgotPassword(req.validated.body)
+    const result = await this.authPasswordService.verifyForgotPassword(req.validated.body)
     return ResponseTransformer.success(res, result, 'Verify forgot password successfully')
   }
 
   public async resetPassword(req: Request, res: Response) {
-    await this.authService.resetPassword(req.validated.body)
+    await this.authPasswordService.resetPassword(req.validated.body)
     this.clearAuthCookies(res)
     return ResponseTransformer.successNoData(res, 'Reset password successfully')
   }
 
   public async googleLogin(_req: Request, res: Response) {
-    const { url } = await this.authService.getGoogleLoginUrl()
+    const { url } = await this.authOAuthService.getGoogleLoginUrl()
     res.redirect(url)
   }
 
@@ -145,7 +156,7 @@ export class AuthController {
         deviceInfo: req.headers['user-agent']
       }
 
-      const result = await this.authService.handleGoogleCallback(req.validated.query, metadata)
+      const result = await this.authOAuthService.handleGoogleCallback(req.validated.query, metadata)
 
       this.setAuthCookies(res, result)
 
@@ -161,14 +172,23 @@ export class AuthController {
     }
   }
 
+  public async googleMobile(req: Request, res: Response) {
+    const metadata = {
+      ipAddress: req.ip,
+      deviceInfo: req.headers['user-agent']
+    }
+    const result = await this.authOAuthService.loginWithGoogleMobile(req.validated.body, metadata)
+    return ResponseTransformer.success(res, result, 'Login successfully.')
+  }
+
   public async changePassword(req: AuthenticatedRequest, res: Response) {
-    await this.authService.changePassword(req.user.id, req.validated.body)
+    await this.authPasswordService.changePassword(req.user.id, req.validated.body)
     this.clearAuthCookies(res)
     return ResponseTransformer.successNoData(res, 'Change password successfully')
   }
 
   public async setPassword(req: AuthenticatedRequest, res: Response) {
-    await this.authService.setPassword(req.user.id, req.validated.body)
+    await this.authPasswordService.setPassword(req.user.id, req.validated.body)
     return ResponseTransformer.successNoData(res, 'Set password successfully')
   }
 

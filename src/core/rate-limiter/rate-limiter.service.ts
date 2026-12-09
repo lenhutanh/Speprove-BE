@@ -6,7 +6,13 @@ import { RateLimitResult } from './rate-limiter.type'
 import { logger } from '~/core/logging/logger'
 
 type RateLimitRedis = Redis & {
-  rateLimitLog(key: string, seqKey: string, nowMs: number, windowMs: number, limit: number): Promise<[number, number]>
+  rateLimitLog(
+    key: string,
+    seqKey: string,
+    nowMs: number,
+    windowMs: number,
+    limit: number
+  ): Promise<[number, number, number]>
   rateLimitCounter(
     currKey: string,
     prevKey: string,
@@ -30,13 +36,16 @@ export class RateLimiterService {
     local now, window, limit = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
     redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
     local current = redis.call('ZCARD', key)
-    if current >= limit then return {0, current} end
+    if current >= limit then
+      local pttl = redis.call('PTTL', key)
+      return {0, current, pttl}
+    end
     local seq = redis.call('INCR', seqKey)
     redis.call('ZADD', key, now, now .. "-" .. seq)
     local ttlMs = window * 2
     redis.call('PEXPIRE', key, ttlMs)
     redis.call('PEXPIRE', seqKey, ttlMs)
-    return {1, current + 1}
+    return {1, current + 1, 0}
   `
 
   private readonly LUA_COUNTER = `
@@ -70,7 +79,7 @@ export class RateLimiterService {
       let retryAfter: number | undefined
 
       if (!allowed) {
-        const ttl = await this.redis.pttl(redisKey)
+        const ttl = result[2]
         retryAfter = ttl > 0 ? Math.ceil(ttl / 1000) : Math.ceil(windowMs / 1000)
       }
 
