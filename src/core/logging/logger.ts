@@ -1,6 +1,6 @@
 import winston from 'winston'
 import { env } from '~/config/env.config'
-import { getRequestId } from './request-context'
+import { getRequestId } from '~/core/context/request-context'
 import { sanitize } from './sanitize'
 
 const withRequestId = winston.format((info) => {

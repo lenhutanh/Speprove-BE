@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import { createSchema } from '~/core/persistence/base.validation'
+import { createBodySchema } from '~/core/persistence/base.validation'
 import { GENDER_KIND, VOICES } from './voice.constants'
+import { defineList } from '~/core/persistence/list'
 
-export const createVoiceSchema = createSchema({
+export const createVoiceSchema = createBodySchema({
   name: z
     .string()
     .min(1)
@@ -14,3 +15,5 @@ export const createVoiceSchema = createSchema({
 })
 
 export const updateVoiceSchema = createVoiceSchema.partial()
+
+export const VOICE_LIST = defineList({ pagination: 'none', cap: 100, defaultSort: { field: 'name', order: 'asc' } })

@@ -5,6 +5,7 @@ import { QueueRegistry } from '~/core/queue/queue.registry'
 import { PasswordHasher } from '~/core/security/password-hasher.service'
 import { TokenService } from '~/core/security/token.service'
 import { WorkerRegistry } from '~/core/queue/worker.registry'
+import { TransactionRunner } from '~/core/persistence/transaction-runner.service'
 import { registerAccountProviderModule } from '~/modules/auth/social-identity/account-provider.di'
 import { registerAssessmentModule } from '~/modules/assessment/assessment.di'
 import { registerAccountModule } from '~/modules/account/account.di'
@@ -36,6 +37,7 @@ export function setupContainer(): void {
   container.registerSingleton(TOKENS.ITokenService, TokenService)
   container.registerSingleton(TOKENS.IPasswordHasher, PasswordHasher)
   container.registerSingleton(TOKENS.ICacheService, CacheService)
+  container.registerSingleton(TOKENS.ITransactionRunner, TransactionRunner)
   container.registerSingleton(QueueRegistry, QueueRegistry)
   container.registerSingleton(WorkerRegistry, WorkerRegistry)
 

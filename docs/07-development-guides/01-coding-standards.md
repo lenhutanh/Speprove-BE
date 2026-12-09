@@ -27,7 +27,7 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 ## 3. Naming and Files
 
 3.1. Files are `kebab-case` with a role suffix: `<module>.service.ts`, `.controller.ts`, `.route.ts`, `.validation.ts`, `.dto.ts`, `.mapper.ts`, `.model.ts`, `.repository.ts`, `.repository.interface.ts`, `.di.ts`, `.constants.ts`, `.type.ts`, `.util.ts`.
-3.2. Classes are `PascalCase` (`PaymentService`); interfaces start with `I` (`IAccountRepository`); constants are `UPPER_SNAKE_CASE` (`PAYMENT_STATUS`, `ERROR_CODES`, `BASE_SCHEMA_OPTIONS`). An object that holds behavior or one shared instance (`logger`, `env`, `authMiddleware`) is `camelCase`.
+3.2. Classes are `PascalCase` (`PaymentService`); interfaces start with `I` (`IAccountRepository`); constants are `UPPER_SNAKE_CASE` (`PAYMENT_STATUS`, `ERROR_CODES`, `SOFT_DELETE_FIELDS`). An object that holds behavior or one shared instance (`logger`, `env`, `authMiddleware`) is `camelCase`.
 3.3. REST resources are singular and `kebab-case` (`/speaking-session`, `/credit-package`).
 3.4. One class per file. A file that grows past about 300 lines or a function past about 70 lines is a signal to split it, not a hard limit. **Target:** cyclomatic complexity of a function at most 12.
 3.5. A name says what the thing is or does. Do not use `data`, `info`, `temp`, `helper`, `manager` as the whole name.
@@ -62,9 +62,9 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 ## 7. Data Access
 
 7.1. Only a module's own repository reads or writes its collections. Do not `.populate()` into another module's model (see [02-layers-and-modules.md](./02-layers-and-modules.md), section 3).
-7.2. Repositories extend `BaseRepository`. Queries return plain objects (`lean`) unless `lean: false` is passed. A model with a `deletedAt` path is filtered by soft delete automatically.
-7.3. A write that changes more than one document runs in a Mongo `session` transaction passed through `QueryOptions.session`.
-7.4. A list endpoint paginates. `BaseRepository` caps the page size at 100.
+7.2. Repositories extend `BaseRepository`. They take ids as strings and return plain objects with `id` as a string and no `_id`, populated documents included. A model with a `deletedAt` path is filtered by soft delete automatically.
+7.3. A write that changes more than one document runs inside `ITransactionRunner.run`; no session is passed by hand. The rules are in [data persistence](../03-architecture/03-data-persistence.md), section 4.
+7.4. A list endpoint paginates. `BaseRepository` caps the page size at 100, and `findMany` requires a `limit` no higher than 500.
 7.5. A new query on a large collection has an index in the model. Do not add an index that a compound index already covers by prefix.
 
 ## 8. Comments

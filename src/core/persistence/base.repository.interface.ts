@@ -1,51 +1,49 @@
-import { Types, UpdateQuery, PopulateOptions, ClientSession, QueryFilter } from 'mongoose'
+import { Model, UpdateQuery, QueryFilter } from 'mongoose'
+import { CreateInput, Entity, PopulateInput } from './entity.util'
+import { CatalogList, CursorList, CursorPage, ListRequest, OffsetList, Page } from './list'
+
+export const MAX_READ = 500
+
+export type BulkWriteOperation<T> = Parameters<Model<T>['bulkWrite']>[0][number]
 
 export interface QueryOptions {
-  populate?: string | string[] | PopulateOptions | PopulateOptions[]
+  populate?: PopulateInput
   select?: string | string[] | Record<string, number>
   sort?: string | Record<string, 1 | -1>
   limit?: number
   skip?: number
-  session?: ClientSession
-  lean?: boolean
   includeSoftDeleted?: boolean
   upsert?: boolean
 }
 
-export interface PaginatedResult<T> {
-  data: T[]
-  pagination: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-    hasNext: boolean
-    hasPrev: boolean
-  }
-}
-
 export interface IBaseRepository<T> {
-  findById(id: string | Types.ObjectId, options?: QueryOptions): Promise<T | null>
-  findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<T | null>
-  findMany(filter: QueryFilter<T>, options?: QueryOptions): Promise<T[]>
-  paginate(filter: QueryFilter<T>, page: number, limit: number, options?: QueryOptions): Promise<PaginatedResult<T>>
+  findById(id: string, options?: QueryOptions): Promise<Entity<T> | null>
+  findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<Entity<T> | null>
+  findMany(filter: QueryFilter<T>, options: QueryOptions & { limit: number }): Promise<Entity<T>[]>
+  list(
+    config: OffsetList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<Page<Entity<T>>>
+  list(
+    config: CursorList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<CursorPage<Entity<T>>>
+  listAll(config: CatalogList, where?: QueryFilter<T>, populate?: PopulateInput): Promise<Entity<T>[]>
 
   count(filter: QueryFilter<T>, options?: QueryOptions): Promise<number>
-  exists(filter: QueryFilter<T>, options?: QueryOptions): Promise<boolean>
 
-  create(data: Partial<T>, options?: QueryOptions): Promise<T>
-  createMany(data: Partial<T>[], options?: QueryOptions): Promise<T[]>
+  create(data: CreateInput<T>, options?: QueryOptions): Promise<Entity<T>>
 
-  updateById(id: string | Types.ObjectId, update: UpdateQuery<T>, options?: QueryOptions): Promise<T | null>
-  updateOne(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<T | null>
+  updateById(id: string, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null>
+  updateOne(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null>
   updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<number>
 
-  softDeleteById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean>
-  restoreById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean>
+  softDelete(id: string): Promise<boolean>
+  hardDeleteMany(filter: QueryFilter<T>): Promise<number>
 
-  hardDeleteById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean>
-  hardDeleteMany(filter: QueryFilter<T>, options?: QueryOptions): Promise<number>
-
-  withTransaction<R>(callback: (session: ClientSession) => Promise<R>): Promise<R>
-  bulkWrite(operations: any[], options?: QueryOptions): Promise<any>
+  bulkWrite(operations: BulkWriteOperation<T>[]): Promise<unknown>
 }

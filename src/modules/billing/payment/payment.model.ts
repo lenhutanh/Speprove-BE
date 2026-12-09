@@ -1,7 +1,8 @@
 import mongoose from 'mongoose'
+import { createBaseSchema } from '~/core/persistence/base.schema'
 import { PAYMENT_METHOD, PAYMENT_PROVIDER, PAYMENT_STATUS } from './payment.constants'
 
-const paymentSchema = new mongoose.Schema({
+const paymentSchema = createBaseSchema({
   userId: { type: mongoose.Types.ObjectId, ref: 'Account', required: true },
   orderCode: { type: Number, unique: true, required: true },
   externalId: { type: String, required: true },
@@ -25,9 +26,7 @@ const paymentSchema = new mongoose.Schema({
   webhookVerified: { type: Boolean, default: false },
   webhookReceivedAt: { type: Date },
   retryCount: { type: Number, default: 0 },
-  paidAt: { type: Date },
-
-  createdAt: { type: Date, default: Date.now }
+  paidAt: { type: Date }
 })
 
 paymentSchema.index({ orderCode: 1 })

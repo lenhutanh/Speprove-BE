@@ -14,7 +14,7 @@ export class AccountProviderService {
     return await this.accountProviderRepository.findOne({ providerId, provider })
   }
 
-  public async create(data: any, session?: any) {
-    return await this.accountProviderRepository.create(data, { session })
+  public async create(data: any) {
+    return await this.accountProviderRepository.create(data)
   }
 }

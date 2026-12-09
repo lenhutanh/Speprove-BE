@@ -9,7 +9,7 @@ export class ForecastQuestionController {
 
   public async getList(req: Request, res: Response) {
     const result = await this.forecastQuestionService.getList(req.validated.query)
-    return ResponseTransformer.paginate(res, result.data, result.pagination, 'Get questions by forecast topic')
+    return ResponseTransformer.page(res, result, 'Get questions by forecast topic')
   }
 
   public async getDetails(req: Request, res: Response) {

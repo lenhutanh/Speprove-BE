@@ -11,6 +11,7 @@ import { VoiceMapper } from './voice.mapper'
 import { INSTRUCTION_SCRIPTS } from '../../practice/mock-test/speaking-session.constants'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { VOICE_SAMPLE_TEXT } from './voice.constants'
+import { VOICE_LIST } from './voice.validation'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -45,12 +46,12 @@ export class VoiceService {
     return await this.voiceRepository.updateById(id, updateData)
   }
 
-  public async getAll() {
-    return await this.voiceRepository.findMany({ status: STATUS.ACTIVE })
-  }
-
   public async getList() {
-    const voices = await this.voiceRepository.findMany({ status: STATUS.ACTIVE }, { populate: 'sampleAudioFileId' })
+    const voices = await this.voiceRepository.listAll(
+      VOICE_LIST,
+      { status: STATUS.ACTIVE },
+      { path: 'sampleAudioFileId', select: 'url' }
+    )
     return this.voiceMapper.toResponseList(voices)
   }
 
@@ -76,14 +77,14 @@ export class VoiceService {
     // Pre-warm the cache for instruction audios in the background
     Promise.all(
       Object.values(INSTRUCTION_SCRIPTS).map((text) =>
-        this.generatedAudioService.getOrCreate({ text, voiceId: voice._id.toString() }).catch((err) => {
+        this.generatedAudioService.getOrCreate({ text, voiceId: voice.id }).catch((err) => {
           logger.error(`Failed to pre-warm audio for text: "${text}"`, err)
         })
       )
     )
 
     return this.voiceRepository.updateById(id, {
-      sampleAudioFileId: audioFile._id,
+      sampleAudioFileId: audioFile.id,
       status: STATUS.ACTIVE
     })
   }
@@ -138,7 +139,7 @@ export class VoiceService {
     })
 
     await this.voiceRepository.updateById(id, {
-      sampleAudioFileId: audioFile._id
+      sampleAudioFileId: audioFile.id
     })
 
     return { audioUrl: audioFile.url }

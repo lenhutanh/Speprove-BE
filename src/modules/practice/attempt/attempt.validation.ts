@@ -1,15 +1,15 @@
 import z from 'zod'
 import {
-  createSchema,
+  createBodySchema,
   idParamSchema,
-  querySchema,
-  simpleQuerySchema,
-  updateSchema
+  queryParamsSchema,
+  updateBodySchema
 } from '~/core/persistence/base.validation'
 import { SPEAKING_SESSION_MODE } from '../mock-test/speaking-session.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
+import { defineList } from '~/core/persistence/list'
 
-export const createAttemptSchema = createSchema({
+export const createAttemptSchema = createBodySchema({
   speakingSessionId: objectIdSchema.optional(),
   forecastQuestionId: objectIdSchema,
   audioFileId: objectIdSchema,
@@ -27,21 +27,24 @@ export const createAttemptSchema = createSchema({
   }
 )
 
-export const attemptQuerySchema = querySchema({
-  forecastQuestionId: objectIdSchema.optional(),
-  speakingSessionId: objectIdSchema.optional()
+export const ATTEMPT_LIST = defineList({
+  pagination: 'offset',
+  filters: { forecastQuestionId: objectIdSchema.optional(), speakingSessionId: objectIdSchema.optional() },
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const getLeaderboardSchema = querySchema({
+export const attemptQuerySchema = ATTEMPT_LIST.requestSchema
+
+export const getLeaderboardSchema = queryParamsSchema({
   forecastQuestionId: objectIdSchema,
   band: z.coerce.number().int().min(6).max(8)
 })
 
-export const shareAttemptSchema = updateSchema({
+export const shareAttemptSchema = updateBodySchema({
   isPublic: z.boolean()
 })
 
-export const getWordAudioSchema = simpleQuerySchema({
+export const getWordAudioSchema = queryParamsSchema({
   wordIndex: z.coerce.number().int().min(0),
   voiceId: objectIdSchema
 }).merge(idParamSchema)

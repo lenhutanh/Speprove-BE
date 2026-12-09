@@ -1,10 +1,10 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '~/core/persistence/base.model'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 import { PART2_CATEGORY, PART_KIND } from './question.constants'
 
-const questionSchema = new Schema(
+const questionSchema = createBaseSchema(
   {
-    ...BASE_SCHEMA_CONTENT,
+    ...SOFT_DELETE_FIELDS,
     content: {
       type: String,
       required: true,
@@ -31,10 +31,7 @@ const questionSchema = new Schema(
       sparse: true
     }
   },
-  {
-    ...BASE_SCHEMA_OPTIONS,
-    discriminatorKey: 'part'
-  }
+  { discriminatorKey: 'part' }
 )
 
 questionSchema.index({ part: 1, status: 1 })

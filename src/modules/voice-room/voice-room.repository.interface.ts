@@ -1,5 +1,4 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
-import { VoiceRoomType } from './voice-room.model'
+import type { VoiceRoomType } from './voice-room.model'
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface IVoiceRoomRepository extends IBaseRepository<VoiceRoomType> {}
+export type IVoiceRoomRepository = IBaseRepository<VoiceRoomType>

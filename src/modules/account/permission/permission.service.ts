@@ -4,7 +4,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { IPermissionRepository } from './permission.repository.interface'
 import { CreatePermissionBodyType, UpdatePermissionBodyType } from './permission.type'
 import { AppError } from '~/core/errors/app.error'
-import { toObjectId } from '~/core/utils/mongoose.util'
+import { PERMISSION_LIST } from './permission.validation'
 
 @singleton()
 export class PermissionService {
@@ -18,15 +18,11 @@ export class PermissionService {
       throw new AppError('Permission already exists', StatusCodes.CONFLICT)
     }
 
-    const createData = {
-      ...data,
-      permissionGroupId: toObjectId(data.permissionGroupId)
-    }
-    return await this.permissionRepository.create(createData)
+    return await this.permissionRepository.create(data)
   }
 
   public async getList() {
-    return await this.permissionRepository.findMany({})
+    return await this.permissionRepository.listAll(PERMISSION_LIST)
   }
 
   public async getDetails(id: string) {
@@ -46,7 +42,7 @@ export class PermissionService {
   }
 
   public async remove(id: string) {
-    const deleted = await this.permissionRepository.softDeleteById(id)
+    const deleted = await this.permissionRepository.softDelete(id)
     if (!deleted) {
       throw new AppError('Permission not found', StatusCodes.NOT_FOUND)
     }

@@ -1,12 +1,7 @@
 import { z } from 'zod'
-import {
-  getQuestionsSchema,
-  questionBodySchema,
-  questionFilterSchema,
-  updateQuestionSchema
-} from '~/modules/content/question/question.validation'
+import { ListQuery } from '~/core/persistence/list'
+import { QUESTION_LIST, questionBodySchema, updateQuestionSchema } from '~/modules/content/question/question.validation'
 
 export type CreateQuestionBodyType = z.infer<typeof questionBodySchema>
 export type UpdateQuestionBodyType = z.infer<typeof updateQuestionSchema>['body']
-export type QuestionsQueryType = z.infer<typeof getQuestionsSchema>['query']
-export type QuestionFilterType = z.infer<typeof questionFilterSchema>
+export type QuestionsQueryType = ListQuery<typeof QUESTION_LIST>

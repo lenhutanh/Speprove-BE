@@ -1,12 +1,25 @@
-import { Model, ClientSession, Types, UpdateQuery, QueryFilter, PipelineStage } from 'mongoose'
-import { IBaseRepository, PaginatedResult, QueryOptions } from './base.repository.interface'
+import { Model, UpdateQuery, QueryFilter, PipelineStage } from 'mongoose'
+import { BulkWriteOperation, IBaseRepository, MAX_READ, QueryOptions } from './base.repository.interface'
+import { CreateInput, Entity, PopulateInput, populateAsEntities, toEntity } from './entity.util'
+import {
+  CatalogList,
+  CursorList,
+  CursorPage,
+  DEFAULT_PAGE_SIZE,
+  encodeCursor,
+  LIST_REQUEST_KEYS,
+  ListConfig,
+  ListRequest,
+  listSort,
+  OffsetList,
+  Page,
+  searchCondition
+} from './list'
+import { getActorId } from '~/core/context/request-context'
 
 export abstract class BaseRepository<T> implements IBaseRepository<T> {
   protected model: Model<T>
 
-  private readonly DEFAULT_LEAN = true
-  private readonly MAX_PAGE_LIMIT = 100
-  private readonly BATCH_SIZE = 500
   private readonly HAS_SOFT_DELETE: boolean
 
   constructor(model: Model<T>) {
@@ -29,248 +42,221 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
   }
 
   protected applyOptions(query: any, options?: QueryOptions): any {
-    if (!options) return this.DEFAULT_LEAN ? query.lean() : query
+    if (!options) return query.lean()
 
-    if (options.session) query.session(options.session)
-    if (options.populate) query.populate(options.populate)
+    if (options.populate) query.populate(populateAsEntities(options.populate))
     if (options.select) query.select(options.select)
     if (options.sort) query.sort(options.sort)
 
     if (options.skip) query.skip(options.skip)
     if (options.limit) query.limit(options.limit)
 
-    if (options.lean ?? this.DEFAULT_LEAN) query.lean()
-
-    return query
+    return query.lean()
   }
 
-  async findById(id: string | Types.ObjectId, options?: QueryOptions): Promise<T | null> {
-    const filter = { _id: new Types.ObjectId(id) } as QueryFilter<T>
+  async findById(id: string, options?: QueryOptions): Promise<Entity<T> | null> {
+    const filter = { _id: id } as QueryFilter<T>
     return this.findOne(filter, options)
   }
 
-  async findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<T | null> {
+  async findOne(filter: QueryFilter<T>, options?: QueryOptions): Promise<Entity<T> | null> {
     const appliedFilter = this.getFilter(filter, options)
-    let query = this.model.findOne(appliedFilter)
-    query = this.applyOptions(query, options)
-    return query.exec() as Promise<T | null>
+    const document = await this.applyOptions(this.model.findOne(appliedFilter), options).exec()
+    return document === null ? null : toEntity<T>(document)
   }
 
-  async findMany(filter: QueryFilter<T>, options?: QueryOptions): Promise<T[]> {
-    const appliedFilter = this.getFilter(filter, options)
-    let query = this.model.find(appliedFilter)
-    query = this.applyOptions(query, options)
-    return query.exec() as Promise<T[]>
-  }
-
-  async paginate(
-    filter: QueryFilter<T>,
-    page: number = 1,
-    limit: number = 10,
-    options?: QueryOptions
-  ): Promise<PaginatedResult<T>> {
-    const safeLimit = Math.min(limit, this.MAX_PAGE_LIMIT)
-    const safePage = Math.max(page, 1)
-    const skip = (safePage - 1) * safeLimit
-    const queryOptions = { ...options, skip, limit: safeLimit }
-
-    const [data, total] = await Promise.all([this.findMany(filter, queryOptions), this.count(filter, options)])
-
-    const totalPages = Math.max(1, Math.ceil(total / safeLimit))
-
-    return {
-      data,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages,
-        hasNext: safePage < totalPages,
-        hasPrev: safePage > 1
-      }
+  async findMany(filter: QueryFilter<T>, options: QueryOptions & { limit: number }): Promise<Entity<T>[]> {
+    if (options.limit > MAX_READ) {
+      throw new Error(`findMany reads at most ${MAX_READ} documents, ${options.limit} were asked`)
     }
+    const appliedFilter = this.getFilter(filter, options)
+    const documents = await this.applyOptions(this.model.find(appliedFilter), options).exec()
+    return documents.map(toEntity)
+  }
+
+  list(
+    config: OffsetList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<Page<Entity<T>>>
+  list(
+    config: CursorList,
+    query: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<CursorPage<Entity<T>>>
+  async list(
+    config: OffsetList | CursorList,
+    query: ListRequest,
+    where: QueryFilter<T> = {},
+    populate?: PopulateInput
+  ): Promise<Page<Entity<T>> | CursorPage<Entity<T>>> {
+    const filter = this.listFilter(config, query, where)
+    const { field, direction, sort } = listSort(config, query)
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE
+    const options = { sort, select: config.select, populate }
+
+    if (config.pagination === 'cursor') {
+      if (query.cursor) filter.$and.push(this.afterCursor(field, direction, query.cursor))
+      const rows = await this.findMany(filter, { ...options, limit: limit + 1 })
+      const data = rows.slice(0, limit)
+      const last = data.at(-1) as Record<string, unknown> | undefined
+      const nextCursor = rows.length > limit && last ? encodeCursor(last[field], last.id as string) : null
+      return { data, meta: { limit, hasNext: nextCursor !== null, nextCursor } }
+    }
+
+    const page = query.page ?? 1
+    const [data, total] = await Promise.all([
+      this.findMany(filter, { ...options, skip: (page - 1) * limit, limit }),
+      this.count(filter)
+    ])
+    return { data, meta: pageMeta(page, limit, total) }
+  }
+
+  async listAll(config: CatalogList, where: QueryFilter<T> = {}, populate?: PopulateInput): Promise<Entity<T>[]> {
+    const rows = await this.findMany(where, {
+      sort: listSort(config, {}).sort,
+      select: config.select,
+      populate,
+      limit: config.cap + 1
+    })
+    if (rows.length > config.cap) {
+      throw new Error(`${this.model.modelName} list holds more than its cap of ${config.cap}`)
+    }
+    return rows
+  }
+
+  private listFilter(config: ListConfig, query: ListRequest, where: QueryFilter<T>) {
+    const filters = config.filters ?? {}
+    const conditions: QueryFilter<T>[] = []
+    for (const [key, value] of Object.entries(query)) {
+      if (LIST_REQUEST_KEYS.includes(key) || value === undefined) continue
+      if (!(key in filters)) throw new Error(`${key} is not a filter of the ${this.model.modelName} list`)
+      conditions.push({ [key]: value } as QueryFilter<T>)
+    }
+    if (query.sortBy !== undefined && !config.sortable?.includes(query.sortBy)) {
+      throw new Error(`${query.sortBy} is not a sort field of the ${this.model.modelName} list`)
+    }
+    const search = searchCondition(config, query.search)
+    if (search) conditions.push(search as QueryFilter<T>)
+    conditions.push(where)
+    return { $and: conditions }
+  }
+
+  private afterCursor(field: string, direction: 1 | -1, [, value, id]: readonly [number, unknown, string]) {
+    const [after, from] = direction === 1 ? ['$gt', '$gte'] : ['$lt', '$lte']
+    return {
+      [field]: { [from]: value },
+      $or: [{ [field]: { [after]: value } }, { [field]: value, _id: { [after]: id } }]
+    } as QueryFilter<T>
   }
 
   async count(filter: QueryFilter<T>, options?: QueryOptions): Promise<number> {
     const appliedFilter = this.getFilter(filter, options)
-    const query = this.model.countDocuments(appliedFilter)
-    if (options?.session) query.session(options.session)
-    return query.exec()
+    return this.model.countDocuments(appliedFilter).exec()
   }
 
-  async exists(filter: QueryFilter<T>, options?: QueryOptions): Promise<boolean> {
-    const appliedFilter = this.getFilter(filter, options)
-    let query = this.model.exists(appliedFilter)
-    if (options?.session) query = query.session(options.session)
-    const result = await query
-    return !!result
-  }
-
-  async create(data: Partial<T>, options?: QueryOptions): Promise<T> {
-    const doc = new this.model(data as any)
-    await doc.save({ session: options?.session || undefined })
+  async create(data: CreateInput<T>, options?: QueryOptions): Promise<Entity<T>> {
+    const document = await new this.model(this.withCreator(data)).save()
+    const id = String(document._id)
     if (options?.populate) {
-      await this.model.populate(doc, options.populate as any)
+      return (await this.findById(id, { populate: options.populate, includeSoftDeleted: true }))!
     }
-    return (options?.lean ?? this.DEFAULT_LEAN) ? doc.toObject() : (doc as any)
+    return toEntity(document.toObject({ virtuals: false, flattenMaps: true }) as T)
   }
 
-  async createMany(data: Partial<T>[], options?: QueryOptions): Promise<T[]> {
-    const results: T[] = []
-    const session = options?.session || undefined
-    const shouldLean = options?.lean ?? this.DEFAULT_LEAN
-
-    for (let i = 0; i < data.length; i += this.BATCH_SIZE) {
-      const chunk = data.slice(i, i + this.BATCH_SIZE)
-
-      const docs = await this.model.insertMany(chunk as any, { session })
-
-      if (shouldLean) {
-        docs.forEach((d) => results.push(d.toObject()))
-      } else {
-        docs.forEach((d) => results.push(d as unknown as T))
-      }
-    }
-
-    return results
-  }
-
-  async updateById(id: string | Types.ObjectId, update: UpdateQuery<T>, options?: QueryOptions): Promise<T | null> {
-    const filter = { _id: new Types.ObjectId(id) } as QueryFilter<T>
+  async updateById(id: string, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null> {
+    const filter = { _id: id } as QueryFilter<T>
     return this.updateOne(filter, update, options)
   }
 
-  async updateOne(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<T | null> {
+  async updateOne(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null> {
     const appliedFilter = this.getFilter(filter, options)
-    let query = this.model.findOneAndUpdate(appliedFilter, update, {
+    const upsert = options?.upsert ?? false
+    const query = this.model.findOneAndUpdate(appliedFilter, this.withAudit(update, upsert), {
       returnDocument: 'after',
       runValidators: true,
-      context: 'query',
-      upsert: options?.upsert ?? false
+      upsert
     })
-    query = this.applyOptions(query, options)
-    return query.exec() as Promise<T | null>
+    const document = await this.applyOptions(query, options).exec()
+    return document === null ? null : toEntity<T>(document)
   }
 
   async updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<number> {
     const appliedFilter = this.getFilter(filter, options)
-    const result = await this.model.updateMany(appliedFilter, update, {
-      session: options?.session || undefined,
-      runValidators: true
-    })
+    const result = await this.model.updateMany(appliedFilter, this.withAudit(update, false), { runValidators: true })
     return result.modifiedCount
   }
 
-  async softDeleteById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean> {
+  async softDelete(id: string): Promise<boolean> {
     if (!this.HAS_SOFT_DELETE) {
       throw new Error('This model does not support soft delete (missing deletedAt field)')
     }
     const update = { deletedAt: new Date() } as UpdateQuery<T>
-    const result = await this.updateById(id, update, options)
+    const result = await this.updateById(id, update)
     return !!result
   }
 
-  async restoreById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean> {
-    if (!this.HAS_SOFT_DELETE) {
-      throw new Error('This model does not support soft delete')
-    }
-    const update = { $unset: { deletedAt: 1 } } as UpdateQuery<T>
-    const restoreOptions = { ...options, includeSoftDeleted: true }
-    const result = await this.updateById(id, update, restoreOptions)
-    return !!result
-  }
-
-  async hardDeleteById(id: string | Types.ObjectId, options?: QueryOptions): Promise<boolean> {
-    let query = this.model.findByIdAndDelete(id)
-    if (options?.session) query = query.session(options.session)
-    const result = await query.exec()
-    return !!result
-  }
-
-  async hardDeleteMany(filter: QueryFilter<T>, options?: QueryOptions): Promise<number> {
-    const result = await this.model.deleteMany(filter, {
-      session: options?.session || undefined
-    })
+  async hardDeleteMany(filter: QueryFilter<T>): Promise<number> {
+    const result = await this.model.deleteMany(filter)
     return result.deletedCount
   }
 
-  async withTransaction<R>(callback: (session: ClientSession) => Promise<R>): Promise<R> {
-    const session = await this.model.db.startSession()
-    try {
-      return await session.withTransaction(() => callback(session))
-    } finally {
-      await session.endSession()
-    }
+  async bulkWrite(operations: BulkWriteOperation<T>[]): Promise<unknown> {
+    return this.model.bulkWrite(operations.map((operation) => this.withAuditOperation(operation)))
   }
 
-  async bulkWrite(operations: any[], options?: QueryOptions): Promise<any> {
-    return this.model.bulkWrite(operations, { session: options?.session })
+  private withAudit(update: UpdateQuery<T>, upsert: boolean): UpdateQuery<T> {
+    const actorId = getActorId()
+    const audited: UpdateQuery<T> = {
+      ...update,
+      $set: { ...update.$set, updatedBy: actorId },
+      $inc: { ...update.$inc, version: 1 }
+    }
+    if (upsert) audited.$setOnInsert = { ...update.$setOnInsert, createdBy: actorId }
+    return audited
+  }
+
+  private withCreator<D extends object>(document: D) {
+    const actorId = getActorId()
+    return { ...document, createdBy: actorId, updatedBy: actorId }
+  }
+
+  private withAuditModel<M extends { update: object; upsert?: boolean }>(model: M): M {
+    return { ...model, update: this.withAudit(model.update as UpdateQuery<T>, model.upsert ?? false) }
+  }
+
+  private withAuditOperation(operation: BulkWriteOperation<T>): BulkWriteOperation<T> {
+    if ('insertOne' in operation) return { insertOne: { document: this.withCreator(operation.insertOne.document) } }
+    if ('updateOne' in operation) return { updateOne: this.withAuditModel(operation.updateOne) }
+    if ('updateMany' in operation) return { updateMany: this.withAuditModel(operation.updateMany) }
+    return operation
+  }
+
+  protected async aggregatePage<R>(pipeline: PipelineStage[], page: number, limit: number): Promise<Page<R>> {
+    const [result] = await this.aggregate<{ data: R[]; metadata: { total: number }[] }>([
+      ...pipeline,
+      { $facet: { data: [{ $skip: (page - 1) * limit }, { $limit: limit }], metadata: [{ $count: 'total' }] } }
+    ])
+    return { data: result.data, meta: pageMeta(page, limit, result.metadata[0]?.total ?? 0) }
   }
 
   protected async aggregate<R = any>(
     pipeline: PipelineStage[],
-    options?: { session?: ClientSession; includeSoftDeleted?: boolean }
+    options?: { includeSoftDeleted?: boolean }
   ): Promise<R[]> {
     let finalPipeline = [...pipeline]
 
-    // Apply soft delete filter automatically
     if (this.HAS_SOFT_DELETE && !options?.includeSoftDeleted) {
       finalPipeline = [{ $match: { deletedAt: null } }, ...finalPipeline]
     }
 
-    const agg = this.model.aggregate<R>(finalPipeline).allowDiskUse(true)
-
-    if (options?.session) {
-      agg.session(options.session)
-    }
-
-    return agg.exec()
+    return this.model.aggregate<R>(finalPipeline).allowDiskUse(true).exec()
   }
+}
 
-  protected async aggregatePaginate<R = any>(
-    pipeline: PipelineStage[],
-    page: number = 1,
-    limit: number = 10,
-    options?: { session?: ClientSession; includeSoftDeleted?: boolean }
-  ): Promise<PaginatedResult<R>> {
-    const safeLimit = Math.min(limit, this.MAX_PAGE_LIMIT)
-    const safePage = Math.max(page, 1)
-    const skip = (safePage - 1) * safeLimit
-
-    let finalPipeline = [...pipeline]
-
-    // Apply soft delete filter automatically
-    if (this.HAS_SOFT_DELETE && !options?.includeSoftDeleted) {
-      finalPipeline = [{ $match: { deletedAt: null } }, ...finalPipeline]
-    }
-
-    const result = await this.aggregate<any>(
-      [
-        ...finalPipeline,
-        {
-          $facet: {
-            data: [{ $skip: skip }, { $limit: safeLimit }],
-            metadata: [{ $count: 'total' }]
-          }
-        }
-      ],
-      options
-    )
-
-    const total = result?.[0]?.metadata?.[0]?.total ?? 0
-    const data = result?.[0]?.data ?? []
-    const totalPages = Math.max(1, Math.ceil(total / safeLimit))
-
-    return {
-      data,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages,
-        hasNext: safePage < totalPages,
-        hasPrev: safePage > 1
-      }
-    }
-  }
+function pageMeta(page: number, limit: number, total: number) {
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  return { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 }
 }

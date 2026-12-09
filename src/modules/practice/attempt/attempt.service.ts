@@ -1,5 +1,7 @@
+import { Entity } from '~/core/persistence/entity.util'
 import { delay, inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { IAttemptRepository } from './attempt.repository.interface'
 import { IAttemptAnalysisRepository } from '../../assessment/attempt-analysis.repository.interface'
 import { AttemptQueryType, CreateAttemptBodyType, GetTopAttemptQueryType, GetWordAudioQueryType } from './attempt.type'
@@ -8,21 +10,28 @@ import { AppError } from '~/core/errors/app.error'
 import { StatusCodes } from 'http-status-codes'
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
 import { FileService } from '../../file/file.service'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { AttemptMapper } from './attempt.mapper'
 import { ANALYSIS_PROFILE, AnalysisProfile, ATTEMPT_STATUS } from './attempt.constants'
-import { SESSION_STATUS, SPEAKING_SESSION_MODE, MAX_RETRY } from '../mock-test/speaking-session.constants'
+import {
+  SESSION_STATUS,
+  SPEAKING_SESSION_MODE,
+  MAX_RETRY,
+  MAX_QUESTIONS_PER_SESSION
+} from '../mock-test/speaking-session.constants'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../../billing/wallet/credit-log.constants'
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
-import { AudioFileType } from '../../file/file.model'
+import type { AudioFileType } from '../../file/file.model'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
-import { QueryBuilder } from '~/core/persistence/query.builder'
-import { AttemptType } from './attempt.model'
+import { ATTEMPT_LIST } from './attempt.validation'
+import type { AttemptType } from './attempt.model'
 import { AccountService } from '../../account/account.service'
 import { CreditLogService } from '../../billing/wallet/credit-log.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { calculateCreditCost } from '../../billing/wallet/credit.util'
 import { AttemptResponseDto } from './attempt.dto'
+
+const AUDIO_FIELDS = { path: 'audioFileId', select: 'url duration' }
+const LEADERBOARD_SIZE = 10
 
 @singleton()
 export class AttemptService {
@@ -39,16 +48,17 @@ export class AttemptService {
     private readonly speakingProducer: SpeakingProducer,
     private readonly accountService: AccountService,
     private readonly creditLogService: CreditLogService,
-    private readonly generatedAudioService: GeneratedAudioService
+    private readonly generatedAudioService: GeneratedAudioService,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async createNew(userId: string, data: CreateAttemptBodyType) {
     const [forecastQuestion, audioFile] = await Promise.all([
       this.forecastQuestionService.getDetails(data.forecastQuestionId),
-      this.fileService.findById(data.audioFileId) as unknown as AudioFileType
+      this.fileService.findById(data.audioFileId) as Promise<Entity<AudioFileType>>
     ])
 
-    if (audioFile.ownerId?.toString() !== userId) {
+    if (audioFile.ownerId !== userId) {
       throw new AppError('You do not own this audio file', StatusCodes.FORBIDDEN)
     }
 
@@ -62,7 +72,7 @@ export class AttemptService {
 
       speakingSession = await this.speakingSessionService.findById(data.speakingSessionId)
 
-      if (speakingSession.userId.toString() !== userId) {
+      if (speakingSession.userId !== userId) {
         throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
       }
 
@@ -75,36 +85,33 @@ export class AttemptService {
 
     let attempt = null
     try {
-      attempt = await this.attemptRepository.withTransaction(async (session) => {
+      attempt = await this.transactionRunner.run(async () => {
         if (data.mode === SPEAKING_SESSION_MODE.PRACTICE) {
           const pointsToDeduct = calculateCreditCost(data.mode, forecastQuestion.part)
-          const account = await this.accountService.deductBalance(userId, pointsToDeduct, session)
-          await this.creditLogService.create(
-            {
-              userId: toObjectId(userId),
-              type: CREDIT_LOG_TYPE.MINUS,
-              amount: pointsToDeduct,
-              description: `Luyện tập Speaking Part ${forecastQuestion.part}`,
-              descriptionKey: 'credit_log.practice_deduct',
-              descriptionMetadata: {
-                part: forecastQuestion.part,
-                questionId: forecastQuestion.id
-              },
-              refType: CREDIT_LOG_REF_TYPE.USAGE,
-              refId: forecastQuestion.id,
-              balanceBefore: account.balance + pointsToDeduct,
-              balanceAfter: account.balance
+          const account = await this.accountService.deductBalance(userId, pointsToDeduct)
+          await this.creditLogService.create({
+            userId: userId,
+            type: CREDIT_LOG_TYPE.MINUS,
+            amount: pointsToDeduct,
+            description: `Luyện tập Speaking Part ${forecastQuestion.part}`,
+            descriptionKey: 'credit_log.practice_deduct',
+            descriptionMetadata: {
+              part: forecastQuestion.part,
+              questionId: forecastQuestion.id
             },
-            session
-          )
+            refType: CREDIT_LOG_REF_TYPE.USAGE,
+            refId: forecastQuestion.id,
+            balanceBefore: account.balance + pointsToDeduct,
+            balanceAfter: account.balance
+          })
         }
 
         const attemptPayload = {
-          userId: toObjectId(userId),
+          userId: userId,
           mode: data.mode,
-          speakingSessionId: speakingSession ? speakingSession._id : null,
-          audioFileId: toObjectId(data.audioFileId),
-          forecastQuestionId: toObjectId(data.forecastQuestionId),
+          speakingSessionId: speakingSession ? speakingSession.id : null,
+          audioFileId: data.audioFileId,
+          forecastQuestionId: data.forecastQuestionId,
           part: forecastQuestion.part ?? null,
           order,
           status: ATTEMPT_STATUS.PENDING,
@@ -115,7 +122,7 @@ export class AttemptService {
           analysisMeta: {}
         }
 
-        const newAttempt = await this.attemptRepository.create(attemptPayload, { session })
+        const newAttempt = await this.attemptRepository.create(attemptPayload)
 
         if (data.mode === SPEAKING_SESSION_MODE.MOCK && speakingSession) {
           const totalQuestions = this.speakingSessionService.getSessionTotalQuestions(speakingSession.questions)
@@ -133,7 +140,7 @@ export class AttemptService {
             updateQuery.$set = { status: SESSION_STATUS.IN_PROGRESS }
           }
 
-          await this.speakingSessionService.updateOne({ _id: speakingSession._id }, updateQuery, { session })
+          await this.speakingSessionService.updateOne({ _id: speakingSession.id }, updateQuery)
         }
 
         return newAttempt
@@ -146,7 +153,7 @@ export class AttemptService {
     }
 
     await this.speakingProducer.transcribe({
-      attemptId: attempt!._id.toString(),
+      attemptId: attempt!.id,
       audioUrl: audioFile.aiAudioUrl ?? audioFile.url,
       questionContent: this._getQuestionContent(forecastQuestion),
       part: forecastQuestion.part
@@ -179,9 +186,9 @@ export class AttemptService {
       populate: 'audioFileId'
     })
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
     const analysis = await this.attemptAnalysisRepository.findOne(
-      { attemptId: toObjectId(attemptId) },
+      { attemptId: attemptId },
       {
         select: [
           'transcription.scoringTranscript',
@@ -208,53 +215,34 @@ export class AttemptService {
   }
 
   public async getList(userId: string, queryOptions: AttemptQueryType) {
-    const { limit, page, sortBy, forecastQuestionId, speakingSessionId } = queryOptions || {}
-
-    const qb = new QueryBuilder<AttemptType>()
-
-    const { filter, options } = qb
-      .applyFilters({ userId, forecastQuestionId, speakingSessionId })
-      .populate('audioFileId')
-      .sort(sortBy, 'desc')
-      .build()
-
-    const { data, pagination } = await this.attemptRepository.paginate(filter, page, limit, options)
-
-    return {
-      data: this.attemptMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.attemptRepository.list(ATTEMPT_LIST, queryOptions, { userId }, AUDIO_FIELDS)
+    return { data: this.attemptMapper.toResponseList(data), meta }
   }
 
-  public async getTopAttemptsByQuestion(data: GetTopAttemptQueryType) {
-    const qb = new QueryBuilder<AttemptType>()
-
-    const { filter, options } = qb
-      .where('forecastQuestionId', data.forecastQuestionId)
-      .where('status', ATTEMPT_STATUS.DONE)
-      .where('isPublic', true)
-      .whereGte('scores.overall', data.band)
-      .whereLt('scores.overall', data.band + 1)
-      .sort('scores.overall', 'desc')
-      .sort('createdAt', 'desc')
-      .limit(10)
-      .populate('audioFileId')
-      .populate({
-        path: 'userId',
-        populate: {
-          path: 'avatarId'
-        }
-      })
-      .build()
-
-    const result = await this.attemptRepository.findMany(filter, options)
+  public async getTopAttemptsByQuestion({ forecastQuestionId, band }: GetTopAttemptQueryType) {
+    const result = await this.attemptRepository.findMany(
+      {
+        forecastQuestionId,
+        status: ATTEMPT_STATUS.DONE,
+        isPublic: true,
+        'scores.overall': { $gte: band, $lt: band + 1 }
+      },
+      {
+        sort: { 'scores.overall': -1, _id: -1 },
+        limit: LEADERBOARD_SIZE,
+        populate: [
+          AUDIO_FIELDS,
+          { path: 'userId', select: 'fullName avatarId', populate: { path: 'avatarId', select: 'url' } }
+        ]
+      }
+    )
     return this.attemptMapper.toLeaderboardResponseList(result)
   }
 
   public async toggleShareStatus(userId: string, attemptId: string, isPublic: boolean) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) {
+    if (attempt.userId !== userId) {
       throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
     }
     if (attempt.status !== ATTEMPT_STATUS.DONE) {
@@ -265,16 +253,16 @@ export class AttemptService {
   }
 
   public async findBySpeakingSessionId(speakingSessionId: string) {
-    return await this.attemptRepository.findMany({ speakingSessionId })
+    return await this.attemptRepository.findMany({ speakingSessionId }, { limit: MAX_QUESTIONS_PER_SESSION })
   }
 
   public async getWordAudio(userId: string, attemptId: string, data: GetWordAudioQueryType) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (attempt.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
 
     const analysis = await this.attemptAnalysisRepository.findOne(
-      { attemptId: toObjectId(attemptId) },
+      { attemptId: attemptId },
       {
         select: [
           'pronunciationAssessment.words.wordIndex',
@@ -312,9 +300,10 @@ export class AttemptService {
 
   public async getAttemptsBySessionId(speakingSessionId: string): Promise<AttemptResponseDto[]> {
     const attempts = await this.attemptRepository.findMany(
-      { speakingSessionId: toObjectId(speakingSessionId) },
+      { speakingSessionId: speakingSessionId },
       {
         sort: { order: 1 },
+        limit: MAX_QUESTIONS_PER_SESSION,
         populate: [
           { path: 'audioFileId' },
           {
@@ -336,7 +325,7 @@ export class AttemptService {
   public async retryAttemptById(userId: string, attemptId: string) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError('Attempt not found', StatusCodes.NOT_FOUND)
-    if (attempt.userId.toString() !== userId) {
+    if (attempt.userId !== userId) {
       throw new AppError('You do not own this attempt', StatusCodes.FORBIDDEN)
     }
     if (attempt.status !== ATTEMPT_STATUS.FAILED) {
@@ -357,10 +346,10 @@ export class AttemptService {
     return this.attemptMapper.toResponse(updatedAttempt!)
   }
 
-  public async retryAttempt(attempt: AttemptType) {
+  public async retryAttempt(attempt: Entity<AttemptType>) {
     const failedStage = attempt.analysisMeta?.failedStage || 'transcribe'
 
-    await this.attemptRepository.updateById(attempt._id, {
+    await this.attemptRepository.updateById(attempt.id, {
       $set: {
         status: ATTEMPT_STATUS.PROCESSING,
         'analysisMeta.currentStage': failedStage
@@ -372,25 +361,25 @@ export class AttemptService {
       }
     })
 
-    const questionDetails = await this.forecastQuestionService.getDetails(attempt.forecastQuestionId.toString())
-    const audioFile = (await this.fileService.findById(attempt.audioFileId?.toString() || '')) as any
+    const questionDetails = await this.forecastQuestionService.getDetails(attempt.forecastQuestionId)
+    const audioFile = (await this.fileService.findById(attempt.audioFileId)) as Entity<AudioFileType>
     const audioUrl = audioFile.aiAudioUrl ?? audioFile.url
     const questionContent = this._getQuestionContent(questionDetails)
 
     if (failedStage === 'transcribe') {
       await this.speakingProducer.transcribe({
-        attemptId: attempt._id.toString(),
+        attemptId: attempt.id,
         audioUrl,
         questionContent,
         part: attempt.part
       })
     } else if (failedStage === 'assess') {
-      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt._id })
+      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt.id })
       const sttTranscript = analysis?.transcription?.sttTranscript || ''
       const normalizedReferenceText = analysis?.transcription?.normalizedReferenceText || sttTranscript
 
       await this.speakingProducer.assess({
-        attemptId: attempt._id.toString(),
+        attemptId: attempt.id,
         transcript: normalizedReferenceText,
         referenceTranscript: sttTranscript,
         audioUrl,
@@ -398,12 +387,12 @@ export class AttemptService {
         part: attempt.part
       })
     } else if (failedStage === 'evaluate') {
-      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt._id })
+      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt.id })
       const scoringTranscript = analysis?.transcription?.scoringTranscript || ''
       const speechAnalysis = analysis?.speechAnalysis
 
       await this.speakingProducer.evaluate({
-        attemptId: attempt._id.toString(),
+        attemptId: attempt.id,
         transcript: scoringTranscript,
         questionContent,
         speechAnalysis: speechAnalysis as any,

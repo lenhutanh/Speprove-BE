@@ -33,7 +33,7 @@ erDiagram
 
 3.1. Order in a route: rate limit, `isAuthorized`, `hasPermission`, `validateMiddleware`, handler.
 3.2. A route that changes data, or that lists the data of other users, has a `hasPermission` check. A route that is meant to be public or to belong to the signed-in user says so in a comment.
-3.3. **Ownership** (a user reading only their own attempt, payment or file) is checked in the service against `req.user._id`, not by a permission. The target answer for a resource of another user is `404`, so a caller cannot learn which ids exist.
+3.3. **Ownership** (a user reading only their own attempt, payment or file) is checked in the service against `req.user.id`, not by a permission. The target answer for a resource of another user is `404`, so a caller cannot learn which ids exist.
 
 ## 4. Known Gaps
 

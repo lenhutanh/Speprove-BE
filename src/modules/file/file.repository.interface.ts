@@ -1,6 +1,7 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
-import { AudioFileType, FileType } from './file.model'
+import { CreateInput, Entity } from '~/core/persistence/entity.util'
+import type { AudioFileType, FileType } from './file.model'
 
 export interface IFileRepository extends IBaseRepository<FileType> {
-  createAudio(data: Partial<AudioFileType>): Promise<AudioFileType>
+  createAudio(data: CreateInput<AudioFileType>): Promise<Entity<AudioFileType>>
 }

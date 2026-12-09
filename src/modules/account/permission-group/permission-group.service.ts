@@ -35,7 +35,7 @@ export class PermissionGroupService {
   }
 
   async remove(id: string) {
-    const deleted = await this.permissionGroupRepository.softDeleteById(id)
+    const deleted = await this.permissionGroupRepository.softDelete(id)
     if (!deleted) {
       throw new AppError('Permission group not found', StatusCodes.NOT_FOUND)
     }

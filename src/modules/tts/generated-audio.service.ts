@@ -3,10 +3,10 @@ import { delay, inject, singleton } from 'tsyringe'
 import { STATUS } from '~/core/persistence/status.constants'
 import { CLOUD_FOLDERS } from '~/modules/file/adapters/storage/storage.constants'
 import { TOKENS } from '~/core/di/di.constants'
-import { toObjectId } from '~/core/utils/mongoose.util'
+import { Entity } from '~/core/persistence/entity.util'
 import { FileService } from '../file/file.service'
 import { VoiceService } from '../content/voice/voice.service'
-import { GeneratedAudioType, GeneratedAudioWithFile } from './generated-audio.model'
+import type { GeneratedAudioWithFile } from './generated-audio.model'
 import { IGeneratedAudioRepository } from './generated-audio.repository.interface'
 import { GeneratedAudioResult } from './generated-audio.type'
 
@@ -30,7 +30,7 @@ export class GeneratedAudioService {
     )
 
     if (existing) {
-      await this.generatedAudioRepository.updateById(existing._id, {
+      await this.generatedAudioRepository.updateById(existing.id, {
         $set: { lastUsedAt: new Date() }
       })
 
@@ -49,8 +49,8 @@ export class GeneratedAudioService {
     const created = await this.generatedAudioRepository.create({
       text: data.text,
       normalizedText,
-      voiceId: toObjectId(data.voiceId),
-      fileId: file._id,
+      voiceId: data.voiceId,
+      fileId: file.id,
       cacheKey,
       lastUsedAt: new Date(),
       status: STATUS.ACTIVE
@@ -63,19 +63,14 @@ export class GeneratedAudioService {
     return this._normalizeText(text)
   }
 
-  private _toResult(
-    generatedAudio: GeneratedAudioType | GeneratedAudioWithFile,
-    cached: boolean
-  ): GeneratedAudioResult {
-    const file = generatedAudio.fileId as any
-
+  private _toResult(generatedAudio: Entity<GeneratedAudioWithFile>, cached: boolean): GeneratedAudioResult {
     return {
-      id: generatedAudio._id.toString(),
-      fileId: file?._id?.toString?.() ?? generatedAudio.fileId.toString(),
-      audioUrl: file?.url ?? '',
+      id: generatedAudio.id,
+      fileId: generatedAudio.fileId.id,
+      audioUrl: generatedAudio.fileId.url,
       text: generatedAudio.text,
       normalizedText: generatedAudio.normalizedText,
-      voiceId: generatedAudio.voiceId.toString(),
+      voiceId: generatedAudio.voiceId,
       cacheKey: generatedAudio.cacheKey,
       cached
     }

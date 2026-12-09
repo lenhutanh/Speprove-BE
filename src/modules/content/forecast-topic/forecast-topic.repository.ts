@@ -4,6 +4,11 @@ import { IForecastTopicRepository } from './forecast-topic.repository.interface'
 import { singleton } from 'tsyringe'
 import { PipelineStage, Types } from 'mongoose'
 import { ForecastTopicQueryType } from './forecast-topic.type'
+import { toEntity } from '~/core/persistence/entity.util'
+import { listSort, searchCondition } from '~/core/persistence/list'
+import { FORECAST_TOPIC_LIST } from './forecast-topic.validation'
+
+const withTopic = (row: any) => ({ ...toEntity(row), topicId: toEntity(row.topicId) })
 
 @singleton()
 export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> implements IForecastTopicRepository {
@@ -37,11 +42,12 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
       }
     ]
 
-    return this.aggregate(pipeline)
+    const rows = await this.aggregate(pipeline)
+    return rows.map(withTopic)
   }
 
   public async getList(query: ForecastTopicQueryType): Promise<any> {
-    const { page, limit, search, forecastId, topicId, sortOrder } = query ?? {}
+    const { page, limit, search, forecastId, topicId } = query
     const pipeline: PipelineStage[] = [
       {
         $match: {
@@ -66,17 +72,12 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
       { $unwind: '$topicId' }
     )
 
-    if (search) {
-      pipeline.push({
-        $match: {
-          'topicId.name': { $regex: search, $options: 'i' }
-        }
-      })
-    }
+    const searchMatch = searchCondition(FORECAST_TOPIC_LIST, search)
+    if (searchMatch) pipeline.push({ $match: searchMatch })
 
-    const sortDirection = sortOrder === 'desc' ? -1 : 1
-    pipeline.push({ $sort: { ['order']: sortDirection } })
+    pipeline.push({ $sort: listSort(FORECAST_TOPIC_LIST, query).sort })
 
-    return this.aggregatePaginate(pipeline, page, limit)
+    const result = await this.aggregatePage(pipeline, page, limit)
+    return { ...result, data: result.data.map(withTopic) }
   }
 }

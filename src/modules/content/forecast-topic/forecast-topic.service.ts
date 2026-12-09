@@ -1,7 +1,7 @@
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { IForecastTopicRepository } from './forecast-topic.repository.interface'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { AppError } from '~/core/errors/app.error'
 import { StatusCodes } from 'http-status-codes'
 import { ForecastTopicMapper } from './forecast-topic.mapper'
@@ -12,27 +12,22 @@ export class ForecastTopicService {
   constructor(
     @inject(TOKENS.IForecastTopicRepository)
     private readonly forecastTopicRepository: IForecastTopicRepository,
-    private readonly forecastTopicMapper: ForecastTopicMapper
+    private readonly forecastTopicMapper: ForecastTopicMapper,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async importTopics(forecastId: string, topicIds: string[]) {
-    const forecastIdObj = toObjectId(forecastId)
-    const targetTopicIds = topicIds.map((id) => toObjectId(id))
-
-    await this.forecastTopicRepository.withTransaction(async (session) => {
-      await this.forecastTopicRepository.hardDeleteMany(
-        {
-          forecastId: forecastIdObj,
-          topicId: { $nin: targetTopicIds }
-        },
-        { session }
-      )
+    await this.transactionRunner.run(async () => {
+      await this.forecastTopicRepository.hardDeleteMany({
+        forecastId,
+        topicId: { $nin: topicIds }
+      })
 
       const ops = topicIds.map((id, index) => ({
         updateOne: {
           filter: {
-            forecastId: forecastIdObj,
-            topicId: toObjectId(id)
+            forecastId,
+            topicId: id
           },
           update: {
             $set: { order: index }
@@ -42,17 +37,14 @@ export class ForecastTopicService {
       }))
 
       if (ops.length > 0) {
-        await this.forecastTopicRepository.bulkWrite(ops, { session })
+        await this.forecastTopicRepository.bulkWrite(ops)
       }
     })
   }
 
   public async getList(query: ForecastTopicQueryType) {
     const result = await this.forecastTopicRepository.getList(query)
-    return {
-      data: this.forecastTopicMapper.toResponseList(result.data),
-      pagination: result.pagination
-    }
+    return { data: this.forecastTopicMapper.toResponseList(result.data), meta: result.meta }
   }
 
   public async getDetails(id: string) {

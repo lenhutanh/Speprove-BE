@@ -6,6 +6,7 @@ import { container, inject, singleton } from 'tsyringe'
 import { ERROR_CODES } from '../errors/error.constants'
 import { AppError } from '../errors/app.error'
 import { logger } from '~/core/logging/logger'
+import { setActorId } from '~/core/context/request-context'
 
 @singleton()
 export class AuthMiddleware {
@@ -18,6 +19,7 @@ export class AuthMiddleware {
     }
     try {
       req.user = this.tokenService.verifyAccessToken(clientAccessToken)
+      setActorId(req.user.id)
       next()
     } catch (error) {
       next(error)
@@ -29,7 +31,8 @@ export class AuthMiddleware {
     if (clientAccessToken) {
       try {
         req.user = this.tokenService.verifyAccessToken(clientAccessToken)
-      } catch (error) {
+        setActorId(req.user.id)
+      } catch {
         logger.debug('Optional Auth: Invalid token, proceeding as guest')
       }
     }

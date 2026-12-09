@@ -1,16 +1,13 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '../../../core/persistence/base.model'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 
-const groupSchema = new Schema(
-  {
-    ...BASE_SCHEMA_CONTENT,
-    name: { type: String, required: true, unique: true, trim: true },
-    description: { type: String, default: '' },
-    kind: { type: Number, required: true },
-    permissionIds: [{ type: Schema.Types.ObjectId, ref: 'Permission' }]
-  },
-  BASE_SCHEMA_OPTIONS
-)
+const groupSchema = createBaseSchema({
+  ...SOFT_DELETE_FIELDS,
+  name: { type: String, required: true, unique: true, trim: true },
+  description: { type: String, default: '' },
+  kind: { type: Number, required: true },
+  permissionIds: [{ type: Schema.Types.ObjectId, ref: 'Permission' }]
+})
 
 export type GroupType = InferSchemaType<typeof groupSchema> & {
   _id: Types.ObjectId

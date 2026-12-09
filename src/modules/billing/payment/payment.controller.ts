@@ -20,12 +20,12 @@ export class PaymentController {
   }
 
   public async create(req: AuthenticatedRequest, res: Response) {
-    const result = await this.paymentService.create(req.user._id, req.validated.body)
+    const result = await this.paymentService.create(req.user.id, req.validated.body)
     return ResponseTransformer.success(res, result, 'Create payment successfully', StatusCodes.CREATED)
   }
 
   public async getDetails(req: AuthenticatedRequest, res: Response) {
-    const payment = await this.paymentService.getDetails(req.user._id, req.validated.params.id)
+    const payment = await this.paymentService.getDetails(req.user.id, req.validated.params.id)
     return ResponseTransformer.success(res, payment, 'Get payment details successfully')
   }
 }

@@ -1,8 +1,15 @@
+import { Entity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { ATTEMPT_STATUS } from '../practice/attempt/attempt.constants'
 import { PART_KIND } from '../content/question/question.constants'
-import { SESSION_STATUS, SPEAKING_SESSION_MODE, MAX_RETRY } from '../practice/mock-test/speaking-session.constants'
+import {
+  SESSION_STATUS,
+  SPEAKING_SESSION_MODE,
+  MAX_RETRY,
+  MAX_QUESTIONS_PER_SESSION
+} from '../practice/mock-test/speaking-session.constants'
 import { AzurePronunciationAssessmentProvider } from '~/modules/assessment/adapters/speech-assessment/azure-pronunciation-assessment.provider'
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
 import {
@@ -16,7 +23,6 @@ import { IAttemptRepository } from '../practice/attempt/attempt.repository.inter
 import { IAttemptAnalysisRepository } from './attempt-analysis.repository.interface'
 import { ISpeakingSessionRepository } from '../practice/mock-test/speaking-session.repository.interface'
 import { ISTTProvider } from '~/modules/assessment/adapters/stt/stt.provider.interface'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { LLMEvaluator } from '~/modules/assessment/adapters/evaluator/llm-evaluator.service'
 import { SpeakingSessionService } from '../practice/mock-test/speaking-session.service'
 import { normalizeForAssessment } from './speaking-analysis.util'
@@ -24,7 +30,7 @@ import { AccountService } from '../account/account.service'
 import { CreditLogService } from '../billing/wallet/credit-log.service'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../billing/wallet/credit-log.constants'
 import { calculateCreditCost } from '../billing/wallet/credit.util'
-import { AttemptType } from '../practice/attempt/attempt.model'
+import type { AttemptType } from '../practice/attempt/attempt.model'
 import { SocketService } from '~/core/realtime/socket.service'
 import { SOCKET_EVENTS } from '~/modules/assessment/assessment.constants'
 import { logger } from '~/core/logging/logger'
@@ -49,7 +55,8 @@ export class SpeakingAnalysisService {
     private readonly llmEvaluator: LLMEvaluator,
     private readonly accountService: AccountService,
     private readonly creditLogService: CreditLogService,
-    private readonly socketService: SocketService
+    private readonly socketService: SocketService,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async transcribe(data: TranscribeJobData, jobAttempts = 1, jobMaxAttempts = 1): Promise<void> {
@@ -68,9 +75,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttempt && updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttempt.forecastQuestionId,
         status: updatedAttempt.status,
         currentStage: updatedAttempt.analysisMeta?.currentStage
       })
@@ -88,10 +95,10 @@ export class SpeakingAnalysisService {
       })
 
       await this.attemptAnalysisRepository.updateOne(
-        { attemptId: toObjectId(attemptId) },
+        { attemptId: attemptId },
         {
           $set: {
-            attemptId: toObjectId(attemptId),
+            attemptId: attemptId,
             'transcription.sttTranscript': transcript,
             'transcription.normalizedReferenceText': normalizedReferenceText,
             'transcription.confidence': sttResult.confidence,
@@ -137,9 +144,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttempt && updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttempt.forecastQuestionId,
         status: updatedAttempt.status,
         currentStage: updatedAttempt.analysisMeta?.currentStage
       })
@@ -158,10 +165,10 @@ export class SpeakingAnalysisService {
       })
 
       await this.attemptAnalysisRepository.updateOne(
-        { attemptId: toObjectId(attemptId) },
+        { attemptId: attemptId },
         {
           $set: {
-            attemptId: toObjectId(attemptId),
+            attemptId: attemptId,
             'transcription.azureTranscript': result.transcript,
             'transcription.scoringTranscript': scoringTranscript,
             'providers.pronunciation': {
@@ -214,9 +221,9 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedAttemptStage && updatedAttemptStage.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-      this.socketService.emit(updatedAttemptStage.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+      this.socketService.emit(updatedAttemptStage.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
         attemptId,
-        forecastQuestionId: updatedAttemptStage.forecastQuestionId.toString(),
+        forecastQuestionId: updatedAttemptStage.forecastQuestionId,
         status: updatedAttemptStage.status,
         currentStage: updatedAttemptStage.analysisMeta?.currentStage
       })
@@ -224,7 +231,7 @@ export class SpeakingAnalysisService {
 
     try {
       const analysis = await this.attemptAnalysisRepository.findOne(
-        { attemptId: toObjectId(attemptId) },
+        { attemptId: attemptId },
         { select: 'transcription.scoringTranscript pronunciationAssessment.words' }
       )
       const scoringTranscript = analysis?.transcription?.scoringTranscript || transcript
@@ -239,10 +246,10 @@ export class SpeakingAnalysisService {
 
       if (!isValid) {
         await this.attemptAnalysisRepository.updateOne(
-          { attemptId: toObjectId(attemptId) },
+          { attemptId: attemptId },
           {
             $set: {
-              attemptId: toObjectId(attemptId),
+              attemptId: attemptId,
               evaluation
             }
           },
@@ -255,10 +262,10 @@ export class SpeakingAnalysisService {
       }
 
       await this.attemptAnalysisRepository.updateOne(
-        { attemptId: toObjectId(attemptId) },
+        { attemptId: attemptId },
         {
           $set: {
-            attemptId: toObjectId(attemptId),
+            attemptId: attemptId,
             evaluation,
             'providers.evaluator': {
               name: 'groq',
@@ -293,9 +300,9 @@ export class SpeakingAnalysisService {
       if (!updatedAttempt) throw new Error(`Attempt not found: ${attemptId}`)
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
           attemptId,
-          forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+          forecastQuestionId: updatedAttempt.forecastQuestionId,
           status: updatedAttempt.status
         })
       }
@@ -309,7 +316,7 @@ export class SpeakingAnalysisService {
       }
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.MOCK && updatedAttempt.speakingSessionId) {
-        const sessionId = updatedAttempt.speakingSessionId.toString()
+        const sessionId = updatedAttempt.speakingSessionId
         await this.speakingSessionService.refreshSessionStatus(sessionId)
       }
     } catch (error) {
@@ -326,7 +333,7 @@ export class SpeakingAnalysisService {
 
   async scoreSession(data: ScoreSessionJobData): Promise<void> {
     const { speakingSessionId } = data
-    const attempts = await this.attemptRepository.findMany({ speakingSessionId })
+    const attempts = await this.attemptRepository.findMany({ speakingSessionId }, { limit: MAX_QUESTIONS_PER_SESSION })
 
     const allDone = attempts.every((a) => a.status === ATTEMPT_STATUS.DONE)
     if (!allDone || attempts.length === 0) {
@@ -373,8 +380,8 @@ export class SpeakingAnalysisService {
     })
 
     if (updatedSpeakingSession) {
-      this.socketService.emit(attempts[0].userId.toString(), SOCKET_EVENTS.MOCK_TEST_UPDATED, {
-        speakingSessionId: updatedSpeakingSession._id,
+      this.socketService.emit(attempts[0].userId, SOCKET_EVENTS.MOCK_TEST_UPDATED, {
+        speakingSessionId: updatedSpeakingSession.id,
         status: updatedSpeakingSession.status
       })
     }
@@ -401,19 +408,19 @@ export class SpeakingAnalysisService {
 
     if (updatedAttempt) {
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.ATTEMPT_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.ATTEMPT_UPDATED, {
           attemptId,
-          forecastQuestionId: updatedAttempt.forecastQuestionId.toString(),
+          forecastQuestionId: updatedAttempt.forecastQuestionId,
           status: updatedAttempt.status
         })
       }
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.MOCK && updatedAttempt.speakingSessionId) {
-        const sessionId = updatedAttempt.speakingSessionId.toString()
+        const sessionId = updatedAttempt.speakingSessionId
         await this.speakingSessionService.refreshSessionStatus(sessionId)
         await this.speakingSessionService.checkAndRefund(sessionId)
 
-        this.socketService.emit(updatedAttempt.userId.toString(), SOCKET_EVENTS.MOCK_TEST_UPDATED, {
+        this.socketService.emit(updatedAttempt.userId, SOCKET_EVENTS.MOCK_TEST_UPDATED, {
           speakingSessionId: sessionId,
           status: SESSION_STATUS.FAILED
         })
@@ -423,46 +430,42 @@ export class SpeakingAnalysisService {
     }
   }
 
-  private async checkAndRefundAttempt(attempt: AttemptType): Promise<void> {
+  private async checkAndRefundAttempt(attempt: Entity<AttemptType>): Promise<void> {
     if (attempt.retryCount != null && attempt.retryCount >= MAX_RETRY && !attempt.refundedAt) {
       await this.refundAttempt(attempt)
     }
   }
 
-  private async refundAttempt(attempt: AttemptType) {
+  private async refundAttempt(attempt: Entity<AttemptType>) {
     const pointsToRefund = calculateCreditCost(attempt.mode, attempt.part)
 
-    await this.attemptRepository.withTransaction(async (dbSession) => {
+    await this.transactionRunner.run(async () => {
       const updated = await this.attemptRepository.updateOne(
-        { _id: attempt._id, refundedAt: null },
-        { $set: { refundedAt: new Date() } },
-        { session: dbSession }
+        { _id: attempt.id, refundedAt: null },
+        { $set: { refundedAt: new Date() } }
       )
 
       if (!updated) {
         return
       }
 
-      const account = await this.accountService.addBalance(attempt.userId.toString(), pointsToRefund, dbSession)
+      const account = await this.accountService.addBalance(attempt.userId, pointsToRefund)
 
-      await this.creditLogService.create(
-        {
-          userId: attempt.userId.toString(),
-          type: CREDIT_LOG_TYPE.PLUS,
-          amount: pointsToRefund,
-          description: `Hoàn tiền luyện tập Speaking Part ${attempt.part} (lỗi hệ thống)`,
-          descriptionKey: 'credit_log.practice_refund',
-          descriptionMetadata: {
-            attemptId: attempt._id.toString(),
-            part: attempt.part
-          },
-          refType: CREDIT_LOG_REF_TYPE.REFUND,
-          refId: attempt._id,
-          balanceBefore: account.balance - pointsToRefund,
-          balanceAfter: account.balance
+      await this.creditLogService.create({
+        userId: attempt.userId,
+        type: CREDIT_LOG_TYPE.PLUS,
+        amount: pointsToRefund,
+        description: `Hoàn tiền luyện tập Speaking Part ${attempt.part} (lỗi hệ thống)`,
+        descriptionKey: 'credit_log.practice_refund',
+        descriptionMetadata: {
+          attemptId: attempt.id,
+          part: attempt.part
         },
-        dbSession
-      )
+        refType: CREDIT_LOG_REF_TYPE.REFUND,
+        refId: attempt.id,
+        balanceBefore: account.balance - pointsToRefund,
+        balanceAfter: account.balance
+      })
     })
   }
 

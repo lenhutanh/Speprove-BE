@@ -22,6 +22,11 @@ export const SPEAKING_SESSION_TYPE = {
 
 export const MAX_RETRY = 1
 
+export const MOCK_TEST_QUESTIONS = { part1Topics: 3, part1PerTopic: 3, part3: 4 }
+
+export const MAX_QUESTIONS_PER_SESSION =
+  MOCK_TEST_QUESTIONS.part1Topics * MOCK_TEST_QUESTIONS.part1PerTopic + 1 + MOCK_TEST_QUESTIONS.part3
+
 export const INSTRUCTION_KEYS = {
   PART1_INTRO: 'part1Intro',
   NEW_TOPIC: 'newTopic',

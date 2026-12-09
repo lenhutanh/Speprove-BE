@@ -1,4 +1,4 @@
-import { SpeechAnalysis } from '~/modules/practice/attempt/attempt.model'
+import type { SpeechAnalysis } from '~/modules/practice/attempt/attempt.model'
 
 export type TranscribeJobData = {
   attemptId: string

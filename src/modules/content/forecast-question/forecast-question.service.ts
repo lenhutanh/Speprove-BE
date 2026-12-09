@@ -1,7 +1,9 @@
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { IForecastQuestionRepository } from './forecast-question.repository.interface'
-import { toObjectId } from '~/core/utils/mongoose.util'
+import { isEntity } from '~/core/persistence/entity.util'
 import { ForecastQuestionMapper } from './forecast-question.mapper'
 import { AppError } from '~/core/errors/app.error'
 import { StatusCodes } from 'http-status-codes'
@@ -17,7 +19,8 @@ export class ForecastQuestionService {
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     private readonly forecastQuestionMapper: ForecastQuestionMapper,
     @inject(TOKENS.IQuestionRepository)
-    private readonly questionRepository: IQuestionRepository
+    private readonly questionRepository: IQuestionRepository,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async importQuestions(data: ImportQuestionType) {
@@ -26,50 +29,44 @@ export class ForecastQuestionService {
       throw new AppError('forecastTopicId is required for Part 1', StatusCodes.BAD_REQUEST)
     }
 
-    const forecastIdObj = toObjectId(forecastId)
-    const targetQuestionIds = questionIds.map((id) => toObjectId(id))
-
-    const validQuestions = await this.questionRepository.findMany({
-      _id: { $in: targetQuestionIds },
-      part
-    })
+    const validQuestions = await this.questionRepository.findMany(
+      { _id: { $in: questionIds }, part },
+      { limit: questionIds.length }
+    )
 
     if (validQuestions.length !== questionIds.length) {
       throw new AppError(`Dữ liệu câu hỏi Part ${part} không khớp hoặc không tồn tại`, StatusCodes.BAD_REQUEST)
     }
 
-    const topicIdObj = part === PART_KIND.ONE && forecastTopicId ? toObjectId(forecastTopicId) : undefined
+    const topicId = part === PART_KIND.ONE && forecastTopicId ? forecastTopicId : undefined
 
-    await this.forecastQuestionRepository.withTransaction(async (session) => {
-      const deleteFilter: any = { forecastId: forecastIdObj, part: part }
+    await this.transactionRunner.run(async () => {
+      const deleteFilter: any = { forecastId, part: part }
       if (part === PART_KIND.ONE && forecastTopicId) {
-        deleteFilter.forecastTopicId = topicIdObj
+        deleteFilter.forecastTopicId = topicId
       }
-      await this.forecastQuestionRepository.hardDeleteMany(deleteFilter, { session })
+      await this.forecastQuestionRepository.hardDeleteMany(deleteFilter)
 
       const ops = questionIds.map((id, index) => ({
         updateOne: {
-          filter: { forecastId: forecastIdObj, questionId: toObjectId(id), part: part },
+          filter: { forecastId, questionId: id, part: part },
           update: {
             $set: {
               order: index,
-              forecastTopicId: topicIdObj
+              forecastTopicId: topicId
             }
           },
           upsert: true
         }
       }))
 
-      await this.forecastQuestionRepository.bulkWrite(ops, { session })
+      await this.forecastQuestionRepository.bulkWrite(ops)
     })
   }
 
   public async getList(query: ForecastQuestionQueryType) {
-    const { data, pagination } = await this.forecastQuestionRepository.getList(query)
-    return {
-      data: this.forecastQuestionMapper.toResponseList(data),
-      pagination
-    }
+    const { data, meta } = await this.forecastQuestionRepository.getList(query)
+    return { data: this.forecastQuestionMapper.toResponseList(data), meta }
   }
 
   public async getDetails(id: string) {
@@ -132,8 +129,8 @@ export class ForecastQuestionService {
     ])
 
     return {
-      prev: prev ? { id: prev._id.toString(), content: (prev.questionId as any).content } : null,
-      next: next ? { id: next._id.toString(), content: (next.questionId as any).content } : null
+      prev: prev ? { id: prev.id, content: (prev.questionId as any).content } : null,
+      next: next ? { id: next.id, content: (next.questionId as any).content } : null
     }
   }
 
@@ -166,7 +163,7 @@ export class ForecastQuestionService {
   }
 
   private getRelationId(value: any) {
-    return value?._id ?? value
+    return isEntity(value) ? value.id : value
   }
 
   private async getPart2QuestionIdsByCategory(category: string) {
@@ -176,11 +173,12 @@ export class ForecastQuestionService {
         category
       },
       {
-        select: '_id'
+        select: '_id',
+        limit: MAX_READ
       }
     )
 
-    return questions.map((item: any) => item._id)
+    return questions.map((item) => item.id)
   }
 
   private async getPart3QuestionIdsByParent(parentId: string) {
@@ -190,11 +188,12 @@ export class ForecastQuestionService {
         parentId
       },
       {
-        select: '_id'
+        select: '_id',
+        limit: MAX_READ
       }
     )
 
-    return questions.map((item: any) => item._id)
+    return questions.map((item) => item.id)
   }
 
   public async getRandomPart1Questions(forecastTopicId: string, limit: number) {

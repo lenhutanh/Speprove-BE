@@ -1,28 +1,25 @@
-import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '~/core/persistence/base.model'
+import { InferSchemaType, model, models, Types } from 'mongoose'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 
-const topicSchema = new Schema(
-  {
-    ...BASE_SCHEMA_CONTENT,
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
-    slug: {
-      type: String,
-      required: true,
-      unique: true,
-      trim: true
-    },
-    status: {
-      type: Number,
-      required: true,
-      default: 1
-    }
+const topicSchema = createBaseSchema({
+  ...SOFT_DELETE_FIELDS,
+  name: {
+    type: String,
+    required: true,
+    trim: true
   },
-  BASE_SCHEMA_OPTIONS
-)
+  slug: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true
+  },
+  status: {
+    type: Number,
+    required: true,
+    default: 1
+  }
+})
 
 topicSchema.index({ status: 1 })
 

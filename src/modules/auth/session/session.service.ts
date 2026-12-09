@@ -2,7 +2,6 @@ import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITokenService } from '~/core/security/token.service.interface'
 import { ISessionRepository } from './session.repository.interface'
-import { Types } from 'mongoose'
 import { env } from '~/config/env.config'
 import { tokenLifeToMs } from '~/core/security/token-duration.util'
 import { AppError } from '~/core/errors/app.error'
@@ -25,7 +24,7 @@ export class SessionService {
     @inject(TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository
   ) {}
   public async createOrUpdate(
-    userId: string | Types.ObjectId,
+    userId: string,
     refreshToken: string,
     sessionIdentifier: RefreshSessionIdentifier,
     metadata?: RefreshSessionMetadata
@@ -52,7 +51,7 @@ export class SessionService {
   }
 
   public async rotateRefreshToken(
-    userId: string | Types.ObjectId,
+    userId: string,
     currentRefreshToken: string,
     currentSessionIdentifier: Partial<RefreshSessionIdentifier>,
     nextRefreshToken: string,
@@ -81,19 +80,19 @@ export class SessionService {
     )
   }
 
-  public async findByUserId(userId: string | Types.ObjectId) {
+  public async findByUserId(userId: string) {
     return await this.sessionRepository.findOneByUserId(userId)
   }
 
-  public async findByUserIdAndSid(userId: string | Types.ObjectId, sid: string) {
+  public async findByUserIdAndSid(userId: string, sid: string) {
     return await this.sessionRepository.findOneByUserIdAndSid(userId, sid)
   }
 
-  public async revokeByUserId(userId: string | Types.ObjectId, reason?: string) {
+  public async revokeByUserId(userId: string, reason?: string) {
     return await this.sessionRepository.revokeByUserId(userId, reason)
   }
 
-  public async revokeByUserIdAndSid(userId: string | Types.ObjectId, sid: string, reason?: string) {
+  public async revokeByUserIdAndSid(userId: string, sid: string, reason?: string) {
     return await this.sessionRepository.revokeByUserIdAndSid(userId, sid, reason)
   }
 }

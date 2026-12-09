@@ -13,6 +13,7 @@ import { ITokenService } from '~/core/security/token.service.interface'
 import { IPasswordHasher } from '~/core/security/password-hasher.service.interface'
 import { TOKEN_TYPE, TokenPayload } from '~/core/security/token-payload.type'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import {
   ChangePasswordBodyType,
   GoogleCallbackType,
@@ -42,7 +43,8 @@ export class AuthService {
     @inject(TOKENS.IPasswordHasher) private readonly passwordHasher: IPasswordHasher,
     @inject(TOKENS.ICacheService) private readonly cacheService: ICacheService,
     private readonly googleService: GoogleService,
-    private readonly accountProviderService: AccountProviderService
+    private readonly accountProviderService: AccountProviderService,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async login(data: LoginBodyType, metadata: { ipAddress?: string; deviceInfo?: string }) {
@@ -108,7 +110,7 @@ export class AuthService {
       await this.accountService.createUser(tempUserData)
 
       await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(data.email)])
-    } catch (error) {
+    } catch {
       throw new AppError('Failed to create account, please try again later', StatusCodes.INTERNAL_SERVER_ERROR)
     }
   }
@@ -131,8 +133,8 @@ export class AuthService {
     const group = account.groupId as any
     const permissions = group?.permissionIds?.map((p: any) => p.pCode) || []
     const currentSession = decoded.sid
-      ? await this.sessionService.findByUserIdAndSid(account._id, decoded.sid)
-      : await this.sessionService.findByUserId(account._id)
+      ? await this.sessionService.findByUserIdAndSid(account.id, decoded.sid)
+      : await this.sessionService.findByUserId(account.id)
 
     if (!currentSession) {
       return await this.handleRefreshRotationFailure(decoded)
@@ -147,7 +149,7 @@ export class AuthService {
     const refreshTokenId = crypto.randomUUID()
 
     const payload = {
-      _id: account._id.toString(),
+      id: account.id,
       email: account.email,
       permissions,
       sid: sessionId
@@ -160,7 +162,7 @@ export class AuthService {
     })
 
     const rotatedSession = await this.sessionService.rotateRefreshToken(
-      account._id,
+      account.id,
       token,
       {
         sid: decoded.sid,
@@ -199,11 +201,11 @@ export class AuthService {
     try {
       const decoded = this.tokenService.verifyRefreshToken(refreshToken) as TokenPayload
       if (decoded.sid) {
-        await this.sessionService.revokeByUserIdAndSid(decoded._id, decoded.sid, 'LOGOUT')
+        await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, 'LOGOUT')
         return
       }
 
-      await this.sessionService.revokeByUserId(decoded._id, 'LOGOUT')
+      await this.sessionService.revokeByUserId(decoded.id, 'LOGOUT')
     } catch {
       return
     }
@@ -248,7 +250,7 @@ export class AuthService {
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
     await this.accountService.updatePassword(email, hashedPassword)
-    await this.sessionService.revokeByUserId(account._id, 'PASSWORD_RESET')
+    await this.sessionService.revokeByUserId(account.id, 'PASSWORD_RESET')
 
     await this.cacheService.delete(cacheKey)
   }
@@ -290,24 +292,21 @@ export class AuthService {
       const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
       if (provider) {
-        account = await this.accountService.getById(provider.accountId.toString())
+        account = await this.accountService.getById(provider.accountId)
       } else {
-        account = await this.accountService.withTransaction(async (session) => {
+        account = await this.transactionRunner.run(async () => {
           const existedAccount = await this.accountService.findByEmail(userInfo.email)
           if (existedAccount) {
             this.ensureAccountCanAuthenticate(existedAccount)
           }
-          const googleAccount = existedAccount || (await this.accountService.createUser(userInfo, session))
+          const googleAccount = existedAccount || (await this.accountService.createUser(userInfo))
 
-          await this.accountProviderService.create(
-            {
-              accountId: googleAccount._id,
-              provider: LOGIN_PROVIDER.GOOGLE,
-              providerId: userInfo.providerId,
-              email: userInfo.email
-            },
-            session
-          )
+          await this.accountProviderService.create({
+            accountId: googleAccount.id,
+            provider: LOGIN_PROVIDER.GOOGLE,
+            providerId: userInfo.providerId,
+            email: userInfo.email
+          })
 
           return googleAccount
         })
@@ -324,7 +323,7 @@ export class AuthService {
       throw new AppError('Google account conflict', StatusCodes.CONFLICT, ERROR_CODES.GOOGLE_ACCOUNT_CONFLICT)
     }
 
-    account = await this.accountService.getById(account._id.toString())
+    account = await this.accountService.getById(account.id)
 
     return this.issueAuthTokens(account, metadata)
   }
@@ -333,7 +332,7 @@ export class AuthService {
     const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
     if (provider) {
-      return await this.accountService.getById(provider.accountId.toString())
+      return await this.accountService.getById(provider.accountId)
     }
 
     const account = await this.accountService.findByEmail(userInfo.email)
@@ -342,7 +341,7 @@ export class AuthService {
 
     try {
       await this.accountProviderService.create({
-        accountId: account._id,
+        accountId: account.id,
         provider: LOGIN_PROVIDER.GOOGLE,
         providerId: userInfo.providerId,
         email: userInfo.email
@@ -360,7 +359,7 @@ export class AuthService {
       )
       if (!recoveredProvider) return null
 
-      return await this.accountService.getById(recoveredProvider.accountId.toString())
+      return await this.accountService.getById(recoveredProvider.accountId)
     }
   }
 
@@ -385,11 +384,11 @@ export class AuthService {
 
   private async handleRefreshRotationFailure(decoded: TokenPayload): Promise<never> {
     const session = decoded.sid
-      ? await this.sessionService.findByUserIdAndSid(decoded._id, decoded.sid)
-      : await this.sessionService.findByUserId(decoded._id)
+      ? await this.sessionService.findByUserIdAndSid(decoded.id, decoded.sid)
+      : await this.sessionService.findByUserId(decoded.id)
 
     if (!session) {
-      const activeSession = await this.sessionService.findByUserId(decoded._id)
+      const activeSession = await this.sessionService.findByUserId(decoded.id)
       if (activeSession) {
         throw new AppError(
           'Your account has been logged in from another device.',
@@ -414,7 +413,7 @@ export class AuthService {
     }
 
     if (decoded.sid) {
-      await this.sessionService.revokeByUserIdAndSid(decoded._id, decoded.sid, 'TOKEN_REUSE_DETECTED')
+      await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, 'TOKEN_REUSE_DETECTED')
       throw new AppError(
         'Refresh token reuse detected. Please log in again.',
         StatusCodes.UNAUTHORIZED,
@@ -439,7 +438,7 @@ export class AuthService {
     const refreshTokenId = crypto.randomUUID()
 
     const payload = {
-      _id: account._id.toString(),
+      id: account.id,
       email: account.email,
       permissions,
       sid: sessionId
@@ -452,7 +451,7 @@ export class AuthService {
     })
 
     const session = await this.sessionService.createOrUpdate(
-      account._id,
+      account.id,
       refreshToken,
       { sid: sessionId, refreshTokenId },
       metadata

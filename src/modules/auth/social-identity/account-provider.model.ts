@@ -1,33 +1,30 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { BASE_SCHEMA_CONTENT, BASE_SCHEMA_OPTIONS } from '../../../core/persistence/base.model'
+import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 import { LOGIN_PROVIDER } from '~/modules/auth/auth.constants'
 
-const accountProviderSchema = new Schema(
-  {
-    ...BASE_SCHEMA_CONTENT,
-    accountId: {
-      type: Schema.Types.ObjectId,
-      ref: 'Account',
-      required: true,
-      index: true
-    },
-    provider: {
-      type: String,
-      enum: Object.values(LOGIN_PROVIDER),
-      required: true
-    },
-    providerId: {
-      type: String,
-      required: true
-    },
-    email: {
-      type: String,
-      lowercase: true,
-      trim: true
-    }
+const accountProviderSchema = createBaseSchema({
+  ...SOFT_DELETE_FIELDS,
+  accountId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Account',
+    required: true,
+    index: true
   },
-  BASE_SCHEMA_OPTIONS
-)
+  provider: {
+    type: String,
+    enum: Object.values(LOGIN_PROVIDER),
+    required: true
+  },
+  providerId: {
+    type: String,
+    required: true
+  },
+  email: {
+    type: String,
+    lowercase: true,
+    trim: true
+  }
+})
 
 accountProviderSchema.index(
   {

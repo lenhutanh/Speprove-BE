@@ -1,15 +1,13 @@
 import { StatusCodes } from 'http-status-codes'
-import { CreateForecastBodyType } from '~/modules/content/forecast/forecast.type'
+import { CreateForecastBodyType, ForecastQueryType } from '~/modules/content/forecast/forecast.type'
 import { inject, singleton } from 'tsyringe'
-import { QueryBuilder } from '~/core/persistence/query.builder'
 import { TOKENS } from '~/core/di/di.constants'
 import { IForecastRepository } from './forecast.repository.interface'
-import { ForecastType } from './forecast.model'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastMapper } from './forecast.mapper'
 import { generateSlug } from '~/core/utils/slugify.util'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import { FORECAST_STATUS } from './forecast.constants'
+import { FORECAST_LIST } from './forecast.validation'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { TopicService } from '../topic/topic.service'
 import { QuestionService } from '../question/question.service'
@@ -44,28 +42,16 @@ export class ForecastService {
       ...data,
       name,
       slug,
-      thumbnailId: data.thumbnailId ? toObjectId(data.thumbnailId) : undefined
+      thumbnailId: data.thumbnailId || undefined
     }
 
     const forecast = await this.forecastRepository.create(createData)
     return this.forecastMapper.toResponse(forecast)
   }
 
-  public async getList(query?: any) {
-    const { page, limit, sortBy, sortOrder, search, ...filters } = query
-    const qb = new QueryBuilder<ForecastType>()
-
-    const { filter, options } = qb
-      .applyFilters(filters, ['quarter', 'year', 'status', 'createdAt'])
-      .search(['name'], search)
-      .sort(sortBy, sortOrder)
-      .build()
-
-    const { data, pagination } = await this.forecastRepository.paginate(filter, page, limit, options)
-    return {
-      data: this.forecastMapper.toResponseList(data),
-      pagination
-    }
+  public async getList(query: ForecastQueryType) {
+    const { data, meta } = await this.forecastRepository.list(FORECAST_LIST, query)
+    return { data: this.forecastMapper.toResponseList(data), meta }
   }
 
   public async getDetails(id: string) {
@@ -125,11 +111,11 @@ export class ForecastService {
     } else {
       forecast.isDefault = isDefault
       forecast.status = FORECAST_STATUS.PUBLISHED
-      await this.forecastRepository.updateById(forecast._id.toString(), forecast)
+      await this.forecastRepository.updateById(forecast.id, { isDefault, status: FORECAST_STATUS.PUBLISHED })
     }
 
-    await this.forecastTopicRepository.hardDeleteMany({ forecastId: forecast._id })
-    await this.forecastQuestionRepository.hardDeleteMany({ forecastId: forecast._id })
+    await this.forecastTopicRepository.hardDeleteMany({ forecastId: forecast.id })
+    await this.forecastQuestionRepository.hardDeleteMany({ forecastId: forecast.id })
 
     for (let tIndex = 0; tIndex < part1.length; tIndex++) {
       const item = part1[tIndex]
@@ -139,8 +125,8 @@ export class ForecastService {
       })
 
       const ft = await this.forecastTopicRepository.create({
-        forecastId: forecast._id,
-        topicId: topic._id,
+        forecastId: forecast.id,
+        topicId: topic.id,
         order: tIndex + 1
       })
 
@@ -150,14 +136,14 @@ export class ForecastService {
         const question = await this.questionService.findOrCreate({
           content: qContent,
           part: PART_KIND.ONE,
-          topicId: topic._id.toString(),
+          topicId: topic.id,
           status: STATUS.ACTIVE
         })
 
         await this.forecastQuestionRepository.create({
-          forecastId: forecast._id,
-          forecastTopicId: ft._id,
-          questionId: question._id,
+          forecastId: forecast.id,
+          forecastTopicId: ft.id,
+          questionId: question.id,
           part: PART_KIND.ONE,
           order: qIndex + 1
         })
@@ -177,8 +163,8 @@ export class ForecastService {
       })
 
       await this.forecastQuestionRepository.create({
-        forecastId: forecast._id,
-        questionId: part2Question._id,
+        forecastId: forecast.id,
+        questionId: part2Question.id,
         part: PART_KIND.TWO,
         order: cardIndex + 1
       })
@@ -189,13 +175,13 @@ export class ForecastService {
         const part3Question = await this.questionService.findOrCreate({
           content: qContent,
           part: PART_KIND.THREE,
-          parentId: part2Question._id.toString(),
+          parentId: part2Question.id,
           status: STATUS.ACTIVE
         })
 
         await this.forecastQuestionRepository.create({
-          forecastId: forecast._id,
-          questionId: part3Question._id,
+          forecastId: forecast.id,
+          questionId: part3Question.id,
           part: PART_KIND.THREE,
           order: qIndex + 1
         })

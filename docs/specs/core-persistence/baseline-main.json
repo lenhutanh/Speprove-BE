@@ -1,0 +1,285 @@
+{
+  "indexSyncFailures": [
+    "Payment: An existing index has the same name as the requested index. When index names are not specified, they are auto generated and can cause conflicts. Please refer to"
+  ],
+  "history-first-page": {
+    "status": 200,
+    "elapsedMs": 42,
+    "queryCount": 3,
+    "plans": [
+      {
+        "command": "aggregate",
+        "collection": "attempts",
+        "stages": "GROUP > COUNT_SCAN(userId_1)",
+        "docsExamined": 0,
+        "keysExamined": 12000,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "attempts",
+        "stages": "FETCH > SORT > IXSCAN(userId_1_forecastQuestionId_1_createdAt_-1)",
+        "docsExamined": 12,
+        "keysExamined": 12000,
+        "returned": 12
+      },
+      {
+        "command": "find",
+        "collection": "files",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      }
+    ]
+  },
+  "history-deep-page": {
+    "status": 200,
+    "elapsedMs": 27,
+    "queryCount": 3,
+    "plans": [
+      {
+        "command": "aggregate",
+        "collection": "attempts",
+        "stages": "GROUP > COUNT_SCAN(userId_1)",
+        "docsExamined": 0,
+        "keysExamined": 12000,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "attempts",
+        "stages": "FETCH > SKIP > SORT > IXSCAN(userId_1_forecastQuestionId_1_createdAt_-1)",
+        "docsExamined": 12,
+        "keysExamined": 12000,
+        "returned": 12
+      },
+      {
+        "command": "find",
+        "collection": "files",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      }
+    ]
+  },
+  "history-sorted-by-score": {
+    "status": 200,
+    "elapsedMs": 25,
+    "queryCount": 3,
+    "plans": [
+      {
+        "command": "aggregate",
+        "collection": "attempts",
+        "stages": "GROUP > COUNT_SCAN(userId_1)",
+        "docsExamined": 0,
+        "keysExamined": 12000,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "attempts",
+        "stages": "SORT > FETCH > IXSCAN(userId_1)",
+        "docsExamined": 12000,
+        "keysExamined": 12000,
+        "returned": 12
+      },
+      {
+        "command": "find",
+        "collection": "files",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      }
+    ]
+  },
+  "leaderboard": {
+    "status": 200,
+    "elapsedMs": 7,
+    "queryCount": 3,
+    "plans": [
+      {
+        "command": "find",
+        "collection": "attempts",
+        "stages": "SORT > FETCH > IXSCAN(forecastQuestionId_1_status_1_isPublic_1_scores.overall_-1)",
+        "docsExamined": 476,
+        "keysExamined": 476,
+        "returned": 10
+      },
+      {
+        "command": "find",
+        "collection": "files",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "accounts",
+        "stages": "PROJECTION_SIMPLE > FETCH > IXSCAN(_id_)",
+        "docsExamined": 0,
+        "keysExamined": 1,
+        "returned": 0
+      }
+    ]
+  },
+  "credit-history": {
+    "status": 200,
+    "elapsedMs": 5,
+    "queryCount": 2,
+    "plans": [
+      {
+        "command": "aggregate",
+        "collection": "creditlogs",
+        "stages": "GROUP > COUNT_SCAN(userId_1_createdAt_-1)",
+        "docsExamined": 0,
+        "keysExamined": 8000,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "creditlogs",
+        "stages": "LIMIT > FETCH > IXSCAN(userId_1_createdAt_-1)",
+        "docsExamined": 12,
+        "keysExamined": 12,
+        "returned": 12
+      }
+    ]
+  },
+  "voice-room-list": {
+    "status": 200,
+    "elapsedMs": 5,
+    "queryCount": 3,
+    "plans": [
+      {
+        "command": "aggregate",
+        "collection": "voicerooms",
+        "stages": "GROUP > FETCH > IXSCAN(status_1_createdAt_-1)",
+        "docsExamined": 100,
+        "keysExamined": 100,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "voicerooms",
+        "stages": "LIMIT > FETCH > IXSCAN(status_1_createdAt_-1)",
+        "docsExamined": 12,
+        "keysExamined": 12,
+        "returned": 12
+      },
+      {
+        "command": "find",
+        "collection": "accounts",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 0,
+        "keysExamined": 0,
+        "returned": 0
+      }
+    ]
+  },
+  "login": {
+    "status": 200,
+    "elapsedMs": 63,
+    "queryCount": 2,
+    "plans": [
+      {
+        "command": "find",
+        "collection": "accounts",
+        "stages": "EXPRESS_IXSCAN(email_1)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "groups",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      }
+    ]
+  },
+  "question-detail": {
+    "status": 200,
+    "elapsedMs": 9,
+    "queryCount": 9,
+    "plans": [
+      {
+        "command": "find",
+        "collection": "forecastquestions",
+        "stages": "LIMIT > FETCH > IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "questions",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "forecasts",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "forecasttopics",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "topics",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "forecastquestions",
+        "stages": "SORT > FETCH > IXSCAN(forecastTopicId_1)",
+        "docsExamined": 5,
+        "keysExamined": 5,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "forecastquestions",
+        "stages": "SORT > FETCH > IXSCAN(forecastTopicId_1)",
+        "docsExamined": 5,
+        "keysExamined": 5,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "questions",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      },
+      {
+        "command": "find",
+        "collection": "questions",
+        "stages": "EXPRESS_IXSCAN(_id_)",
+        "docsExamined": 1,
+        "keysExamined": 1,
+        "returned": 1
+      }
+    ]
+  }
+}

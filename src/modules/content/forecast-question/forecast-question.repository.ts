@@ -6,6 +6,11 @@ import { PipelineStage, Types } from 'mongoose'
 import { ForecastQuestionQueryType } from './forecast-question.type'
 import { PART_KIND } from '../question/question.constants'
 import { PART_GROUP } from '../forecast/forecast.constants'
+import { toEntity } from '~/core/persistence/entity.util'
+import { listSort, searchCondition } from '~/core/persistence/list'
+import { FORECAST_QUESTION_LIST } from './forecast-question.validation'
+
+const withQuestion = (row: any) => ({ ...toEntity(row), q: toEntity(row.q) })
 
 @singleton()
 export class ForecastQuestionRepository
@@ -34,7 +39,8 @@ export class ForecastQuestionRepository
         $project: { _id: 1, forecastTopicId: 1, questionId: 1, part: 1 }
       }
     ]
-    return await this.aggregate(pipeline)
+    const rows = await this.aggregate(pipeline)
+    return rows.map(toEntity)
   }
 
   public async getRandomPart2Question(forecastId: string, excludeIds: string[]): Promise<any> {
@@ -55,7 +61,7 @@ export class ForecastQuestionRepository
       }
     ]
     const result = await this.aggregate(pipeline)
-    return result.length > 0 ? result[0] : null
+    return result.length > 0 ? toEntity(result[0]) : null
   }
 
   public async getRandomPart3Questions(forecastId: string, parentId: string, limit: number): Promise<any> {
@@ -84,11 +90,12 @@ export class ForecastQuestionRepository
         $project: { _id: 1, questionId: 1, part: 1 }
       }
     ]
-    return await this.aggregate(pipeline)
+    const rows = await this.aggregate(pipeline)
+    return rows.map(toEntity)
   }
 
   public async getList(query: ForecastQuestionQueryType): Promise<any> {
-    const { page, limit, search, forecastId, forecastTopicId, part, category } = query ?? {}
+    const { page, limit, search, forecastId, forecastTopicId, part, category } = query
 
     const pipeline: PipelineStage[] = []
 
@@ -139,12 +146,16 @@ export class ForecastQuestionRepository
     })
 
     if (category) pipeline.push({ $match: { 'q.category': category } })
-    if (search) pipeline.push({ $match: { 'q.content': { $regex: search, $options: 'i' } } })
+    const searchMatch = searchCondition(FORECAST_QUESTION_LIST, search)
+    if (searchMatch) pipeline.push({ $match: searchMatch })
 
-    pipeline.push({
-      $sort: { order: 1 }
-    })
+    pipeline.push({ $sort: listSort(FORECAST_QUESTION_LIST, query).sort })
 
-    return await this.aggregatePaginate(pipeline, page, limit)
+    const result = await this.aggregatePage<any>(pipeline, page, limit)
+    const data = result.data.map((row: any) => ({
+      ...withQuestion(row),
+      followUpForecastQuestions: row.followUpForecastQuestions.map(withQuestion)
+    }))
+    return { ...result, data }
   }
 }

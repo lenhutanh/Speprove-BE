@@ -1,10 +1,9 @@
 import { z } from 'zod'
 import {
-  createSchema,
+  createBodySchema,
   idParamSchema,
-  querySchema,
-  simpleQuerySchema,
-  updateSchema
+  queryParamsSchema,
+  updateBodySchema
 } from '~/core/persistence/base.validation'
 import {
   VOCABULARY_SUGGESTION_KIND,
@@ -13,8 +12,9 @@ import {
   VOCABULARY_SUGGESTION_SOURCE
 } from './vocabulary-suggestion.constants'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
+import { defineList } from '~/core/persistence/list'
 
-export const createVocabularySuggestionSchema = createSchema({
+export const createVocabularySuggestionSchema = createBodySchema({
   questionId: objectIdSchema,
   text: requiredString(1, 255),
   type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND),
@@ -24,7 +24,7 @@ export const createVocabularySuggestionSchema = createSchema({
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional()
 })
 
-export const updateVocabularySuggestionSchema = updateSchema({
+export const updateVocabularySuggestionSchema = updateBodySchema({
   text: requiredString(1, 255).optional(),
   type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
   meaningVi: requiredString(1, 500).optional(),
@@ -33,19 +33,28 @@ export const updateVocabularySuggestionSchema = updateSchema({
   status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional()
 })
 
-export const vocabularySuggestionQuerySchema = querySchema({
-  questionId: objectIdSchema.optional(),
-  status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional(),
-  source: z.nativeEnum(VOCABULARY_SUGGESTION_SOURCE).optional(),
-  type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
-  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+export const VOCABULARY_SUGGESTION_LIST = defineList({
+  pagination: 'offset',
+  filters: {
+    questionId: objectIdSchema.optional(),
+    status: z.nativeEnum(VOCABULARY_SUGGESTION_STATUS).optional(),
+    source: z.nativeEnum(VOCABULARY_SUGGESTION_SOURCE).optional(),
+    type: z.nativeEnum(VOCABULARY_SUGGESTION_KIND).optional(),
+    level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+  },
+  searchable: ['text', 'normalizedText', 'meaningVi', 'example'],
+  sortable: ['createdAt'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
 
-export const approvedVocabularySuggestionQuerySchema = querySchema({
+export const vocabularySuggestionQuerySchema = VOCABULARY_SUGGESTION_LIST.requestSchema
+
+export const approvedVocabularySuggestionQuerySchema = queryParamsSchema({
   questionId: objectIdSchema,
-  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional()
+  level: z.nativeEnum(VOCABULARY_SUGGESTION_LEVEL).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(12)
 })
 
-export const getVocabularyQuerySchema = simpleQuerySchema({
+export const getVocabularyQuerySchema = queryParamsSchema({
   voiceId: objectIdSchema
 }).merge(idParamSchema)

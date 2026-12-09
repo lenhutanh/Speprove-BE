@@ -1,4 +1,3 @@
-/** Module boundary rules of the modular monolith. All rules only warn for now; see docs/specs/module-layout/design.md, section 7. */
 module.exports = {
   forbidden: [
     {
@@ -25,6 +24,17 @@ module.exports = {
       severity: 'warn',
       from: { path: '^src/(core|config)/' },
       to: { path: '^src/modules/' }
+    },
+    {
+      name: 'persistence-internals-only-in-repositories',
+      comment:
+        'Outside repositories and models, a module uses only the interfaces, types and helpers of core/persistence (docs/specs/core-persistence, T3.5).',
+      severity: 'warn',
+      from: { path: '^src/modules/', pathNot: '\\.(repository|model)\\.ts$' },
+      to: {
+        path: '^src/core/persistence/',
+        pathNot: '(\\.interface|entity\\.util|status\\.constants|base\\.mapper|base\\.validation|list)\\.ts$'
+      }
     },
     {
       name: 'modules-not-to-main',

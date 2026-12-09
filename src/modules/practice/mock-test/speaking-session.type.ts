@@ -1,6 +1,7 @@
 import z from 'zod'
-import { createSpeakingSessionSchema, speakingSessionQuerySchema } from './speaking-session.validation'
+import { ListQuery } from '~/core/persistence/list'
+import { createSpeakingSessionSchema, SPEAKING_SESSION_LIST } from './speaking-session.validation'
 
 export type CreateSpeakingSessionBodyType = z.infer<typeof createSpeakingSessionSchema>['body']
 
-export type SpeakingSessionQueryType = z.infer<typeof speakingSessionQuerySchema>['query']
+export type SpeakingSessionQueryType = ListQuery<typeof SPEAKING_SESSION_LIST>

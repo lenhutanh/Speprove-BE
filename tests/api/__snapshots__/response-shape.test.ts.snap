@@ -1,0 +1,267 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`response shapes > attempt that does not exist 1`] = `
+{
+  "body": {
+    "errorCode": "SYS_001",
+    "message": "Attempt not found",
+    "requestId": "<uuid>",
+    "success": false,
+  },
+  "status": 404,
+}
+`;
+
+exports[`response shapes > credit history 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "amount": 10,
+        "balanceAfter": 40,
+        "balanceBefore": 50,
+        "createdAt": "<date>",
+        "description": "Practice scoring",
+        "id": "<id>",
+        "type": "minus",
+      },
+    ],
+    "message": "Get credit log list successfully",
+    "meta": {
+      "hasNext": false,
+      "hasPrev": false,
+      "limit": 12,
+      "page": 1,
+      "total": 1,
+      "totalPages": 1,
+    },
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > credit package list 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "amount": 50000,
+        "id": "<id>",
+        "isActive": true,
+        "points": 100,
+      },
+    ],
+    "message": "Get all credit packages successfully",
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > duplicate group name 1`] = `
+{
+  "body": {
+    "errorCode": "SYS_001",
+    "message": "Group name already exists",
+    "requestId": "<uuid>",
+    "success": false,
+  },
+  "status": 409,
+}
+`;
+
+exports[`response shapes > forecast list 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "createdAt": "<date>",
+        "description": null,
+        "id": "<id>",
+        "name": "Forecast Q1 2026",
+        "quarter": 1,
+        "slug": "forecast-q1-2026",
+        "thumbnail": null,
+        "validFrom": "<date>",
+        "validTo": "<date>",
+        "year": 2026,
+      },
+    ],
+    "message": "Get forecast list successfully",
+    "meta": {
+      "hasNext": false,
+      "hasPrev": false,
+      "limit": 12,
+      "page": 1,
+      "total": 1,
+      "totalPages": 1,
+    },
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > group without permission 1`] = `
+{
+  "body": {
+    "errorCode": "SYS_001",
+    "message": "Permission denied",
+    "requestId": "<uuid>",
+    "success": false,
+  },
+  "status": 403,
+}
+`;
+
+exports[`response shapes > own account 1`] = `
+{
+  "body": {
+    "data": {
+      "avatarUrl": "",
+      "balance": 40,
+      "createdAt": "<date>",
+      "email": "learner@example.com",
+      "fullName": "",
+      "group": {
+        "description": "",
+        "id": "<id>",
+        "kind": 2,
+        "name": "learner",
+        "permissions": [],
+      },
+      "hasPassword": false,
+      "id": "<id>",
+      "isSuperAdmin": false,
+      "kind": 2,
+      "status": 1,
+      "username": "learner",
+    },
+    "message": "Get me successfully",
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > practice history 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "analysisMeta": {
+          "warnings": [],
+        },
+        "analysisProfile": "standard",
+        "analysisVersion": "v1",
+        "audioUrl": "https://files.test/answers/a.mp3",
+        "createdAt": "<date>",
+        "forecastQuestionId": "<id>",
+        "id": "<id>",
+        "isPublic": false,
+        "mode": "practice",
+        "order": 0,
+        "part": 1,
+        "retryCount": 0,
+        "scores": {
+          "fluency": 6.5,
+          "grammar": 6.5,
+          "lexical": 7,
+          "overall": 6.5,
+          "pronunciation": 6,
+        },
+        "status": 2,
+        "updatedAt": "<date>",
+      },
+    ],
+    "message": "Get attempt list successfully",
+    "meta": {
+      "hasNext": false,
+      "hasPrev": false,
+      "limit": 12,
+      "page": 1,
+      "total": 1,
+      "totalPages": 1,
+    },
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > question detail 1`] = `
+{
+  "body": {
+    "data": {
+      "content": "Do you like your hometown?",
+      "forecast": {
+        "id": "<id>",
+        "name": "Forecast Q1 2026",
+        "slug": "forecast-q1-2026",
+      },
+      "forecastTopic": {
+        "id": "<id>",
+        "topic": {
+          "id": "<id>",
+          "name": "Hometown",
+          "slug": "hometown",
+        },
+      },
+      "id": "<id>",
+      "next": null,
+      "order": 1,
+      "part": 1,
+      "prev": {
+        "content": "Where is your hometown?",
+        "id": "<id>",
+      },
+      "questionId": "<id>",
+    },
+    "message": "Get forecast question details successfully",
+    "success": true,
+  },
+  "status": 200,
+}
+`;
+
+exports[`response shapes > voice room list 1`] = `
+{
+  "body": {
+    "data": [
+      {
+        "createdAt": "<date>",
+        "currentParticipants": 0,
+        "host": {
+          "avatar": null,
+          "id": "<id>",
+          "name": "learner",
+        },
+        "id": "<id>",
+        "isPrivate": false,
+        "level": "ALL",
+        "maxParticipants": 4,
+        "members": [],
+        "pinnedQuestion": null,
+        "questionPinPolicy": "HOST_ONLY",
+        "speakingPolicy": "ALL",
+        "status": "ACTIVE",
+        "title": "Part 1 practice",
+        "topicType": "PART_1",
+        "welcomeMessage": null,
+      },
+    ],
+    "message": "Get active voice rooms successfully",
+    "meta": {
+      "hasNext": false,
+      "hasPrev": false,
+      "limit": 12,
+      "page": 1,
+      "total": 1,
+      "totalPages": 1,
+    },
+    "success": true,
+  },
+  "status": 200,
+}
+`;

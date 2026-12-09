@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runWithRequestId } from '~/core/logging/request-context'
+import { runWithRequestId } from '~/core/context/request-context'
 
 const { seen } = vi.hoisted(() => ({ seen: [] as Array<string | undefined> }))
 
 vi.mock('ioredis', async () => {
-  const { getRequestId } = await import('~/core/logging/request-context')
+  const { getRequestId } = await import('~/core/context/request-context')
   return {
     default: class {
       constructor() {

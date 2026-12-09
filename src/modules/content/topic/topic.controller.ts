@@ -20,6 +20,6 @@ export class TopicController {
 
   public async getList(req: Request, res: Response) {
     const result = await this.topicService.getList(req.validated.query)
-    return ResponseTransformer.paginate(res, result.data, result.pagination, 'Get topic list successfully')
+    return ResponseTransformer.page(res, result, 'Get topic list successfully')
   }
 }

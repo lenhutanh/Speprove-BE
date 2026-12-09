@@ -44,6 +44,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | 3.3 | An attempt is charged in a transaction, then its first job is added after the commit with no error handling. If Redis or the queue fails at that moment the credit is gone and the attempt stays `PENDING`; nothing refunds it | High | Open (checked) | `fix/resilience` |
 | 3.4 | Scoring stages retry every error 3 times (no `UnrecoverableError`), including errors that never fix themselves; a manual retry adds 3 more. Each retry is a paid call to Groq or Azure | High (cost) | Open (checked) | `fix/scoring-retry-policy` and the scoring v2 design |
 | 3.2 | Payment fields `webhookVerified` and `retryCount`, and `CreditLog.descriptionKey` and `descriptionMetadata`, are written or defaulted and never read | Low | Open | `refactor/billing-wallet` |
+| 3.5 | Sign-up by email (`AuthService.verifyRegister`) calls `AccountService.createUser` outside a transaction: the account is created with the free balance, then the `CreditLog` row is written separately, so a failure in between leaves a balance without its ledger row. Google sign-in calls the same method inside a transaction. Fix: `createUser` runs its own `transactionRunner.run`, which joins the Google sign-in transaction (found on 2026-12-06 during `refactor/core-persistence`) | High | Open (checked) | `refactor/account-auth` |
 
 ## 4. Structure and Maintainability
 
@@ -59,6 +60,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | F10 | Worker concurrency 1 and one queue for all scoring stages | Medium | Open (checked) | After defense |
 | 4.3 | Upload goes through the server: the file is held in memory (audio up to 50 MB), written to a temporary file, converted by ffmpeg, read back twice and uploaded twice to Cloudinary, all inside the HTTP request; no rate limit and no timeout on ffmpeg or Cloudinary (F20) | High | Open (checked) | `fix/resilience` first; direct upload later (section 8) |
 | 4.4 | Question and word audio is generated on demand inside the request when it is not cached; two parallel requests for the same text both generate and the second hits the unique `cacheKey` without handling | Medium | Open (checked by reading) | `fix/resilience` |
+| 4.5 | Six modules return repository results without a mapper (`group`, `permission`, `permission-group`, `topic`, `voice`, `question`), so their answers carry `createdBy`, `updatedBy`, `version` and the soft delete fields, and the public name of the id changed from `_id` to `id` with the id shape of the core persistence ticket. The web app does not read `_id` from them | Low | Open (checked) | each module ticket adds its mapper |
 | 4.1 | 169 uses of `any`, 15 `eslint-disable` or `@ts-ignore`, 211 lint warnings | Medium | Open (checked) | each refactor ticket lowers the count |
 | 4.2 | 24 flat modules; the target is ten modules and a `core` ([layout](../specs/architecture-refactor/design.md), section 2) | Medium | Open | `refactor/module-layout` |
 

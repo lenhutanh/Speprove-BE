@@ -4,6 +4,7 @@ import { logger } from '~/core/logging/logger'
 
 export const connectDB = async (): Promise<void> => {
   try {
+    mongoose.set('transactionAsyncLocalStorage', true)
     await mongoose.connect(env.MONGODB_URI, {
       dbName: env.DATABASE_NAME,
       maxPoolSize: env.MONGO_MAX_POOL_SIZE,

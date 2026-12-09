@@ -1,7 +1,7 @@
 import { JobsOptions } from 'bullmq'
 import { QueueRegistry } from './queue.registry'
 import { QueueName } from './queue.constants'
-import { getRequestId } from '~/core/logging/request-context'
+import { getRequestId } from '~/core/context/request-context'
 
 const withRequestId = (data: any) => {
   const requestId = getRequestId()

@@ -1,17 +1,17 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
-import { SessionType } from './session.model'
-import { Types } from 'mongoose'
+import type { SessionType } from './session.model'
+import { Entity } from '~/core/persistence/entity.util'
 
 export interface ISessionRepository extends IBaseRepository<SessionType> {
-  upsertByUserId(userId: string | Types.ObjectId, data: Partial<SessionType>): Promise<SessionType | null>
+  upsertByUserId(userId: string, data: Partial<SessionType>): Promise<Entity<SessionType> | null>
   rotateRefreshToken(
-    userId: string | Types.ObjectId,
+    userId: string,
     currentHashedToken: string,
     data: Partial<SessionType>,
     sessionIdentifier?: { sid?: string; refreshTokenId?: string }
-  ): Promise<SessionType | null>
-  findOneByUserId(userId: string | Types.ObjectId): Promise<SessionType | null>
-  findOneByUserIdAndSid(userId: string | Types.ObjectId, sid: string): Promise<SessionType | null>
-  revokeByUserId(userId: string | Types.ObjectId, reason?: string): Promise<unknown>
-  revokeByUserIdAndSid(userId: string | Types.ObjectId, sid: string, reason?: string): Promise<unknown>
+  ): Promise<Entity<SessionType> | null>
+  findOneByUserId(userId: string): Promise<Entity<SessionType> | null>
+  findOneByUserIdAndSid(userId: string, sid: string): Promise<Entity<SessionType> | null>
+  revokeByUserId(userId: string, reason?: string): Promise<unknown>
+  revokeByUserIdAndSid(userId: string, sid: string, reason?: string): Promise<unknown>
 }

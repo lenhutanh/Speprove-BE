@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { idParamSchema, querySchema } from '~/core/persistence/base.validation'
+import { idParamSchema } from '~/core/persistence/base.validation'
+import { defineList } from '~/core/persistence/list'
 import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
 import { VOICE_ROOM_CONFIG, VOICE_ROOM_LEVEL, VOICE_ROOM_POLICY, VOICE_ROOM_TOPIC_TYPE } from './voice-room.constants'
 
@@ -24,11 +25,19 @@ export const createVoiceRoomSchema = z.object({
     .strip()
 })
 
-export const getActiveVoiceRoomsSchema = querySchema({
-  topicType: z.enum(Object.values(VOICE_ROOM_TOPIC_TYPE) as [string, ...string[]]).optional(),
-  level: z.enum(Object.values(VOICE_ROOM_LEVEL) as [string, ...string[]]).optional(),
-  isPrivate: z.coerce.boolean().optional()
+export const VOICE_ROOM_LIST = defineList({
+  pagination: 'offset',
+  filters: {
+    topicType: z.enum(Object.values(VOICE_ROOM_TOPIC_TYPE) as [string, ...string[]]).optional(),
+    level: z.enum(Object.values(VOICE_ROOM_LEVEL) as [string, ...string[]]).optional(),
+    isPrivate: z.stringbool().optional()
+  },
+  searchable: ['title'],
+  sortable: ['createdAt'],
+  defaultSort: { field: 'createdAt', order: 'desc' }
 })
+
+export const getActiveVoiceRoomsSchema = VOICE_ROOM_LIST.requestSchema
 
 export const getVoiceRoomByIdSchema = idParamSchema
 

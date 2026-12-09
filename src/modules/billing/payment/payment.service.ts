@@ -1,10 +1,10 @@
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { IPaymentRepository } from './payment.repository.interface'
 import { CreatePaymentBodyType } from './payment.type'
 import { CreditPackageService } from '../package/credit-package.service'
 import { env } from '~/config/env.config'
-import { toObjectId } from '~/core/utils/mongoose.util'
 import {
   BUFFER_TIME,
   EXPIRED_DURATION,
@@ -30,7 +30,8 @@ export class PaymentService {
     private readonly creditPackageService: CreditPackageService,
     private readonly creditLogService: CreditLogService,
     private readonly paymentMapper: PaymentMapper,
-    private readonly accountService: AccountService
+    private readonly accountService: AccountService,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async create(userId: string, data: CreatePaymentBodyType) {
@@ -62,9 +63,9 @@ export class PaymentService {
     })
 
     const payment = await this.paymentRepository.create({
-      userId: toObjectId(userId),
+      userId,
       orderCode,
-      packageId: creditPackage._id,
+      packageId: creditPackage.id,
       amount: creditPackage.amount,
       points: creditPackage.points,
       method: data.method,
@@ -95,17 +96,16 @@ export class PaymentService {
       return
     }
 
-    await this.paymentRepository.withTransaction(async (session) => {
+    await this.transactionRunner.run(async () => {
       const updateResult = await this.paymentRepository.updateOne(
-        { _id: payment._id, status: PAYMENT_STATUS.PENDING },
+        { _id: payment.id, status: PAYMENT_STATUS.PENDING },
         {
           status: data.status,
           webhookVerified: true,
           webhookReceivedAt: new Date(),
           paidAt: data.status === PAYMENT_STATUS.SUCCESS ? new Date() : undefined,
           externalId: data.externalId
-        },
-        { session }
+        }
       )
 
       if (!updateResult) {
@@ -114,27 +114,24 @@ export class PaymentService {
       }
 
       if (data.status === PAYMENT_STATUS.SUCCESS) {
-        const account = await this.accountService.addBalance(payment.userId.toString(), payment.points, session)
+        const account = await this.accountService.addBalance(payment.userId, payment.points)
         if (account) {
-          await this.creditLogService.create(
-            {
-              userId: payment.userId,
-              type: CREDIT_LOG_TYPE.PLUS,
-              amount: payment.points,
-              description: `Nạp ${payment.points} điểm`,
-              descriptionKey: 'credit_log.payment_success',
-              descriptionMetadata: {
-                points: payment.points,
-                amount: payment.amount,
-                method: payment.method
-              },
-              refType: CREDIT_LOG_REF_TYPE.PAYMENT,
-              refId: payment._id,
-              balanceBefore: account.balance - payment.points,
-              balanceAfter: account.balance
+          await this.creditLogService.create({
+            userId: payment.userId,
+            type: CREDIT_LOG_TYPE.PLUS,
+            amount: payment.points,
+            description: `Nạp ${payment.points} điểm`,
+            descriptionKey: 'credit_log.payment_success',
+            descriptionMetadata: {
+              points: payment.points,
+              amount: payment.amount,
+              method: payment.method
             },
-            session
-          )
+            refType: CREDIT_LOG_REF_TYPE.PAYMENT,
+            refId: payment.id,
+            balanceBefore: account.balance - payment.points,
+            balanceAfter: account.balance
+          })
         }
       }
     })
@@ -143,9 +140,9 @@ export class PaymentService {
   public async getDetails(userId: string, paymentId: string) {
     const payment = await this.paymentRepository.findById(paymentId)
     if (!payment) throw new AppError('Payment not found', StatusCodes.NOT_FOUND)
-    if (payment.userId.toString() !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
+    if (payment.userId !== userId) throw new AppError('Forbidden', StatusCodes.FORBIDDEN)
     if (payment.status === PAYMENT_STATUS.PENDING && new Date() > payment.expiredAt) {
-      await this.paymentRepository.updateOne({ _id: payment._id }, { status: PAYMENT_STATUS.EXPIRED })
+      await this.paymentRepository.updateById(payment.id, { status: PAYMENT_STATUS.EXPIRED })
       payment.status = PAYMENT_STATUS.EXPIRED
     }
     return payment
