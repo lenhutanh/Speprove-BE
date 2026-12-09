@@ -1,8 +1,7 @@
-import { AccountService } from '../account/account.service'
+import { ACCOUNT_STATUS, AccountService } from '~/modules/account/public'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
 import { registerOtpTemplate } from '~/modules/notification/templates/mail-templates'
-import { STATUS } from '~/core/persistence/status.constants'
 import { LOGIN_PROVIDER } from './auth.constants'
 import { generateOtp, generateSecureToken } from './auth.util'
 import { inject, singleton } from 'tsyringe'
@@ -49,7 +48,7 @@ export class AuthService {
   public async login(data: LoginBodyType, metadata: { ipAddress?: string; deviceInfo?: string }) {
     const loginError = new AppError(ERROR_CODES.INVALID_CREDENTIALS, 'Invalid email or password')
 
-    const account = await this.accountService.findByEmailForLogin(data.email)
+    const account = await this.accountService.findAuthAccountByEmail(data.email)
 
     if (!account || !account.password) {
       throw loginError
@@ -75,7 +74,7 @@ export class AuthService {
     await this.otpService.storeOtp(data.email, otp)
 
     const hashedPassword = await this.passwordHasher.hash(data.password)
-    const tempData = { email: data.email, password: hashedPassword }
+    const tempData = { email: data.email, fullName: data.fullName, password: hashedPassword }
 
     await this.cacheService.set(buildRedisKey(CACHE_CONFIG.REGISTER, data.email), tempData, CACHE_CONFIG.REGISTER.TTL)
 
@@ -90,7 +89,7 @@ export class AuthService {
     }
 
     const cacheKey = buildRedisKey(CACHE_CONFIG.REGISTER, data.email)
-    const tempUserData = await this.cacheService.get(cacheKey)
+    const tempUserData = await this.cacheService.get<{ email: string; fullName: string; password: string }>(cacheKey)
 
     if (!tempUserData) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Registration request expired or not found')
@@ -102,7 +101,7 @@ export class AuthService {
     }
 
     try {
-      await this.accountService.createUser(tempUserData)
+      await this.accountService.create(tempUserData)
 
       await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(data.email)])
     } catch {
@@ -117,7 +116,7 @@ export class AuthService {
 
     const decoded = this.tokenService.verifyRefreshToken(token) as TokenPayload
 
-    const account = await this.accountService.findByEmailForToken(decoded.email)
+    const account = await this.accountService.findAuthAccountByEmail(decoded.email)
 
     if (!account) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found')
@@ -126,7 +125,7 @@ export class AuthService {
     this.ensureAccountCanAuthenticate(account)
 
     const group = account.groupId as any
-    const permissions = group?.permissionIds?.map((p: any) => p.pCode) || []
+    const permissions = group?.permissionIds?.map((p: any) => p.code) || []
     const currentSession = decoded.sid
       ? await this.sessionService.findByUserIdAndSid(account.id, decoded.sid)
       : await this.sessionService.findByUserId(account.id)
@@ -147,6 +146,7 @@ export class AuthService {
       id: account.id,
       email: account.email,
       permissions,
+      isSuperAdmin: !!account.isSuperAdmin,
       sid: sessionId
     }
 
@@ -244,7 +244,7 @@ export class AuthService {
     if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
-    await this.accountService.updatePassword(email, hashedPassword)
+    await this.accountService.updatePassword(account.id, hashedPassword)
     await this.sessionService.revokeByUserId(account.id, 'PASSWORD_RESET')
 
     await this.cacheService.delete(cacheKey)
@@ -283,14 +283,19 @@ export class AuthService {
       const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
       if (provider) {
-        account = await this.accountService.getById(provider.accountId)
+        account = await this.accountService.getAuthAccountById(provider.accountId)
       } else {
         account = await this.transactionRunner.run(async () => {
           const existedAccount = await this.accountService.findByEmail(userInfo.email)
           if (existedAccount) {
             this.ensureAccountCanAuthenticate(existedAccount)
           }
-          const googleAccount = existedAccount || (await this.accountService.createUser(userInfo))
+          const googleAccount =
+            existedAccount ||
+            (await this.accountService.create({
+              email: userInfo.email,
+              fullName: userInfo.fullName?.trim() || 'Learner'
+            }))
 
           await this.accountProviderService.create({
             accountId: googleAccount.id,
@@ -314,7 +319,7 @@ export class AuthService {
       throw new AppError(ERROR_CODES.GOOGLE_ACCOUNT_CONFLICT, 'Google account conflict')
     }
 
-    account = await this.accountService.getById(account.id)
+    account = await this.accountService.getAuthAccountById(account.id)
 
     return this.issueAuthTokens(account, metadata)
   }
@@ -323,7 +328,7 @@ export class AuthService {
     const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
 
     if (provider) {
-      return await this.accountService.getById(provider.accountId)
+      return await this.accountService.getAuthAccountById(provider.accountId)
     }
 
     const account = await this.accountService.findByEmail(userInfo.email)
@@ -350,7 +355,7 @@ export class AuthService {
       )
       if (!recoveredProvider) return null
 
-      return await this.accountService.getById(recoveredProvider.accountId)
+      return await this.accountService.getAuthAccountById(recoveredProvider.accountId)
     }
   }
 
@@ -359,7 +364,7 @@ export class AuthService {
   }
 
   public async changePassword(userId: string, data: ChangePasswordBodyType) {
-    const account = await this.accountService.getById(userId)
+    const account = await this.accountService.getAuthAccountById(userId)
 
     if (!account.password)
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This account does not have a password. Please set a password first.')
@@ -369,7 +374,7 @@ export class AuthService {
     if (!isCurrentPasswordValid) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Current password is wrong')
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
-    await this.accountService.updatePassword(account.email, hashedPassword)
+    await this.accountService.updatePassword(account.id, hashedPassword)
     await this.sessionService.revokeByUserId(userId, 'PASSWORD_CHANGED')
   }
 
@@ -403,7 +408,7 @@ export class AuthService {
     this.ensureAccountCanAuthenticate(account)
 
     const group = account.groupId as any
-    const permissions = group?.permissionIds?.map((p: any) => p.pCode) || []
+    const permissions = group?.permissionIds?.map((p: any) => p.code) || []
 
     const sessionId = crypto.randomUUID()
     const refreshTokenId = crypto.randomUUID()
@@ -412,6 +417,7 @@ export class AuthService {
       id: account.id,
       email: account.email,
       permissions,
+      isSuperAdmin: !!account.isSuperAdmin,
       sid: sessionId
     }
 
@@ -438,30 +444,23 @@ export class AuthService {
     }
   }
 
-  private ensureAccountCanAuthenticate(account: { status: number }) {
-    if (account.status === STATUS.PENDING) {
-      throw new AppError(
-        ERROR_CODES.ACCOUNT_NOT_VERIFIED,
-        'Your account has not been verified. Please check your email.'
-      )
-    }
-
-    if (account.status === STATUS.LOCKED || account.status === STATUS.DELETED) {
+  private ensureAccountCanAuthenticate(account: { status: string; deletedAt?: Date | null }) {
+    if (account.deletedAt || account.status === ACCOUNT_STATUS.LOCKED) {
       throw new AppError(ERROR_CODES.ACCOUNT_LOCKED, 'Your account is locked or deleted')
     }
 
-    if (account.status !== STATUS.ACTIVE) {
+    if (account.status !== ACCOUNT_STATUS.ACTIVE) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Your account is not active')
     }
   }
 
   public async setPassword(userId: string, data: SetPasswordBodyType) {
-    const account = await this.accountService.getById(userId)
+    const account = await this.accountService.getAuthAccountById(userId)
     if (account.password) throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Account already has password')
 
     const hashedPassword = await this.passwordHasher.hash(data.password)
 
-    await this.accountService.updatePassword(account.email, hashedPassword)
+    await this.accountService.updatePassword(account.id, hashedPassword)
   }
 
   public async generateSocketTicket(userId: string) {

@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { STATUS } from '~/core/persistence/status.constants'
 import { createApp } from '~/main/app'
 import { Account } from '~/modules/account/account.model'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
+import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { CREDIT_LOG_TYPE } from '~/modules/billing/wallet/credit-log.constants'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -44,13 +44,13 @@ function normalize(value: unknown): unknown {
 }
 
 async function seed() {
-  const group = await Group.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
+  const group = await Group.create({ name: 'learner', permissionIds: [] })
   await Account.create({
     _id: LEARNER_ID,
-    username: 'learner',
+    fullName: 'Learner',
     email: 'learner@example.com',
     groupId: group._id,
-    status: STATUS.ACTIVE,
+    status: ACCOUNT_STATUS.ACTIVE,
     balance: 40
   })
   const audio = await AudioFile.create({

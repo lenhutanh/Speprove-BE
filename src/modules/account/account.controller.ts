@@ -13,6 +13,11 @@ export class AccountController {
     return ResponseTransformer.page(res, accounts, 'Get account list successfully')
   }
 
+  public async getById(req: Request, res: Response) {
+    const result = await this.accountService.getById(req.validated.params.id)
+    return ResponseTransformer.success(res, result, 'Get account details successfully')
+  }
+
   public async getMe(req: AuthenticatedRequest, res: Response) {
     const result = await this.accountService.getMe(req.user.id)
     return ResponseTransformer.success(res, result, 'Get me successfully')
@@ -26,5 +31,20 @@ export class AccountController {
   public async updateSelectedVoice(req: AuthenticatedRequest, res: Response) {
     await this.accountService.updateSelectedVoice(req.user.id, req.validated.body)
     return ResponseTransformer.successNoData(res, 'Select voice successfully')
+  }
+
+  public async updateStatus(req: AuthenticatedRequest, res: Response) {
+    const result = await this.accountService.updateStatus(req.user.id, req.validated.params.id, req.validated.body)
+    return ResponseTransformer.success(res, result, 'Update account status successfully')
+  }
+
+  public async updateGroup(req: Request, res: Response) {
+    const result = await this.accountService.updateGroup(req.validated.params.id, req.validated.body)
+    return ResponseTransformer.success(res, result, 'Update account group successfully')
+  }
+
+  public async remove(req: AuthenticatedRequest, res: Response) {
+    await this.accountService.remove(req.user.id, req.validated.params.id)
+    return ResponseTransformer.successNoData(res, 'Delete account successfully')
   }
 }

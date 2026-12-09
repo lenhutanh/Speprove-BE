@@ -41,6 +41,10 @@ export class AuthMiddleware {
   hasPermission = (requiredPermissions: string | string[]) => {
     return (req: Request, _res: Response, next: NextFunction) => {
       try {
+        if (req.user?.isSuperAdmin) {
+          return next()
+        }
+
         const userPermissions = req.user?.permissions || []
         const required = Array.isArray(requiredPermissions) ? requiredPermissions : [requiredPermissions]
 

@@ -12,14 +12,14 @@ router
   .route('/')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission('PERMISSION:VIEW:ALL'),
+    authMiddleware.hasPermission('PERMISSION:LIST'),
     bindHandler(PermissionController, 'getList')
   )
   .post(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION:CREATE'),
     validateMiddleware(createPermissionSchema),
-    bindHandler(PermissionController, 'createNew')
+    bindHandler(PermissionController, 'create')
   )
 
 router
@@ -28,7 +28,7 @@ router
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION:VIEW'),
     validateMiddleware(idParamSchema),
-    bindHandler(PermissionController, 'getDetails')
+    bindHandler(PermissionController, 'getById')
   )
   .put(
     authMiddleware.isAuthorized,

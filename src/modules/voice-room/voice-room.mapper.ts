@@ -16,7 +16,6 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
     const hostDoc = asPopulated<{
       id: string
       fullName?: string
-      username?: string
       avatarId?: unknown
       avatarUrl?: string
     }>(entity.hostId)
@@ -25,7 +24,7 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
 
     const host: VoiceRoomHostDto = customHost || {
       id: hostDoc ? hostDoc.id : entity.hostId,
-      name: hostDoc?.fullName || hostDoc?.username || 'Host',
+      name: hostDoc?.fullName || 'Host',
       avatar: hostAvatar
     }
 

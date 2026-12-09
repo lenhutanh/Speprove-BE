@@ -1,9 +1,11 @@
+DELETE /api/v1/account/:id
 DELETE /api/v1/group/:id
 DELETE /api/v1/permission-group/:id
 DELETE /api/v1/permission/:id
 DELETE /api/v1/voice-room/:id
 DELETE /api/v1/voice-room/:id/pin-question
 GET /api/v1/account
+GET /api/v1/account/:id
 GET /api/v1/account/me
 GET /api/v1/attempt
 GET /api/v1/attempt/:id
@@ -19,9 +21,11 @@ GET /api/v1/forecast-question/:id
 GET /api/v1/forecast-topic
 GET /api/v1/forecast-topic/:id
 GET /api/v1/forecast/:id
+GET /api/v1/group
 GET /api/v1/group/:id
 GET /api/v1/payment/:id
 GET /api/v1/permission
+GET /api/v1/permission-group
 GET /api/v1/permission-group/:id
 GET /api/v1/permission/:id
 GET /api/v1/question
@@ -41,6 +45,8 @@ GET /api/v1/voice/:id/sample-audio
 GET /api/v1/voice/default
 GET /health
 GET /ready
+PATCH /api/v1/account/:id/group
+PATCH /api/v1/account/:id/status
 PATCH /api/v1/voice-room/:id
 POST /api/v1/attempt
 POST /api/v1/attempt/:id/retry

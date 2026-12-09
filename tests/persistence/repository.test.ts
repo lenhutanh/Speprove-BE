@@ -3,7 +3,6 @@ import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TOKENS } from '~/core/di/di.constants'
 import { MAX_READ } from '~/core/persistence/base.repository.interface'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
 import { Permission } from '~/modules/account/permission/permission.model'
 import { SESSION_STATUS, SPEAKING_SESSION_TYPE } from '~/modules/practice/mock-test/speaking-session.constants'
@@ -25,7 +24,7 @@ describe('base repository', () => {
   beforeEach(resetMongo)
 
   it('create, findById and updateById return the same shape, with a string id and no _id', async () => {
-    const created = await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
+    const created = await groups.create({ name: 'learner', permissionIds: [] })
     const found = await groups.findById(created.id)
     const updated = await groups.updateById(created.id, { description: 'changed' })
 
@@ -38,18 +37,18 @@ describe('base repository', () => {
   it('a populated reference has a string id and no _id', async () => {
     const permission = await Permission.create({
       name: 'view',
-      pCode: 'ACCOUNT:VIEW',
+      code: 'ACCOUNT:VIEW',
       permissionGroupId: new Types.ObjectId()
     })
     const created = await groups.create(
-      { name: 'learner', kind: GROUP_KIND.USER, permissionIds: [permission._id.toString()] },
+      { name: 'learner', permissionIds: [permission._id.toString()] },
       { populate: 'permissionIds' }
     )
     const found = await groups.findById(created.id, { populate: 'permissionIds' })
 
     for (const group of [created, found!]) {
       expect(group.permissionIds).toEqual([
-        expect.objectContaining({ id: permission._id.toString(), pCode: 'ACCOUNT:VIEW' })
+        expect.objectContaining({ id: permission._id.toString(), code: 'ACCOUNT:VIEW' })
       ])
       expect(group.permissionIds[0]).not.toHaveProperty('_id')
     }
@@ -95,7 +94,7 @@ describe('base repository', () => {
   })
 
   it('updateMany returns matched and modified counts separately', async () => {
-    const created = await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
+    const created = await groups.create({ name: 'learner', permissionIds: [] })
     const first = await groups.updateMany({ _id: created.id }, { description: 'same' })
     const second = await groups.updateMany({ _id: created.id }, { description: 'same' })
     const none = await groups.updateMany({ name: 'does-not-exist' }, { description: 'same' })
@@ -113,7 +112,7 @@ describe('base repository', () => {
   it('softDelete sets both deletedAt and deletedBy from request context', async () => {
     const { runWithRequestId, setActorId } = await import('~/core/context/request-context')
     const actorId = new Types.ObjectId().toString()
-    const created = await groups.create({ name: 'temp-group', kind: GROUP_KIND.USER, permissionIds: [] })
+    const created = await groups.create({ name: 'temp-group', permissionIds: [] })
 
     const deleted = await runWithRequestId('req-soft-del', async () => {
       setActorId(actorId)

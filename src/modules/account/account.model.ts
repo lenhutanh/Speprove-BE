@@ -1,23 +1,30 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
 import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
-import { STATUS } from '~/core/persistence/status.constants'
-import { ACCOUNT_KIND } from './account.constants'
+import { ACCOUNT_LIMITS, ACCOUNT_STATUS } from './account.constants'
 
 const accountSchema = createBaseSchema({
   ...SOFT_DELETE_FIELDS,
-  username: { type: String, required: true, unique: true, trim: true },
-  email: { type: String, required: true, unique: true, lowercase: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: {
     type: String,
     default: null,
     select: false
   },
-  fullName: { type: String, trim: true },
+  fullName: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: ACCOUNT_LIMITS.FULL_NAME_MIN,
+    maxlength: ACCOUNT_LIMITS.FULL_NAME_MAX
+  },
   groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true },
   avatarId: { type: Schema.Types.ObjectId, ref: 'File' },
   isSuperAdmin: { type: Boolean, default: false },
-  kind: { type: Number, default: ACCOUNT_KIND.USER },
-  status: { type: Number, default: STATUS.PENDING },
+  status: {
+    type: String,
+    enum: Object.values(ACCOUNT_STATUS),
+    default: ACCOUNT_STATUS.ACTIVE
+  },
   selectedVoiceId: { type: Schema.Types.ObjectId, ref: 'Voice' },
   balance: { type: Schema.Types.Number, default: 0, required: true }
 })

@@ -5,7 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runWithRequestId, setActorId } from '~/core/context/request-context'
 import { TOKENS } from '~/core/di/di.constants'
 import { createApp } from '~/main/app'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
 import { Topic } from '~/modules/content/topic/topic.model'
@@ -17,7 +16,7 @@ const BASE_PATHS = ['createdAt', 'updatedAt', 'createdBy', 'updatedBy']
 const TOKEN_ACCOUNT_ID = '64b000000000000000000001'
 const ACTOR_ID = new Types.ObjectId().toString()
 
-const groupNamed = (name: string) => ({ name, kind: GROUP_KIND.USER, permissionIds: [] })
+const groupNamed = (name: string) => ({ name, permissionIds: [] })
 const asActor = <T>(work: () => Promise<T>) =>
   runWithRequestId('request-1', () => {
     setActorId(ACTOR_ID)
@@ -94,7 +93,7 @@ describe('base model', () => {
   })
 
   it('records the actor as creator on an upsert that inserts and on a bulk insert', async () => {
-    await asActor(() => groups.updateOne({ name: 'upserted' }, { $set: { kind: GROUP_KIND.USER } }, { upsert: true }))
+    await asActor(() => groups.updateOne({ name: 'upserted' }, { $set: { description: 'upserted' } }, { upsert: true }))
     await asActor(() => groups.bulkWrite([{ insertOne: { document: groupNamed('inserted') } }]))
 
     expect(await storedAudit('upserted')).toEqual({ createdBy: ACTOR_ID, updatedBy: ACTOR_ID })

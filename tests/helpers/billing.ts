@@ -1,8 +1,7 @@
 import mongoose from 'mongoose'
 import { Account } from '~/modules/account/account.model'
 import { Group } from '~/modules/account/group/group.model'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
-import { STATUS } from '~/core/persistence/status.constants'
+import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { Payment } from '~/modules/billing/payment/payment.model'
 
@@ -10,14 +9,14 @@ export const USER_ID = '64b000000000000000000001'
 export const OTHER_ID = '64b000000000000000000002'
 
 export async function createAccount(balance = 0, id?: string) {
-  const group = await Group.create({ name: `user-${Math.random()}`, kind: GROUP_KIND.USER })
+  const group = await Group.create({ name: `user-${Math.random()}` })
   const tag = Math.random().toString(36).slice(2)
   return Account.create({
     ...(id ? { _id: id } : {}),
-    username: `u${tag}`,
+    fullName: `User ${tag}`,
     email: `${tag}@example.com`,
     groupId: group._id,
-    status: STATUS.ACTIVE,
+    status: ACCOUNT_STATUS.ACTIVE,
     balance
   })
 }

@@ -6,7 +6,7 @@ import { SpeakingAnalysisService } from '~/modules/assessment/speaking-analysis.
 import { Account } from '~/modules/account/account.model'
 import { AccountService } from '~/modules/account/account.service'
 import { Group } from '~/modules/account/group/group.model'
-import { GROUP_KIND, GROUP_NAME } from '~/modules/account/group/group.constants'
+import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { FREE_SIGNUP_BALANCE } from '~/modules/account/account.constants'
 import { ForecastQuestionService } from '~/modules/content/forecast-question/forecast-question.service'
 import { ForecastService } from '~/modules/content/forecast/forecast.service'
@@ -72,9 +72,9 @@ describe('ledger rows of the callers (current behavior)', () => {
   let currentUser = ''
 
   it('[AC12] signup gift: an account created with the free balance and one plus row, no reference', async () => {
-    await Group.create({ name: GROUP_NAME.USER, kind: GROUP_KIND.USER })
+    await Group.create({ name: GROUP_NAME.USER })
 
-    const user = await container.resolve(AccountService).createUser({ email: 'new@example.com', password: 'x' })
+    const user = await container.resolve(AccountService).create({ email: 'new@example.com', fullName: 'New Learner', password: 'x' })
 
     expect((await Account.findById(user.id))?.balance).toBe(FREE_SIGNUP_BALANCE)
     const rows = await rowsOf(user.id)

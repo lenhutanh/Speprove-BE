@@ -8,8 +8,8 @@ import { TOKENS } from '~/core/di/di.constants'
 import { STATUS } from '~/core/persistence/status.constants'
 import { IPasswordHasher } from '~/core/security/password-hasher.service.interface'
 import { createApp } from '~/main/app'
+import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { Account } from '~/modules/account/account.model'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
 import { setupTestContainer } from '../helpers/test-container'
 import { accessTokenFor } from '../helpers/tokens'
@@ -108,16 +108,16 @@ async function seedRooms(db: mongoose.mongo.Db) {
 }
 
 async function seedAccounts(db: mongoose.mongo.Db) {
-  const group = await Group.create({ name: 'user', kind: GROUP_KIND.USER, permissionIds: [] })
+  const group = await Group.create({ name: 'user', permissionIds: [] })
   const password = await container.resolve<IPasswordHasher>(TOKENS.IPasswordHasher).hash(LOGIN_PASSWORD)
-  await Account.create({ username: 'learner', email: LOGIN_EMAIL, password, groupId: group._id, status: STATUS.ACTIVE })
+  await Account.create({ fullName: 'Learner', email: LOGIN_EMAIL, password, groupId: group._id, status: ACCOUNT_STATUS.ACTIVE })
   await db.collection('accounts').insertMany(
     Array.from({ length: ACCOUNT_COUNT }, (_, row) => ({
-      username: `user${row}`,
+      fullName: `User ${row}`,
       email: `user${row}@example.com`,
       password,
       groupId: group._id,
-      status: STATUS.ACTIVE,
+      status: ACCOUNT_STATUS.ACTIVE,
       balance: 0,
       deletedAt: null
     }))

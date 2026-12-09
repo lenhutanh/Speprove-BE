@@ -3,10 +3,9 @@ import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
 import { TOKENS } from '~/core/di/di.constants'
-import { STATUS } from '~/core/persistence/status.constants'
 import { IPasswordHasher } from '~/core/security/password-hasher.service.interface'
+import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { Account } from '~/modules/account/account.model'
-import { GROUP_KIND } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
 import { resetMongo, startMongo, stopMongo } from '../helpers/mongo'
 import { setupTestContainer } from '../helpers/test-container'
@@ -24,14 +23,14 @@ describe('POST /api/v1/auth/login', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
-    const group = await Group.create({ name: 'user', kind: GROUP_KIND.USER, permissionIds: [] })
+    const group = await Group.create({ name: 'user', permissionIds: [] })
     const password = await container.resolve<IPasswordHasher>(TOKENS.IPasswordHasher).hash(PASSWORD)
     await Account.create({
-      username: 'learner',
+      fullName: 'Learner',
       email: 'learner@example.com',
       password,
       groupId: group._id,
-      status: STATUS.ACTIVE
+      status: ACCOUNT_STATUS.ACTIVE
     })
   })
 

@@ -1,16 +1,33 @@
-import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
-import { createBodySchema } from '~/core/persistence/base.validation'
+import { z } from 'zod'
+import { objectIdSchema } from '~/core/utils/validators.util'
+import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
+import { ACCOUNT_LIMITS, ACCOUNT_STATUS } from './account.constants'
+
+const fullNameSchema = z.string().trim().min(ACCOUNT_LIMITS.FULL_NAME_MIN).max(ACCOUNT_LIMITS.FULL_NAME_MAX)
 
 export const updateProfileSchema = createBodySchema({
   avatarId: objectIdSchema.nullable().optional(),
-  fullName: requiredString(1, 56).optional()
+  fullName: fullNameSchema.optional()
 })
 
 export const updateSelectedVoiceSchema = createBodySchema({
   selectedVoiceId: objectIdSchema
 })
 
-export const ACCOUNT_LIST = defineList({ pagination: 'offset', defaultSort: { field: 'createdAt', order: 'desc' } })
+export const updateAccountStatusSchema = updateBodySchema({
+  status: z.enum([ACCOUNT_STATUS.ACTIVE, ACCOUNT_STATUS.LOCKED])
+})
+
+export const updateAccountGroupSchema = updateBodySchema({
+  groupId: objectIdSchema
+})
+
+export const ACCOUNT_LIST = defineList({
+  pagination: 'offset',
+  search: ['email', 'fullName'],
+  filter: { status: { type: 'string' }, groupId: { type: 'objectId' } },
+  defaultSort: { field: 'createdAt', order: 'desc' }
+})
 
 export const accountListSchema = ACCOUNT_LIST.requestSchema
