@@ -1,9 +1,9 @@
-import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { IPermissionGroupRepository } from './permission-group.repository.interface'
 import { CreatePermissionGroupBodyType, UpdatePermissionGroupBodyType } from './permission-group.type'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 
 @singleton()
 export class PermissionGroupService {
@@ -13,7 +13,7 @@ export class PermissionGroupService {
   async createNew(data: CreatePermissionGroupBodyType) {
     const existed = await this.permissionGroupRepository.findOne({ name: data.name })
     if (existed) {
-      throw new AppError('Permission group already exists', StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Permission group already exists')
     }
     return await this.permissionGroupRepository.create(data)
   }
@@ -21,7 +21,7 @@ export class PermissionGroupService {
   async getDetails(id: string) {
     const permissionGroup = await this.permissionGroupRepository.findById(id)
     if (!permissionGroup) {
-      throw new AppError('Permission group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
     }
     return permissionGroup
   }
@@ -29,7 +29,7 @@ export class PermissionGroupService {
   async update(id: string, data: UpdatePermissionGroupBodyType) {
     const permission = await this.permissionGroupRepository.updateById(id, data)
     if (!permission) {
-      throw new AppError('Permission group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
     }
     return permission
   }
@@ -37,7 +37,7 @@ export class PermissionGroupService {
   async remove(id: string) {
     const deleted = await this.permissionGroupRepository.softDelete(id)
     if (!deleted) {
-      throw new AppError('Permission group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
     }
   }
 }

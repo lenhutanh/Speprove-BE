@@ -1,8 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express'
 import { container, InjectionToken } from 'tsyringe'
 import { AppError } from '../errors/app.error'
-import { StatusCodes } from 'http-status-codes'
-
+import { ERROR_CODES } from '~/core/errors/error.constants'
 const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>): RequestHandler => {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next)
@@ -21,7 +20,7 @@ export const bindHandler = <T>(
     const method = controller[methodName] as unknown as ControllerMethod
 
     if (typeof method !== 'function') {
-      throw new AppError(`Method ${String(methodName)} is not defined in controller`, StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `Method ${String(methodName)} is not defined in controller`)
     }
 
     return await method.call(controller, req, res, next)

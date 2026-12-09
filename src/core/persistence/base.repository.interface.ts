@@ -6,6 +6,11 @@ export const MAX_READ = 500
 
 export type BulkWriteOperation<T> = Parameters<Model<T>['bulkWrite']>[0][number]
 
+export interface UpdateManyResult {
+  matched: number
+  modified: number
+}
+
 export interface QueryOptions {
   populate?: PopulateInput
   select?: string | string[] | Record<string, number>
@@ -40,7 +45,7 @@ export interface IBaseRepository<T> {
 
   updateById(id: string, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null>
   updateOne(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<Entity<T> | null>
-  updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<number>
+  updateMany(filter: QueryFilter<T>, update: UpdateQuery<T>, options?: QueryOptions): Promise<UpdateManyResult>
 
   softDelete(id: string): Promise<boolean>
   hardDeleteMany(filter: QueryFilter<T>): Promise<number>

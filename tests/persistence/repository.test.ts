@@ -93,4 +93,36 @@ describe('base repository', () => {
   it('findMany refuses to read more than MAX_READ documents at once', async () => {
     await expect(groups.findMany({}, { limit: MAX_READ + 1 })).rejects.toThrow(`at most ${MAX_READ}`)
   })
+
+  it('updateMany returns matched and modified counts separately', async () => {
+    const created = await groups.create({ name: 'learner', kind: GROUP_KIND.USER, permissionIds: [] })
+    const first = await groups.updateMany({ _id: created.id }, { description: 'same' })
+    const second = await groups.updateMany({ _id: created.id }, { description: 'same' })
+    const none = await groups.updateMany({ name: 'does-not-exist' }, { description: 'same' })
+
+    expect(first).toEqual({ matched: 1, modified: 1 })
+    expect(second).toEqual({ matched: 1, modified: 1 }) // $inc version always modifies matched rows
+    expect(none).toEqual({ matched: 0, modified: 0 })
+  })
+
+  it('updateMany and hardDeleteMany refuse an empty filter', async () => {
+    await expect(groups.updateMany({}, { description: 'nope' })).rejects.toThrow('non-empty filter')
+    await expect(groups.hardDeleteMany({})).rejects.toThrow('non-empty filter')
+  })
+
+  it('softDelete sets both deletedAt and deletedBy from request context', async () => {
+    const { runWithRequestId, setActorId } = await import('~/core/context/request-context')
+    const actorId = new Types.ObjectId().toString()
+    const created = await groups.create({ name: 'temp-group', kind: GROUP_KIND.USER, permissionIds: [] })
+
+    const deleted = await runWithRequestId('req-soft-del', async () => {
+      setActorId(actorId)
+      return groups.softDelete(created.id)
+    })
+
+    expect(deleted).toBe(true)
+    const raw = await groups.findById(created.id, { includeSoftDeleted: true })
+    expect(raw?.deletedAt).toBeInstanceOf(Date)
+    expect(raw?.deletedBy).toBe(actorId)
+  })
 })

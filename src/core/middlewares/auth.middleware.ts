@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from 'express'
-import { StatusCodes } from 'http-status-codes'
 import { ITokenService } from '../security/token.service.interface'
 import { TOKENS } from '../di/di.constants'
 import { container, inject, singleton } from 'tsyringe'
@@ -15,7 +14,7 @@ export class AuthMiddleware {
   isAuthorized = async (req: Request, _res: Response, next: NextFunction) => {
     const clientAccessToken = req.cookies?.accessToken || req.headers.authorization?.split(' ')[1]
     if (!clientAccessToken) {
-      return next(new AppError('Token not found', StatusCodes.UNAUTHORIZED, ERROR_CODES.TOKEN_MISSING))
+      return next(new AppError(ERROR_CODES.TOKEN_MISSING, 'Token not found'))
     }
     try {
       req.user = this.tokenService.verifyAccessToken(clientAccessToken)
@@ -61,7 +60,7 @@ export class AuthMiddleware {
         })
 
         if (!hasAll) {
-          return next(new AppError('Permission denied', StatusCodes.FORBIDDEN))
+          return next(new AppError(ERROR_CODES.PERMISSION_DENIED, 'Permission denied'))
         }
 
         next()

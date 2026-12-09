@@ -15,6 +15,8 @@ const envSchema = z.object({
   DATABASE_NAME: z.string(),
   MONGO_MAX_POOL_SIZE: z.coerce.number().int().positive().default(20),
   MONGO_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  DB_QUERY_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  DB_AUTO_INDEX: z.stringbool().optional(),
   APP_HOST: z.string().default('localhost'),
   APP_PORT: z.coerce.number().int().positive().default(5000),
   PORT: z.preprocess((val) => (val ? Number(val) : undefined), z.number().optional()),
@@ -38,6 +40,7 @@ const envSchema = z.object({
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
   REDIS_PASSWORD: z.string().default(''),
   REDIS_URL: z.string().optional(),
+  REDIS_KEY_PREFIX: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
 
   // Mail
   BREVO_API_KEY: external,
@@ -89,11 +92,16 @@ export const env = {
   CORS_ORIGINS: parsed.data.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  DB: {
+    QUERY_TIMEOUT_MS: parsed.data.DB_QUERY_TIMEOUT_MS,
+    AUTO_INDEX: parsed.data.DB_AUTO_INDEX ?? parsed.data.NODE_ENV !== 'production'
+  },
   REDIS: {
     HOST: parsed.data.REDIS_HOST,
     PORT: parsed.data.REDIS_PORT,
     PASSWORD: parsed.data.REDIS_PASSWORD,
-    URL: parsed.data.REDIS_URL
+    URL: parsed.data.REDIS_URL,
+    KEY_PREFIX: parsed.data.REDIS_KEY_PREFIX ?? `speprove:${parsed.data.NODE_ENV}`
   },
   MAIL: {
     BREVO_API_KEY: parsed.data.BREVO_API_KEY,

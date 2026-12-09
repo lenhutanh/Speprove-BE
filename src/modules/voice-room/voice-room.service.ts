@@ -1,8 +1,8 @@
 import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
-import { StatusCodes } from 'http-status-codes'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountService } from '~/modules/account/account.service'
 import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
@@ -53,8 +53,8 @@ export class VoiceRoomService {
 
     if (existingActiveRoom) {
       throw new AppError(
-        'You already have an active voice room. Please close it before creating a new one.',
-        StatusCodes.BAD_REQUEST
+        ERROR_CODES.BAD_REQUEST,
+        'You already have an active voice room. Please close it before creating a new one.'
       )
     }
 
@@ -159,7 +159,7 @@ export class VoiceRoomService {
       ]
     })
     if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room not found or has ended', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found or has ended')
     }
 
     const participants = await this.liveKitProvider.listParticipants(id)
@@ -192,7 +192,7 @@ export class VoiceRoomService {
       }
     })
     if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room not found or has ended', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found or has ended')
     }
 
     const isHost = this.checkIsHost(room, userId)
@@ -201,12 +201,12 @@ export class VoiceRoomService {
     const isAlreadyInRoom = participants.some((p) => p.identity === userId)
 
     if (!isAlreadyInRoom && participants.length >= room.maxParticipants) {
-      throw new AppError(`Room is full (${room.maxParticipants}/${room.maxParticipants})`, StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, `Room is full (${room.maxParticipants}/${room.maxParticipants})`)
     }
 
     if (!isHost && room.isPrivate && room.pinCode) {
       if (!body.pinCode || body.pinCode !== room.pinCode) {
-        throw new AppError('Invalid PIN code', StatusCodes.FORBIDDEN)
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'Invalid PIN code')
       }
     }
 
@@ -234,11 +234,11 @@ export class VoiceRoomService {
   public async leaveRoom(roomId: string, userId: string): Promise<void> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     await this.liveKitProvider.removeParticipant(roomId, userId)
@@ -258,15 +258,15 @@ export class VoiceRoomService {
   public async closeRoom(roomId: string, userId: string): Promise<void> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     if (!this.checkIsHost(room, userId)) {
-      throw new AppError('Only the host can close this room', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can close this room')
     }
 
     await this.voiceRoomRepository.updateById(roomId, {
@@ -288,23 +288,23 @@ export class VoiceRoomService {
       }
     })
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     if (!this.checkIsHost(room, userId)) {
-      throw new AppError('Only the host can update this room', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can update this room')
     }
 
     const currentCount = await this.liveKitProvider.getParticipantCount(roomId)
 
     if (body.maxParticipants !== undefined && body.maxParticipants < currentCount) {
       throw new AppError(
-        `Cannot set maximum participants (${body.maxParticipants}) lower than current participant count (${currentCount})`,
-        StatusCodes.BAD_REQUEST
+        ERROR_CODES.BAD_REQUEST,
+        `Cannot set maximum participants (${body.maxParticipants}) lower than current participant count (${currentCount})`
       )
     }
 
@@ -346,7 +346,7 @@ export class VoiceRoomService {
       ]
     })
     if (!updatedRoom) {
-      throw new AppError('Failed to update voice room', StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to update voice room')
     }
 
     const responseDtoForLobby = this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], false)
@@ -365,17 +365,17 @@ export class VoiceRoomService {
   public async pinQuestion(roomId: string, userId: string, questionId: string): Promise<PinnedQuestionDto> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     const isHost = this.checkIsHost(room, userId)
     const canPin = isHost || room.questionPinPolicy === VOICE_ROOM_POLICY.ALL
     if (!canPin) {
-      throw new AppError('Only the host can pin questions in this room', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can pin questions in this room')
     }
 
     const question = await this.questionService.getSummary(questionId)
@@ -407,17 +407,17 @@ export class VoiceRoomService {
   public async unpinQuestion(roomId: string, userId: string): Promise<void> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     const isHost = this.checkIsHost(room, userId)
     const canPin = isHost || room.questionPinPolicy === VOICE_ROOM_POLICY.ALL
     if (!canPin) {
-      throw new AppError('Only the host can unpin questions in this room', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can unpin questions in this room')
     }
 
     await this.voiceRoomRepository.updateById(roomId, {
@@ -531,25 +531,25 @@ export class VoiceRoomService {
       }
     })
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     if (!this.checkIsHost(room, currentHostId)) {
-      throw new AppError('Only the current host can transfer host permissions', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the current host can transfer host permissions')
     }
 
     if (currentHostId === targetUserId) {
-      throw new AppError('You are already the host of this room', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'You are already the host of this room')
     }
 
     const participants = await this.liveKitProvider.listParticipants(roomId)
     const isTargetInRoom = participants.some((p) => p.identity === targetUserId)
     if (!isTargetInRoom) {
-      throw new AppError('Target user is not currently in this voice room', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Target user is not currently in this voice room')
     }
 
     const updatedRoom = await this.voiceRoomRepository.updateById(
@@ -574,7 +574,7 @@ export class VoiceRoomService {
     )
 
     if (!updatedRoom) {
-      throw new AppError('Failed to transfer host', StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to transfer host')
     }
 
     const currentCount = participants.length
@@ -607,21 +607,21 @@ export class VoiceRoomService {
   ): Promise<void> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     if (!this.checkIsHost(room, currentHostId)) {
-      throw new AppError('Only the host can modify speaking permissions', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can modify speaking permissions')
     }
 
     if (currentHostId === targetUserId) {
       throw new AppError(
-        'Host cannot modify their own speaking permission through this action',
-        StatusCodes.BAD_REQUEST
+        ERROR_CODES.BAD_REQUEST,
+        'Host cannot modify their own speaking permission through this action'
       )
     }
 
@@ -636,19 +636,19 @@ export class VoiceRoomService {
   public async kickParticipant(roomId: string, currentHostId: string, targetUserId: string): Promise<void> {
     const room = await this.voiceRoomRepository.findById(roomId)
     if (!room) {
-      throw new AppError('Voice room not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found')
     }
 
     if (room.status !== VOICE_ROOM_STATUS.ACTIVE) {
-      throw new AppError('Voice room has already ended', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
     if (!this.checkIsHost(room, currentHostId)) {
-      throw new AppError('Only the host can kick participants', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can kick participants')
     }
 
     if (currentHostId === targetUserId) {
-      throw new AppError('Host cannot kick themselves', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Host cannot kick themselves')
     }
 
     await this.liveKitProvider.removeParticipant(roomId, targetUserId)

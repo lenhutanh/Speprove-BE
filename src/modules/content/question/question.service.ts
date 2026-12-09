@@ -1,4 +1,3 @@
-import { StatusCodes } from 'http-status-codes'
 import { PART_KIND } from './question.constants'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
@@ -7,6 +6,7 @@ import type { Part2QuestionType, Part3QuestionType, QuestionType } from './quest
 import { CreateQuestionBodyType, QuestionsQueryType, UpdateQuestionBodyType } from './question.type'
 import { QUESTION_LIST } from './question.validation'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Entity } from '~/core/persistence/entity.util'
 import { QuestionMapper } from './question.mapper'
 import { QuestionSummaryDto } from './question.dto'
@@ -35,7 +35,7 @@ export class QuestionService {
         suggestion: getSuggestions(w)
       }))
 
-      throw new AppError(`Spelling errors: ${JSON.stringify(suggestions)}`)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `Spelling errors: ${JSON.stringify(suggestions)}`)
     }
 
     let question: Entity<QuestionType> | null = null
@@ -117,7 +117,7 @@ export class QuestionService {
     }
 
     if (!createdQuestion) {
-      throw new AppError('Failed to create question')
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create question')
     }
 
     return createdQuestion
@@ -130,7 +130,7 @@ export class QuestionService {
         { path: 'parentId', select: 'content' }
       ]
     })) as QuestionWithContext | null
-    if (!question) throw new AppError('Question not found', StatusCodes.NOT_FOUND)
+    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
 
     return {
       id: question.id,
@@ -146,7 +146,7 @@ export class QuestionService {
   public async update(id: string, data: UpdateQuestionBodyType) {
     const question = await this.questionRepository.updateById(id, data)
     if (!question) {
-      throw new AppError('Question not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
     }
     return question
   }
@@ -159,7 +159,7 @@ export class QuestionService {
   public async getQuestionAudio(questionId: string, voiceId: string) {
     const question = await this.questionRepository.findById(questionId)
 
-    if (!question) throw new AppError('Question not found', StatusCodes.NOT_FOUND)
+    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
 
     const audio = await this.generatedAudioService.getOrCreate({ text: question.content, voiceId })
 

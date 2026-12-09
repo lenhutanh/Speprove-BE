@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from 'express'
-import { StatusCodes } from 'http-status-codes'
 import { container } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { RateLimiterService } from '~/core/rate-limiter/rate-limiter.service'
@@ -32,7 +31,7 @@ export const rateLimitMiddleware = (
 
       if (!allowed) {
         const errorMsg = message || 'Too many requests, please try again later.'
-        return next(new AppError(errorMsg, StatusCodes.TOO_MANY_REQUESTS, ERROR_CODES.TOO_MANY_REQUESTS))
+        return next(new AppError(ERROR_CODES.TOO_MANY_REQUESTS, errorMsg))
       }
 
       next()

@@ -14,7 +14,8 @@ export class ResponseTransformer {
     return res.status(statusCode).json({
       success: true,
       message,
-      data
+      data,
+      requestId: getRequestId()
     })
   }
 
@@ -25,7 +26,8 @@ export class ResponseTransformer {
   ): Response<ApiResponse> {
     return res.status(statusCode).json({
       success: true,
-      message
+      message,
+      requestId: getRequestId()
     })
   }
 
@@ -38,7 +40,8 @@ export class ResponseTransformer {
       success: true,
       message,
       data: page.data,
-      meta: page.meta
+      meta: page.meta,
+      requestId: getRequestId()
     })
   }
 
@@ -47,7 +50,7 @@ export class ResponseTransformer {
     message: string,
     statusCode: number = StatusCodes.INTERNAL_SERVER_ERROR,
     errorCode?: string,
-    errors?: any
+    errors?: Record<string, string>
   ): Response<ApiResponse> {
     return res.status(statusCode).json({
       success: false,

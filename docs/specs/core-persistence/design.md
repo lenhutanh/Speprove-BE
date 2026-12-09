@@ -81,58 +81,7 @@ It is replaced, not patched. Today every service builds a filter and an options 
 
 ### 3.5. Errors: `AppError`, `ERROR_CODES` and `error.middleware.ts`
 
-**Catalog (D22, 2.2.13).** Each entry carries its code and its status; the code strings stay as they are:
-
-```ts
-export const ERROR_CODES = {
-  INTERNAL_SERVER_ERROR: { code: 'SYS_001', status: 500 },
-  SERVICE_UNAVAILABLE: { code: 'SYS_004', status: 503 },
-  BAD_REQUEST: { code: 'REQ_002', status: 400 },
-  NOT_FOUND: { code: 'RES_001', status: 404 },
-  // ...every existing entry, with its status
-} as const
-
-export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
-
-export class AppError extends Error {
-  constructor(
-    readonly error: ErrorCode,
-    message: string,
-    readonly errors?: Record<string, string>,
-    options?: { cause?: unknown }
-  ) {
-    super(message, options)
-  }
-}
-```
-
-- A call reads `new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')`; there is no status argument, so a 404 cannot carry `SYS_001` again. The 173 calls are rewritten; for each of the 142 without a code the most specific existing code is chosen (`NOT_FOUND`, `BAD_REQUEST`, `PERMISSION_DENIED`, `CONFLICT`...). A new code is added only when the frontend must tell the case apart, and none is needed today except `SERVICE_UNAVAILABLE`.
-- `cause` is the standard option of `Error` (ES2022), so the original error stays attached for the log without a custom field.
-- `errors` keeps the name of the field the answer already carries (the field map of a failed validation). The unused `isOperational` parameter is removed (no code reads it).
-- Lancevia was read as a reference: its `ErrorCode` also ties code, message and status together. Here the message stays at the call site (the existing messages are specific, for example "Attempt not found"), and the catalog stays one object in one file, as it is today.
-
-**Middleware.** It has two steps, each a short function:
-
-1. `toAppError(err)`: returns `err` if it is an `AppError`; turns the few library errors a client can cause into an `AppError`; returns the generic `INTERNAL_SERVER_ERROR` for everything else. It reads only fields that it has checked exist, so it cannot throw (D20).
-2. Render: one answer shape for every error, with `requestId`; a `500` is logged as an error with its `cause`; other statuses are not logged, as today.
-
-| Error | Today (measured 2026-12-06) | After |
-| :--- | :--- | :--- |
-| `ZodError` | 422 `REQ_001` | unchanged |
-| duplicate key from `create`, `updateOne` | 409 `RES_002` with the value | 409 `RES_002`, field names only |
-| duplicate key from `bulkWrite`, or no `keyPattern` | the middleware throws; Express sends an HTML page with the stack | 409 `RES_002` (field names when known) |
-| body that is not JSON (`err.type` `entity.parse.failed`) | 500 | 400 `REQ_002` |
-| body over the limit (`err.type` `entity.too.large`) | 500 | 413 `REQ_003` |
-| `maxTimeMS` expired (code 50), network or server-selection error | 500 | 503 `SYS_004` |
-| Mongoose `ValidationError` | 400 with Mongoose's text and paths | 500 `SYS_001`, no text (a bug: Zod checks first) |
-| `CastError` | 500 | 500 `SYS_001`, unchanged (a bug: every id is checked by Zod) |
-| anything else, including a thrown string | 500 | 500 `SYS_001` |
-
-Why `CastError` and `ValidationError` are not client errors: every route with an `:id` and every id in a query or body goes through `validateMiddleware` (checked route by route on 2026-12-06), so these errors mean that our Zod schema and our Mongoose schema disagree, or that our code built a bad query. Answering `400` would blame the client and hide the bug. Lancevia does the same: it has no handler for them, so they are a `500`.
-
-A stale version is not mapped: `save()` is called only for new documents and `orFail()` is not used, so `VersionError` and `DocumentNotFoundError` cannot occur; the `content` ticket makes a stale `expectedVersion` an `AppError` with `CONFLICT` and a message that says to reload.
-
-Success answers get `requestId` in `ResponseTransformer` (D15).
+Moved to [core-runtime/design.md](../core-runtime/design.md) (§1 and §2).
 
 ## 4. New components
 
@@ -197,7 +146,7 @@ export interface ITransactionRunner { run<T>(work: () => Promise<T>): Promise<T>
 
 ### 4.5. Request-time defaults
 
-`maxTimeMS` uses Mongoose's documented global option, `mongoose.set('maxTimeMS', env.DB_QUERY_TIMEOUT_MS)` (default 10,000), which "attaches maxTimeMS to every query"; no hook is written. It does not reach `updateMany` (probe); writes filter by indexed fields, so they are left without it. A repository aggregation sets it with `Aggregate.option({ maxTimeMS })`, because the documents do not say that the global option reaches `aggregate`. A stopped query raises `MongoServerError` code 50 (`MaxTimeMSExpired`, probe), mapped to 503. `autoIndex` is `env.DB_AUTO_INDEX` (default true in development and test, false in production, as the Mongoose guide recommends: "it is recommended this behavior be disabled in production"), and `pnpm db:sync-indexes` calls `syncIndexes` per model and prints the difference (AC17).
+Moved to [core-runtime/design.md](../core-runtime/design.md) (§3.2).
 
 ## 5. Populate inventory (54 sites in modules)
 

@@ -7,7 +7,7 @@ import { CreateSpeakingSessionBodyType, SpeakingSessionQueryType } from './speak
 import { SpeakingSessionMapper } from './speaking-session.mapper'
 import { ForecastService } from '../../content/forecast/forecast.service'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { VoiceService } from '../../content/voice/voice.service'
 import { ForecastTopicService } from '../../content/forecast-topic/forecast-topic.service'
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
@@ -140,7 +140,7 @@ export class SpeakingSessionService {
 
   public async findById(speakingSessionId: string) {
     const session = await this.speakingSessionRepository.findById(speakingSessionId)
-    if (!session) throw new AppError('Speaking session not found', StatusCodes.NOT_FOUND)
+    if (!session) throw new AppError(ERROR_CODES.NOT_FOUND, 'Speaking session not found')
 
     return session
   }
@@ -153,7 +153,7 @@ export class SpeakingSessionService {
   public async getDetails(userId: string, speakingSessionId: string) {
     const session = await this.findById(speakingSessionId)
     if (session.userId !== userId) {
-      throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this session')
     }
     const attempts = await this.attemptService.getAttemptsBySessionId(speakingSessionId)
     return this.speakingSessionMapper.toResponse(session, attempts)
@@ -177,7 +177,7 @@ export class SpeakingSessionService {
     const speakingSession = await this.findById(speakingSessionId)
 
     if (speakingSession.userId !== userId) {
-      throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this session')
     }
 
     if (speakingSession.status === SESSION_STATUS.COMPLETED || speakingSession.status === SESSION_STATUS.PROCESSING) {
@@ -386,25 +386,25 @@ export class SpeakingSessionService {
 
   public async retrySession(userId: string, speakingSessionId: string) {
     const session = await this.speakingSessionRepository.findById(speakingSessionId)
-    if (!session) throw new AppError('Speaking session not found', StatusCodes.NOT_FOUND)
+    if (!session) throw new AppError(ERROR_CODES.NOT_FOUND, 'Speaking session not found')
 
     if (session.userId !== userId) {
-      throw new AppError('You do not own this session', StatusCodes.FORBIDDEN)
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this session')
     }
 
     if (session.status !== SESSION_STATUS.FAILED) {
-      throw new AppError('Only failed sessions can be retried', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Only failed sessions can be retried')
     }
 
     if (session.refundedAt) {
-      throw new AppError('Cannot retry a refunded session', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot retry a refunded session')
     }
 
     const attempts = await this.attemptService.findBySpeakingSessionId(speakingSessionId)
     const failedAttempts = attempts.filter((a) => a.status === ATTEMPT_STATUS.FAILED)
 
     if (failedAttempts.length === 0) {
-      throw new AppError('No failed attempts found in this session', StatusCodes.BAD_REQUEST)
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'No failed attempts found in this session')
     }
 
     await this.speakingSessionRepository.updateById(speakingSessionId, {

@@ -1,5 +1,5 @@
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { Entity, isEntity } from '~/core/persistence/entity.util'
+import { asPopulated, Entity } from '~/core/persistence/entity.util'
 import type { VocabularySuggestionType } from './vocabulary-suggestion.model'
 import { singleton } from 'tsyringe'
 import { PublicVocabularySuggestionDto, VocabularySuggestionDto } from './vocabulary-suggestion.dto'
@@ -21,8 +21,8 @@ export class VocabularySuggestionMapper extends BaseMapper<Entity<VocabularySugg
       type: entity.type,
       occurrenceCount: entity.occurrenceCount ?? 0,
       lastOccurredAt: entity.lastOccurredAt,
-      createdAt: (entity as any).createdAt,
-      updatedAt: (entity as any).updatedAt,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
       question: question.content || question.part ? question : undefined
     }
   }
@@ -44,11 +44,10 @@ export class VocabularySuggestionMapper extends BaseMapper<Entity<VocabularySugg
   }
 
   private getQuestionInfo(entity: Entity<VocabularySuggestionType>) {
-    const question = entity.questionId as any
-    const id = isEntity(question) ? question.id : entity.questionId
+    const question = asPopulated<{ id: string; content?: string; part?: number }>(entity.questionId)
 
     return {
-      id,
+      id: question ? question.id : entity.questionId,
       content: question?.content,
       part: question?.part
     }

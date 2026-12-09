@@ -40,8 +40,8 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 
 ## 4. Errors
 
-4.1. A business rule violation throws `AppError(message, statusCode, errorCode, errors?)` from `src/core/errors`. The full contract is in [the error code registry](../08-integration-contracts/02-error-codes.md).
-4.2. Always pass an `errorCode` from `ERROR_CODES`. Without it the response carries the default `SYS_001`, which is wrong for a client error.
+4.1. A business rule violation throws `new AppError(ERROR_CODES.XXX, customMessage?, { errors?, cause? })` from `src/core/errors`. The full contract is in [the error code registry](../08-integration-contracts/02-error-codes.md).
+4.2. Always pass an `ErrorCode` from `ERROR_CODES` (each entry binds `{ code, status, message }`). Never pass a raw HTTP status.
 4.3. Never catch an error only to swallow it. A `catch` either handles the error (and says how in a comment when it is not obvious), converts it to an `AppError`, or rethrows.
 4.4. Controllers do not catch errors. `errorMiddleware` formats every error.
 

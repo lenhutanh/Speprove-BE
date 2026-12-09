@@ -5,8 +5,7 @@ import { ISessionRepository } from './session.repository.interface'
 import { env } from '~/config/env.config'
 import { tokenLifeToMs } from '~/core/security/token-duration.util'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
-
+import { ERROR_CODES } from '~/core/errors/error.constants'
 type RefreshSessionIdentifier = {
   sid: string
   refreshTokenId: string
@@ -44,7 +43,7 @@ export class SessionService {
     })
 
     if (!session) {
-      throw new AppError('Failed to create auth session', StatusCodes.INTERNAL_SERVER_ERROR)
+      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create auth session')
     }
 
     return session

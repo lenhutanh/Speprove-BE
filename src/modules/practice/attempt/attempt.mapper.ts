@@ -1,4 +1,4 @@
-import { Entity, isEntity } from '~/core/persistence/entity.util'
+import { asPopulated, Entity, isEntity } from '~/core/persistence/entity.util'
 import { BaseMapper } from '~/core/persistence/base.mapper'
 import type { AssessmentIssue, AttemptAnalysisType, AttemptType, Evaluation, FluencyMetrics } from './attempt.model'
 import {
@@ -17,7 +17,8 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
   }
 
   toResponse(entity: Entity<AttemptType>): AttemptResponseDto {
-    const hasData = (obj: any) => obj && Object.keys(obj).length > 0
+    const hasData = (obj: unknown) => !!obj && typeof obj === 'object' && Object.keys(obj).length > 0
+    const audioFile = asPopulated<{ url?: string; duration?: number }>(entity.audioFileId)
     const forecastQuestionIdStr = isEntity(entity.forecastQuestionId)
       ? entity.forecastQuestionId.id
       : entity.forecastQuestionId
@@ -27,8 +28,8 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
       speakingSessionId: entity?.speakingSessionId ? entity.speakingSessionId : undefined,
       mode: entity.mode,
       forecastQuestionId: forecastQuestionIdStr,
-      audioUrl: entity.audioFileId ? ((entity.audioFileId as any).url ?? undefined) : undefined,
-      duration: entity.audioFileId ? ((entity.audioFileId as any).duration ?? undefined) : undefined,
+      audioUrl: audioFile?.url ?? undefined,
+      duration: audioFile?.duration ?? undefined,
       part: entity.part,
       order: entity.order,
       status: entity.status,
@@ -82,26 +83,22 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
   }
 
   toLeaderboardResponse(entity: Entity<AttemptType>): AttemptLeaderboardDto {
-    const avatarUrl =
-      entity.userId && typeof entity.userId !== 'string' && (entity.userId as any).avatarId
-        ? typeof (entity.userId as any).avatarId === 'object' && 'url' in (entity.userId as any).avatarId
-          ? (entity.userId as any).avatarId.url
-          : undefined
-        : undefined
+    const user = asPopulated<{ id: string; fullName?: string; avatarId?: unknown }>(entity.userId)
+    const avatar = asPopulated<{ url?: string }>(user?.avatarId)
+    const audioFile = asPopulated<{ url?: string; duration?: number }>(entity.audioFileId)
 
-    const userInfo =
-      entity.userId && typeof entity.userId !== 'string'
-        ? {
-            id: (entity.userId as any).id,
-            fullName: (entity.userId as any).fullName || 'Anonymous',
-            avatar: avatarUrl
-          }
-        : null
+    const userInfo = user
+      ? {
+          id: user.id,
+          fullName: user.fullName || 'Anonymous',
+          avatar: avatar?.url
+        }
+      : null
 
     return {
       id: entity.id,
-      audioUrl: entity.audioFileId ? ((entity.audioFileId as any).url ?? undefined) : undefined,
-      duration: entity.audioFileId ? ((entity.audioFileId as any).duration ?? undefined) : undefined,
+      audioUrl: audioFile?.url ?? undefined,
+      duration: audioFile?.duration ?? undefined,
       transcript: entity.transcriptPreview ?? undefined,
       scores: {
         overall: entity.scores?.overall ?? null,

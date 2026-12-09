@@ -2,8 +2,8 @@ import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ICreditPackageRepository } from './credit-package.repository.interface'
 import { CreateCreditPackageBodyType } from './credit-package.type'
-import { StatusCodes } from 'http-status-codes'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { CreditPackageMapper } from './credit-package.mapper'
 import { CREDIT_PACKAGE_LIST } from './credit-package.validation'
 
@@ -27,8 +27,8 @@ export class CreditPackageService {
 
   public async getDetails(id: string) {
     const creditPackage = await this.creditPackageRepository.findById(id)
-    if (!creditPackage) throw new AppError('Credit package not found', StatusCodes.NOT_FOUND)
-    if (!creditPackage.isActive) throw new AppError('Credit package is inactive', StatusCodes.BAD_REQUEST)
+    if (!creditPackage) throw new AppError(ERROR_CODES.NOT_FOUND, 'Credit package not found')
+    if (!creditPackage.isActive) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Credit package is inactive')
 
     return creditPackage
   }

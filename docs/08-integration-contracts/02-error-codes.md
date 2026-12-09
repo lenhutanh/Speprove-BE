@@ -4,17 +4,19 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 
 ## 1. How an Error Reaches the Client
 
-1.1. A service throws `AppError(message, statusCode, errorCode, errors?)`. `errorMiddleware` answers with the same status and code.
-1.2. `errorMiddleware` also converts three kinds of error itself:
+1.1. A service throws `new AppError(ERROR_CODES.XXX, customMessage?, { errors?, cause? })`. Each `ErrorCode` entry binds `{ code, status, message }` together, so callers never pass a raw HTTP status.
+1.2. `errorMiddleware` converts unhandled and library errors through `toAppError(err)`:
 
 | Error | Status | `errorCode` |
 | :--- | :--- | :--- |
 | `ZodError` (request validation) | 422 | `REQ_001` |
-| Mongoose `ValidationError` | 400 | `REQ_001` |
-| Mongo duplicate key (code 11000) | 409 | `RES_002` |
-| Anything else | 500 | `SYS_001` |
+| Malformed JSON body (`entity.parse.failed`) | 400 | `REQ_002` |
+| Oversized body (`entity.too.large`) | 413 | `REQ_003` |
+| Mongo duplicate key (code 11000, incl. `bulkWrite`) | 409 | `RES_002` |
+| DB timeout (code 50) or unreachable DB | 503 | `SYS_004` |
+| Mongoose `ValidationError`, `CastError`, anything else | 500 | `SYS_001` |
 
-1.3. When `errorCode` is omitted, `AppError` defaults to `SYS_001`. See section 4.
+1.3. `errorMiddleware` logs 4xx errors at `warn` (without stack) and 5xx errors at `error` (with `cause`).
 
 ## 2. Registry
 
@@ -22,9 +24,10 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 
 | Code | Name | Meaning |
 | :--- | :--- | :--- |
-| `SYS_001` | `INTERNAL_SERVER_ERROR` | Unexpected failure, or an error thrown without a code |
-| `SYS_002` | `MAINTENANCE_MODE` | Reserved |
+| `SYS_001` | `INTERNAL_SERVER_ERROR` | Unexpected server failure (500) |
+| `SYS_002` | `MAINTENANCE_MODE` | Reserved (503) |
 | `SYS_003` | `TOO_MANY_REQUESTS` | Rate limit exceeded (429) |
+| `SYS_004` | `SERVICE_UNAVAILABLE` | Database timeout or unreachable service (503) |
 
 ### 2.2. Request (`REQ_`)
 
@@ -32,7 +35,7 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 | :--- | :--- | :--- |
 | `REQ_001` | `VALIDATION_ERROR` | Input failed validation; `errors` lists the fields |
 | `REQ_002` | `BAD_REQUEST` | Malformed request |
-| `REQ_003` | `PAYLOAD_TOO_LARGE` | Reserved |
+| `REQ_003` | `PAYLOAD_TOO_LARGE` | Request body exceeds size limit (413) |
 | `REQ_004` | `UNSUPPORTED_MEDIA_TYPE` | Reserved |
 
 ### 2.3. Resource (`RES_`)
@@ -107,7 +110,5 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 
 These are true on the branch this document ships with. A change that fixes one removes it from this list.
 
-4.1. Most `new AppError(message, status)` calls omit the code, so the response carries `SYS_001` even for a client error. A client should treat the HTTP status as the reliable signal until these are fixed.
-4.2. `authMiddleware.hasPermission` answers `403` without `PERM_001`, so the code is `SYS_001`.
-4.3. The PayOS webhook controller answers `200` for every outcome, including a bad signature and a processing failure (finding F2), so a failed webhook is not retried by PayOS.
-4.4. Some services answer `403` for another user's resource, where the target is `404` (finding F6).
+4.1. The PayOS webhook controller answers `200` for every outcome, including a bad signature and a processing failure (finding F2), so a failed webhook is not retried by PayOS.
+4.2. Some services answer `403` for another user's resource, where the target is `404` (finding F6).

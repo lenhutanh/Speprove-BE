@@ -1,70 +1,74 @@
 import { Request, Response, NextFunction } from 'express'
 import { StatusCodes } from 'http-status-codes'
-import { env } from '~/config/env.config'
+import { ZodError } from 'zod'
 import { ERROR_CODES } from '../errors/error.constants'
 import { ResponseTransformer } from '../http/response-transformer.util'
-import { ZodError } from 'zod'
 import { AppError } from '../errors/app.error'
 import { logger } from '~/core/logging/logger'
 
-export const errorMiddleware = (err: any, _req: Request, res: Response, _next: NextFunction) => {
-  if (err instanceof AppError) {
-    if (err.statusCode >= StatusCodes.INTERNAL_SERVER_ERROR) logger.error('Request failed', err)
-    return ResponseTransformer.error(res, err.message, err.statusCode, err.errorCode, err.errors)
-  }
+const TRANSIENT_DB_ERRORS = new Set(['MongoNetworkError', 'MongoServerSelectionError', 'MongoNetworkTimeoutError'])
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
+}
+
+function duplicateMessage(record: Record<string, unknown>): string {
+  const keyPattern = asRecord(record.keyPattern)
+  const fields = keyPattern ? Object.keys(keyPattern) : []
+  return fields.length > 0 ? `${fields.join(', ')} already exists` : ERROR_CODES.DUPLICATE_ENTRY.message
+}
+
+export function toAppError(err: unknown): AppError {
+  if (err instanceof AppError) return err
 
   if (err instanceof ZodError) {
-    const fieldErrors = err.issues.reduce((acc: any, cur: any) => {
-      const isReqObject = ['body', 'query', 'params'].includes(String(cur.path[0]))
-      const cleanPath = isReqObject ? cur.path.slice(1).join('.') : cur.path.join('.')
-
-      acc[cleanPath] = cur.message
-      return acc
-    }, {})
-
-    return ResponseTransformer.error(
-      res,
-      'Validation failed',
-      StatusCodes.UNPROCESSABLE_ENTITY,
-      ERROR_CODES.VALIDATION_ERROR,
-      fieldErrors
-    )
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of err.issues) {
+      const isReqObject = ['body', 'query', 'params'].includes(String(issue.path[0]))
+      const cleanPath = isReqObject ? issue.path.slice(1).join('.') : issue.path.join('.')
+      fieldErrors[cleanPath] = issue.message
+    }
+    return new AppError(ERROR_CODES.VALIDATION_ERROR, 'Validation failed', { errors: fieldErrors })
   }
 
-  if (err.name === 'ValidationError') {
-    const fieldErrors = Object.values(err.errors).reduce((acc: any, error: any) => {
-      acc[error.path] = error.message
-      return acc
-    }, {})
-
-    return ResponseTransformer.error(
-      res,
-      'Validation failed',
-      StatusCodes.BAD_REQUEST,
-      ERROR_CODES.VALIDATION_ERROR,
-      fieldErrors
-    )
+  const record = asRecord(err)
+  if (record) {
+    if (record.type === 'entity.parse.failed') {
+      return new AppError(ERROR_CODES.BAD_REQUEST, 'Malformed JSON body')
+    }
+    if (record.type === 'entity.too.large') {
+      return new AppError(ERROR_CODES.PAYLOAD_TOO_LARGE)
+    }
+    if (record.code === 11000) {
+      return new AppError(ERROR_CODES.DUPLICATE_ENTRY, duplicateMessage(record))
+    }
+    if (record.code === 50 || (typeof record.name === 'string' && TRANSIENT_DB_ERRORS.has(record.name))) {
+      return new AppError(ERROR_CODES.SERVICE_UNAVAILABLE, undefined, { cause: err })
+    }
   }
 
-  if (err.code === 11000) {
-    const field = Object.keys(err.keyPattern)[0]
-    const value = err.keyValue[field]
+  return new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, undefined, { cause: err })
+}
 
-    return ResponseTransformer.error(
-      res,
-      `${field} '${value}' already exists`,
-      StatusCodes.CONFLICT,
-      ERROR_CODES.DUPLICATE_ENTRY
-    )
+export const errorMiddleware = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  const appError = toAppError(err)
+
+  if (appError.statusCode >= StatusCodes.INTERNAL_SERVER_ERROR) {
+    logger.error('Request failed', appError)
+  } else {
+    logger.warn('Request rejected', {
+      method: req.method,
+      path: req.originalUrl.split('?')[0],
+      status: appError.statusCode,
+      code: appError.code,
+      message: appError.message
+    })
   }
 
-  logger.error('Unexpected error', err)
+  const clientMessage =
+    appError.statusCode === StatusCodes.INTERNAL_SERVER_ERROR
+      ? ERROR_CODES.INTERNAL_SERVER_ERROR.message
+      : appError.message
 
-  return ResponseTransformer.error(
-    res,
-    'Internal Server Error',
-    StatusCodes.INTERNAL_SERVER_ERROR,
-    ERROR_CODES.INTERNAL_SERVER_ERROR,
-    env.NODE_ENV === 'development' ? { stack: err.stack } : undefined
-  )
+  return ResponseTransformer.error(res, clientMessage, appError.statusCode, appError.code, appError.errors)
 }

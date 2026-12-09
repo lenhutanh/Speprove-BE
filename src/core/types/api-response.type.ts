@@ -1,15 +1,17 @@
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean
   message: string
   data?: T
   meta?: {
-    page: number
+    page?: number
     limit: number
-    total: number
-    totalPages: number
+    total?: number
+    totalPages?: number
     hasNext: boolean
-    hasPrev: boolean
+    hasPrev?: boolean
+    nextCursor?: string | null
   }
   errorCode?: string
-  errors?: any
+  errors?: Record<string, string>
+  requestId?: string
 }

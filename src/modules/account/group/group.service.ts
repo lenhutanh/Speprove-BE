@@ -1,9 +1,9 @@
-import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { IGroupRepository } from './group.repository.interface'
 import { CreateGroupBodyType, UpdateGroupBodyType } from './group.type'
 import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 
 @singleton()
 export class GroupService {
@@ -11,7 +11,7 @@ export class GroupService {
   public async createNew(data: CreateGroupBodyType) {
     const existed = await this.groupRepository.findOne({ name: data.name })
     if (existed) {
-      throw new AppError('Group name already exists', StatusCodes.CONFLICT)
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Group name already exists')
     }
 
     const createData = {
@@ -31,7 +31,7 @@ export class GroupService {
     })
 
     if (!group) {
-      throw new AppError('Group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Group not found')
     }
 
     return group
@@ -43,7 +43,7 @@ export class GroupService {
     })
 
     if (!group) {
-      throw new AppError('Group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Group not found')
     }
 
     return group
@@ -53,7 +53,7 @@ export class GroupService {
     const deleted = await this.groupRepository.softDelete(id)
 
     if (!deleted) {
-      throw new AppError('Group not found', StatusCodes.NOT_FOUND)
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Group not found')
     }
   }
 

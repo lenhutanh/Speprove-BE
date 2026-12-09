@@ -1,4 +1,4 @@
-import { Entity, isEntity } from '~/core/persistence/entity.util'
+import { asPopulated, Entity } from '~/core/persistence/entity.util'
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
 import type { VoiceRoomType } from './voice-room.model'
@@ -13,32 +13,42 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
     includePinCode: boolean = false,
     customHost?: VoiceRoomHostDto
   ): VoiceRoomResponseDto {
-    const hostDoc = entity.hostId as any
-    const hostAvatar =
-      customHost?.avatar ||
-      (hostDoc?.avatarId && typeof hostDoc.avatarId === 'object' && 'url' in hostDoc.avatarId
-        ? hostDoc.avatarId.url
-        : hostDoc?.avatarUrl || null)
+    const hostDoc = asPopulated<{
+      id: string
+      fullName?: string
+      username?: string
+      avatarId?: unknown
+      avatarUrl?: string
+    }>(entity.hostId)
+    const hostAvatarFile = asPopulated<{ url?: string }>(hostDoc?.avatarId)
+    const hostAvatar = customHost?.avatar || hostAvatarFile?.url || hostDoc?.avatarUrl || null
 
     const host: VoiceRoomHostDto = customHost || {
-      id: isEntity(hostDoc) ? hostDoc.id : entity.hostId,
+      id: hostDoc ? hostDoc.id : entity.hostId,
       name: hostDoc?.fullName || hostDoc?.username || 'Host',
       avatar: hostAvatar
     }
 
-    const pinnedDoc = (entity as any).pinnedQuestionId
-    let pinnedQuestion = null
-    if (isEntity(pinnedDoc)) {
-      pinnedQuestion = {
-        questionId: pinnedDoc.id,
-        content: pinnedDoc.content,
-        part: pinnedDoc.part,
-        category: pinnedDoc.category || null,
-        topicName: pinnedDoc.topicId?.name || null,
-        bulletPoints: pinnedDoc.bulletPoints || [],
-        parentContent: pinnedDoc.parentId?.content || null
-      }
-    }
+    const pinnedDoc = asPopulated<{
+      id: string
+      content: string
+      part: number
+      category?: string
+      topicId?: { name?: string }
+      bulletPoints?: string[]
+      parentId?: { content?: string }
+    }>(entity.pinnedQuestionId)
+    const pinnedQuestion = pinnedDoc
+      ? {
+          questionId: pinnedDoc.id,
+          content: pinnedDoc.content,
+          part: pinnedDoc.part,
+          category: pinnedDoc.category || null,
+          topicName: pinnedDoc.topicId?.name || null,
+          bulletPoints: pinnedDoc.bulletPoints || [],
+          parentContent: pinnedDoc.parentId?.content || null
+        }
+      : null
 
     const response: VoiceRoomResponseDto = {
       id: entity.id,
@@ -55,7 +65,7 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
       questionPinPolicy: entity.questionPinPolicy,
       welcomeMessage: entity.welcomeMessage ?? null,
       pinnedQuestion,
-      createdAt: (entity as any).createdAt || new Date()
+      createdAt: entity.createdAt || new Date()
     }
 
     if (includePinCode && entity.pinCode) {

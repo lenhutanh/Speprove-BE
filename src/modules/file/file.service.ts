@@ -7,7 +7,7 @@ import { generateFileName } from './file.util'
 import { CloudinaryStorageProvider } from '~/modules/file/adapters/storage/cloudinary-storage.provider'
 import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { AppError } from '~/core/errors/app.error'
-import { StatusCodes } from 'http-status-codes'
+import { ERROR_CODES } from '~/core/errors/error.constants'
 import { FileMapper } from './file.mapper'
 import { SpeechService } from './speech.service'
 import fs from 'fs/promises'
@@ -27,7 +27,7 @@ export class FileService {
   ) {}
 
   public async uploadFile(userId: string, purpose: string, kind: FileKind, file?: Express.Multer.File) {
-    if (!file) throw new AppError(`${kind} file is required.`)
+    if (!file) throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `${kind} file is required.`)
 
     const folder = PURPOSE_TO_FOLDER[purpose as ImagePurpose | AudioPurpose]
 
@@ -84,7 +84,7 @@ export class FileService {
         return this.fileMapper.toResponse(result)
       } catch (err) {
         logger.error(err)
-        throw new AppError('Could not process audio file.')
+        throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Could not process audio file.')
       } finally {
         await Promise.all([
           fs.unlink(inputPath).catch(() => {}),
@@ -132,7 +132,7 @@ export class FileService {
 
   public async findById(id: string) {
     const file = await this.fileRepository.findById(id)
-    if (!file) throw new AppError('File not found', StatusCodes.NOT_FOUND)
+    if (!file) throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
     return file
   }
 }

@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "deps": "depcruise src --config .dependency-cruiser.cjs",
-    "db:seed": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/seed.ts"
+    "db:seed": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/seed.ts",
+    "db:sync-indexes": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/sync-indexes.ts"
   },
   "keywords": [],
   "author": "",

@@ -14,7 +14,7 @@ export const createUnionSchema = <T extends ZodTypeAny>(schema: T) =>
 export const updateBodySchema = <T extends ZodRawShape>(fields: T) =>
   z.object({
     params: z.object({
-      id: objectIdSchema.optional()
+      id: objectIdSchema
     }),
     body: z.object(fields).strip()
   })
