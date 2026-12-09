@@ -10,12 +10,14 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
     super(Account)
   }
 
-  public async addBalance(userId: string, amount: number): Promise<Entity<AccountType> | null> {
-    return await this.updateById(userId, { $inc: { balance: amount } })
+  public async adjustBalance(userId: string, delta: number): Promise<Entity<AccountType> | null> {
+    const filter = delta < 0 ? { _id: userId, balance: { $gte: -delta } } : { _id: userId }
+    return await this.updateOne(filter, { $inc: { balance: delta } })
   }
 
-  public async deductBalance(userId: string, amount: number): Promise<Entity<AccountType> | null> {
-    return await this.updateOne({ _id: userId, balance: { $gte: amount } }, { $inc: { balance: -amount } })
+  public async getBalance(userId: string): Promise<number | null> {
+    const account = await this.findById(userId, { select: 'balance' })
+    return account ? account.balance : null
   }
 
   async findByEmail(email: string): Promise<Entity<AccountType> | null> {

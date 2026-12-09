@@ -1,0 +1,49 @@
+import { LedgerNote } from './credit-log.type'
+
+const KEY = {
+  signupGift: 'credit_log.signup_gift',
+  topUp: 'credit_log.payment_success',
+  practiceCharge: 'credit_log.practice_deduct',
+  practiceRefund: 'credit_log.practice_refund',
+  mockCharge: 'credit_log.session_deduct',
+  mockRefund: 'credit_log.session_refund'
+} as const
+
+const label = (sessionType: string) => sessionType.replace(/_/g, ' ').toUpperCase()
+
+export const LEDGER_NOTE = {
+  signupGift: (): LedgerNote => ({
+    description: 'Quà tặng thành viên mới',
+    descriptionKey: KEY.signupGift
+  }),
+
+  topUp: (payment: { points: number; amount: number; method: string }): LedgerNote => ({
+    description: `Nạp ${payment.points} điểm`,
+    descriptionKey: KEY.topUp,
+    descriptionMetadata: { points: payment.points, amount: payment.amount, method: payment.method }
+  }),
+
+  practiceCharge: (part: number, questionId: string): LedgerNote => ({
+    description: `Luyện tập Speaking Part ${part}`,
+    descriptionKey: KEY.practiceCharge,
+    descriptionMetadata: { part, questionId }
+  }),
+
+  practiceRefund: (attemptId: string, part: number): LedgerNote => ({
+    description: `Hoàn tiền luyện tập Speaking Part ${part} (lỗi hệ thống)`,
+    descriptionKey: KEY.practiceRefund,
+    descriptionMetadata: { attemptId, part }
+  }),
+
+  mockCharge: (sessionType: string): LedgerNote => ({
+    description: `Thi thử Speaking: ${label(sessionType)}`,
+    descriptionKey: KEY.mockCharge,
+    descriptionMetadata: { type: sessionType }
+  }),
+
+  mockRefund: (sessionId: string, sessionType: string): LedgerNote => ({
+    description: `Hoàn tiền thi thử Speaking: ${label(sessionType)} (lỗi hệ thống)`,
+    descriptionKey: KEY.mockRefund,
+    descriptionMetadata: { sessionId, type: sessionType }
+  })
+}

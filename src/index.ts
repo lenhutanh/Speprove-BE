@@ -26,7 +26,7 @@ import { initQuestionSpelling } from './modules/content/question/question-spelli
     const queueRegistry = container.resolve(QueueRegistry)
     queueRegistry.initQueues()
 
-    startWorkers()
+    await startWorkers()
 
     const cache = container.resolve<ICacheService>(TOKENS.ICacheService)
     const app = createApp({

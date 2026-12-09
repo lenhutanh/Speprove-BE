@@ -13,6 +13,7 @@ import { Session } from '~/modules/auth/session/session.model'
 import { Topic } from '~/modules/content/topic/topic.model'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { File } from '~/modules/file/file.model'
+import { CREDIT_PACKAGE_PERMISSION } from '~/modules/billing/package/credit-package.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
@@ -372,6 +373,11 @@ export const seedData = async () => {
       }
     ])
 
+    const creditPackagePerGroup = await PermissionGroup.create(CREDIT_PACKAGE_PERMISSION.GROUP)
+    const creditPackagePers = await Permission.insertMany([
+      { ...CREDIT_PACKAGE_PERMISSION.CREATE, permissionGroupId: creditPackagePerGroup._id }
+    ])
+
     const permissionIds = [
       ...permissionGroupPers,
       ...permissionPers,
@@ -380,7 +386,8 @@ export const seedData = async () => {
       ...voicePers,
       ...topicPers,
       ...questionPers,
-      ...forecastPers
+      ...forecastPers,
+      ...creditPackagePers
     ].map((p) => p._id)
 
     const groups = await Group.insertMany([

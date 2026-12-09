@@ -10,3 +10,10 @@ export const accessTokenFor = (permissions: string[] = []) =>
       expiresIn: '5m'
     }
   )
+
+export const accessTokenForUser = (userId: string, permissions: string[] = []) =>
+  jwt.sign(
+    { id: userId, email: `${userId}@example.com`, permissions, type: TOKEN_TYPE.ACCESS },
+    env.ACCESS_TOKEN_SECRET_SIGNATURE,
+    { expiresIn: '5m' }
+  )

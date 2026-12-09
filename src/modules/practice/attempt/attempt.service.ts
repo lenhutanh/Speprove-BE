@@ -11,23 +11,20 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
 import { FileService } from '../../file/file.service'
 import { AttemptMapper } from './attempt.mapper'
-import { ANALYSIS_PROFILE, AnalysisProfile, ATTEMPT_STATUS } from './attempt.constants'
+import { ANALYSIS_PROFILE, AnalysisProfile, ATTEMPT_STATUS, PRACTICE_PRICING_ACTION } from './attempt.constants'
 import {
   SESSION_STATUS,
   SPEAKING_SESSION_MODE,
   MAX_RETRY,
   MAX_QUESTIONS_PER_SESSION
 } from '../mock-test/speaking-session.constants'
-import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../../billing/wallet/credit-log.constants'
+import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
 import type { AudioFileType } from '../../file/file.model'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
 import { ATTEMPT_LIST } from './attempt.validation'
 import type { AttemptType } from './attempt.model'
-import { AccountService } from '../../account/account.service'
-import { CreditLogService } from '../../billing/wallet/credit-log.service'
 import { GeneratedAudioService } from '../../tts/generated-audio.service'
-import { calculateCreditCost } from '../../billing/wallet/credit.util'
 import { AttemptResponseDto } from './attempt.dto'
 
 const AUDIO_FIELDS = { path: 'audioFileId', select: 'url duration' }
@@ -46,8 +43,7 @@ export class AttemptService {
     private readonly fileService: FileService,
     private readonly attemptMapper: AttemptMapper,
     private readonly speakingProducer: SpeakingProducer,
-    private readonly accountService: AccountService,
-    private readonly creditLogService: CreditLogService,
+    private readonly walletService: WalletService,
     private readonly generatedAudioService: GeneratedAudioService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
@@ -86,26 +82,6 @@ export class AttemptService {
     let attempt = null
     try {
       attempt = await this.transactionRunner.run(async () => {
-        if (data.mode === SPEAKING_SESSION_MODE.PRACTICE) {
-          const pointsToDeduct = calculateCreditCost(data.mode, forecastQuestion.part)
-          const account = await this.accountService.deductBalance(userId, pointsToDeduct)
-          await this.creditLogService.create({
-            userId: userId,
-            type: CREDIT_LOG_TYPE.MINUS,
-            amount: pointsToDeduct,
-            description: `Luyện tập Speaking Part ${forecastQuestion.part}`,
-            descriptionKey: 'credit_log.practice_deduct',
-            descriptionMetadata: {
-              part: forecastQuestion.part,
-              questionId: forecastQuestion.id
-            },
-            refType: CREDIT_LOG_REF_TYPE.USAGE,
-            refId: forecastQuestion.id,
-            balanceBefore: account.balance + pointsToDeduct,
-            balanceAfter: account.balance
-          })
-        }
-
         const attemptPayload = {
           userId: userId,
           mode: data.mode,
@@ -123,6 +99,16 @@ export class AttemptService {
         }
 
         const newAttempt = await this.attemptRepository.create(attemptPayload)
+
+        if (data.mode === SPEAKING_SESSION_MODE.PRACTICE) {
+          await this.walletService.charge({
+            userId,
+            action: PRACTICE_PRICING_ACTION[forecastQuestion.part],
+            refType: CREDIT_LOG_REF_TYPE.USAGE,
+            refId: newAttempt.id,
+            ...LEDGER_NOTE.practiceCharge(forecastQuestion.part, forecastQuestion.id)
+          })
+        }
 
         if (data.mode === SPEAKING_SESSION_MODE.MOCK && speakingSession) {
           const totalQuestions = this.speakingSessionService.getSessionTotalQuestions(speakingSession.questions)

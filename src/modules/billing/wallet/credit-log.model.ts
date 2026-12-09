@@ -18,6 +18,10 @@ const creditLogSchema = createBaseSchema({
 })
 
 creditLogSchema.index({ userId: 1, createdAt: -1, _id: -1 })
+creditLogSchema.index(
+  { userId: 1, refType: 1, refId: 1, type: 1 },
+  { unique: true, partialFilterExpression: { refId: { $exists: true } } }
+)
 
 export type CreditLogType = mongoose.InferSchemaType<typeof creditLogSchema> & {
   _id: mongoose.Types.ObjectId

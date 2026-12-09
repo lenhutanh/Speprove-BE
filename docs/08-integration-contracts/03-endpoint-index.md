@@ -66,7 +66,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| POST | `/credit-package` | required | - | - | yes |
+| POST | `/credit-package` | required | CREDIT_PACKAGE:CREATE | - |  |
 | GET | `/credit-package` | public | - | - |  |
 
 ### 2.6. `/file`

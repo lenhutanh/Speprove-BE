@@ -2,13 +2,17 @@ import { container } from 'tsyringe'
 import { WorkerRegistry } from '../core/queue/worker.registry'
 import { MailConsumer } from '../modules/notification/jobs/mail.consumer'
 import { SpeakingConsumer } from '../modules/practice/jobs/speaking.consumer'
+import { PaymentReconcileConsumer } from '../modules/billing/jobs/payment-reconcile.consumer'
+import { PaymentReconcileProducer } from '../modules/billing/jobs/payment-reconcile.producer'
 import { logger } from '~/core/logging/logger'
 
-export function startWorkers(): void {
+export async function startWorkers(): Promise<void> {
   logger.info('🔧 Starting workers...')
 
   container.resolve(MailConsumer).start()
   container.resolve(SpeakingConsumer).start()
+  container.resolve(PaymentReconcileConsumer).start()
+  await container.resolve(PaymentReconcileProducer).schedule()
 
   logger.info('✅ Workers ready\n')
 }

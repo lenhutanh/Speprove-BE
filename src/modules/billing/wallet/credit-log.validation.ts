@@ -9,6 +9,7 @@ export const CREDIT_LOG_LIST = defineList({
     refType: z.enum(Object.values(CREDIT_LOG_REF_TYPE) as [string, ...string[]]).optional()
   },
   searchable: ['description'],
+  sortable: ['createdAt'],
   defaultSort: { field: 'createdAt', order: 'desc' }
 })
 

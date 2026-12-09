@@ -7,11 +7,10 @@ import { TokenService } from '~/core/security/token.service'
 import { WorkerRegistry } from '~/core/queue/worker.registry'
 import { TransactionRunner } from '~/core/persistence/transaction-runner.service'
 import { registerAccountProviderModule } from '~/modules/auth/social-identity/account-provider.di'
+import { registerBillingModule } from '~/modules/billing/billing.di'
 import { registerAssessmentModule } from '~/modules/assessment/assessment.di'
 import { registerAccountModule } from '~/modules/account/account.di'
 import { registerAttemptModule } from '~/modules/practice/attempt/attempt.di'
-import { registerCreditLogModule } from '~/modules/billing/wallet/credit-log.di'
-import { registerCreditPackageModule } from '~/modules/billing/package/credit-package.di'
 import { registerFileModule } from '~/modules/file/file.di'
 import { registerForecastQuestionModule } from '~/modules/content/forecast-question/forecast-question.di'
 import { registerForecastTopicModule } from '~/modules/content/forecast-topic/forecast-topic.di'
@@ -19,7 +18,6 @@ import { registerForecastModule } from '~/modules/content/forecast/forecast.di'
 import { registerGeneratedAudioModule } from '~/modules/tts/generated-audio.di'
 import { registerGroupModule } from '~/modules/account/group/group.di'
 import { registerMailModule } from '~/modules/notification/mail.di'
-import { registerPaymentModule } from '~/modules/billing/payment/payment.di'
 import { registerPermissionGroupModule } from '~/modules/account/permission-group/permission-group.di'
 import { registerPermissionModule } from '~/modules/account/permission/permission.di'
 import { registerQuestionModule } from '~/modules/content/question/question.di'
@@ -57,9 +55,7 @@ export function setupContainer(): void {
   registerForecastQuestionModule()
   registerSpeakingSessionModule()
   registerAttemptModule()
-  registerPaymentModule()
-  registerCreditPackageModule()
-  registerCreditLogModule()
+  registerBillingModule()
   registerAccountProviderModule()
   registerGeneratedAudioModule()
   registerVocabularySuggestionModule()

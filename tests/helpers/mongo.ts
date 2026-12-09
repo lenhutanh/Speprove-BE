@@ -15,5 +15,7 @@ export async function stopMongo() {
 }
 
 export async function resetMongo() {
-  await mongoose.connection.dropDatabase()
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()))
+  const collections = await mongoose.connection.db!.collections()
+  await Promise.all(collections.map((collection) => collection.deleteMany({})))
 }

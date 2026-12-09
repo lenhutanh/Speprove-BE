@@ -1,152 +1,267 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
-import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
-import { IPaymentRepository } from './payment.repository.interface'
-import { CreatePaymentBodyType } from './payment.type'
-import { CreditPackageService } from '../package/credit-package.service'
 import { env } from '~/config/env.config'
-import {
-  BUFFER_TIME,
-  EXPIRED_DURATION,
-  METHOD_TO_PROVIDER,
-  PAYMENT_STATUS,
-  PaymentProviderType
-} from './payment.constants'
-import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../wallet/credit-log.constants'
-import { PaymentProviderRegistry } from './adapters/payment-provider.registry'
+import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import { PaymentMapper } from './payment.mapper'
-import { AccountService } from '../../account/account.service'
-import { CreditLogService } from '../wallet/credit-log.service'
 import { logger } from '~/core/logging/logger'
+import { Entity } from '~/core/persistence/entity.util'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
+import { SocketService } from '~/core/realtime/socket.service'
+import { BILLING_TOKENS } from '../billing.constants'
+import { CreditPackageService } from '../package/credit-package.service'
+import { CREDIT_LOG_REF_TYPE } from '../wallet/credit-log.constants'
+import { LEDGER_NOTE } from '../wallet/ledger-note.util'
+import { WalletService } from '../wallet/wallet.service'
+import { IPaymentProvider } from './adapters/payment.provider.interface'
+import {
+  ALLOWED_PREVIOUS_STATUS,
+  MS_PER_SECOND,
+  ORDER_CODE_COUNTER_MODULUS,
+  PAYMENT_CANCEL_PATH,
+  PAYMENT_EVENT,
+  PAYMENT_LIFETIME_SECONDS,
+  PAYMENT_RETURN_PATH,
+  PAYMENT_STATUS,
+  PaymentStatusType,
+  PROVIDER_PAYMENT_STATUS,
+  RECONCILE,
+  REUSE_MIN_REMAINING_MS,
+  SETTLE_RESULT,
+  SETTLE_SOURCE,
+  SettleResult,
+  SettleSource
+} from './payment.constants'
+import { PaymentResponseDto } from './payment.dto'
+import { PaymentMapper } from './payment.mapper'
+import type { PaymentType } from './payment.model'
+import { IPaymentRepository } from './payment.repository.interface'
+import { CreatePaymentBodyType } from './payment.type'
+
+type CreatedPayment = { payment: PaymentResponseDto; reused: boolean }
+type ReconcileSummary = { scanned: number; settled: number; closed: number; errors: number; durationMs: number }
+
+const isDuplicateKeyError = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000
 
 @singleton()
 export class PaymentService {
+  private orderCodeCounter = 0
+
   constructor(
-    @inject(TOKENS.IPaymentRepository)
+    @inject(BILLING_TOKENS.IPaymentRepository)
     private readonly paymentRepository: IPaymentRepository,
-    private readonly paymentProviderRegistry: PaymentProviderRegistry,
+    @inject(BILLING_TOKENS.IPaymentProvider)
+    private readonly paymentProvider: IPaymentProvider,
     private readonly creditPackageService: CreditPackageService,
-    private readonly creditLogService: CreditLogService,
     private readonly paymentMapper: PaymentMapper,
-    private readonly accountService: AccountService,
+    private readonly walletService: WalletService,
+    private readonly socketService: SocketService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
-  public async create(userId: string, data: CreatePaymentBodyType) {
+  public async create(userId: string, data: CreatePaymentBodyType): Promise<CreatedPayment> {
     const creditPackage = await this.creditPackageService.getDetails(data.packageId)
-    const existingPayment = await this.paymentRepository.findOne({
-      userId,
-      packageId: data.packageId,
-      method: data.method,
-      status: PAYMENT_STATUS.PENDING,
-      expiredAt: { $gt: new Date(Date.now() + BUFFER_TIME) }
+    const reusable = await this.findReusable(userId, data)
+    if (reusable) return { payment: this.paymentMapper.toResponse(reusable), reused: true }
+
+    const orderCode = this.nextOrderCode()
+    const expiresAtSeconds = Math.floor(Date.now() / MS_PER_SECOND) + PAYMENT_LIFETIME_SECONDS
+
+    const link = await this.paymentProvider.createPaymentLink({
+      orderCode,
+      amount: creditPackage.amount,
+      description: `SP${orderCode}`,
+      returnUrl: `${env.APP_URL}${PAYMENT_RETURN_PATH}`,
+      cancelUrl: `${env.APP_URL}${PAYMENT_CANCEL_PATH}`,
+      expiredAt: expiresAtSeconds
     })
 
-    if (existingPayment) {
-      return this.paymentMapper.toResponse(existingPayment)
+    try {
+      const payment = await this.paymentRepository.create({
+        userId,
+        orderCode,
+        packageId: creditPackage.id,
+        amount: creditPackage.amount,
+        points: creditPackage.points,
+        method: data.method,
+        externalId: link.externalId,
+        expiresAt: new Date(expiresAtSeconds * MS_PER_SECOND),
+        qrCode: link.qrCode,
+        accountName: link.accountName,
+        accountNumber: link.accountNumber,
+        bin: link.bin,
+        description: link.description
+      })
+      return { payment: this.paymentMapper.toResponse(payment), reused: false }
+    } catch (error) {
+      const winner = isDuplicateKeyError(error) ? await this.findPending(userId, data) : null
+      if (!winner) throw error
+      return { payment: this.paymentMapper.toResponse(winner), reused: true }
     }
+  }
 
-    const provider = METHOD_TO_PROVIDER[data.method]
-    const paymentProvider = this.paymentProviderRegistry.getProvider(provider)
-    const orderCode = this.generateOrderCode()
-    const expiredAtTimestamp = Math.floor(Date.now() / 1000) + EXPIRED_DURATION
-
-    const result = await paymentProvider.createPaymentLink({
-      orderCode,
-      amount: creditPackage.amount,
-      description: `Nap ${creditPackage.points} diem`,
-      returnUrl: `${env.APP_URL}/payment/result`,
-      cancelUrl: `${env.APP_URL}/payment/cancel`,
-      expiredAt: expiredAtTimestamp
+  public async handleWebhook(payload: unknown): Promise<void> {
+    const { orderCode } = await this.paymentProvider.verifyWebhook(payload)
+    logger.info('[Payment] webhook received', { orderCode })
+    await this.settle(orderCode, SETTLE_SOURCE.WEBHOOK).catch((error) => {
+      this.logSettleError(orderCode, error)
+      throw error
     })
+  }
 
-    const payment = await this.paymentRepository.create({
-      userId,
-      orderCode,
-      packageId: creditPackage.id,
-      amount: creditPackage.amount,
-      points: creditPackage.points,
-      method: data.method,
-      provider,
-      externalId: result.externalId,
-      expiredAt: new Date(expiredAtTimestamp * 1000),
-      qrCode: result.qrCode,
-      accountName: result.accountName,
-      accountNumber: result.accountNumber,
-      bin: result.bin,
-      description: result.description
-    })
+  public async settle(orderCode: number, source: SettleSource): Promise<SettleResult> {
+    const payment = await this.paymentRepository.findOne({ orderCode })
+    if (!payment || payment.status === PAYMENT_STATUS.SUCCESS) return SETTLE_RESULT.UNCHANGED
 
+    const remote = await this.paymentProvider.getPayment(orderCode)
+
+    switch (remote.status) {
+      case PROVIDER_PAYMENT_STATUS.PAID:
+        if (remote.amountPaid < payment.amount) {
+          logger.warn('[Payment] amount not covered', {
+            orderCode,
+            amount: payment.amount,
+            amountPaid: remote.amountPaid
+          })
+          return SETTLE_RESULT.UNCHANGED
+        }
+        return await this.markPaid(payment, remote.references, source)
+      case PROVIDER_PAYMENT_STATUS.CANCELED:
+        return await this.close(payment, PAYMENT_STATUS.CANCELED, source)
+      case PROVIDER_PAYMENT_STATUS.EXPIRED:
+        return await this.close(payment, PAYMENT_STATUS.EXPIRED, source)
+      default:
+        return SETTLE_RESULT.UNCHANGED
+    }
+  }
+
+  public async getDetails(userId: string, paymentId: string): Promise<PaymentResponseDto> {
+    const payment = await this.paymentRepository.findById(paymentId)
+    if (!payment || payment.userId !== userId) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found')
+    }
     return this.paymentMapper.toResponse(payment)
   }
 
-  public async handleWebhook(providerName: PaymentProviderType, payload: unknown) {
-    const paymentProvider = this.paymentProviderRegistry.getProvider(providerName)
-    const data = await paymentProvider.handleWebhook(payload)
+  public async reconcilePending(clock: () => number = Date.now): Promise<ReconcileSummary> {
+    const startedAt = clock()
+    const summary: ReconcileSummary = { scanned: 0, settled: 0, closed: 0, errors: 0, durationMs: 0 }
 
-    const payment = await this.paymentRepository.findOne({ orderCode: data.orderCode })
-    if (!payment || payment.status !== PAYMENT_STATUS.PENDING) return
+    const candidates = await this.paymentRepository.findMany(
+      {
+        status: PAYMENT_STATUS.PENDING,
+        createdAt: { $lte: new Date(startedAt - RECONCILE.MIN_AGE_MS) },
+        expiresAt: { $gte: new Date(startedAt - RECONCILE.WINDOW_MS) }
+      },
+      { sort: { expiresAt: 1 }, limit: RECONCILE.BATCH_SIZE }
+    )
 
-    if (payment.amount !== data.amount) {
-      logger.error(
-        `[Webhook Alert] Mismatch amount for order ${data.orderCode}. Expected: ${payment.amount}, Actual: ${data.amount}`
-      )
-      return
+    for (const payment of candidates) {
+      if (clock() - startedAt >= RECONCILE.TIME_BUDGET_MS) break
+      summary.scanned++
+      try {
+        const result = await this.settle(payment.orderCode, SETTLE_SOURCE.JOB)
+        if (result === SETTLE_RESULT.SETTLED) summary.settled++
+        if (result === SETTLE_RESULT.CLOSED) summary.closed++
+      } catch (error) {
+        summary.errors++
+        this.logSettleError(payment.orderCode, error)
+      }
     }
 
-    await this.transactionRunner.run(async () => {
-      const updateResult = await this.paymentRepository.updateOne(
-        { _id: payment.id, status: PAYMENT_STATUS.PENDING },
-        {
-          status: data.status,
-          webhookVerified: true,
-          webhookReceivedAt: new Date(),
-          paidAt: data.status === PAYMENT_STATUS.SUCCESS ? new Date() : undefined,
-          externalId: data.externalId
-        }
-      )
+    const expired = await this.paymentRepository.updateMany(
+      { status: PAYMENT_STATUS.PENDING, expiresAt: { $lt: new Date(startedAt - RECONCILE.WINDOW_MS) } },
+      { status: PAYMENT_STATUS.EXPIRED }
+    )
+    summary.closed += expired.modified
 
-      if (!updateResult) {
-        logger.info(`[Webhook] Order ${data.orderCode} already processed by another request.`)
-        return
-      }
+    summary.durationMs = clock() - startedAt
+    logger.info('[Payment] reconcile run', summary)
+    return summary
+  }
 
-      if (data.status === PAYMENT_STATUS.SUCCESS) {
-        const account = await this.accountService.addBalance(payment.userId, payment.points)
-        if (account) {
-          await this.creditLogService.create({
-            userId: payment.userId,
-            type: CREDIT_LOG_TYPE.PLUS,
-            amount: payment.points,
-            description: `Nạp ${payment.points} điểm`,
-            descriptionKey: 'credit_log.payment_success',
-            descriptionMetadata: {
-              points: payment.points,
-              amount: payment.amount,
-              method: payment.method
-            },
-            refType: CREDIT_LOG_REF_TYPE.PAYMENT,
-            refId: payment.id,
-            balanceBefore: account.balance - payment.points,
-            balanceAfter: account.balance
-          })
-        }
-      }
+  private async findReusable(userId: string, data: CreatePaymentBodyType): Promise<Entity<PaymentType> | null> {
+    const pending = await this.findPending(userId, data)
+    if (!pending) return null
+    if (pending.expiresAt && pending.expiresAt.getTime() - Date.now() >= REUSE_MIN_REMAINING_MS) return pending
+
+    await this.settle(pending.orderCode, SETTLE_SOURCE.CREATE).catch((error) =>
+      this.logSettleError(pending.orderCode, error)
+    )
+    await this.close(pending, PAYMENT_STATUS.EXPIRED, SETTLE_SOURCE.CREATE)
+    return null
+  }
+
+  private async findPending(userId: string, data: CreatePaymentBodyType): Promise<Entity<PaymentType> | null> {
+    return await this.paymentRepository.findOne({
+      userId,
+      packageId: data.packageId,
+      method: data.method,
+      status: PAYMENT_STATUS.PENDING
     })
   }
 
-  public async getDetails(userId: string, paymentId: string) {
-    const payment = await this.paymentRepository.findById(paymentId)
-    if (!payment) throw new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found')
-    if (payment.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
-    if (payment.status === PAYMENT_STATUS.PENDING && new Date() > payment.expiredAt) {
-      await this.paymentRepository.updateById(payment.id, { status: PAYMENT_STATUS.EXPIRED })
-      payment.status = PAYMENT_STATUS.EXPIRED
-    }
-    return payment
+  private async markPaid(payment: Entity<PaymentType>, references: string[], source: SettleSource): Promise<SettleResult> {
+    const settled = await this.transactionRunner.run(async () => {
+      const updated = await this.paymentRepository.updateOne(
+        { _id: payment.id, status: { $in: ALLOWED_PREVIOUS_STATUS[PAYMENT_STATUS.SUCCESS] } },
+        {
+          status: PAYMENT_STATUS.SUCCESS,
+          paidAt: new Date(),
+          ...(references.length > 0 ? { bankReferences: references } : {})
+        }
+      )
+      if (!updated) return false
+
+      await this.walletService.grant({
+        userId: payment.userId,
+        points: payment.points,
+        refType: CREDIT_LOG_REF_TYPE.PAYMENT,
+        refId: payment.id,
+        ...LEDGER_NOTE.topUp(payment)
+      })
+      return true
+    })
+
+    if (!settled) return SETTLE_RESULT.UNCHANGED
+    this.announce(payment, PAYMENT_STATUS.SUCCESS, source)
+    return SETTLE_RESULT.SETTLED
   }
 
-  private generateOrderCode = () => Date.now() * 100 + Math.floor(Math.random() * 100)
+  private async close(
+    payment: Entity<PaymentType>,
+    to: PaymentStatusType,
+    source: SettleSource
+  ): Promise<SettleResult> {
+    const updated = await this.paymentRepository.updateOne(
+      { _id: payment.id, status: { $in: ALLOWED_PREVIOUS_STATUS[to] } },
+      { status: to }
+    )
+    if (!updated) return SETTLE_RESULT.UNCHANGED
+    this.announce(payment, to, source)
+    return SETTLE_RESULT.CLOSED
+  }
+
+  private announce(payment: Entity<PaymentType>, to: PaymentStatusType, source: SettleSource): void {
+    logger.info('[Payment] status changed', {
+      orderCode: payment.orderCode,
+      paymentId: payment.id,
+      from: payment.status,
+      to,
+      source
+    })
+    this.socketService.emit(payment.userId, PAYMENT_EVENT.UPDATED, {
+      paymentId: payment.id,
+      status: to
+    })
+  }
+
+  private logSettleError(orderCode: number, error: unknown): void {
+    logger.error('[Payment] settle failed', { orderCode, cause: error instanceof Error ? error.message : 'unknown' })
+  }
+
+  private nextOrderCode(): number {
+    this.orderCodeCounter = (this.orderCodeCounter + 1) % ORDER_CODE_COUNTER_MODULUS
+    return Date.now() * ORDER_CODE_COUNTER_MODULUS + this.orderCodeCounter
+  }
 }

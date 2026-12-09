@@ -26,10 +26,7 @@ import { ISTTProvider } from '~/modules/assessment/adapters/stt/stt.provider.int
 import { LLMEvaluator } from '~/modules/assessment/adapters/evaluator/llm-evaluator.service'
 import { SpeakingSessionService } from '../practice/mock-test/speaking-session.service'
 import { normalizeForAssessment } from './speaking-analysis.util'
-import { AccountService } from '../account/account.service'
-import { CreditLogService } from '../billing/wallet/credit-log.service'
-import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE } from '../billing/wallet/credit-log.constants'
-import { calculateCreditCost } from '../billing/wallet/credit.util'
+import { LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import type { AttemptType } from '../practice/attempt/attempt.model'
 import { SocketService } from '~/core/realtime/socket.service'
 import { SOCKET_EVENTS } from '~/modules/assessment/assessment.constants'
@@ -53,8 +50,7 @@ export class SpeakingAnalysisService {
     private readonly speakingSessionRepository: ISpeakingSessionRepository,
     private readonly speakingSessionService: SpeakingSessionService,
     private readonly llmEvaluator: LLMEvaluator,
-    private readonly accountService: AccountService,
-    private readonly creditLogService: CreditLogService,
+    private readonly walletService: WalletService,
     private readonly socketService: SocketService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
@@ -437,34 +433,21 @@ export class SpeakingAnalysisService {
   }
 
   private async refundAttempt(attempt: Entity<AttemptType>) {
-    const pointsToRefund = calculateCreditCost(attempt.mode, attempt.part)
-
     await this.transactionRunner.run(async () => {
       const updated = await this.attemptRepository.updateOne(
         { _id: attempt.id, refundedAt: null },
         { $set: { refundedAt: new Date() } }
       )
 
-      if (!updated) {
+      const chargedByItself = attempt.mode === SPEAKING_SESSION_MODE.PRACTICE
+      if (!updated || !chargedByItself) {
         return
       }
 
-      const account = await this.accountService.addBalance(attempt.userId, pointsToRefund)
-
-      await this.creditLogService.create({
+      await this.walletService.refund({
         userId: attempt.userId,
-        type: CREDIT_LOG_TYPE.PLUS,
-        amount: pointsToRefund,
-        description: `Hoàn tiền luyện tập Speaking Part ${attempt.part} (lỗi hệ thống)`,
-        descriptionKey: 'credit_log.practice_refund',
-        descriptionMetadata: {
-          attemptId: attempt.id,
-          part: attempt.part
-        },
-        refType: CREDIT_LOG_REF_TYPE.REFUND,
         refId: attempt.id,
-        balanceBefore: account.balance - pointsToRefund,
-        balanceAfter: account.balance
+        ...LEDGER_NOTE.practiceRefund(attempt.id, attempt.part)
       })
     })
   }

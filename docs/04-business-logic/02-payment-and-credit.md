@@ -1,19 +1,30 @@
 # Payment & Credit Flow
 
-> **Status: as-is.** This document describes how the code works today, including behavior that is a known defect or an undecided product rule. It is not an approved rule set. The target design is in [`specs/architecture-refactor/design.md`](../specs/architecture-refactor/design.md).
-
-> Learners buy credit packages through PayOS (QR bank transfer). Credits are added when PayOS calls the webhook to confirm success. Credits are deducted for practice and mock tests, and refunded when scoring fails.
+> Learners buy credit packages through PayOS (QR bank transfer). Credit is added when PayOS confirms the payment, by the webhook or, if the webhook is lost, by a background job. Credit is deducted for practice and mock tests, and refunded when scoring fails. The rules and the reasons are in the [billing spec](../specs/billing/design.md).
 
 ## Data model
 
 | Collection | Role |
 | :--- | :--- |
-| `CreditPackage` | A package for sale: `amount` (VND), `points`, `isActive` |
-| `Payment` | One payment: `orderCode` (unique), `status`, `expiredAt`, QR details, `webhookVerified` |
-| `Account.balance` | The current credit balance. Changes only through `AccountService.addBalance` / `deductBalance` |
+| `CreditPackage` | A package for sale: `amount` (VND, 1,000 to 10,000,000), `points` (1 to 10,000), `isActive` |
+| `Payment` | One payment: `orderCode` (unique), `status`, `expiresAt`, QR details, `paidAt`, `bankReferences` (set when paid) |
+| `Account.balance` | The current credit balance. Changes only through `AccountService.adjustBalance`, called by `WalletService` |
 | `CreditLog` | The ledger. Each change records `type` (`plus`/`minus`), `amount`, `balanceBefore`/`balanceAfter`, `refType` (`payment` / `usage` / `refund` / `manual`) and `refId` |
 
-**Rule:** every change to `balance` must write a `CreditLog` **in the same transaction**.
+**Rule:** every change to `balance` writes a `CreditLog` **in the same transaction**, through `WalletService` (`charge`, `grant`, `refund`). No other code changes a balance.
+
+**Unique indexes:** one pending payment per user, package and method; one `bankReferences` value per payment; one ledger row per `(userId, refType, refId, type)` when `refId` exists. The database refuses a second credit or a second refund even if the code is wrong.
+
+## Payment statuses
+
+| Status | Meaning |
+| :--- | :--- |
+| `pending` | The link is open |
+| `success` | PayOS reports it paid for at least the stored amount; credit granted once |
+| `canceled` | PayOS reports `CANCELLED` or `FAILED` |
+| `expired` | PayOS reports `EXPIRED`, or the payment was pending more than 24 hours after its expiry |
+
+Allowed changes: `pending` to any other status; `canceled` and `expired` to `success` (a late payment is credited); `success` never changes. Each change is a conditional update that names the allowed old statuses, so two writers cannot both win.
 
 ## Buying credits
 
@@ -22,54 +33,84 @@ sequenceDiagram
     participant FE
     participant API as PaymentService
     participant PayOS
+    participant Job as Reconcile job (60 s)
 
     FE->>API: POST /api/v1/payment (packageId, method)
-    API->>API: PENDING payment for same package/method valid > 3 more min? → return it
     API->>PayOS: createPaymentLink(orderCode, amount, expiredAt = now + 15 min)
-    API-->>FE: payment (QR, account number...)
+    API-->>FE: 201 payment (QR, account number, expiresAt)
     Note over FE: User makes the bank transfer
     PayOS->>API: POST /api/v1/payment/webhook/payos
-    API->>API: verify signature → find payment by orderCode
-    API->>API: Transaction: PENDING → SUCCESS/FAILED, add balance + PAYMENT CreditLog
-    FE->>API: GET /payment/:id (polls status)
+    API->>API: verify signature (400 if bad)
+    API->>PayOS: getPayment(orderCode)
+    API->>API: Transaction: pending to success + grant points + ledger row
+    API-->>FE: socket payment:updated {paymentId, status}
+    Job->>API: pending payments older than 30 s: same settle
 ```
 
-- `orderCode = Date.now() * 100 + random(0..99)`.
-- `returnUrl` / `cancelUrl` point to `${APP_URL}/payment/result` and `/payment/cancel`.
-- An overdue `PENDING` payment is switched to `EXPIRED` **lazily**, only when someone calls `GET /payment/:id`. There is currently no background job that sweeps expired payments.
+- `POST /payment` answers `201` for a new payment and `200` when it returns the open payment of the same package and method (valid for at least 3 more minutes). An older pending payment is settled and closed first.
+- `orderCode = Date.now() * 100 + counter` (the counter is per process, modulo 100).
+- `returnUrl` and `cancelUrl` are `${APP_URL}/payment/result` and `/payment/cancel`.
+- `GET /payment/:id` reads the database only and answers `404` for a foreign or missing payment.
 
-## Webhook safeguards
+## Settle
 
-1. **Signature:** `payos.provider.ts` calls `client.webhooks.verify()`. A bad signature throws, and the webhook is ignored.
-2. **Status:** only `PENDING` payments are processed. Redelivered webhooks for already-processed orders are ignored.
-3. **Amount:** if `amount` does not match, it logs `[Webhook Alert]` and adds no credits.
-4. **Idempotency:** `updateOne({ _id, status: PENDING })` inside the transaction. If two webhooks arrive at once, only one request can update the payment.
-5. The controller **always returns 200**, even on errors, so PayOS does not keep resending. The consequence is that webhook errors are visible only in the logs.
+`PaymentService.settle(orderCode, source)`, with `source` `webhook`, `job` or `create` (only logged):
+
+1. Read the payment; unknown order returns `unknown`, a `success` payment returns `unchanged`.
+2. Ask PayOS (`getPayment`) **before and outside** the transaction, so a transaction retry never calls the network.
+3. `paid` and `amountPaid >= amount`: one transaction updates the payment to `success` and grants the stored points with a ledger row. A second settle finds nothing to update and changes nothing.
+4. `canceled` or `expired`: conditional update.
+5. After the commit the user gets the socket event `payment:updated`; losing the event loses no state.
+
+The amount of the webhook is not used: it is the amount of one bank transfer.
+
+## Webhook answers
+
+`POST /payment/webhook/payos`: `400` for a bad signature, `500` (or the status of the PayOS error, `502` / `504`) when settle fails, `200` otherwise, including an unknown order and the sample of the PayOS dashboard. The design does not depend on PayOS sending the webhook again.
+
+## The job
+
+Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 seconds by `upsertJobScheduler`. Each run reads at most 20 pending payments, oldest first, created more than 30 seconds ago and expired less than 24 hours ago, and settles them one after the other until 45 seconds have passed. Pending payments expired more than 24 hours ago are closed as `expired` without calling PayOS. With no pending payment there is no PayOS call. One log line per run: `scanned`, `settled`, `closed`, `errors`, `durationMs`.
 
 ## Deducting credits
 
 | When | Where | Cost |
 | :--- | :--- | :--- |
-| Creating a practice attempt | `AttemptService.createNew` | `CREDIT_COST.PRACTICE.PART_n`: P1 5, P2 20, P3 10 |
-| Creating a mock session | `SpeakingSessionService.createNew` | `CREDIT_COST.MOCK`: P1 40, P2 20, P3 50; full test 100 |
+| Creating a practice attempt | `AttemptService.createNew` | `PRICES.PRACTICE_PART_n`: P1 5, P2 20, P3 10 |
+| Creating a mock session | `SpeakingSessionService.createNew` | `PRICES.MOCK_PART_n`: P1 40, P2 20, P3 50; `PRICES.FULL_TEST` 100 |
 
+- The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
 - Attempts inside a mock test are **not** charged again, since the session was already charged.
-- `deductBalance` fails with `INSUFFICIENT_BALANCE` (400) when the balance is too low. The transaction then rolls back, and no attempt or session is created.
+- `WalletService.charge` fails with `INSUFFICIENT_BALANCE` (400) when the balance is too low. `quote` throws for an unknown action instead of giving the service for free.
 
 ## Refunds
 
 Refunds happen automatically when scoring fails **after the manual retry has been used**. Details are in the [AI scoring flow](./01-ai-scoring.md#errors-retries-and-refunds).
-- The `refundedAt` flag on Attempt or SpeakingSession, combined with a `refundedAt: null` condition in the update, prevents refunding twice.
-- A `CreditLog` is written with `refType: refund` and `refId` set to the attempt or session.
+- The `refundedAt` flag on Attempt or SpeakingSession, combined with a `refundedAt: null` condition in the update, prevents refunding twice; the unique ledger index is the second guard.
+- `WalletService.refund` finds the charge row (same user, `refType usage`, same `refId`) and writes a `plus` row with `refType: refund` and **the amount that was charged**. A charge written before the change (its `refId` is the question id) has no row for the attempt id: the caller passes `fallbackAction` and the wallet refunds the current price and logs a warning.
+- A failed attempt of a mock test writes no row: its session was charged and is refunded as a whole.
+
+## Packages
+
+`GET /credit-package` is public and lists active packages by ascending price as `{ id, amount, points, isActive }`. `POST /credit-package` needs the permission `CREDIT_PACKAGE:CREATE` and the bounds above.
+
+## Scripts
+
+| Command | What it does |
+| :--- | :--- |
+| `pnpm billing:check` | Read only. Prints the duplicates that would stop each unique index, the accounts whose balance differs from the sum of their ledger, and the `success` payments without exactly one ledger row. Exit code 1 when anything is found. Run it before the indexes are built |
+| `pnpm billing:migrate` | Idempotent. Renames `expiredAt` to `expiresAt` in payments, turns the old `failed` status into `canceled`, adds the permission `CREDIT_PACKAGE:CREATE` and attaches it to the admin group |
 
 ## Related code
 
-- `src/modules/billing/payment/`: `payment.service.ts`, `adapters/payos.provider.ts`, `payment.constants.ts` (statuses, `BUFFER_TIME`, `EXPIRED_DURATION`).
-- `src/modules/billing/package/`, `src/modules/billing/wallet/` (`credit.util.ts`, `CREDIT_COST`).
-- `src/modules/account/account.service.ts`: `addBalance`, `deductBalance`.
-- Env: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `APP_URL`.
+- `src/modules/billing/payment/`: `payment.service.ts`, `adapters/payos.provider.ts` (the only place that knows PayOS statuses; its own timeout `PAYOS_TIMEOUT_MS`), `payment.constants.ts`.
+- `src/modules/billing/jobs/`: the producer that schedules the job and the consumer.
+- `src/modules/billing/package/`, `src/modules/billing/wallet/` (`wallet.service.ts`, `pricing.constants.ts`, `ledger-note.util.ts`); other modules import only `billing/public.ts`.
+- `src/modules/account/account.service.ts`: `adjustBalance`.
+- Env: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_TIMEOUT_MS`, `APP_URL`.
 
 ## See also
 
+- [Billing spec](../specs/billing/design.md)
 - [AI scoring flow](./01-ai-scoring.md)
 - [Architecture overview](../01-introduction/01-system-overview.md)

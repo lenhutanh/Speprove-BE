@@ -66,6 +66,7 @@ const envSchema = z.object({
   PAYOS_CLIENT_ID: external,
   PAYOS_API_KEY: external,
   PAYOS_CHECKSUM_KEY: external,
+  PAYOS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
 
   // Google
   GOOGLE_CLIENT_ID: external,

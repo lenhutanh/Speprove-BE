@@ -7,6 +7,6 @@ export interface IAccountRepository extends IBaseRepository<AccountType> {
   findByEmailForLogin(email: string): Promise<Entity<AccountType> | null>
   findByEmailForToken(email: string): Promise<Entity<AccountType> | null>
   getAccountWithPermissions(id: string): Promise<Entity<AccountType> | null>
-  deductBalance(userId: string, amount: number): Promise<Entity<AccountType> | null>
-  addBalance(userId: string, amount: number): Promise<Entity<AccountType> | null>
+  adjustBalance(userId: string, delta: number): Promise<Entity<AccountType> | null>
+  getBalance(userId: string): Promise<number | null>
 }

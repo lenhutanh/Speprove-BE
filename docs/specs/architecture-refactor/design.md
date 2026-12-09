@@ -161,7 +161,7 @@ Rule: if two modules would need to call each other, the boundary is wrong; merge
 ### 4.3 `billing`
 
 - **Decided 2026-11-26: a `WalletService` now, a `wallets` collection later.** `billing` exposes one wallet API (`charge`, `refund`, `grant`, `getBalance`, `quote`); every caller (practice, mock test, payment, signup) goes through it, so the charge or refund plus the ledger write exists once instead of in six places (F22). The balance stays on `account` for now: `billing` changes it through `account.adjustBalance(delta, session)`, which keeps the conditional update (`balance ≥ amount`) so parallel charges cannot make it negative. The signup gift moves into `auth` (`billing.grant` inside the registration transaction), which removes the account ↔ billing cycle. Balance and ledger share one MongoDB, so they still change in one transaction. **Later**, when `billing` gets its own database, the balance moves into a `wallets` collection (`accountId` unique, integer `balance ≥ 0`, `version`) inside `WalletService`; callers do not change. `/account/me` keeps returning `balance` (the FE reads it in several screens).
-- Public functions: `charge`, `refund` (returns exactly what was charged, once), `grant`, `getBalance`, `quote`.
+- Public functions: `charge`, `refund` (returns exactly what was charged, once), `grant`, `quote`.
 - Ledger entries are unique per `(accountId, refType, refId, type)`. The practice charge must use the attempt id as `refId` (today it uses the question id, F5).
 - Payment gets a small transition table (`PENDING → PAID | EXPIRED | CANCELLED | FAILED`), an expiry job, and the raw webhook payload.
 - Pricing (`calculateCreditCost`, `CREDIT_COST`) moves here with its own action names.

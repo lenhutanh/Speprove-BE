@@ -42,12 +42,6 @@ export const TOKENS = {
 
   ILLMProvider: Symbol('ILLMProvider'),
 
-  IPaymentRepository: Symbol('IPaymentRepository'),
-
-  ICreditPackageRepository: Symbol('ICreditPackageRepository'),
-
-  ICreditLogRepository: Symbol('ICreditLogRepository'),
-
   IAccountProviderRepository: Symbol('IAccountProviderRepository'),
 
   IVocabularySuggestionRepository: Symbol('IVocabularySuggestionRepository'),

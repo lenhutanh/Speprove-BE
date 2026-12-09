@@ -39,7 +39,7 @@ erDiagram
 
 These are true on the branch this document ships with. A change that fixes one removes it from this list.
 
-4.1. Nine routes change or list data without a `hasPermission` check: `POST /credit-package`, `POST /forecast-question/import`, `POST /forecast/:id/import-topics`, the five mutating or listing `/vocabulary-suggestion` routes and `PUT /voice/:id`. Several checks are commented out in the route files (`GET /account/me`, `GET /forecast`, `GET /group`, `PUT /forecast/:id`). The full list is the Gap column of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) (finding F13).
+4.1. Eight routes change or list data without a `hasPermission` check: `POST /forecast-question/import`, `POST /forecast/:id/import-topics`, the five mutating or listing `/vocabulary-suggestion` routes and `PUT /voice/:id`. `POST /credit-package` now needs `CREDIT_PACKAGE:CREATE`. Several checks are commented out in the route files (`GET /account/me`, `GET /forecast`, `GET /group`, `PUT /forecast/:id`). The full list is the Gap column of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) (finding F13).
 4.2. Some services answer `403` for another user's resource instead of `404` (finding F6).
 4.3. A denied permission answers `403` with the generic code `SYS_001` ([error codes](../08-integration-contracts/02-error-codes.md), section 4).
 
@@ -54,7 +54,7 @@ These are true on the branch this document ships with. A change that fixes one r
 | Input validation | Zod on every route that takes input ([validation](./04-validation.md)) |
 | Rate limiting | Redis-backed; applied today to login and refresh |
 | Upload checks | Size limit, MIME type and extension allow-list, and a content-type check on the file bytes (`src/modules/file/file.middleware.ts`) |
-| Payment webhook | Signature verified with the PayOS checksum key; amount and state checked before credit is granted ([payment and credit](../04-business-logic/02-payment-and-credit.md)) |
+| Payment webhook | Signature verified with the PayOS checksum key; PayOS is asked for the status and the paid amount before credit is granted ([payment and credit](../04-business-logic/02-payment-and-credit.md)) |
 | Secrets | Only in environment variables; a secret scan (gitleaks) runs in CI |
 | Logs | Request id on every line; known sensitive keys are redacted |
 
