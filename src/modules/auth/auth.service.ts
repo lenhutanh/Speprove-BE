@@ -1,5 +1,4 @@
-import { AccountService } from '../account/account.service'
-import { ACCOUNT_STATUS } from '../account/account.constants'
+import { ACCOUNT_STATUS, AccountService } from '~/modules/account/public'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
 import { registerOtpTemplate } from '~/modules/notification/templates/mail-templates'

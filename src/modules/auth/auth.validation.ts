@@ -1,6 +1,6 @@
 import { emailSchema, otpSchema, passwordSchema } from '~/core/utils/validators.util'
 import { createBodySchema, queryParamsSchema } from '~/core/persistence/base.validation'
-import { ACCOUNT_LIMITS } from '~/modules/account/account.constants'
+import { ACCOUNT_LIMITS } from '~/modules/account/public'
 import z from 'zod'
 
 export const loginSchema = createBodySchema({
