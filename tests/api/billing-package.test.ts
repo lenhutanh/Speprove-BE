@@ -61,7 +61,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('POST /credit-package', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.CREATE.pCode])
+    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.CREATE.code])
     const create = (body: object) => request(app).post('/api/v1/credit-package').set(admin()).send(body)
 
     it('[AC7] creates an active package for a user with the permission and answers it mapped', async () => {
