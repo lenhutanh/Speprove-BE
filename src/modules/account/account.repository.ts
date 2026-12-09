@@ -1,13 +1,66 @@
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Entity } from '~/core/persistence/entity.util'
+import { Page } from '~/core/persistence/list'
 import { Account, AccountType } from './account.model'
 import { IAccountRepository } from './account.repository.interface'
+import { AccountListQuery } from './account.type'
+import { ACCOUNT_LIST } from './account.validation'
 
-const GROUP_WITH_PERMISSIONS = { path: 'groupId', populate: { path: 'permissionIds' } }
+const GROUP_SUMMARY_POPULATE = {
+  path: 'groupId',
+  select: 'name description permissionIds'
+}
+
+const GROUP_WITH_PERMISSIONS_POPULATE = {
+  path: 'groupId',
+  select: 'name description permissionIds',
+  populate: { path: 'permissionIds', select: 'code' }
+}
+
+const AVATAR_URL_POPULATE = { path: 'avatarId', select: 'url' }
 
 export class AccountRepository extends BaseRepository<AccountType> implements IAccountRepository {
   constructor() {
     super(Account)
+  }
+
+  public async listWithGroup(query: AccountListQuery): Promise<Page<Entity<AccountType>>> {
+    return await this.list(ACCOUNT_LIST, query, {}, GROUP_SUMMARY_POPULATE)
+  }
+
+  public async findByIdWithDetails(id: string): Promise<Entity<AccountType> | null> {
+    return await this.findById(id, {
+      populate: [GROUP_WITH_PERMISSIONS_POPULATE, AVATAR_URL_POPULATE]
+    })
+  }
+
+  public async findByIdForMe(id: string): Promise<Entity<AccountType> | null> {
+    return await this.findById(id, {
+      select: '+password',
+      populate: [GROUP_WITH_PERMISSIONS_POPULATE, AVATAR_URL_POPULATE]
+    })
+  }
+
+  public async findByEmail(email: string): Promise<Entity<AccountType> | null> {
+    return await this.findOne({ email: email.toLowerCase().trim() }, { includeSoftDeleted: true })
+  }
+
+  public async findAuthByEmail(email: string): Promise<Entity<AccountType> | null> {
+    return await this.findOne(
+      { email: email.toLowerCase().trim() },
+      {
+        select: '+password',
+        populate: GROUP_WITH_PERMISSIONS_POPULATE,
+        includeSoftDeleted: true
+      }
+    )
+  }
+
+  public async findAuthById(id: string): Promise<Entity<AccountType> | null> {
+    return await this.findById(id, {
+      select: '+password',
+      populate: GROUP_WITH_PERMISSIONS_POPULATE
+    })
   }
 
   public async adjustBalance(userId: string, delta: number): Promise<Entity<AccountType> | null> {
@@ -18,33 +71,5 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
   public async getBalance(userId: string): Promise<number | null> {
     const account = await this.findById(userId, { select: 'balance' })
     return account ? account.balance : null
-  }
-
-  async findByEmail(email: string): Promise<Entity<AccountType> | null> {
-    return this.findOne(this.getEmailFilter(email), { includeSoftDeleted: true })
-  }
-
-  async findByEmailForLogin(email: string): Promise<Entity<AccountType> | null> {
-    return this.findOne(this.getEmailFilter(email), {
-      select: '+password',
-      populate: GROUP_WITH_PERMISSIONS,
-      includeSoftDeleted: true
-    })
-  }
-
-  async findByEmailForToken(email: string): Promise<Entity<AccountType> | null> {
-    return this.findOne(this.getEmailFilter(email), { populate: GROUP_WITH_PERMISSIONS, includeSoftDeleted: true })
-  }
-
-  async getAccountWithPermissions(id: string): Promise<Entity<AccountType> | null> {
-    return this.findById(id, {
-      select: '+password',
-      populate: [GROUP_WITH_PERMISSIONS, 'avatarId'],
-      includeSoftDeleted: true
-    })
-  }
-
-  private getEmailFilter(email: string) {
-    return { email: email.toLowerCase().trim() }
   }
 }

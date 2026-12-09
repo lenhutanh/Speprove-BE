@@ -4,21 +4,29 @@ import { IPermissionGroupRepository } from './permission-group.repository.interf
 import { CreatePermissionGroupBodyType, UpdatePermissionGroupBodyType } from './permission-group.type'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { IPermissionRepository } from '../permission/permission.repository.interface'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 
 @singleton()
 export class PermissionGroupService {
   constructor(
-    @inject(TOKENS.IPermissionGroupRepository) private readonly permissionGroupRepository: IPermissionGroupRepository
+    @inject(TOKENS.IPermissionGroupRepository) private readonly permissionGroupRepository: IPermissionGroupRepository,
+    @inject(TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository
   ) {}
-  async createNew(data: CreatePermissionGroupBodyType) {
-    const existed = await this.permissionGroupRepository.findOne({ name: data.name })
+
+  public async getList() {
+    return await this.permissionGroupRepository.findMany({}, { limit: MAX_READ, sort: { name: 1 } })
+  }
+
+  public async create(data: CreatePermissionGroupBodyType) {
+    const existed = await this.permissionGroupRepository.findByName(data.name)
     if (existed) {
       throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Permission group already exists')
     }
     return await this.permissionGroupRepository.create(data)
   }
 
-  async getDetails(id: string) {
+  public async getById(id: string) {
     const permissionGroup = await this.permissionGroupRepository.findById(id)
     if (!permissionGroup) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
@@ -26,18 +34,32 @@ export class PermissionGroupService {
     return permissionGroup
   }
 
-  async update(id: string, data: UpdatePermissionGroupBodyType) {
-    const permission = await this.permissionGroupRepository.updateById(id, data)
-    if (!permission) {
+  public async update(id: string, data: UpdatePermissionGroupBodyType) {
+    if (data.name) {
+      const existed = await this.permissionGroupRepository.findByName(data.name, id)
+      if (existed) {
+        throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Permission group already exists')
+      }
+    }
+
+    const permissionGroup = await this.permissionGroupRepository.updateById(id, data)
+    if (!permissionGroup) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
     }
-    return permission
+    return permissionGroup
   }
 
-  async remove(id: string) {
-    const deleted = await this.permissionGroupRepository.softDelete(id)
-    if (!deleted) {
+  public async remove(id: string) {
+    const permissionGroup = await this.permissionGroupRepository.findById(id)
+    if (!permissionGroup) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Permission group not found')
     }
+
+    const childPermissions = await this.permissionRepository.count({ permissionGroupId: id })
+    if (childPermissions > 0) {
+      throw new AppError(ERROR_CODES.CONFLICT, 'Cannot delete permission group with existing permissions')
+    }
+
+    await this.permissionGroupRepository.softDelete(id)
   }
 }

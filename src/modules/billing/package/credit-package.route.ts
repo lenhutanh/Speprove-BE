@@ -12,7 +12,7 @@ router
   .route('/')
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(CREDIT_PACKAGE_PERMISSION.CREATE.pCode),
+    authMiddleware.hasPermission(CREDIT_PACKAGE_PERMISSION.CREATE.code),
     validateMiddleware(createCreditPackageSchema),
     bindHandler(CreditPackageController, 'create')
   )

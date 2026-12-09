@@ -18,16 +18,14 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
 
     return {
       id: entity.id,
-      username: entity.username,
       email: entity.email,
-      fullName: entity.fullName || '',
+      fullName: entity.fullName,
       avatarUrl: avatar?.url ?? '',
-      kind: entity.kind,
       status: entity.status,
       group: group ? this.groupMapper.toResponse(group) : null,
       isSuperAdmin: !!entity.isSuperAdmin,
       createdAt: entity.createdAt?.toISOString() || '',
-      selectedVoiceId: entity?.selectedVoiceId ? entity?.selectedVoiceId : undefined,
+      selectedVoiceId: entity.selectedVoiceId ? String(entity.selectedVoiceId) : undefined,
       balance: entity.balance,
       hasPassword: Boolean(entity.password)
     }

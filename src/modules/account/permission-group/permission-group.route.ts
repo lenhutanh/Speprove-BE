@@ -10,11 +10,16 @@ const router = express.Router()
 
 router
   .route('/')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('PERMISSION_GROUP:LIST'),
+    bindHandler(PermissionGroupController, 'getList')
+  )
   .post(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION_GROUP:CREATE'),
     validateMiddleware(createPermissionGroupSchema),
-    bindHandler(PermissionGroupController, 'createNew')
+    bindHandler(PermissionGroupController, 'create')
   )
 
 router
@@ -23,7 +28,7 @@ router
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION_GROUP:VIEW'),
     validateMiddleware(idParamSchema),
-    bindHandler(PermissionGroupController, 'getDetails')
+    bindHandler(PermissionGroupController, 'getById')
   )
   .put(
     authMiddleware.isAuthorized,

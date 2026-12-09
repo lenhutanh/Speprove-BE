@@ -11,9 +11,11 @@ export class GroupMapper extends BaseMapper<Entity<GroupType>, GroupResponseDto>
       id: entity.id,
       name: entity.name,
       description: entity.description || '',
-      kind: entity.kind,
-      permissions: entity.permissionIds.map((p: any) => {
-        return p && typeof p === 'object' && 'pCode' in p ? p.pCode : p
+      permissions: entity.permissionIds.map((p: unknown) => {
+        if (p && typeof p === 'object' && 'code' in p) {
+          return String((p as { code: string }).code)
+        }
+        return String(p)
       })
     }
   }

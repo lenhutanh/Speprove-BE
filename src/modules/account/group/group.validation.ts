@@ -1,17 +1,19 @@
 import { z } from 'zod'
-import { objectIdSchema, requiredString } from '~/core/utils/validators.util'
-import { GROUP_KIND } from './group.constants'
+import { objectIdSchema } from '~/core/utils/validators.util'
 import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
+import { GROUP_LIMITS } from './group.constants'
+
+const groupNameSchema = z.string().trim().min(GROUP_LIMITS.NAME_MIN).max(GROUP_LIMITS.NAME_MAX)
+const groupDescriptionSchema = z.string().trim().max(GROUP_LIMITS.DESCRIPTION_MAX)
 
 export const createGroupSchema = createBodySchema({
-  name: requiredString(3, 50),
-  description: requiredString(0, 255).optional(),
-  kind: z.nativeEnum(GROUP_KIND).optional(),
+  name: groupNameSchema,
+  description: groupDescriptionSchema.optional(),
   permissionIds: z.array(objectIdSchema).optional()
 })
 
 export const updateGroupSchema = updateBodySchema({
-  name: requiredString(3, 50).optional(),
-  description: requiredString(0, 255).optional(),
+  name: groupNameSchema.optional(),
+  description: groupDescriptionSchema.optional(),
   permissionIds: z.array(objectIdSchema).optional()
 })

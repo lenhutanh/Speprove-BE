@@ -8,8 +8,13 @@ import { PermissionGroupService } from '~/modules/account/permission-group/permi
 export class PermissionGroupController {
   constructor(private readonly permissionGroupService: PermissionGroupService) {}
 
-  public async createNew(req: Request, res: Response) {
-    const permissionGroup = await this.permissionGroupService.createNew(req.validated.body)
+  public async getList(_req: Request, res: Response) {
+    const permissionGroups = await this.permissionGroupService.getList()
+    return ResponseTransformer.success(res, permissionGroups, 'Get permission group list successfully')
+  }
+
+  public async create(req: Request, res: Response) {
+    const permissionGroup = await this.permissionGroupService.create(req.validated.body)
     return ResponseTransformer.success(
       res,
       permissionGroup,
@@ -18,8 +23,8 @@ export class PermissionGroupController {
     )
   }
 
-  public async getDetails(req: Request, res: Response) {
-    const permissionGroup = await this.permissionGroupService.getDetails(req.validated.params.id)
+  public async getById(req: Request, res: Response) {
+    const permissionGroup = await this.permissionGroupService.getById(req.validated.params.id)
     return ResponseTransformer.success(res, permissionGroup, 'Get permission group details successfully')
   }
 

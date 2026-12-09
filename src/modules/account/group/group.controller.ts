@@ -8,13 +8,18 @@ import { GroupService } from '~/modules/account/group/group.service'
 export class GroupController {
   constructor(private readonly groupService: GroupService) {}
 
-  public async createNew(req: Request, res: Response) {
-    const group = await this.groupService.createNew(req.validated.body)
+  public async getList(_req: Request, res: Response) {
+    const groups = await this.groupService.getList()
+    return ResponseTransformer.success(res, groups, 'Get group list successfully')
+  }
+
+  public async create(req: Request, res: Response) {
+    const group = await this.groupService.create(req.validated.body)
     return ResponseTransformer.success(res, group, 'Create group successfully', StatusCodes.CREATED)
   }
 
-  public async getDetails(req: Request, res: Response) {
-    const group = await this.groupService.getDetails(req.validated.params.id)
+  public async getById(req: Request, res: Response) {
+    const group = await this.groupService.getById(req.validated.params.id)
     return ResponseTransformer.success(res, group, 'Get group details successfully')
   }
 

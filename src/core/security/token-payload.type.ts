@@ -11,6 +11,7 @@ export interface TokenPayload extends jwt.JwtPayload {
   id: string
   email: string
   permissions: string[]
+  isSuperAdmin?: boolean
   type: TokenType
   sid?: string
   jti?: string

@@ -76,7 +76,7 @@ export class VoiceRoomService {
     const hostUser = await this.accountService.getMe(hostId)
     const hostDto = {
       id: hostId,
-      name: hostUser.fullName || hostUser.username,
+      name: hostUser.fullName,
       avatar: hostUser.avatarUrl || null
     }
 
@@ -94,7 +94,7 @@ export class VoiceRoomService {
       VOICE_ROOM_LIST,
       query,
       { status: VOICE_ROOM_STATUS.ACTIVE },
-      { path: 'hostId', select: 'fullName username avatarId', populate: { path: 'avatarId', select: 'url' } }
+      { path: 'hostId', select: 'fullName avatarId', populate: { path: 'avatarId', select: 'url' } }
     )
 
     if (rooms.length === 0) {
@@ -146,7 +146,7 @@ export class VoiceRoomService {
       populate: [
         {
           path: 'hostId',
-          select: 'fullName username avatarId',
+          select: 'fullName avatarId',
           populate: { path: 'avatarId', select: 'url' }
         },
         {
@@ -187,7 +187,7 @@ export class VoiceRoomService {
     const room = await this.voiceRoomRepository.findById(roomId, {
       populate: {
         path: 'hostId',
-        select: 'fullName username avatarId',
+        select: 'fullName avatarId',
         populate: { path: 'avatarId', select: 'url' }
       }
     })
@@ -211,7 +211,7 @@ export class VoiceRoomService {
     }
 
     const user = await this.accountService.getMe(userId)
-    const name = user.fullName || user.username
+    const name = user.fullName
     const avatar = user.avatarUrl || null
 
     const token = await this.liveKitProvider.generateToken({
@@ -283,7 +283,7 @@ export class VoiceRoomService {
     const room = await this.voiceRoomRepository.findById(roomId, {
       populate: {
         path: 'hostId',
-        select: 'fullName username avatarId',
+        select: 'fullName avatarId',
         populate: { path: 'avatarId', select: 'url' }
       }
     })
@@ -333,7 +333,7 @@ export class VoiceRoomService {
       populate: [
         {
           path: 'hostId',
-          select: 'fullName username avatarId',
+          select: 'fullName avatarId',
           populate: { path: 'avatarId', select: 'url' }
         },
         {
@@ -526,7 +526,7 @@ export class VoiceRoomService {
     const room = await this.voiceRoomRepository.findById(roomId, {
       populate: {
         path: 'hostId',
-        select: 'fullName username avatarId',
+        select: 'fullName avatarId',
         populate: { path: 'avatarId', select: 'url' }
       }
     })
@@ -559,7 +559,7 @@ export class VoiceRoomService {
         populate: [
           {
             path: 'hostId',
-            select: 'fullName username avatarId',
+            select: 'fullName avatarId',
             populate: { path: 'avatarId', select: 'url' }
           },
           {

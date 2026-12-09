@@ -1,7 +1,6 @@
 import type { AccountType } from '~/modules/account/account.model'
 import { Entity } from '~/core/persistence/entity.util'
-import { STATUS } from '~/core/persistence/status.constants'
-import { FREE_SIGNUP_BALANCE } from './account.constants'
+import { ACCOUNT_LIMITS, ACCOUNT_STATUS, FREE_SIGNUP_BALANCE } from './account.constants'
 import { GROUP_NAME } from './group/group.constants'
 import { delay, inject, singleton } from 'tsyringe'
 import { GroupService } from './group/group.service'
@@ -11,9 +10,14 @@ import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
-import { UpdateProfileBodyType } from '../auth/auth.type'
-import { AccountListQuery, UpdateSelectedVoiceBodyType } from './account.type'
-import { ACCOUNT_LIST } from './account.validation'
+import {
+  AccountListQuery,
+  CreateAccountInput,
+  UpdateAccountGroupBodyType,
+  UpdateAccountStatusBodyType,
+  UpdateProfileBodyType,
+  UpdateSelectedVoiceBodyType
+} from './account.type'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 
 @singleton()
@@ -26,35 +30,46 @@ export class AccountService {
     @inject(delay(() => WalletService)) private readonly walletService: WalletService
   ) {}
 
-  public async getById(id: string): Promise<Entity<AccountType>> {
-    const account = await this.accountRepository.findById(id, {
-      select: '+password',
-      populate: {
-        path: 'groupId',
-        populate: { path: 'permissionIds' }
-      }
-    })
-
-    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
-    return account
+  public async getList(query: AccountListQuery) {
+    const { data, meta } = await this.accountRepository.listWithGroup(query)
+    return { data: this.accountMapper.toResponseList(data), meta }
   }
 
-  public async createUser(data: any) {
-    const group = await this.groupService.findByName(GROUP_NAME.USER)
-    const defaultVoice = await this.voiceService.getDefault()
+  public async getById(id: string) {
+    const account = await this.accountRepository.findByIdWithDetails(id)
+    if (!account) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    }
 
+    return this.accountMapper.toResponse(account)
+  }
+
+  public async getMe(id: string) {
+    const account = await this.accountRepository.findByIdForMe(id)
+    if (!account) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    }
+
+    return this.accountMapper.toResponse(account)
+  }
+
+  public async create(data: CreateAccountInput): Promise<Entity<AccountType>> {
+    const group = await this.groupService.findByName(GROUP_NAME.USER)
     if (!group) {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Default user group not found')
     }
 
-    const newData = {
-      ...data,
-      username: data.email.split('@')[0],
-      status: STATUS.ACTIVE,
+    const defaultVoice = await this.voiceService.getDefault()
+    const normalizedName = data.fullName.trim().slice(0, ACCOUNT_LIMITS.FULL_NAME_MAX)
+
+    const user = await this.accountRepository.create({
+      email: data.email.toLowerCase().trim(),
+      fullName: normalizedName,
+      password: data.password ?? null,
+      status: ACCOUNT_STATUS.ACTIVE,
       groupId: group.id,
       selectedVoiceId: defaultVoice.id
-    }
-    const user = await this.accountRepository.create(newData)
+    })
 
     if (FREE_SIGNUP_BALANCE > 0) {
       await this.walletService.grant({
@@ -68,39 +83,21 @@ export class AccountService {
     return user
   }
 
-  public async getList(query: AccountListQuery) {
-    const { data, meta } = await this.accountRepository.list(
-      ACCOUNT_LIST,
-      query,
-      {},
-      {
-        path: 'groupId',
-        select: 'name description kind permissionIds'
-      }
-    )
-    return { data: this.accountMapper.toResponseList(data), meta }
-  }
-
-  public async getMe(id: string) {
-    const account = await this.accountRepository.getAccountWithPermissions(id)
-
-    if (!account) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
-    }
-
-    return this.accountMapper.toResponse(account)
-  }
-
   public async findByEmail(email: string): Promise<Entity<AccountType> | null> {
     return await this.accountRepository.findByEmail(email)
   }
 
-  public async findByEmailForLogin(email: string): Promise<Entity<AccountType> | null> {
-    return await this.accountRepository.findByEmailForLogin(email)
+  public async findAuthAccountByEmail(email: string): Promise<Entity<AccountType> | null> {
+    return await this.accountRepository.findAuthByEmail(email)
   }
 
-  public async findByEmailForToken(email: string): Promise<Entity<AccountType> | null> {
-    return await this.accountRepository.findByEmailForToken(email)
+  public async getAuthAccountById(id: string): Promise<Entity<AccountType>> {
+    const account = await this.accountRepository.findAuthById(id)
+    if (!account) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    }
+
+    return account
   }
 
   public async adjustBalance(userId: string, delta: number) {
@@ -118,8 +115,8 @@ export class AccountService {
     return balance
   }
 
-  public async updatePassword(email: string, password: string) {
-    const updated = await this.accountRepository.updateOne({ email }, { password })
+  public async updatePassword(userId: string, password: string) {
+    const updated = await this.accountRepository.updateById(userId, { password })
     if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return updated
   }
@@ -134,5 +131,51 @@ export class AccountService {
     const voice = await this.voiceService.findActiveById(data.selectedVoiceId)
     const updated = await this.accountRepository.updateById(userId, { selectedVoiceId: voice.id })
     if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+  }
+
+  public async updateStatus(actorId: string, targetId: string, data: UpdateAccountStatusBodyType) {
+    if (actorId === targetId) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot change status of your own account')
+    }
+
+    const target = await this.findTargetAccountOrThrow(targetId)
+    if (target.isSuperAdmin) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot change status of a super admin account')
+    }
+
+    await this.accountRepository.updateById(targetId, { status: data.status })
+    return this.getById(targetId)
+  }
+
+  public async updateGroup(targetId: string, data: UpdateAccountGroupBodyType) {
+    const target = await this.findTargetAccountOrThrow(targetId)
+    if (target.isSuperAdmin) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot change group of a super admin account')
+    }
+
+    await this.groupService.getById(data.groupId)
+    await this.accountRepository.updateById(targetId, { groupId: data.groupId })
+    return this.getById(targetId)
+  }
+
+  public async remove(actorId: string, targetId: string) {
+    if (actorId === targetId) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot delete your own account')
+    }
+
+    const target = await this.findTargetAccountOrThrow(targetId)
+    if (target.isSuperAdmin) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot delete a super admin account')
+    }
+
+    await this.accountRepository.softDelete(targetId)
+  }
+
+  private async findTargetAccountOrThrow(id: string): Promise<Entity<AccountType>> {
+    const account = await this.accountRepository.findById(id)
+    if (!account) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    }
+    return account
   }
 }

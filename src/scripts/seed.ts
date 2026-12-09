@@ -4,8 +4,8 @@ import { Group } from '../modules/account/group/group.model'
 import { connectDB } from '~/config/mongodb.config'
 import bcrypt from 'bcrypt'
 import { STATUS } from '~/core/persistence/status.constants'
-import { ACCOUNT_KIND } from '~/modules/account/account.constants'
-import { GROUP_KIND, GROUP_NAME } from '~/modules/account/group/group.constants'
+import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
+import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { Account } from '~/modules/account/account.model'
 import { Forecast } from '~/modules/content/forecast/forecast.model'
 import { Question } from '~/modules/content/question/question.model'
@@ -65,31 +65,31 @@ export const seedData = async () => {
     const permissionGroupPers = await Permission.insertMany([
       {
         name: 'Thêm mới nhóm quyền',
-        pCode: 'PERMISSION_GROUP:CREATE',
+        code: 'PERMISSION_GROUP:CREATE',
         description: 'Create new permission group',
         permissionGroupId: permissionGroupPerGroup._id
       },
       {
         name: 'Cập nhật nhóm quyền',
-        pCode: 'PERMISSION_GROUP:UPDATE',
+        code: 'PERMISSION_GROUP:UPDATE',
         description: 'Update permission group',
         permissionGroupId: permissionGroupPerGroup._id
       },
       {
         name: 'Xóa nhóm quyền',
-        pCode: 'PERMISSION_GROUP:DELETE',
+        code: 'PERMISSION_GROUP:DELETE',
         description: 'Delete permission group',
         permissionGroupId: permissionGroupPerGroup._id
       },
       {
         name: 'Danh sách nhóm quyền',
-        pCode: 'PERMISSION_GROUP:VIEW:ALL',
+        code: 'PERMISSION_GROUP:LIST',
         description: 'List all permission groups',
         permissionGroupId: permissionGroupPerGroup._id
       },
       {
         name: 'Chi tiết nhóm quyền',
-        pCode: 'PERMISSION_GROUP:VIEW',
+        code: 'PERMISSION_GROUP:VIEW',
         description: 'Get a specific permission group',
         permissionGroupId: permissionGroupPerGroup._id
       }
@@ -103,31 +103,31 @@ export const seedData = async () => {
     const permissionPers = await Permission.insertMany([
       {
         name: 'Thêm mới quyền',
-        pCode: 'PERMISSION:CREATE',
+        code: 'PERMISSION:CREATE',
         description: 'Create new permission',
         permissionGroupId: permissionPerGroup._id
       },
       {
         name: 'Cập nhật quyền',
-        pCode: 'PERMISSION:UPDATE',
+        code: 'PERMISSION:UPDATE',
         description: 'Update permission',
         permissionGroupId: permissionPerGroup._id
       },
       {
         name: 'Xóa quyền',
-        pCode: 'PERMISSION:DELETE',
+        code: 'PERMISSION:DELETE',
         description: 'Delete permission',
         permissionGroupId: permissionPerGroup._id
       },
       {
         name: 'Danh sách quyền',
-        pCode: 'PERMISSION:VIEW:ALL',
+        code: 'PERMISSION:LIST',
         description: 'List all permissions',
         permissionGroupId: permissionPerGroup._id
       },
       {
         name: 'Chi tiết quyền',
-        pCode: 'PERMISSION:VIEW',
+        code: 'PERMISSION:VIEW',
         description: 'Get a specific permission',
         permissionGroupId: permissionPerGroup._id
       }
@@ -141,31 +141,31 @@ export const seedData = async () => {
     const groupPers = await Permission.insertMany([
       {
         name: 'Thêm mới nhóm vai trò',
-        pCode: 'GROUP:CREATE',
+        code: 'GROUP:CREATE',
         description: 'Create new group',
         permissionGroupId: groupPerGroup._id
       },
       {
         name: 'Cập nhật nhóm vai trò',
-        pCode: 'GROUP:UPDATE',
+        code: 'GROUP:UPDATE',
         description: 'Update group',
         permissionGroupId: groupPerGroup._id
       },
       {
         name: 'Xóa nhóm vai trò',
-        pCode: 'GROUP:DELETE',
+        code: 'GROUP:DELETE',
         description: 'Delete group',
         permissionGroupId: groupPerGroup._id
       },
       {
         name: 'Danh sách nhóm vai trò',
-        pCode: 'GROUP:VIEW:ALL',
+        code: 'GROUP:LIST',
         description: 'List all groups',
         permissionGroupId: groupPerGroup._id
       },
       {
         name: 'Chi tiết nhóm vai trò',
-        pCode: 'GROUP:VIEW',
+        code: 'GROUP:VIEW',
         description: 'Get a specific group',
         permissionGroupId: groupPerGroup._id
       }
@@ -178,33 +178,33 @@ export const seedData = async () => {
 
     const accountPers = await Permission.insertMany([
       {
-        name: 'Thêm mới tài khoản',
-        pCode: 'ACCOUNT:CREATE',
-        description: 'Create new account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Cập nhật tài khoản',
-        pCode: 'ACCOUNT:UPDATE',
-        description: 'Update account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Xóa tài khoản',
-        pCode: 'ACCOUNT:DELETE',
-        description: 'Delete account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
         name: 'Danh sách tài khoản',
-        pCode: 'ACCOUNT:VIEW:ALL',
+        code: 'ACCOUNT:LIST',
         description: 'List all accounts',
         permissionGroupId: accountPerGroup._id
       },
       {
         name: 'Chi tiết tài khoản',
-        pCode: 'ACCOUNT:VIEW',
+        code: 'ACCOUNT:VIEW',
         description: 'Get a specific account',
+        permissionGroupId: accountPerGroup._id
+      },
+      {
+        name: 'Khóa / mở khóa tài khoản',
+        code: 'ACCOUNT:UPDATE_STATUS',
+        description: 'Lock or unlock an account',
+        permissionGroupId: accountPerGroup._id
+      },
+      {
+        name: 'Phân quyền nhóm tài khoản',
+        code: 'ACCOUNT:ASSIGN_GROUP',
+        description: 'Assign group to an account',
+        permissionGroupId: accountPerGroup._id
+      },
+      {
+        name: 'Xóa tài khoản',
+        code: 'ACCOUNT:DELETE',
+        description: 'Delete account',
         permissionGroupId: accountPerGroup._id
       }
     ])
@@ -217,37 +217,37 @@ export const seedData = async () => {
     const voicePers = await Permission.insertMany([
       {
         name: 'Thêm mới giọng đọc',
-        pCode: 'VOICE:CREATE',
+        code: 'VOICE:CREATE',
         description: 'Create new voice',
         permissionGroupId: voicePerGroup._id
       },
       {
         name: 'Cập nhật giọng đọc',
-        pCode: 'VOICE:UPDATE',
+        code: 'VOICE:UPDATE',
         description: 'Update voice',
         permissionGroupId: voicePerGroup._id
       },
       {
         name: 'Xóa giọng đọc',
-        pCode: 'VOICE:DELETE',
+        code: 'VOICE:DELETE',
         description: 'Delete voice',
         permissionGroupId: voicePerGroup._id
       },
       {
         name: 'Danh sách giọng đọc',
-        pCode: 'VOICE:VIEW:ALL',
+        code: 'VOICE:VIEW:ALL',
         description: 'List all voices',
         permissionGroupId: voicePerGroup._id
       },
       {
         name: 'Chi tiết giọng đọc',
-        pCode: 'VOICE:VIEW',
+        code: 'VOICE:VIEW',
         description: 'Get a specific voice',
         permissionGroupId: voicePerGroup._id
       },
       {
         name: 'Kích hoạt giọng đọc',
-        pCode: 'VOICE:ACTIVATE:PENDING',
+        code: 'VOICE:ACTIVATE:PENDING',
         description: 'Activate a pending voice',
         permissionGroupId: voicePerGroup._id
       }
@@ -261,31 +261,31 @@ export const seedData = async () => {
     const topicPers = await Permission.insertMany([
       {
         name: 'Thêm mới chủ đề',
-        pCode: 'TOPIC:CREATE',
+        code: 'TOPIC:CREATE',
         description: 'Create new topic',
         permissionGroupId: topicPerGroup._id
       },
       {
         name: 'Cập nhật chủ đề',
-        pCode: 'TOPIC:UPDATE',
+        code: 'TOPIC:UPDATE',
         description: 'Update topic',
         permissionGroupId: topicPerGroup._id
       },
       {
         name: 'Xóa chủ đề',
-        pCode: 'TOPIC:DELETE',
+        code: 'TOPIC:DELETE',
         description: 'Delete topic',
         permissionGroupId: topicPerGroup._id
       },
       {
         name: 'Danh sách chủ đề',
-        pCode: 'TOPIC:VIEW:ALL',
+        code: 'TOPIC:VIEW:ALL',
         description: 'List all topics',
         permissionGroupId: topicPerGroup._id
       },
       {
         name: 'Chi tiết chủ đề',
-        pCode: 'TOPIC:VIEW',
+        code: 'TOPIC:VIEW',
         description: 'Get a specific topic',
         permissionGroupId: topicPerGroup._id
       }
@@ -299,37 +299,37 @@ export const seedData = async () => {
     const questionPers = await Permission.insertMany([
       {
         name: 'Thêm mới câu hỏi',
-        pCode: 'QUESTION:CREATE',
+        code: 'QUESTION:CREATE',
         description: 'Create new question',
         permissionGroupId: questionPerGroup._id
       },
       {
         name: 'Cập nhật câu hỏi',
-        pCode: 'QUESTION:UPDATE',
+        code: 'QUESTION:UPDATE',
         description: 'Update question',
         permissionGroupId: questionPerGroup._id
       },
       {
         name: 'Xóa câu hỏi',
-        pCode: 'QUESTION:DELETE',
+        code: 'QUESTION:DELETE',
         description: 'Delete question',
         permissionGroupId: questionPerGroup._id
       },
       {
         name: 'Danh sách câu hỏi',
-        pCode: 'QUESTION:VIEW:ALL',
+        code: 'QUESTION:VIEW:ALL',
         description: 'List all questions',
         permissionGroupId: questionPerGroup._id
       },
       {
         name: 'Chi tiết câu hỏi',
-        pCode: 'QUESTION:VIEW',
+        code: 'QUESTION:VIEW',
         description: 'Get a specific question',
         permissionGroupId: questionPerGroup._id
       },
       {
         name: 'Kích hoạt câu hỏi',
-        pCode: 'QUESTION:ACTIVATE:PENDING',
+        code: 'QUESTION:ACTIVATE:PENDING',
         description: 'Activate pending question',
         permissionGroupId: questionPerGroup._id
       }
@@ -343,31 +343,31 @@ export const seedData = async () => {
     const forecastPers = await Permission.insertMany([
       {
         name: 'Thêm mới Forecast',
-        pCode: 'FORECAST:CREATE',
+        code: 'FORECAST:CREATE',
         description: 'Create new forecast',
         permissionGroupId: forecastPerGroup._id
       },
       {
         name: 'Cập nhật Forecast',
-        pCode: 'FORECAST:UPDATE',
+        code: 'FORECAST:UPDATE',
         description: 'Update forecast',
         permissionGroupId: forecastPerGroup._id
       },
       {
         name: 'Xóa Forecast',
-        pCode: 'FORECAST:DELETE',
+        code: 'FORECAST:DELETE',
         description: 'Delete forecast',
         permissionGroupId: forecastPerGroup._id
       },
       {
         name: 'Danh sách Forecast',
-        pCode: 'FORECAST:VIEW:ALL',
+        code: 'FORECAST:VIEW:ALL',
         description: 'List all forecasts',
         permissionGroupId: forecastPerGroup._id
       },
       {
         name: 'Chi tiết Forecast',
-        pCode: 'FORECAST:VIEW',
+        code: 'FORECAST:VIEW',
         description: 'Get a specific forecast',
         permissionGroupId: forecastPerGroup._id
       }
@@ -394,36 +394,30 @@ export const seedData = async () => {
       {
         name: GROUP_NAME.ADMIN,
         description: 'Quản trị viên hệ thống',
-        kind: GROUP_KIND.ADMIN,
         permissionIds: permissionIds
       },
       {
         name: GROUP_NAME.USER,
         description: 'Người dùng',
-        kind: GROUP_KIND.USER,
         permissionIds: []
       }
     ])
 
     await Account.create({
-      username: 'superadmin',
       email: 'admin@example.com',
       password: await bcrypt.hash('admin123654', 10),
       fullName: 'Super Admin',
       groupId: groups[0]._id,
       isSuperAdmin: true,
-      kind: ACCOUNT_KIND.ADMIN,
-      status: STATUS.ACTIVE
+      status: ACCOUNT_STATUS.ACTIVE
     })
 
     await Account.create({
-      username: 'user01',
       email: 'user01@example.com',
       password: await bcrypt.hash('user123654', 10),
       fullName: 'Normal User',
       groupId: groups[1]._id,
-      kind: ACCOUNT_KIND.USER,
-      status: STATUS.ACTIVE
+      status: ACCOUNT_STATUS.ACTIVE
     })
 
     await CreditPackage.insertMany([

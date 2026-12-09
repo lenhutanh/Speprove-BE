@@ -1,5 +1,6 @@
 import { emailSchema, otpSchema, passwordSchema } from '~/core/utils/validators.util'
 import { createBodySchema, queryParamsSchema } from '~/core/persistence/base.validation'
+import { ACCOUNT_LIMITS } from '~/modules/account/account.constants'
 import z from 'zod'
 
 export const loginSchema = createBodySchema({
@@ -9,6 +10,7 @@ export const loginSchema = createBodySchema({
 
 export const registerSchema = createBodySchema({
   email: emailSchema,
+  fullName: z.string().trim().min(ACCOUNT_LIMITS.FULL_NAME_MIN).max(ACCOUNT_LIMITS.FULL_NAME_MAX),
   password: passwordSchema,
   confirmPassword: passwordSchema
 }).refine(

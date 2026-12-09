@@ -8,8 +8,8 @@ import { PermissionService } from '~/modules/account/permission/permission.servi
 export class PermissionController {
   constructor(private readonly permissionService: PermissionService) {}
 
-  public async createNew(req: Request, res: Response) {
-    const permission = await this.permissionService.createNew(req.validated.body)
+  public async create(req: Request, res: Response) {
+    const permission = await this.permissionService.create(req.validated.body)
     return ResponseTransformer.success(res, permission, 'Create permission successfully', StatusCodes.CREATED)
   }
 
@@ -18,8 +18,8 @@ export class PermissionController {
     return ResponseTransformer.success(res, permissions, 'Get permission list successfully')
   }
 
-  public async getDetails(req: Request, res: Response) {
-    const permission = await this.permissionService.getDetails(req.validated.params.id)
+  public async getById(req: Request, res: Response) {
+    const permission = await this.permissionService.getById(req.validated.params.id)
     return ResponseTransformer.success(res, permission, 'Get permission details successfully')
   }
 
