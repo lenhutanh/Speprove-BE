@@ -19,6 +19,7 @@ import {
   UpdateSelectedVoiceBodyType
 } from './account.type'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
+import { SESSION_REVOKE_REASON, SessionService } from '~/modules/auth/public'
 
 @singleton()
 export class AccountService {
@@ -27,7 +28,8 @@ export class AccountService {
     @inject(TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
     private readonly voiceService: VoiceService,
     private readonly accountMapper: AccountMapper,
-    @inject(delay(() => WalletService)) private readonly walletService: WalletService
+    @inject(delay(() => WalletService)) private readonly walletService: WalletService,
+    private readonly sessionService: SessionService
   ) {}
 
   public async getList(query: AccountListQuery) {
@@ -144,6 +146,9 @@ export class AccountService {
     }
 
     await this.accountRepository.updateById(targetId, { status: data.status })
+    if (data.status === ACCOUNT_STATUS.LOCKED) {
+      await this.sessionService.revokeAndDisconnect(targetId, SESSION_REVOKE_REASON.ACCOUNT_LOCKED)
+    }
     return this.getById(targetId)
   }
 
@@ -155,6 +160,7 @@ export class AccountService {
 
     await this.groupService.getById(data.groupId)
     await this.accountRepository.updateById(targetId, { groupId: data.groupId })
+    await this.sessionService.revokeAndDisconnect(targetId, SESSION_REVOKE_REASON.GROUP_CHANGED)
     return this.getById(targetId)
   }
 

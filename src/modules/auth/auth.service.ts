@@ -2,8 +2,8 @@ import { ACCOUNT_STATUS, AccountService } from '~/modules/account/public'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
 import { registerOtpTemplate } from '~/modules/notification/templates/mail-templates'
-import { LOGIN_PROVIDER } from './auth.constants'
-import { generateOtp, generateSecureToken } from './auth.util'
+import { CACHE_CONFIG, LOGIN_LOCKOUT, OTP_TYPE, SESSION_REVOKE_REASON } from './auth.constants'
+import { generateOtp, generateSecureToken, getRemainingSeconds, normalizeEmail } from './auth.util'
 import { inject, singleton } from 'tsyringe'
 import { SessionService } from './session/session.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
@@ -11,24 +11,13 @@ import { ITokenService } from '~/core/security/token.service.interface'
 import { IPasswordHasher } from '~/core/security/password-hasher.service.interface'
 import { TOKEN_TYPE, TokenPayload } from '~/core/security/token-payload.type'
 import { TOKENS } from '~/core/di/di.constants'
-import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
-import {
-  ChangePasswordBodyType,
-  GoogleCallbackType,
-  LoginBodyType,
-  RegisterBodyType,
-  ResetPasswordBodyType,
-  SetPasswordBodyType,
-  VerifyBodyType
-} from './auth.type'
+import { LoginBodyType, RegisterBodyType, ResendOtpBodyType, VerifyBodyType } from './auth.type'
 import { AppError } from '~/core/errors/app.error'
 import { ICacheService } from '~/core/cache/cache.service.interface'
-import { CACHE_CONFIG } from './auth.constants'
 import { MailProducer } from '~/modules/notification/jobs/mail.producer'
-import { UserInfoGoogleDto } from './google.type'
-import { GoogleService } from './google.service'
-import { AccountProviderService } from '~/modules/auth/social-identity/account-provider.service'
 import crypto from 'crypto'
+
+type AuthMetadata = { ipAddress?: string; deviceInfo?: string }
 
 @singleton()
 export class AuthService {
@@ -39,85 +28,117 @@ export class AuthService {
     private readonly mailProducer: MailProducer,
     @inject(TOKENS.ITokenService) private readonly tokenService: ITokenService,
     @inject(TOKENS.IPasswordHasher) private readonly passwordHasher: IPasswordHasher,
-    @inject(TOKENS.ICacheService) private readonly cacheService: ICacheService,
-    private readonly googleService: GoogleService,
-    private readonly accountProviderService: AccountProviderService,
-    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
+    @inject(TOKENS.ICacheService) private readonly cacheService: ICacheService
   ) {}
 
-  public async login(data: LoginBodyType, metadata: { ipAddress?: string; deviceInfo?: string }) {
-    const loginError = new AppError(ERROR_CODES.INVALID_CREDENTIALS, 'Invalid email or password')
+  public async login(data: LoginBodyType, metadata: AuthMetadata) {
+    const email = normalizeEmail(data.email)
+    await this.ensureLoginNotLocked(email)
 
-    const account = await this.accountService.findAuthAccountByEmail(data.email)
+    const loginError = new AppError(ERROR_CODES.INVALID_CREDENTIALS, 'Invalid email or password')
+    const account = await this.accountService.findAuthAccountByEmail(email)
 
     if (!account || !account.password) {
+      await this.recordLoginFailure(email)
       throw loginError
     }
 
     const isMatch = await this.passwordHasher.compare(data.password, account.password)
-
     if (!isMatch) {
+      await this.recordLoginFailure(email)
       throw loginError
     }
 
+    await this.clearLoginFailures(email)
     return this.issueAuthTokens(account, metadata)
   }
 
   public async register(data: RegisterBodyType) {
-    const account = await this.accountService.findByEmail(data.email)
-
+    const email = normalizeEmail(data.email)
+    const account = await this.accountService.findByEmail(email)
     if (account) {
       throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, 'Account already exists')
     }
 
+    await this.otpService.ensureNotInCooldown(email)
+
     const otp = generateOtp()
-    await this.otpService.storeOtp(data.email, otp)
+    const cooldownSeconds = await this.otpService.storeOtp(email, otp)
 
     const hashedPassword = await this.passwordHasher.hash(data.password)
-    const tempData = { email: data.email, fullName: data.fullName, password: hashedPassword }
-
-    await this.cacheService.set(buildRedisKey(CACHE_CONFIG.REGISTER, data.email), tempData, CACHE_CONFIG.REGISTER.TTL)
+    const tempData = { email, fullName: data.fullName, password: hashedPassword }
+    await this.cacheService.set(buildRedisKey(CACHE_CONFIG.REGISTER, email), tempData, CACHE_CONFIG.REGISTER.TTL)
 
     const { subject, htmlContent } = registerOtpTemplate(otp)
-    this.mailProducer.publishSendOtp({ to: data.email, subject, htmlContent })
+    this.mailProducer.publishSendOtp({ to: email, subject, htmlContent })
+
+    return { cooldownSeconds }
   }
 
   public async verifyRegister(data: VerifyBodyType) {
-    const existedAccount = await this.accountService.findByEmail(data.email)
+    const email = normalizeEmail(data.email)
+    const existedAccount = await this.accountService.findByEmail(email)
     if (existedAccount) {
       throw new AppError(ERROR_CODES.CONFLICT, 'Your account is already verified!')
     }
 
-    const cacheKey = buildRedisKey(CACHE_CONFIG.REGISTER, data.email)
+    const cacheKey = buildRedisKey(CACHE_CONFIG.REGISTER, email)
     const tempUserData = await this.cacheService.get<{ email: string; fullName: string; password: string }>(cacheKey)
-
     if (!tempUserData) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Registration request expired or not found')
     }
 
-    const isOtpValid = await this.otpService.verifyOtp(data.email, data.otp)
+    const isOtpValid = await this.otpService.verifyOtp(email, data.otp)
     if (!isOtpValid) {
       throw new AppError(ERROR_CODES.OTP_INVALID, 'OTP is invalid or has expired')
     }
 
     try {
       await this.accountService.create(tempUserData)
-
-      await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(data.email)])
+      await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(email)])
     } catch {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create account, please try again later')
     }
   }
 
-  async refreshToken(token: string | undefined, metadata: { ipAddress?: string; deviceInfo?: string }) {
+  public async resendOtp(data: ResendOtpBodyType) {
+    const email = normalizeEmail(data.email)
+
+    if (data.type === OTP_TYPE.REGISTER) {
+      const existedAccount = await this.accountService.findByEmail(email)
+      if (existedAccount) {
+        throw new AppError(ERROR_CODES.CONFLICT, 'Your account is already verified!')
+      }
+
+      const pending = await this.cacheService.get(buildRedisKey(CACHE_CONFIG.REGISTER, email))
+      if (!pending) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Registration request expired or not found')
+      }
+    } else {
+      const account = await this.accountService.findByEmail(email)
+      if (!account) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+      }
+    }
+
+    await this.otpService.ensureNotInCooldown(email)
+
+    const otp = generateOtp()
+    const cooldownSeconds = await this.otpService.storeOtp(email, otp)
+
+    const { subject, htmlContent } = registerOtpTemplate(otp)
+    this.mailProducer.publishSendOtp({ to: email, subject, htmlContent })
+
+    return { cooldownSeconds }
+  }
+
+  public async refreshToken(token: string | undefined, metadata: AuthMetadata) {
     if (!token) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Refresh token not found')
     }
 
     const decoded = this.tokenService.verifyRefreshToken(token) as TokenPayload
-
     const account = await this.accountService.findAuthAccountByEmail(decoded.email)
-
     if (!account) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found')
     }
@@ -159,10 +180,7 @@ export class AuthService {
     const rotatedSession = await this.sessionService.rotateRefreshToken(
       account.id,
       token,
-      {
-        sid: decoded.sid,
-        refreshTokenId: decoded.jti
-      },
+      { sid: decoded.sid, refreshTokenId: decoded.jti },
       newRefreshToken,
       { sid: sessionId, refreshTokenId },
       refreshTokenExpiresAt,
@@ -183,11 +201,10 @@ export class AuthService {
   public async logout(userId?: string, sid?: string, refreshToken?: string): Promise<void> {
     if (userId) {
       if (sid) {
-        await this.sessionService.revokeByUserIdAndSid(userId, sid, 'LOGOUT')
+        await this.sessionService.revokeByUserIdAndSid(userId, sid, SESSION_REVOKE_REASON.LOGOUT)
         return
       }
-
-      await this.sessionService.revokeByUserId(userId, 'LOGOUT')
+      await this.sessionService.revokeByUserId(userId, SESSION_REVOKE_REASON.LOGOUT)
       return
     }
 
@@ -196,215 +213,26 @@ export class AuthService {
     try {
       const decoded = this.tokenService.verifyRefreshToken(refreshToken) as TokenPayload
       if (decoded.sid) {
-        await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, 'LOGOUT')
+        await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, SESSION_REVOKE_REASON.LOGOUT)
         return
       }
-
-      await this.sessionService.revokeByUserId(decoded.id, 'LOGOUT')
+      await this.sessionService.revokeByUserId(decoded.id, SESSION_REVOKE_REASON.LOGOUT)
     } catch {
       return
     }
   }
 
-  public async forgotPassword(data: { email: string }): Promise<void> {
-    const account = await this.accountService.findByEmail(data.email)
-    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
-
-    const otp = generateOtp()
-    await this.otpService.storeOtp(data.email, otp)
-
-    const { subject, htmlContent } = registerOtpTemplate(otp)
-    this.mailProducer.publishSendOtp({ to: data.email, subject, htmlContent })
+  public async generateSocketTicket(userId: string) {
+    const ticket = generateSecureToken()
+    await this.cacheService.set(
+      buildRedisKey(CACHE_CONFIG.SOCKET_TICKET, ticket),
+      userId,
+      CACHE_CONFIG.SOCKET_TICKET.TTL
+    )
+    return { ticket }
   }
 
-  public async verifyForgotPassword(data: VerifyBodyType) {
-    const account = await this.accountService.findByEmail(data.email)
-
-    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
-
-    const isOtpValid = await this.otpService.verifyOtp(data.email, data.otp)
-    if (!isOtpValid) {
-      throw new AppError(ERROR_CODES.OTP_INVALID, 'OTP is invalid or has expired')
-    }
-
-    await this.otpService.deleteOtp(data.email)
-
-    const resetToken = generateSecureToken()
-    const cacheKey = buildRedisKey(CACHE_CONFIG.RESET_PASSWORD_TOKEN, resetToken)
-    await this.cacheService.set<string>(cacheKey, data.email, CACHE_CONFIG.RESET_PASSWORD_TOKEN.TTL)
-    return { resetToken }
-  }
-
-  public async resetPassword(data: ResetPasswordBodyType) {
-    const cacheKey = buildRedisKey(CACHE_CONFIG.RESET_PASSWORD_TOKEN, data.resetToken)
-    const email = await this.cacheService.get<string>(cacheKey)
-    if (!email) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Reset token is invalid or has expired')
-
-    const account = await this.accountService.findByEmail(email)
-    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
-
-    const hashedPassword = await this.passwordHasher.hash(data.newPassword)
-    await this.accountService.updatePassword(account.id, hashedPassword)
-    await this.sessionService.revokeByUserId(account.id, 'PASSWORD_RESET')
-
-    await this.cacheService.delete(cacheKey)
-  }
-
-  public async getGoogleLoginUrl() {
-    const state = generateSecureToken()
-    const cacheKey = buildRedisKey(CACHE_CONFIG.GOOGLE_OAUTH_STATE, state)
-    await this.cacheService.set<string>(cacheKey, state, CACHE_CONFIG.GOOGLE_OAUTH_STATE.TTL)
-    return this.googleService.generateAuthUrl(state)
-  }
-
-  public async handleGoogleCallback(data: GoogleCallbackType, metadata: { ipAddress?: string; deviceInfo?: string }) {
-    const cacheKey = buildRedisKey(CACHE_CONFIG.GOOGLE_OAUTH_STATE, data.state)
-
-    const storedState = await this.cacheService.get<string>(cacheKey)
-
-    if (!storedState) {
-      throw new AppError(ERROR_CODES.OAUTH_STATE_INVALID, 'Invalid Google OAuth state')
-    }
-
-    await this.cacheService.delete(cacheKey)
-
-    const userInfo = await this.googleService.getUserInfo(data.code)
-    return await this.loginWithGoogle(userInfo, metadata)
-  }
-
-  public async loginWithGoogle(userInfo: UserInfoGoogleDto, metadata: { ipAddress?: string; deviceInfo?: string }) {
-    if (!userInfo.emailVerified) {
-      throw new AppError(ERROR_CODES.GOOGLE_EMAIL_NOT_VERIFIED, 'Google email is not verified')
-    }
-
-    let account = null
-
-    try {
-      const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
-
-      if (provider) {
-        account = await this.accountService.getAuthAccountById(provider.accountId)
-      } else {
-        account = await this.transactionRunner.run(async () => {
-          const existedAccount = await this.accountService.findByEmail(userInfo.email)
-          if (existedAccount) {
-            this.ensureAccountCanAuthenticate(existedAccount)
-          }
-          const googleAccount =
-            existedAccount ||
-            (await this.accountService.create({
-              email: userInfo.email,
-              fullName: userInfo.fullName?.trim() || 'Learner'
-            }))
-
-          await this.accountProviderService.create({
-            accountId: googleAccount.id,
-            provider: LOGIN_PROVIDER.GOOGLE,
-            providerId: userInfo.providerId,
-            email: userInfo.email
-          })
-
-          return googleAccount
-        })
-      }
-    } catch (error) {
-      if (!this.isDuplicateKeyError(error)) {
-        throw error
-      }
-
-      account = await this.recoverGoogleLoginFromDuplicate(userInfo)
-    }
-
-    if (!account) {
-      throw new AppError(ERROR_CODES.GOOGLE_ACCOUNT_CONFLICT, 'Google account conflict')
-    }
-
-    account = await this.accountService.getAuthAccountById(account.id)
-
-    return this.issueAuthTokens(account, metadata)
-  }
-
-  private async recoverGoogleLoginFromDuplicate(userInfo: UserInfoGoogleDto) {
-    const provider = await this.accountProviderService.findByProvider(userInfo.providerId, LOGIN_PROVIDER.GOOGLE)
-
-    if (provider) {
-      return await this.accountService.getAuthAccountById(provider.accountId)
-    }
-
-    const account = await this.accountService.findByEmail(userInfo.email)
-    if (!account) return null
-    this.ensureAccountCanAuthenticate(account)
-
-    try {
-      await this.accountProviderService.create({
-        accountId: account.id,
-        provider: LOGIN_PROVIDER.GOOGLE,
-        providerId: userInfo.providerId,
-        email: userInfo.email
-      })
-
-      return account
-    } catch (error) {
-      if (!this.isDuplicateKeyError(error)) {
-        throw error
-      }
-
-      const recoveredProvider = await this.accountProviderService.findByProvider(
-        userInfo.providerId,
-        LOGIN_PROVIDER.GOOGLE
-      )
-      if (!recoveredProvider) return null
-
-      return await this.accountService.getAuthAccountById(recoveredProvider.accountId)
-    }
-  }
-
-  private isDuplicateKeyError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: number }).code === 11000
-  }
-
-  public async changePassword(userId: string, data: ChangePasswordBodyType) {
-    const account = await this.accountService.getAuthAccountById(userId)
-
-    if (!account.password)
-      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This account does not have a password. Please set a password first.')
-
-    const isCurrentPasswordValid = await this.passwordHasher.compare(data.currentPassword, account.password)
-
-    if (!isCurrentPasswordValid) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Current password is wrong')
-
-    const hashedPassword = await this.passwordHasher.hash(data.newPassword)
-    await this.accountService.updatePassword(account.id, hashedPassword)
-    await this.sessionService.revokeByUserId(userId, 'PASSWORD_CHANGED')
-  }
-
-  private async handleRefreshRotationFailure(decoded: TokenPayload): Promise<never> {
-    const session = decoded.sid
-      ? await this.sessionService.findByUserIdAndSid(decoded.id, decoded.sid)
-      : await this.sessionService.findByUserId(decoded.id)
-
-    if (!session) {
-      const activeSession = await this.sessionService.findByUserId(decoded.id)
-      if (activeSession) {
-        throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
-      }
-
-      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
-    }
-
-    if (session.revokedAt || new Date(session.expiresAt).getTime() <= Date.now()) {
-      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
-    }
-
-    if (decoded.sid) {
-      await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, 'TOKEN_REUSE_DETECTED')
-      throw new AppError(ERROR_CODES.TOKEN_REUSED, 'Refresh token reuse detected. Please log in again.')
-    }
-
-    throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
-  }
-
-  private async issueAuthTokens(account: any, metadata: { ipAddress?: string; deviceInfo?: string }) {
+  public async issueAuthTokens(account: any, metadata: AuthMetadata) {
     this.ensureAccountCanAuthenticate(account)
 
     const group = account.groupId as any
@@ -444,7 +272,7 @@ export class AuthService {
     }
   }
 
-  private ensureAccountCanAuthenticate(account: { status: string; deletedAt?: Date | null }) {
+  public ensureAccountCanAuthenticate(account: { status: string; deletedAt?: Date | null }) {
     if (account.deletedAt || account.status === ACCOUNT_STATUS.LOCKED) {
       throw new AppError(ERROR_CODES.ACCOUNT_LOCKED, 'Your account is locked or deleted')
     }
@@ -454,22 +282,66 @@ export class AuthService {
     }
   }
 
-  public async setPassword(userId: string, data: SetPasswordBodyType) {
-    const account = await this.accountService.getAuthAccountById(userId)
-    if (account.password) throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Account already has password')
+  private async ensureLoginNotLocked(email: string): Promise<void> {
+    const lockKey = buildRedisKey(CACHE_CONFIG.LOGIN_LOCK, email)
+    const lock = await this.cacheService.get<{ lockedUntil: number }>(lockKey)
+    if (!lock) return
 
-    const hashedPassword = await this.passwordHasher.hash(data.password)
-
-    await this.accountService.updatePassword(account.id, hashedPassword)
+    const remainingSeconds = getRemainingSeconds(lock.lockedUntil)
+    if (remainingSeconds > 0) {
+      throw new AppError(
+        ERROR_CODES.TOO_MANY_REQUESTS,
+        `Too many failed login attempts. Please try again in ${remainingSeconds}s`
+      )
+    }
   }
 
-  public async generateSocketTicket(userId: string) {
-    const ticket = generateSecureToken()
-    await this.cacheService.set(
-      buildRedisKey(CACHE_CONFIG.SOCKET_TICKET, ticket),
-      userId,
-      CACHE_CONFIG.SOCKET_TICKET.TTL
-    )
-    return { ticket }
+  private async recordLoginFailure(email: string): Promise<void> {
+    const failKey = buildRedisKey(CACHE_CONFIG.LOGIN_FAIL_COUNT, email)
+    const count = await this.cacheService.incr(failKey)
+    if (count === 1) {
+      await this.cacheService.expire(failKey, CACHE_CONFIG.LOGIN_FAIL_COUNT.TTL)
+    }
+
+    if (count >= LOGIN_LOCKOUT.MAX_ATTEMPTS) {
+      const lockKey = buildRedisKey(CACHE_CONFIG.LOGIN_LOCK, email)
+      await Promise.all([
+        this.cacheService.set(
+          lockKey,
+          { lockedUntil: Date.now() + LOGIN_LOCKOUT.LOCK_DURATION_SECONDS * 1000 },
+          CACHE_CONFIG.LOGIN_LOCK.TTL
+        ),
+        this.cacheService.delete(failKey)
+      ])
+    }
+  }
+
+  private async clearLoginFailures(email: string): Promise<void> {
+    await this.cacheService.delete(buildRedisKey(CACHE_CONFIG.LOGIN_FAIL_COUNT, email))
+  }
+
+  private async handleRefreshRotationFailure(decoded: TokenPayload): Promise<never> {
+    const session = decoded.sid
+      ? await this.sessionService.findByUserIdAndSid(decoded.id, decoded.sid)
+      : await this.sessionService.findByUserId(decoded.id)
+
+    if (!session) {
+      const activeSession = await this.sessionService.findByUserId(decoded.id)
+      if (activeSession) {
+        throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
+      }
+      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
+    }
+
+    if (session.revokedAt || new Date(session.expiresAt).getTime() <= Date.now()) {
+      throw new AppError(ERROR_CODES.SESSION_EXPIRED, 'Your session has expired. Please log in again.')
+    }
+
+    if (decoded.sid) {
+      await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, SESSION_REVOKE_REASON.TOKEN_REUSE_DETECTED)
+      throw new AppError(ERROR_CODES.TOKEN_REUSED, 'Refresh token reuse detected. Please log in again.')
+    }
+
+    throw new AppError(ERROR_CODES.SESSION_REPLACED, 'Your account has been logged in from another device.')
   }
 }

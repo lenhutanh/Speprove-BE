@@ -1,5 +1,5 @@
 import { container } from 'tsyringe'
-import { socketAuthMiddleware } from '~/modules/auth/socket-auth.middleware'
+import { socketAuthMiddleware } from '~/modules/auth/public'
 import { registerVoiceRoomSocket } from '~/modules/voice-room/voice-room.socket'
 import { SocketService } from '../core/realtime/socket.service'
 import { logger } from '~/core/logging/logger'

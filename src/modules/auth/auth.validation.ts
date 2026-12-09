@@ -1,6 +1,7 @@
-import { emailSchema, otpSchema, passwordSchema } from '~/core/utils/validators.util'
+import { emailSchema, otpSchema, passwordSchema, requiredString } from '~/core/utils/validators.util'
 import { createBodySchema, queryParamsSchema } from '~/core/persistence/base.validation'
 import { ACCOUNT_LIMITS } from '~/modules/account/public'
+import { OTP_TYPE } from './auth.constants'
 import z from 'zod'
 
 export const loginSchema = createBodySchema({
@@ -77,3 +78,12 @@ export const setPasswordSchema = createBodySchema({
     path: ['body', 'confirmPassword']
   }
 )
+
+export const resendOtpSchema = createBodySchema({
+  email: emailSchema,
+  type: z.enum([OTP_TYPE.REGISTER, OTP_TYPE.FORGOT_PASSWORD])
+})
+
+export const googleMobileSchema = createBodySchema({
+  idToken: requiredString(10, 4096)
+})

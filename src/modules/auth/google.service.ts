@@ -37,7 +37,7 @@ export class GoogleService {
     return await this.verifyIdToken(tokens.id_token)
   }
 
-  private async verifyIdToken(idToken: string): Promise<UserInfoGoogleDto> {
+  public async verifyIdToken(idToken: string): Promise<UserInfoGoogleDto> {
     const ticket = await this.oauth2Client.verifyIdToken({
       idToken,
       audience: this.clientId

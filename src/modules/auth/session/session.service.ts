@@ -6,6 +6,8 @@ import { env } from '~/config/env.config'
 import { tokenLifeToMs } from '~/core/security/token-duration.util'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { SocketService } from '~/core/realtime/socket.service'
+import { SOCKET_AUTH_EVENTS } from '../auth.constants'
 type RefreshSessionIdentifier = {
   sid: string
   refreshTokenId: string
@@ -20,7 +22,8 @@ type RefreshSessionMetadata = {
 export class SessionService {
   constructor(
     @inject(TOKENS.ITokenService) private readonly tokenService: ITokenService,
-    @inject(TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository
+    @inject(TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository,
+    private readonly socketService: SocketService
   ) {}
   public async createOrUpdate(
     userId: string,
@@ -93,5 +96,10 @@ export class SessionService {
 
   public async revokeByUserIdAndSid(userId: string, sid: string, reason?: string) {
     return await this.sessionRepository.revokeByUserIdAndSid(userId, sid, reason)
+  }
+
+  public async revokeAndDisconnect(userId: string, reason: string) {
+    await this.sessionRepository.revokeByUserId(userId, reason)
+    this.socketService.emitAndDisconnect(userId, SOCKET_AUTH_EVENTS.SESSION_REVOKED, { reason })
   }
 }
