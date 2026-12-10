@@ -5,6 +5,7 @@ import { QueueRegistry } from '~/core/queue/queue.registry'
 import { PasswordHasher } from '~/core/security/password-hasher.service'
 import { TokenService } from '~/core/security/token.service'
 import { WorkerRegistry } from '~/core/queue/worker.registry'
+import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
 import { TransactionRunner } from '~/core/persistence/transaction-runner.service'
 import { registerAccountProviderModule } from '~/modules/auth/social-identity/account-provider.di'
 import { registerBillingModule } from '~/modules/billing/billing.di'
@@ -17,7 +18,7 @@ import { registerForecastTopicModule } from '~/modules/content/forecast-topic/fo
 import { registerForecastModule } from '~/modules/content/forecast/forecast.di'
 import { registerGeneratedAudioModule } from '~/modules/tts/generated-audio.di'
 import { registerGroupModule } from '~/modules/account/group/group.di'
-import { registerMailModule } from '~/modules/notification/mail.di'
+import { registerNotificationModule } from '~/modules/notification/notification.di'
 import { registerPermissionGroupModule } from '~/modules/account/permission-group/permission-group.di'
 import { registerPermissionModule } from '~/modules/account/permission/permission.di'
 import { registerQuestionModule } from '~/modules/content/question/question.di'
@@ -38,6 +39,7 @@ export function setupContainer(): void {
   container.registerSingleton(TOKENS.ITransactionRunner, TransactionRunner)
   container.registerSingleton(QueueRegistry, QueueRegistry)
   container.registerSingleton(WorkerRegistry, WorkerRegistry)
+  container.registerSingleton(ResilienceRegistry, ResilienceRegistry)
 
   registerAccountModule()
   registerAssessmentModule()
@@ -50,7 +52,7 @@ export function setupContainer(): void {
   registerForecastModule()
   registerTopicModule()
   registerFileModule()
-  registerMailModule()
+  registerNotificationModule()
   registerForecastTopicModule()
   registerForecastQuestionModule()
   registerSpeakingSessionModule()

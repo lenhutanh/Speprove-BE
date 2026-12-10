@@ -1,7 +1,7 @@
 import { ACCOUNT_STATUS, AccountService } from '~/modules/account/public'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
-import { registerOtpTemplate } from '~/modules/notification/templates/mail-templates'
+import { NotificationService } from '~/modules/notification/public'
 import { CACHE_CONFIG, LOGIN_LOCKOUT, OTP_TYPE, SESSION_REVOKE_REASON } from './auth.constants'
 import { generateOtp, generateSecureToken, getRemainingSeconds, normalizeEmail } from './auth.util'
 import { inject, singleton } from 'tsyringe'
@@ -14,7 +14,6 @@ import { TOKENS } from '~/core/di/di.constants'
 import { LoginBodyType, RegisterBodyType, ResendOtpBodyType, VerifyBodyType } from './auth.type'
 import { AppError } from '~/core/errors/app.error'
 import { ICacheService } from '~/core/cache/cache.service.interface'
-import { MailProducer } from '~/modules/notification/jobs/mail.producer'
 import crypto from 'crypto'
 
 type AuthMetadata = { ipAddress?: string; deviceInfo?: string }
@@ -25,7 +24,7 @@ export class AuthService {
     private readonly accountService: AccountService,
     private readonly otpService: OtpService,
     private readonly sessionService: SessionService,
-    private readonly mailProducer: MailProducer,
+    private readonly notificationService: NotificationService,
     @inject(TOKENS.ITokenService) private readonly tokenService: ITokenService,
     @inject(TOKENS.IPasswordHasher) private readonly passwordHasher: IPasswordHasher,
     @inject(TOKENS.ICacheService) private readonly cacheService: ICacheService
@@ -69,8 +68,7 @@ export class AuthService {
     const tempData = { email, fullName: data.fullName, password: hashedPassword }
     await this.cacheService.set(buildRedisKey(CACHE_CONFIG.REGISTER, email), tempData, CACHE_CONFIG.REGISTER.TTL)
 
-    const { subject, htmlContent } = registerOtpTemplate(otp)
-    this.mailProducer.publishSendOtp({ to: email, subject, htmlContent })
+    await this.notificationService.sendOtp(email, otp)
 
     return { cooldownSeconds }
   }
@@ -126,8 +124,7 @@ export class AuthService {
     const otp = generateOtp()
     const cooldownSeconds = await this.otpService.storeOtp(email, otp)
 
-    const { subject, htmlContent } = registerOtpTemplate(otp)
-    this.mailProducer.publishSendOtp({ to: email, subject, htmlContent })
+    await this.notificationService.sendOtp(email, otp)
 
     return { cooldownSeconds }
   }

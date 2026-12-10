@@ -466,11 +466,16 @@ describe('billing payment', () => {
         payments.settle(1700000000040, SETTLE_SOURCE.JOB)
       ])
 
-      expect(socket.emit).toHaveBeenCalledTimes(1)
+      expect(socket.emit).toHaveBeenCalledTimes(2)
       expect(socket.emit).toHaveBeenCalledWith(String(account._id), PAYMENT_EVENT.UPDATED, {
         paymentId: String(payment._id),
         status: PAYMENT_STATUS.SUCCESS
       })
+      expect(socket.emit).toHaveBeenCalledWith(
+        String(account._id),
+        'notification:new',
+        expect.objectContaining({ refId: String(payment._id) })
+      )
     })
 
     it('[AC15] tells nothing when the credit fails and when PayOS reports no change', async () => {

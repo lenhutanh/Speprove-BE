@@ -21,13 +21,13 @@ flowchart LR
 
 | Queue | Jobs (`JOB_NAME`) | Does |
 | :--- | :--- | :--- |
-| `mail-queue` | `mail:send-otp` | Sends the OTP email through Brevo |
+| `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo and push notifications through FCM (`concurrency: 10`) |
 | `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
 | `speaking-queue` | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate`, `speaking:score-session`, `speaking:extract-vocabulary` | The scoring pipeline stages, session scoring, vocabulary extraction |
 
-2.1. Names are constants in `src/core/queue/queue.constants.ts`. Do not write a queue or job name as a string elsewhere.
-2.2. A **producer** is the only code that adds jobs: `BaseProducer` (`src/core/queue/base.producer.ts`) and its two subclasses `SpeakingProducer` (`src/modules/practice/jobs/`) and `MailProducer` (`src/modules/notification/jobs/`).
-2.3. A **consumer** (`BaseConsumer` in `src/core/queue/`; `SpeakingConsumer` in `src/modules/practice/jobs/`, `MailConsumer` in `src/modules/notification/jobs/`) extends `BaseConsumer`, which creates the BullMQ `Worker`, logs start, completion and failure, and runs each job inside the request id carried in the job data, so logs of one request and its jobs share an id.
+2.1. Queue names are constants in `src/core/queue/queue.constants.ts`. Module-specific job names live in their module constants (for example `NOTIFICATION_JOB_NAME` in `src/modules/notification/notification.constants.ts`). Do not write a queue or job name as a string elsewhere.
+2.2. A **producer** is the only code that adds jobs: `BaseProducer` (`src/core/queue/base.producer.ts`) and its subclasses `SpeakingProducer` (`src/modules/practice/jobs/`), `PaymentReconcileProducer` (`src/modules/billing/payment/`), and `NotificationProducer` (`src/modules/notification/jobs/`).
+2.3. A **consumer** (`BaseConsumer` in `src/core/queue/`; `SpeakingConsumer` in `src/modules/practice/jobs/`, `NotificationConsumer` in `src/modules/notification/jobs/`) extends `BaseConsumer`, which creates the BullMQ `Worker`, logs start, completion and failure, and runs each job inside the request id carried in the job data, so logs of one request and its jobs share an id.
 2.4. Job payload types of scoring are in `src/modules/practice/jobs/speaking-job.type.ts`.
 
 ## 3. Job Options
@@ -43,12 +43,14 @@ flowchart LR
 | `speaking:score-session` | 3 attempts | `SpeakingProducer` |
 | `speaking:extract-vocabulary` | 2 attempts | `SpeakingProducer` |
 | `billing:reconcile-payments` | 1 attempt (the next run is the retry); every 60 s | `PaymentReconcileProducer.schedule()` at start |
-| `mail:send-otp` | 5 attempts, priority 1 | `MailProducer` |
+| `notification:send-otp` | 5 attempts, exponential backoff (5000 ms), priority 1; removed on failure because it holds the code | `NotificationProducer` |
+| `notification:send-push` | 5 attempts, exponential backoff (5000 ms), priority 5; the last 500 failed jobs are kept; `UnrecoverableError` skips retries on permanent 4xx / dead FCM tokens | `NotificationProducer`, `NotificationConsumer` |
 | Queue fallback | 5 attempts, backoff 2000 ms, keep the last 100 completed and 500 failed | `QueueRegistry` |
-| Worker concurrency | 1 (one job at a time per queue) | `BaseConsumer` |
+| Worker concurrency | 1 by default; `NotificationConsumer` overrides to 10 | `BaseConsumer`, `NotificationConsumer` |
 
 3.2. A job that throws is retried with backoff. The consumer passes `job.attemptsMade` and `job.opts.attempts` to the stage method (`jobAttempts`, `jobMaxAttempts`) so it can tell a retry from the last attempt. What happens on the last failed attempt is in the [AI scoring flow](../04-business-logic/01-ai-scoring.md).
 3.3. A job must be **idempotent**: it can run twice. Work that charges, refunds or changes a score checks the stored state first: the refund of an attempt is a conditional update on `refundedAt: null`, so a second run refunds nothing.
+3.4. External provider calls inside workers (such as Brevo email and FCM push in `NotificationConsumer`) are wrapped by `ResilienceRegistry` / `ResilienceClient` (`src/core/resilience/`, built on `cockatiel`) for per-provider timeouts and circuit breaking; BullMQ itself owns job retries (`attempts` + exponential backoff) so worker slots are never blocked during retry delays. While a circuit is open, `NotificationConsumer` delays the job without using an attempt, for at most 5 minutes after the job was created. A push retry targets only the devices that failed with a temporary FCM error.
 
 ## 4. Realtime with Socket.io
 
@@ -63,6 +65,7 @@ flowchart LR
 | `mock-test:updated` | `SOCKET_EVENTS.MOCK_TEST_UPDATED` | A mock test session changed status or got its score |
 
 4.5. Voice-room events (`VOICE_ROOM_SOCKET_EVENTS` in `voice-room.constants.ts`) cover the lobby, joining and leaving a room, chat messages, member changes and room updates. A client sends `lobby:join`, `lobby:leave`, `room:join`, `room:leave` and `chat:send`; the server broadcasts the rest to the lobby or the room.
+4.6. Notification event: `notification:new` (`SOCKET_NOTIFICATION_EVENTS.NEW` in `notification.constants.ts`) is emitted to `user:<userId>` when a persistent notification is created.
 4.6. An event carries the minimum the client needs to update the screen (ids, status, stage), not whole documents.
 
 ## 5. Monitoring

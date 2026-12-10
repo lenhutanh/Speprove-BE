@@ -7,6 +7,7 @@ import { tokenLifeToMs } from '~/core/security/token-duration.util'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { SocketService } from '~/core/realtime/socket.service'
+import { DeviceTokenService } from '~/modules/notification/public'
 import { SOCKET_AUTH_EVENTS } from '../auth.constants'
 type RefreshSessionIdentifier = {
   sid: string
@@ -23,7 +24,8 @@ export class SessionService {
   constructor(
     @inject(TOKENS.ITokenService) private readonly tokenService: ITokenService,
     @inject(TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository,
-    private readonly socketService: SocketService
+    private readonly socketService: SocketService,
+    private readonly deviceTokenService: DeviceTokenService
   ) {}
   public async createOrUpdate(
     userId: string,
@@ -48,6 +50,8 @@ export class SessionService {
     if (!session) {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create auth session')
     }
+
+    await this.deviceTokenService.removeAll(userId)
 
     return session
   }
@@ -91,15 +95,20 @@ export class SessionService {
   }
 
   public async revokeByUserId(userId: string, reason?: string) {
-    return await this.sessionRepository.revokeByUserId(userId, reason)
+    const revoked = await this.sessionRepository.revokeByUserId(userId, reason)
+    if (revoked) await this.deviceTokenService.removeAll(userId)
+    return revoked
   }
 
   public async revokeByUserIdAndSid(userId: string, sid: string, reason?: string) {
-    return await this.sessionRepository.revokeByUserIdAndSid(userId, sid, reason)
+    const revoked = await this.sessionRepository.revokeByUserIdAndSid(userId, sid, reason)
+    if (revoked) await this.deviceTokenService.removeAll(userId)
+    return revoked
   }
 
   public async revokeAndDisconnect(userId: string, reason: string) {
     await this.sessionRepository.revokeByUserId(userId, reason)
+    await this.deviceTokenService.removeAll(userId)
     this.socketService.emitAndDisconnect(userId, SOCKET_AUTH_EVENTS.SESSION_REVOKED, { reason })
   }
 }

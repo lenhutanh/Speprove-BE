@@ -184,6 +184,37 @@ A cache of generated question audio. Fields: `text`, `normalizedText`, `voiceId`
 
 A practice room for several speakers. Fields: `title` (at most 100), `topicType`, `level`, `maxParticipants` (2 to 10), `isPrivate`, `pinCode` (plain text, finding F7), `hostId`, `status`, `startedAt`, `endedAt`, `speakingPolicy`, `questionPinPolicy`, `welcomeMessage`, `pinnedQuestionId`. Indexes: `(status, createdAt)`, `(hostId, status)`.
 
-## 9. Not Stored in MongoDB
+## 9. Notifications
 
-9.1. Pending registrations, OTP codes, reset tokens, OAuth state, socket tickets and rate-limit counters live in Redis with a time limit ([data persistence](./03-data-persistence.md), section 6).
+### 9.1. `Notification`
+
+In-app and push notification records (`notifications` collection).
+
+| Field | Notes |
+| :--- | :--- |
+| `userId` | `Account` reference (required) |
+| `type` | `payment_succeeded`, `mock_test_completed`, `assessment_failed_refunded`, `system_announcement` |
+| `title`, `body` | Display title and message body |
+| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`) |
+| `readAt` | `Date \| null` (default `null`) |
+| `idempotencyKey` | Optional unique sparse key preventing duplicate records/pushes on retries |
+
+Indexes: `(userId, createdAt desc)`, `(userId, readAt)`, `createdAt` TTL (90 days).
+
+### 9.2. `DeviceToken`
+
+Registered Firebase Installation IDs (`device_tokens` collection) for `ANDROID` and `WEB` clients, at most 10 per user.
+
+| Field | Notes |
+| :--- | :--- |
+| `userId` | `Account` reference (required) |
+| `fid` | Firebase Installation ID (required, unique) |
+| `platform` | `ANDROID` or `WEB` |
+| `deviceId` | Optional client device identifier for token rotation |
+| `lastActiveAt` | Last registration/refresh timestamp |
+
+Indexes: `(userId)`, `(fid)` unique, `(userId, deviceId)` unique partial when `deviceId` exists.
+
+## 10. Not Stored in MongoDB
+
+10.1. Pending registrations, OTP codes, reset tokens, OAuth state, socket tickets and rate-limit counters live in Redis with a time limit ([data persistence](./03-data-persistence.md), section 6).

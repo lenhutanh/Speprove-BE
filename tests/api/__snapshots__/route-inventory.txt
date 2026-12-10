@@ -1,5 +1,6 @@
 DELETE /api/v1/account/:id
 DELETE /api/v1/group/:id
+DELETE /api/v1/notification/device-token
 DELETE /api/v1/permission-group/:id
 DELETE /api/v1/permission/:id
 DELETE /api/v1/voice-room/:id
@@ -23,6 +24,8 @@ GET /api/v1/forecast-topic/:id
 GET /api/v1/forecast/:id
 GET /api/v1/group
 GET /api/v1/group/:id
+GET /api/v1/notification
+GET /api/v1/notification/unread-count
 GET /api/v1/payment/:id
 GET /api/v1/permission
 GET /api/v1/permission-group
@@ -47,6 +50,8 @@ GET /health
 GET /ready
 PATCH /api/v1/account/:id/group
 PATCH /api/v1/account/:id/status
+PATCH /api/v1/notification/:id/read
+PATCH /api/v1/notification/read-all
 PATCH /api/v1/voice-room/:id
 POST /api/v1/attempt
 POST /api/v1/attempt/:id/retry
@@ -69,6 +74,7 @@ POST /api/v1/forecast-question/import
 POST /api/v1/forecast/:id/import-topics
 POST /api/v1/forecast/import
 POST /api/v1/group
+POST /api/v1/notification/device-token
 POST /api/v1/payment
 POST /api/v1/payment/webhook/payos
 POST /api/v1/permission

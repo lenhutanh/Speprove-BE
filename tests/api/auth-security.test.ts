@@ -12,7 +12,7 @@ import { LOGIN_LOCKOUT, OTP_POLICY, OTP_TYPE, SOCKET_AUTH_EVENTS } from '~/modul
 import { GoogleService } from '~/modules/auth/google.service'
 import { SessionService } from '~/modules/auth/session/session.service'
 import { SocketService } from '~/core/realtime/socket.service'
-import { MailProducer } from '~/modules/notification/jobs/mail.producer'
+import { NotificationProducer } from '~/modules/notification/jobs/notification.producer'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { GENDER_KIND } from '~/modules/content/voice/voice.constants'
 import { STATUS } from '~/core/persistence/status.constants'
@@ -28,8 +28,8 @@ describe('Auth security, OTP lifecycle, Google mobile & session revocation', () 
 
   beforeAll(async () => {
     setupTestContainer()
-    container.registerInstance(MailProducer, {
-      publishSendOtp: ({ htmlContent }: { htmlContent: string }) => {
+    container.registerInstance(NotificationProducer, {
+      sendOtp: async ({ htmlContent }: { htmlContent: string }) => {
         const match = htmlContent.match(/\b(\d{6})\b/)
         if (match) capturedOtp = match[1]
       }
