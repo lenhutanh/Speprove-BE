@@ -14,10 +14,10 @@ export abstract class BaseConsumer<T = any> {
   public start(options: Partial<WorkerOptions> = {}): void {
     this.worker = new Worker(
       this.queueName,
-      async (job: Job<T>) => {
+      async (job: Job<T>, token?: string) => {
         logger.info(`[${this.queueName}] Processing job: ${job.name} (ID: ${job.id})`)
         const requestId = (job.data as { requestId?: string } | undefined)?.requestId ?? `job-${job.id}`
-        return runWithRequestId(requestId, () => this.process(job))
+        return runWithRequestId(requestId, () => this.process(job, token))
       },
       {
         connection: getRedisOptions(`worker:${this.queueName}`, 'worker'),
@@ -50,5 +50,5 @@ export abstract class BaseConsumer<T = any> {
     }
   }
 
-  protected abstract process(job: Job<T>): Promise<any>
+  protected abstract process(job: Job<T>, token?: string): Promise<any>
 }

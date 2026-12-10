@@ -5,8 +5,6 @@ export const TOKENS = {
   ITokenService: Symbol('ITokenService'),
   IPasswordHasher: Symbol('IPasswordHasher'),
 
-  IMailService: Symbol('IMailService'),
-
   IAccountRepository: Symbol('IAccountRepository'),
 
   IForecastRepository: Symbol('IForecastRepository'),

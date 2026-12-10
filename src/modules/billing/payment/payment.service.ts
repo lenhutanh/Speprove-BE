@@ -7,6 +7,7 @@ import { logger } from '~/core/logging/logger'
 import { Entity } from '~/core/persistence/entity.util'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { SocketService } from '~/core/realtime/socket.service'
+import { NotificationService } from '~/modules/notification/public'
 import { BILLING_TOKENS } from '../billing.constants'
 import { CreditPackageService } from '../package/credit-package.service'
 import { CREDIT_LOG_REF_TYPE } from '../wallet/credit-log.constants'
@@ -56,6 +57,7 @@ export class PaymentService {
     private readonly paymentMapper: PaymentMapper,
     private readonly walletService: WalletService,
     private readonly socketService: SocketService,
+    private readonly notificationService: NotificationService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
@@ -225,6 +227,11 @@ export class PaymentService {
 
     if (!settled) return SETTLE_RESULT.UNCHANGED
     this.announce(payment, PAYMENT_STATUS.SUCCESS, source)
+    await this.notificationService.notifyPaymentSucceeded({
+      userId: payment.userId,
+      paymentId: payment.id,
+      credits: payment.points
+    })
     return SETTLE_RESULT.SETTLED
   }
 

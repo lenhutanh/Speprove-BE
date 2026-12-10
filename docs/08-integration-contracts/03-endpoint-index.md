@@ -110,7 +110,18 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/group/:id` | required | GROUP:UPDATE | - |  |
 | DELETE | `/group/:id` | required | GROUP:DELETE | - |  |
 
-### 2.11. `/payment`
+### 2.11. `/notification`
+
+| Method | Path | Auth | Permission | Limit | Gap |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| GET | `/notification` | required | - | - |  |
+| GET | `/notification/unread-count` | required | - | - |  |
+| PATCH | `/notification/:id/read` | required | - | - |  |
+| PATCH | `/notification/read-all` | required | - | - |  |
+| POST | `/notification/device-token` | required | - | - |  |
+| DELETE | `/notification/device-token` | required | - | - |  |
+
+### 2.12. `/payment`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -118,7 +129,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/payment` | required | - | - |  |
 | GET | `/payment/:id` | required | - | - |  |
 
-### 2.12. `/permission-group`
+### 2.13. `/permission-group`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -127,7 +138,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/permission-group/:id` | required | PERMISSION_GROUP:UPDATE | - |  |
 | DELETE | `/permission-group/:id` | required | PERMISSION_GROUP:DELETE | - |  |
 
-### 2.13. `/permission`
+### 2.14. `/permission`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -137,7 +148,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/permission/:id` | required | PERMISSION:UPDATE | - |  |
 | DELETE | `/permission/:id` | required | PERMISSION:DELETE | - |  |
 
-### 2.14. `/question`
+### 2.15. `/question`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -146,7 +157,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/question/:id/audio` | public | - | - |  |
 | PUT | `/question/:id` | required | QUESTION:UPDATE | - |  |
 
-### 2.15. `/speaking-session`
+### 2.16. `/speaking-session`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -157,7 +168,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/speaking-session/:id/retry` | required | - | - |  |
 | GET | `/speaking-session/:id` | required | - | - |  |
 
-### 2.16. `/topic`
+### 2.17. `/topic`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -165,7 +176,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/topic` | optional | - | - |  |
 | PUT | `/topic/:id` | required | TOPIC:UPDATE | - |  |
 
-### 2.17. `/vocabulary-suggestion`
+### 2.18. `/vocabulary-suggestion`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -177,7 +188,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/vocabulary-suggestion/:id/audio` | public | - | - |  |
 | PUT | `/vocabulary-suggestion/:id` | required | - | - | yes |
 
-### 2.18. `/voice-room`
+### 2.19. `/voice-room`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -196,7 +207,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/voice-room/:id/unmute-participant` | required | - | - |  |
 | POST | `/voice-room/:id/kick-participant` | required | - | - |  |
 
-### 2.19. `/voice`
+### 2.20. `/voice`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -218,4 +229,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-95 routes: 24 public, 6 optional, 65 require a token; 22 check a permission; 9 are marked as gaps.
+101 routes: 24 public, 6 optional, 71 require a token; 22 check a permission; 9 are marked as gaps.

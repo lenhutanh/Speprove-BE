@@ -76,13 +76,19 @@ const envSchema = z.object({
   // LiveKit
   LIVEKIT_URL: z.string().optional(),
   LIVEKIT_API_KEY: z.string().optional(),
-  LIVEKIT_API_SECRET: z.string().optional()
+  LIVEKIT_API_SECRET: z.string().optional(),
+
+  FIREBASE_PROJECT_ID: z.string().optional(),
+  FIREBASE_CLIENT_EMAIL: z.string().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().optional(),
+
+  NOTIFICATION_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000)
 })
 
 const parsed = envSchema.safeParse(process.env)
 
 if (!parsed.success) {
-  console.error('❌ Invalid environment variables:', parsed.error.format())
+  console.error('Invalid environment variables:', parsed.error.format())
   process.exit(1)
 }
 
@@ -113,5 +119,13 @@ export const env = {
     URL: parsed.data.LIVEKIT_URL || '',
     API_KEY: parsed.data.LIVEKIT_API_KEY || '',
     API_SECRET: parsed.data.LIVEKIT_API_SECRET || ''
+  },
+  FIREBASE: {
+    PROJECT_ID: parsed.data.FIREBASE_PROJECT_ID || '',
+    CLIENT_EMAIL: parsed.data.FIREBASE_CLIENT_EMAIL || '',
+    PRIVATE_KEY: (parsed.data.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
+  },
+  NOTIFICATION: {
+    PROVIDER_TIMEOUT_MS: parsed.data.NOTIFICATION_PROVIDER_TIMEOUT_MS
   }
 }

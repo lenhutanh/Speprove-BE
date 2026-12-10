@@ -2,7 +2,7 @@ import { inject, singleton } from 'tsyringe'
 import { AccountService } from '~/modules/account/public'
 import { buildRedisKey } from '~/core/redis/redis-key.util'
 import { OtpService } from './otp.service'
-import { registerOtpTemplate } from '~/modules/notification/templates/mail-templates'
+import { NotificationService } from '~/modules/notification/public'
 import { CACHE_CONFIG, SESSION_REVOKE_REASON } from './auth.constants'
 import { generateOtp, generateSecureToken, normalizeEmail } from './auth.util'
 import { SessionService } from './session/session.service'
@@ -12,7 +12,6 @@ import { TOKENS } from '~/core/di/di.constants'
 import { ChangePasswordBodyType, ResetPasswordBodyType, SetPasswordBodyType, VerifyBodyType } from './auth.type'
 import { AppError } from '~/core/errors/app.error'
 import { ICacheService } from '~/core/cache/cache.service.interface'
-import { MailProducer } from '~/modules/notification/jobs/mail.producer'
 
 @singleton()
 export class AuthPasswordService {
@@ -20,7 +19,7 @@ export class AuthPasswordService {
     private readonly accountService: AccountService,
     private readonly otpService: OtpService,
     private readonly sessionService: SessionService,
-    private readonly mailProducer: MailProducer,
+    private readonly notificationService: NotificationService,
     @inject(TOKENS.IPasswordHasher) private readonly passwordHasher: IPasswordHasher,
     @inject(TOKENS.ICacheService) private readonly cacheService: ICacheService
   ) {}
@@ -35,8 +34,7 @@ export class AuthPasswordService {
     const otp = generateOtp()
     const cooldownSeconds = await this.otpService.storeOtp(email, otp)
 
-    const { subject, htmlContent } = registerOtpTemplate(otp)
-    this.mailProducer.publishSendOtp({ to: email, subject, htmlContent })
+    await this.notificationService.sendOtp(email, otp)
 
     return { cooldownSeconds }
   }

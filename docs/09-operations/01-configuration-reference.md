@@ -74,6 +74,8 @@ Required in every environment except `test`.
 | PayOS | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_TIMEOUT_MS` (default 5000) | Payment creation, webhook signature and the status check. A slow PayOS does not hold a request or a job longer than the timeout |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Sign in with Google |
 | LiveKit | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Voice rooms. Optional: without them the voice-room features fail when used |
+| Firebase (FCM) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Push notifications (`ANDROID` and `WEB`). Optional: without them `FcmPushProvider` acts as a safe no-op |
+| Notification | `NOTIFICATION_PROVIDER_TIMEOUT_MS` (default 10000) | Timeout for Brevo email and FCM push provider calls |
 
 ## 8. Per Environment
 

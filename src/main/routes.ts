@@ -17,6 +17,8 @@ import { paymentRoutes } from '~/modules/billing/payment/payment.route'
 import { creditPackageRoutes } from '~/modules/billing/package/credit-package.route'
 import { vocabularySuggestionRoutes } from '~/modules/content/vocabulary/vocabulary-suggestion.route'
 import { creditLogRoutes } from '~/modules/billing/wallet/credit-log.route'
+import { deviceTokenRoutes } from '~/modules/notification/device-token/device-token.route'
+import { notificationRoutes } from '~/modules/notification/notification.route'
 import { voiceRoomRoutes } from '~/modules/voice-room/voice-room.route'
 
 const router = express.Router()
@@ -39,6 +41,8 @@ router.use('/payment', paymentRoutes)
 router.use('/credit-package', creditPackageRoutes)
 router.use('/vocabulary-suggestion', vocabularySuggestionRoutes)
 router.use('/credit-log', creditLogRoutes)
+router.use('/notification/device-token', deviceTokenRoutes)
+router.use('/notification', notificationRoutes)
 router.use('/voice-room', voiceRoomRoutes)
 
 export const APIs_V1 = router

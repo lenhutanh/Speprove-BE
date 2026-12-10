@@ -56,6 +56,7 @@ Technical code without business names, grouped by concern:
 - `cache/`, `redis/`, `logging/`: cache service, Redis clients, JSON logger, request context and redaction.
 - `lifecycle/`: the `/health` and `/ready` probes and the bounded shutdown.
 - `queue/`: the BullMQ queue factory, the base producer, the worker factory and the base consumer, and the queue dashboard.
+- `resilience/`: shared provider timeout and circuit-breaker policies (`ResilienceClient`, `ResilienceRegistry` built on `cockatiel`).
 - `realtime/`: the Socket.io server wrapper and the event constants of scoring.
 
 ### `src/main/`
@@ -71,7 +72,7 @@ Ten business modules. A module with two or more entities has one folder per enti
 - `practice` (sub-folders `attempt/`, `mock-test/`, `jobs/`) and `assessment` (scoring stages with `adapters/` for Groq, Azure and the evaluator).
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
 - `file` (upload, storage and ffmpeg adapters), `tts` (generated audio cache and the TTS providers).
-- `voice-room` (rooms and the LiveKit adapter) and `notification` (email, its jobs and templates).
+- `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo, push via FCM, device tokens, jobs and templates).
 
 ### `src/scripts/` and `src/types/`
 

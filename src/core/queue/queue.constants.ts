@@ -1,5 +1,5 @@
 export const QUEUE_NAME = {
-  MAIL: 'mail-queue',
+  NOTIFICATION: 'notification-queue',
   SPEAKING: 'speaking-queue',
   BILLING: 'billing-queue'
 } as const
@@ -7,9 +7,6 @@ export const QUEUE_NAME = {
 export type QueueName = (typeof QUEUE_NAME)[keyof typeof QUEUE_NAME]
 
 export const JOB_NAME = {
-  MAIL: {
-    SEND_OTP: 'mail:send-otp'
-  },
   SPEAKING: {
     TRANSCRIBE: 'speaking:transcribe',
     ASSESS: 'speaking:assess',
