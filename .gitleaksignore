@@ -1,0 +1,2 @@
+# False positive: a fake ObjectId used as a storage key in a test
+c258990a640a894048b36b1f2258fb83c82a252b:tests/unit/avatar-url-mappers.test.ts:generic-api-key:10
