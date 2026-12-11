@@ -19,12 +19,12 @@ These tests pass on the code of `main`. A test that records a defect is marked *
 
 | Done | # | Task | AC | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| [x] | 2 | A fake payment provider (registered in the container, a payload that changes per test) and the helpers `tests/helpers/billing.ts` | | test |
+| [x] | 2 | A fake payment provider (registered in the container, a payload that changes per test) and the helpers `tests/integration/billing/billing.fixtures.ts` | | test |
 | [x] | 3 | `POST /payment`: new payment, a reused pending payment, unknown package `404`, inactive package `400`, invalid `packageId` `422`; `GET /payment/:id`: owner, foreign `403` and missing `404` (**changes in commit 4**), the raw document shape (**changes**) | AC5, AC6 | test |
-| [x] | 4 | Webhook through the route: success credits once; bad signature and a failed credit both answer `200` (**changes**); the three existing tests of `credit-and-payment.test.ts` stay | AC1, AC2 | test |
+| [x] | 4 | Webhook through the route: success credits once; bad signature and a failed credit both answer `200` (**changes**); the three existing tests of `tests/integration/billing/balance.test.ts` stay | AC1, AC2 | test |
 | [x] | 5 | `GET /credit-package` (raw shape, **changes**), `POST /credit-package` by a user without permission answers `201` (**changes**); `GET /credit-log` shape and order (**changes**) | AC7, AC19 | test |
 | [x] | 6 | The ledger row written by the signup gift and by the top up, with type, amount, description, reference type and balances | AC12 | test |
-| [x] | 7 | The ledger row written by practice charge, mock charge, mock refund and attempt refund: service level tests in `billing-callers.test.ts` (the other services are stubbed), including a refund that happens once under parallel calls and a charge refused for too little credit | AC12 | test, code |
+| [x] | 7 | The ledger row written by practice charge, mock charge, mock refund and attempt refund: service level tests in `tests/integration/billing/callers.test.ts` (the other services are stubbed), including a refund that happens once under parallel calls and a charge refused for too little credit | AC12 | test, code |
 
 ## Commit 3: Structure and Dependencies (behavior unchanged)
 
@@ -89,30 +89,30 @@ Rule: the title of every test of the billing module starts with the criteria it 
 
 | AC | What it proves | Guarded today (commit 2) | To write (commit) | Test file |
 | :--- | :--- | :--- | :--- | :--- |
-| AC1 | Webhook answers | 4 tests (the `200` for a bad signature and a failed credit record defects) | 4 | `billing-payment` |
-| AC2 | Settle credits once | credit once, replay, amount that differs | 4 (parallel, webhook and job together) | `billing-payment` |
-| AC3 | Late payment is credited | 1 test (records the defect) | 4 | `billing-payment` |
-| AC4 | The job | none | done in 4: `billing-reconcile`, `billing-jobs`, `payos-provider`, the log tests | `billing-reconcile`, `billing-jobs`, `payos-provider` |
-| AC5 | Create payment | 5 tests | 4 (new order code, expiry passed, unique pending, `200` on reuse) | `billing-payment` |
-| AC6 | Payment details | 3 tests (raw shape, `403`, write on read) | 4 | `billing-payment` |
-| AC7 | Packages | 4 tests (no permission needed, raw shape) | 4 | `billing-package` |
-| AC8 | Charge | refusal for too little credit; the existing 5 parallel deductions; **commit 3: charge, refusal, 100 parallel, one transaction** | done in 3 | `billing-wallet`, `credit-and-payment` |
-| AC9 | Refund once, the charged amount | mock and attempt refund once; **commit 3: grant, refund row** | 4 (the charged amount, the fallback) | `billing-callers`, `billing-wallet` |
-| AC10 | `quote` throws for an unknown action | **commit 3: every price, the error for an unknown action** | done in 3 | `billing-wallet` |
+| AC1 | Webhook answers | 4 tests (the `200` for a bad signature and a failed credit record defects) | 4 | `billing/payment-settle` |
+| AC2 | Settle credits once | credit once, replay, amount that differs | 4 (parallel, webhook and job together) | `billing/payment-settle` |
+| AC3 | Late payment is credited | 1 test (records the defect) | 4 | `billing/payment-settle` |
+| AC4 | The job | none | done in 4: `billing-reconcile`, `billing-jobs`, `payos-provider`, the log tests | `billing/reconcile`, `payment-reconcile.producer`, `payment-reconcile.consumer`, `payos.provider` |
+| AC5 | Create payment | 5 tests | 4 (new order code, expiry passed, unique pending, `200` on reuse) | `billing/payment` |
+| AC6 | Payment details | 3 tests (raw shape, `403`, write on read) | 4 | `billing/payment` |
+| AC7 | Packages | 4 tests (no permission needed, raw shape) | 4 | `billing/package` |
+| AC8 | Charge | refusal for too little credit; the existing 5 parallel deductions; **commit 3: charge, refusal, 100 parallel, one transaction** | done in 3 | `billing/wallet`, `billing/balance` |
+| AC9 | Refund once, the charged amount | mock and attempt refund once; **commit 3: grant, refund row** | 4 (the charged amount, the fallback) | `billing/callers`, `billing/wallet` |
+| AC10 | `quote` throws for an unknown action | **commit 3: every price, the error for an unknown action** | done in 3 | `billing/wallet` |
 | AC11 | One path to the ledger | **commit 3: no file outside `billing` calls `addBalance`, `deductBalance` or the ledger service (grep); `pnpm deps` lists no import of billing outside `public.ts` except `main/`** | done in 3 | command output |
-| AC12 | The ledger rows of the six callers | 6 tests | stay green in 3; the `refId` of the practice charge changes in 4 | `billing-callers` |
-| AC13 | Unique indexes | the parallel create records the defect | 4 | `billing-payment`, `billing-wallet` |
+| AC12 | The ledger rows of the six callers | 6 tests | stay green in 3; the `refId` of the practice charge changes in 4 | `billing/callers` |
+| AC13 | Unique indexes | the parallel create records the defect | 4 | `billing/payment-settle`, `billing/wallet` |
 | AC14 | Consistency script | none | done in 4 | `billing-scripts` |
-| AC15 | Socket event after the commit | none | 4 | `billing-payment` |
+| AC15 | Socket event after the commit | none | 4 | `billing/payment-settle` |
 | AC16 | Cleanup | **commit 3: dead fields, duplicate index, names, typed ledger input and mapper; `any` is left only in the PayOS adapter (commit 4)** | 3, 4 | command output |
 | AC17 | Gates | coverage of billing 92 percent after commit 3 and 94 percent after commit 4; lint warnings 203 to 194; boundary warnings 62 to 48 | 3 and 4 | command output |
 | AC18 | Documents | none | done in 4 | review |
-| AC19 | Credit history | 4 tests (nested envelope, `sortOrder` ignored) | 4 | `billing-package` |
+| AC19 | Credit history | 4 tests (nested envelope, `sortOrder` ignored) | 4 | `billing/package` |
 
 Reporting commands:
 
 - Tests of one criterion: `grep -rn "\[AC12" tests`; run them: `pnpm vitest run -t "AC12"`.
-- Every billing test with its title: `pnpm vitest run tests/api/billing-*.test.ts --reporter=verbose`.
+- Every billing test with its title: `pnpm vitest run tests/integration/billing --reporter=verbose`.
 - A file for the report: `pnpm vitest run --reporter=json --outputFile=report.json` (the file is not committed).
 - Coverage: `pnpm test:coverage` (summary in the terminal, the detail in `coverage/`).
 

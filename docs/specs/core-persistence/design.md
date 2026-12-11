@@ -2,7 +2,7 @@
 
 > Branch: `refactor/core-persistence`. Requirements: [requirements.md](requirements.md) (approved). Status: **Step 2: Design (approved 2026-12-06; revised the same day after a review against the Mongoose 9.13.2 documents)**.
 > Scope change (owner, 2026-12-07): this ticket ends with the base schema, the identifiers, the transaction runner and the lists. Moved to `core-runtime`: the error catalog (AC14, 2.3.2, 2.3.3), safe writes and `deletedBy` (AC9 for `deletedBy`, AC11), the time limit (AC19), `db:sync-indexes` and `autoIndex` (part of AC17), typed populate. Moved to the module tickets: the index of each collection (the rest of AC17). AC18 is judged here as "not slower than `main`"; the in-memory `SORT` of the history and of the credit history goes with their indexes. Sections 3.5 (errors), 4.5 (safe writes and time limit) and 6 (indexes) are kept as the design for those tickets. Details and the deleted waiting tests: [tasks.md](tasks.md), before T4.3.
-> Every choice below names the observed problem it answers. Numbers come from the harness `tests/perf/data-layer-baseline.test.ts` run on the code of `main`, with 30,000 attempts, 20,000 credit logs and 2,000 rooms; one user owns 12,000 of the attempts.
+> Every choice below names the observed problem it answers. Numbers come from the harness `tests/benchmark/data-layer-baseline.test.ts` run on the code of `main`, with 30,000 attempts, 20,000 credit logs and 2,000 rooms; one user owns 12,000 of the attempts.
 
 ---
 
@@ -184,28 +184,28 @@ A test that `main` can load is written in commit 2 as `it.fails`: it passes on `
 
 | Defect | Test | Commit | Fails on `main` because |
 | :--- | :--- | :--- | :--- |
-| D1 | `tests/persistence/list.test.ts`: three pages of rows with equal sort value, no repeat or skip | 4 | no tie-breaker; on `main` the order of equal values is not stable, so no reliable failing test exists there |
-| D2 | `tests/persistence/repository.test.ts`: `create` and `findById` have the same keys; in commit 3 also `updateById`, and a populated document has `id` (passes from commit 3, after the id shape); `list` in commit 4 | 2, 3 | `create` returns virtuals |
+| D1 | `tests/integration/persistence/list.test.ts`: three pages of rows with equal sort value, no repeat or skip | 4 | no tie-breaker; on `main` the order of equal values is not stable, so no reliable failing test exists there |
+| D2 | `tests/integration/persistence/base.repository.test.ts`: `create` and `findById` have the same keys; in commit 3 also `updateById`, and a populated document has `id` (passes from commit 3, after the id shape); `list` in commit 4 | 2, 3 | `create` returns virtuals |
 | D3, D4 | no failing test: `restoreById` is deleted (7.4) and the double exclusion goes with `aggregatePaginate`; `tests/persistence/partial-index.test.ts` checks the partial index | 4 | `$unset`, double `$match` |
-| D5, D18 | `tests/persistence/repository.test.ts` | 2 | count semantics; empty filter accepted |
+| D5, D18 | `tests/integration/persistence/base.repository.test.ts` | 2 | count semantics; empty filter accepted |
 | D6 | no test: closed by the Mongoose source (`updateValidators.js`: `const context = query`) and the 9.13.2 documents | - | option ignored |
 | D7 to D9 | `tests/persistence/query-filters.test.ts` in commit 2 (`'true'`, `'007'`, `'0x10'`, `format`, range cast, `or()` after `search`); in commit 4 `QueryBuilder` is deleted and the file with it, and `list.test.ts` checks the current behavior: a declared filter keeps its text, the server condition survives a client filter and a search, the search is literal | 2, 4 | `castValue`, `or()` overwrite |
-| D10 | `tests/persistence/list.test.ts`: ownership cannot be overridden whatever the order of the keys; `status[$ne]` is refused | 4 | filter built by key order |
-| D11 | `tests/persistence/repository.test.ts`: string ids in every method, no `ObjectId` built by the repository | 3 | `findById` builds `new Types.ObjectId(id)` itself |
-| D12 | `tests/unit/base-validation.test.ts` | 2 | optional id |
-| D13 | `tests/persistence/list.test.ts`: the limit comes from `LIST_LIMIT` | 4 | two copies |
-| D14, D15, D20, D21, D22 | `tests/api/errors.test.ts`: one case per row of the table of 3.5, each built with a real error (database, body-parser); a test that every catalog code is unique; a grep that no `new AppError(` passes a status (the catalog test and the grep come with the catalog) | 2, 4 | see 3.5 |
+| D10 | `tests/integration/persistence/list.test.ts`: ownership cannot be overridden whatever the order of the keys; `status[$ne]` is refused | 4 | filter built by key order |
+| D11 | `tests/integration/persistence/base.repository.test.ts`: string ids in every method, no `ObjectId` built by the repository | 3 | `findById` builds `new Types.ObjectId(id)` itself |
+| D12 | `src/core/persistence/base.validation.test.ts` | 2 | optional id |
+| D13 | `tests/integration/persistence/list.test.ts`: the limit comes from `LIST_LIMIT` | 4 | two copies |
+| D14, D15, D20, D21, D22 | `src/core/middlewares/error.middleware.test.ts`: one case per row of the table of 3.5, each built with a real error (database, body-parser); a test that every catalog code is unique; a grep that no `new AppError(` passes a status (the catalog test and the grep come with the catalog) | 2, 4 | see 3.5 |
 | D16 | removed with the file | - | dead filter |
-| D17 | `tests/api/account.test.ts` (commit 2); `tests/persistence/list.test.ts`: `findMany` without limit does not compile, `listAll` stops at the cap (commit 4) | 2, 4 | unbounded |
-| D19 | `tests/persistence/timeout.test.ts` with a deliberately slow query and a small `maxTimeMS` | 4 | no limit |
-| AC10 | `tests/persistence/transaction.test.ts`: each operation rolled back, nested join, no parallel use | 3 | per 2.1.13 |
-| AC5 | `tests/persistence/cursor.test.ts` | 4 | new |
-| AC7 | `tests/persistence/base-model.test.ts` walks `mongoose.models`; a child schema has no audit field; `versioning.test.ts` | 4 | no base schema |
-| 5.1 | `tests/api/response-shape.test.ts`: the body of the history, credit history, room list, forecast list, question detail and `account/me`, and three error answers, with ids and dates normalized, saved as snapshots | 2 | passes on `main`; must not change in commit 3 |
+| D17 | `tests/integration/account/account.test.ts` (commit 2); `tests/integration/persistence/list.test.ts`: `findMany` without limit does not compile, `listAll` stops at the cap (commit 4) | 2, 4 | unbounded |
+| D19 | `tests/integration/persistence/mongodb.config.test.ts` with a deliberately slow query and a small `maxTimeMS` | 4 | no limit |
+| AC10 | `tests/integration/persistence/transaction-runner.service.test.ts`: each operation rolled back, nested join, no parallel use | 3 | per 2.1.13 |
+| AC5 | `tests/integration/persistence/list.test.ts` | 4 | new |
+| AC7 | `tests/integration/persistence/base.schema.test.ts` walks `mongoose.models`; a child schema has no audit field (versioning included) | 4 | no base schema |
+| 5.1 | `tests/integration/main/response-shape.test.ts`: the body of the history, credit history, room list, forecast list, question detail and `account/me`, and three error answers, with ids and dates normalized, saved as snapshots | 2 | passes on `main`; must not change in commit 3 |
 
 ## 8. Measurement plan (AC18)
 
-- The harness of the baseline stays in `tests/perf/` and runs only when `PERF_REPORT` names the file to write (`PERF_REPORT=<path> pnpm exec vitest run tests/perf`). The numbers of `main` are saved in `docs/specs/core-persistence/baseline-main.json` (7 KB) in the test commit.
+- The harness of the baseline stays in `tests/benchmark/` and runs only when `PERF_REPORT` names the file to write (`PERF_REPORT=<path> pnpm test:benchmark`). The numbers of `main` are saved in `docs/specs/core-persistence/baseline-main.json` (7 KB) in the test commit.
 - Pass rule per screen: no `COLLSCAN`, no `SORT` stage, `docsExamined` at most 10 times the rows returned, and a query count not above the baseline. History must go from 12,000 examined keys with `SORT` to 12 and no `SORT`.
 - Write cost: 10,000 `insertMany` and 10,000 `updateOne` on `attempt` with and without the base schema fields and the extra index, median of 5 runs; the result and the verdict go in the pull request. A slowdown above 20 percent is reported to the owner before the index is kept.
 - The free space of `/` is checked before each run (3 GB is the usual floor for builds; the in-memory database needs far less, and the data is dropped at the end).
@@ -228,7 +228,7 @@ A test that `main` can load is written in commit 2 as `it.fails`: it passes on `
 - **R3.** `transactionAsyncLocalStorage` is global; code that runs outside `run` is unaffected, but a leaked transaction would appear as writes that vanish. The nested and rollback tests are the guard.
 - **R4.** Cursor has no real caller until `chat`; it is kept small (one file, one test) and is the first thing to cut if the owner prefers (AC16 exception).
 - **R5.** The 6 `$lookup` stages of `forecast-question` and `forecast-topic` do not filter `deletedAt`. No content is soft deleted today (only `account` calls `softDelete`), so nothing is wrong yet; the rule is written in the persistence document and the lookups are fixed in the `content` ticket, which brings soft delete to content.
-- **R6.** The catalog change touches the 173 `new AppError(` calls in every module. It is mechanical, but each of the 142 needs a code chosen by reading its case; the error answers of `response-shape.test.ts` (a 404, a 403, a 409) show the change.
+- **R6.** The catalog change touches the 173 `new AppError(` calls in every module. It is mechanical, but each of the 142 needs a code chosen by reading its case; the error answers of `tests/integration/main/response-shape.test.ts` (a 404, a 403, a 409) show the change.
 - **D-1.** Decided by the owner: `restore` is not in the base. Only accounts may need it; it would be an operation of the `account` module, because a restore can collide with a new record that reused a unique value.
 - **D-2.** Decided by the owner: unknown keys are stripped without an error; declared keys are validated; a write body logs the names of the stripped keys at `warn`.
 - **D-3.** Decided by the owner: `scores.overall` is not sortable in the history list.

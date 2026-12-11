@@ -12,11 +12,11 @@ What is tested, at which level, by which test, and what must be added. The user 
 
 | Level | Repository and folder | Tool | Scope |
 | :--- | :--- | :--- | :--- |
-| Unit | `speprove-be/tests/unit` | Vitest | Pure logic and small classes with fakes |
-| API | `speprove-be/tests/api` | Vitest, supertest, in-memory MongoDB replica set | The Express app with the real DI container; cache, rate limiter and queues faked |
+| Unit | next to the file it tests in `speprove-be/src` | Vitest | Pure logic and small classes with fakes |
+| Integration | `speprove-be/tests/integration/<module>` | Vitest, supertest, in-memory MongoDB replica set | The Express app or a module's service with the real DI container; cache, rate limiter, queues and providers faked |
 | Deployed API | `speprove-testing/automation/api` | Playwright API tests | Register, login, attempt, file and practice against a running system |
 | End to end | `speprove-testing/automation/e2e` | Playwright with page objects | Register, login and practice in a browser |
-| Non-functional | later | A load tool | Concurrent scoring and payment webhooks |
+| Load | later, `speprove-be/tests/load` | k6 | Concurrent scoring and payment webhooks against the API of a deployed system |
 
 2.1. A criterion is proved at the lowest level that can prove it. A browser test is used only for what a lower level cannot show.
 
@@ -30,26 +30,26 @@ What is tested, at which level, by which test, and what must be added. The user 
 
 ## 4. Traceability
 
-`Existing` is a test that exists today. `To add` is the test that closes the gap; its folder is `speprove-be/tests/api` unless stated.
+`Existing` is a test that exists today. `To add` is the test that closes the gap; its folder is `speprove-be/tests/integration/<module>` unless stated.
 
 | User story | Existing | To add | Priority |
 | :--- | :--- | :--- | :--- |
 | US-01 Register | Playwright register spec (`speprove-testing`) | `auth-register.test.ts`: existing email 409, OTP right, wrong, expired, free credits and credit log (AC-01.1 to 01.5) | High |
-| US-02 Sign in | `auth-login.test.ts` (3 cases) | `auth-session.test.ts`: locked account, refresh rotation, token reuse revokes the session, logout (AC-02.4 to 02.7); the limiter is tested with the real limiter and a fake Redis | High |
+| US-02 Sign in | `tests/integration/auth/login.test.ts` (3 cases) | `auth-session.test.ts`: locked account, refresh rotation, token reuse revokes the session, logout (AC-02.4 to 02.7); the limiter is tested with the real limiter and a fake Redis | High |
 | US-03 Google sign-in | none | `auth-google.test.ts` with a fake Google service: bad state, unverified email, first sign-in creates the account | Medium |
 | US-04 Password | none | `auth-password.test.ts`: forgot and reset flow, change password | Medium |
 | US-05 Browse | none | `content.test.ts`: list, filter, search, 404 | Medium |
 | US-06 Question audio | none | `question-audio.test.ts` with a fake text-to-speech provider: generated once, reused | Low |
-| US-07 Practice | `credit-and-payment.test.ts`, `billing-wallet.test.ts`, `billing-callers.test.ts` (charge, refund once, parallel) | `practice-attempt.test.ts`: charge, insufficient balance, stage progression with fake providers, retry, refund once, submit twice | **Critical** |
+| US-07 Practice | `tests/integration/billing/balance.test.ts`, `tests/integration/billing/wallet.test.ts`, `tests/integration/billing/callers.test.ts` (charge, refund once, parallel) | `practice-attempt.test.ts`: charge, insufficient balance, stage progression with fake providers, retry, refund once, submit twice | **Critical** |
 | US-08 Mock test | none | `mock-session.test.ts`: charge once, current question, session band and rounding, failure, retry, whole-session refund | **Critical** |
 | US-09 Result | none | `attempt-result.test.ts`: scores returned, another user's attempt refused, word audio owner only | High |
 | US-10 Share and leaderboard | none | `attempt-share.test.ts`: owner only, `DONE` only, leaderboard limited to public `DONE` attempts | Medium |
 | US-11 Profile | none | `account-profile.test.ts`: allowed fields only; upload rules in `file-upload.test.ts` | Medium |
 | US-12 Credit history | none | `credit-log.test.ts`: own rows only, balance arithmetic of each row | High |
-| US-13 Payment | `billing-payment.test.ts`, `billing-reconcile.test.ts`, `billing-package.test.ts`, `billing-scripts.test.ts`, `payos-provider.test.ts` | End-to-end payment on the PayOS sandbox (`speprove-testing`) | **Critical** |
+| US-13 Payment | `tests/integration/billing/payment.test.ts`, `tests/integration/billing/payment-settle.test.ts`, `tests/integration/billing/reconcile.test.ts`, `tests/integration/billing/package.test.ts`, `src/modules/billing/payment/adapters/payos.provider.test.ts` | End-to-end payment on the PayOS sandbox (`speprove-testing`) | **Critical** |
 | US-14 Voice rooms | none | `voice-room.test.ts`: list, create, join, PIN, host-only actions with a fake LiveKit | Medium |
-| US-15 Administration | `http-basics.test.ts` (403 without permission) | `permissions.test.ts`: walks every route of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) and checks `403` without the listed permission and `401` without a token | **Critical** |
-| US-16 Operation | `http-basics.test.ts`, `shutdown.test.ts`, `mongo-ping.test.ts`, `sanitize.test.ts` | none | Done |
+| US-15 Administration | `tests/integration/main/http-basics.test.ts` (403 without permission) | `permissions.test.ts`: walks every route of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) and checks `403` without the listed permission and `401` without a token | **Critical** |
+| US-16 Operation | `tests/integration/main/http-basics.test.ts`, `src/core/lifecycle/shutdown.test.ts`, `tests/integration/persistence/mongodb.config.test.ts`, `src/core/logging/sanitize.test.ts` | none | Done |
 
 4.1. **Critical** rows are done first: they protect money, scores and access.
 4.2. The route-walking test in `permissions.test.ts` reads the route list from the Express router, so a new route without a check fails the test.
@@ -57,7 +57,7 @@ What is tested, at which level, by which test, and what must be added. The user 
 
 ## 5. Test Data
 
-5.1. Each test creates the accounts, groups and payments it needs (see `createAccount` in `credit-and-payment.test.ts`) and does not depend on another test.
+5.1. Each test creates the accounts, groups and payments it needs (see `createAccount` in `tests/integration/billing/billing.fixtures.ts`) and does not depend on another test.
 5.2. Third-party providers (Groq, Azure, PayOS, Brevo, object storage, LiveKit, Google) are faked behind their interfaces. No test calls a real provider.
 5.3. The seed script is never run by a test.
 

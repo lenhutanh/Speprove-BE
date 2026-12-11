@@ -247,7 +247,7 @@ Scripts (read only unless said): `pnpm billing:check` prints duplicates for each
 
 ## 13. Tests (map to the acceptance criteria)
 
-`tests/api/billing-package.test.ts` (AC7), `billing-payment.test.ts` (AC1, AC2, AC3, AC5, AC6, AC13, AC15), `billing-reconcile.test.ts` (AC4, with a fake provider and a fake clock), `billing-wallet.test.ts` (AC8 to AC10, 100 parallel charges, the refund, the unique index), `billing-callers.test.ts` (AC12), `billing-credit-log.test.ts` (C10, `sortOrder`), `tests/unit/payos-provider.test.ts` (the mapping of section 5.1, the errors of 7.1). A fake provider is registered under `BILLING_TOKENS.IPaymentProvider`. Coverage of `billing` at least 80 percent of lines (AC17).
+`tests/integration/billing/package.test.ts` (AC7), `tests/integration/billing/payment.test.ts` (AC5, AC6) and `tests/integration/billing/payment-settle.test.ts` (AC1, AC2, AC3, AC13, AC15), `tests/integration/billing/reconcile.test.ts` (AC4, with a fake provider and a fake clock), `tests/integration/billing/wallet.test.ts` (AC8 to AC10, 100 parallel charges, the refund, the unique index), `tests/integration/billing/callers.test.ts` (AC12), `billing-credit-log.test.ts` (C10, `sortOrder`), `src/modules/billing/payment/adapters/payos.provider.test.ts` (the mapping of section 5.1, the errors of 7.1). A fake provider is registered under `BILLING_TOKENS.IPaymentProvider`. Coverage of `billing` at least 80 percent of lines (AC17).
 
 ## 14. Alternatives Considered
 

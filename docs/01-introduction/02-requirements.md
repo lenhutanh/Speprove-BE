@@ -53,9 +53,9 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
-| AC-02.1 | The right credentials set the `accessToken` and `refreshToken` cookies and return the account | test: `tests/api/auth-login.test.ts` (signs a user in with the right password) |
-| AC-02.2 | A wrong password and an unknown email give the same `401` answer | test: `tests/api/auth-login.test.ts` |
-| AC-02.3 | An invalid body answers `422` | test: `tests/api/auth-login.test.ts` |
+| AC-02.1 | The right credentials set the `accessToken` and `refreshToken` cookies and return the account | test: `tests/integration/auth/login.test.ts` (signs a user in with the right password) |
+| AC-02.2 | A wrong password and an unknown email give the same `401` answer | test: `tests/integration/auth/login.test.ts` |
+| AC-02.3 | An invalid body answers `422` | test: `tests/integration/auth/login.test.ts` |
 | AC-02.4 | More than 3 login attempts in 10 seconds answer `429` | none (the limiter is replaced in tests) |
 | AC-02.5 | A locked or deleted account cannot sign in (`403`, `ACC_002`) | none |
 | AC-02.6 | `POST /auth/refresh` with a valid refresh token returns new tokens and invalidates the old refresh token; presenting the old one again revokes the session (`AUTH_013`) | none |
@@ -101,7 +101,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | :--- | :--- | :--- |
 | AC-07.1 | `POST /attempt` charges the cost of the part (BR-02) and creates an attempt `PENDING` in one transaction | none |
 | AC-07.2 | With too little balance the request fails with `INSUFFICIENT_BALANCE` (400) and no attempt exists | none |
-| AC-07.3 | Two parallel charges never drive the balance below zero | test: `tests/api/credit-and-payment.test.ts` (never lets parallel deductions drive the balance below zero) |
+| AC-07.3 | Two parallel charges never drive the balance below zero | test: `tests/integration/billing/balance.test.ts` (never lets parallel deductions drive the balance below zero) |
 | AC-07.4 | The attempt goes `PENDING`, `PROCESSING`, `DONE` through transcribe, assess and evaluate; each change is sent as `attempt:updated` | none |
 | AC-07.5 | A failed stage is retried automatically 3 times; after that the attempt is `FAILED` with `failedStage` and `error` | none |
 | AC-07.6 | `POST /attempt/:id/retry` resumes from the failed stage, at most once | none |
@@ -141,7 +141,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
 | AC-11.1 | `PUT /account/update-profile` updates the allowed fields only | none |
-| AC-11.2 | `POST /file/uploads` and `POST /file/:id/complete` accept a file that passes the purpose, size and content (magic bytes) checks and reject others | `tests/api/file.test.ts` |
+| AC-11.2 | `POST /file/uploads` and `POST /file/:id/complete` accept a file that passes the purpose, size and content (magic bytes) checks and reject others | `tests/integration/file/upload.test.ts` |
 
 **US-12.** As a learner, I want to see every credit change, so that I can check my balance.
 
@@ -156,8 +156,8 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | :--- | :--- | :--- |
 | AC-13.1 | `GET /credit-package` lists the active packages without a token | none |
 | AC-13.2 | `POST /payment` returns the QR and bank data and a payment valid for 15 minutes; a pending payment for the same package and method that stays valid for more than 3 minutes is returned instead of a new one | none |
-| AC-13.3 | A valid webhook for a pending payment with the right amount adds the points once and writes a `payment` credit log row | test: `tests/api/credit-and-payment.test.ts` (credits the points once when the same successful webhook arrives twice) |
-| AC-13.4 | A webhook whose amount differs adds no credit | test: `tests/api/credit-and-payment.test.ts` (ignores a webhook whose amount differs) |
+| AC-13.3 | A valid webhook for a pending payment with the right amount adds the points once and writes a `payment` credit log row | test: `tests/integration/billing/payment-settle.test.ts` (credits once when the same webhook arrives again) |
+| AC-13.4 | A webhook whose amount differs adds no credit | test: `tests/integration/billing/payment-settle.test.ts` (credits nothing while PayOS reports less money than the order) |
 | AC-13.5 | A webhook with an invalid signature adds no credit | none |
 | AC-13.6 | An unpaid payment past its expiry reads as `EXPIRED` | none |
 
@@ -178,7 +178,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
-| AC-15.1 | A route that needs a permission answers `403` when the token lacks it | test: `tests/api/http-basics.test.ts` (answers 403 when the token lacks the permission of an admin route) |
+| AC-15.1 | A route that needs a permission answers `403` when the token lacks it | test: `tests/integration/main/http-basics.test.ts` (answers 403 when the token lacks the permission of an admin route) |
 | AC-15.2 | Every route that changes or lists other users' data is protected by a permission | none (nine routes have no check, see the [endpoint index](../08-integration-contracts/03-endpoint-index.md)) |
 | AC-15.3 | Forecasts, topics, questions, voices and credit packages can be created and updated by an administrator | none |
 | AC-15.4 | A change of a group's permissions applies to a user at the next token refresh | none |
@@ -189,11 +189,11 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
-| AC-16.1 | `GET /health` answers `200` without touching dependencies | test: `tests/api/http-basics.test.ts` |
-| AC-16.2 | `GET /ready` answers `200` when MongoDB and Redis answer and `503` when one is down | test: `tests/api/http-basics.test.ts` |
-| AC-16.3 | A valid `X-Request-Id` is kept, an invalid one replaced, and the id is returned in error bodies | test: `tests/api/http-basics.test.ts` |
-| AC-16.4 | A protected route without a token answers `401`; an invalid token `401`; an unknown route `404` | test: `tests/api/http-basics.test.ts` |
-| AC-16.5 | The process exits with the requested code on SIGINT or SIGTERM, even while a Socket.io client is connected | test: `tests/unit/shutdown.test.ts` |
+| AC-16.1 | `GET /health` answers `200` without touching dependencies | test: `tests/integration/main/http-basics.test.ts` |
+| AC-16.2 | `GET /ready` answers `200` when MongoDB and Redis answer and `503` when one is down | test: `tests/integration/main/http-basics.test.ts` |
+| AC-16.3 | A valid `X-Request-Id` is kept, an invalid one replaced, and the id is returned in error bodies | test: `tests/integration/main/http-basics.test.ts` |
+| AC-16.4 | A protected route without a token answers `401`; an invalid token `401`; an unknown route `404` | test: `tests/integration/main/http-basics.test.ts` |
+| AC-16.5 | The process exits with the requested code on SIGINT or SIGTERM, even while a Socket.io client is connected | test: `src/core/lifecycle/shutdown.test.ts` |
 
 ## 5. Coverage Summary
 

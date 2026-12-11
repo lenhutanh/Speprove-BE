@@ -11,8 +11,8 @@ The workflow `CI` runs on every pull request and on every push to `main`. One jo
 | 1 | `actions/checkout` with full history | Source and history (the secret scan reads history) |
 | 2 | `pnpm/action-setup`, `actions/setup-node` with `.nvmrc`, `pnpm install --frozen-lockfile` | Reproducible install |
 | 3 | `pnpm lint` | ESLint and Prettier rules, including the persistence layering (an error) and the `populate` rules (warnings) of [data persistence](../03-architecture/03-data-persistence.md), 3.7 |
-| 4 | `pnpm build` | TypeScript compile |
-| 5 | cache of the MongoDB binary, `pnpm test:coverage` | Unit and API tests with a coverage report |
+| 4 | `pnpm build` | TypeScript compile with `tsconfig.build.json`, which leaves the `*.test.ts` files of `src` out of `dist/` |
+| 5 | cache of the MongoDB binary, `pnpm test:coverage` | The Vitest projects (`unit` in `src`, `integration` in `tests/integration`; `benchmark` is skipped without `PERF_REPORT`) with one coverage report |
 | 6 | Coverage summary and `actions/upload-artifact` | Writes the percentages to the job summary and keeps `lcov.info` and `coverage-summary.json` |
 | 7 | `pnpm deps` (`dependency-cruiser`, rules in `.dependency-cruiser.cjs`) | Reports cycles, cross-module imports, imports from `core/` or `config/` into a module, and imports of `core/persistence` internals outside repositories and models; warnings only for now |
 | 8 | `pnpm audit --audit-level=high` | Fails on a high or critical advisory |

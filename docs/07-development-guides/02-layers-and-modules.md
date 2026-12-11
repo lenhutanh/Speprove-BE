@@ -58,7 +58,7 @@ Known violations that the refactor removes are listed in section 11.1 of [the ar
 4.2. Define the repository token in `<name>.constants.ts` (or in `di.constants.ts` while the module is not refactored) and a `register<Name>Module` function in `<name>.di.ts`; call it from `src/main/container.ts`.
 4.3. Mount the router in `src/main/routes.ts` with a singular resource name.
 4.4. Add the model's indexes in the model file. Add the permissions it needs (section 5) to the seed.
-4.5. Add an API test for the endpoints ([testing strategy](../06-testing/01-testing-strategy.md)), then update [layout-and-index.md](../layout-and-index.md).
+4.5. Add an integration test in `tests/integration/<module>/` for the endpoints ([testing strategy](../06-testing/01-testing-strategy.md)), then update [layout-and-index.md](../layout-and-index.md).
 
 ## 5. Authorization
 
