@@ -11,7 +11,7 @@
 
 | Done | # | Task | AC | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| [x] | 1 | Branch `test/route-inventory`: add `tests/api/route-inventory.test.ts` that lists method and path of every route of `createApp()` and compares them with a stored snapshot. Run it on the current code first: it must pass. **Result 2026-11-27:** 97 routes (95 API routes plus `/health` and `/ready`); the 95 API routes match the [endpoint index](../../08-integration-contracts/03-endpoint-index.md) line by line; 28 of 28 tests pass; lint 0 errors (211 warnings); `tsc` 0 errors | AC2 | test |
+| [x] | 1 | Branch `test/route-inventory`: add `tests/integration/main/route-inventory.test.ts` that lists method and path of every route of `createApp()` and compares them with a stored snapshot. Run it on the current code first: it must pass. **Result 2026-11-27:** 97 routes (95 API routes plus `/health` and `/ready`); the 95 API routes match the [endpoint index](../../08-integration-contracts/03-endpoint-index.md) line by line; 28 of 28 tests pass; lint 0 errors (211 warnings); `tsc` 0 errors | AC2 | test |
 | [x] | 2 | **Done 2026-11-27 (dry run).** Write the mapping script (old path to new path for the 356 files, section 3 and 4 of the design), the import rewriting, the "only moves" check and the file count check; keep it outside the repository; run it in dry-run mode and read the mapping table once (generated as [mapping.md](./mapping.md)). Result: 356 files mapped, 0 without a target, 0 collisions, 1,101 import specifiers resolved, 656 would change, 0 unresolved | AC3, AC5 | code |
 
 ## 2. The Ten Branches

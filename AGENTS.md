@@ -11,7 +11,7 @@ Speprove backend: a Node.js + Express 5 + TypeScript modular monolith for an IEL
 - `pnpm lint` / `pnpm lint:fix` / `pnpm format` / `pnpm check` (ESLint + Prettier check)
 - `pnpm db:seed`: seeds master and mock data (`src/scripts/seed.ts`)
 - Docker: `docker compose -f docker-compose.dev.yaml up --build`
-- `pnpm test`: Vitest with supertest and an in-memory MongoDB (`tests/`). End-to-end tests against a deployed system live in the separate `speprove-testing` repo.
+- `pnpm test`: Vitest. Unit tests sit next to their file in `src` (`x.test.ts`, `pnpm test:unit`); integration tests with an in-memory MongoDB are in `tests/integration/<module>/` and `tests/integration/persistence/` (`pnpm test:integration`); `tests/benchmark/` measures queries only when `PERF_REPORT` is set; `tests/support/` is the shared harness. Layout rules: `docs/06-testing/01-testing-strategy.md`, section 4.1. End-to-end tests against a deployed system live in the separate `speprove-testing` repo.
 - `src/config/env.config.ts` validates env with Zod at startup, so a missing variable crashes boot. Copy `.env.example` to `.env` to get started.
 - All REST routes are mounted under `/api/v1` (`src/main/routes.ts`), with singular resource names (`/attempt`, `/payment`, `/speaking-session`). There is no Swagger: the API contract is in `docs/08-integration-contracts/`.
 

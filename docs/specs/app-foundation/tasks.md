@@ -17,7 +17,7 @@
 | [x] | Bounded shutdown, repeated signals ignored, fatal errors exit 1 | AC4 | code; exit codes not checked on this machine |
 | [x] | `APP_PORT` default, `REDIS_URL`, Mongo pool and selection timeout, `returnDocument` | AC5 | code |
 | [x] | Timeouts on Groq, PayOS and the audio download | AC5 | code |
-| [x] | Timeout on LiveKit, in the unit the SDK reads (seconds), see section 3b | AC5 | test (`livekit-provider.test.ts`); the timeout existed in the runtime commit but was 30000 seconds |
+| [x] | Timeout on LiveKit, in the unit the SDK reads (seconds), see section 3b | AC5 | test (`src/modules/voice-room/adapters/livekit.provider.test.ts`); the timeout existed in the runtime commit but was 30000 seconds |
 | [x] | Third-party keys optional when `NODE_ENV=test` | AC5 | test (the suite runs without them) |
 | [x] | Dockerfile `HEALTHCHECK` and workspace file | AC6 | code; the image was not built |
 
@@ -48,7 +48,7 @@
 ## 3c. Shutdown with open Socket.io clients and the Dockerfile port (review of 2026-11-25)
 
 - [x] 3c.1. Extract the sequence of `src/index.ts` into `createShutdown` with no change of behavior (commit `refactor(app): extract the shutdown sequence`); `tsc` clean and the 23 existing tests stayed green (AC12).
-- [x] 3c.2. Add `tests/unit/shutdown.test.ts` and see it fail for the right reasons: with a real WebSocket client no exit within 1.5 s; with a failing cleanup step no exit and an unhandled rejection; the repeated-signal test passed (AC12).
+- [x] 3c.2. Add `src/core/lifecycle/shutdown.test.ts` and see it fail for the right reasons: with a real WebSocket client no exit within 1.5 s; with a failing cleanup step no exit and an unhandled rejection; the repeated-signal test passed (AC12).
 - [x] 3c.3. Fix the order (Socket.io first) and catch failures of the cleanup steps (commit `fix(app): close Socket.io before waiting`); the three tests pass, 8 of 8 repeated runs (AC12).
 - [x] 3c.4. `Dockerfile`: `ENV APP_PORT=8017` in the runner stage (commit `fix(docker): set APP_PORT`); checked by reading, the image was not built (AC13).
 - [x] 3c.5. Quality gates: 26 of 26 tests, `tsc` and Prettier clean, lint 0 errors and 227 warnings (unchanged), build exit 0; each commit touches only its files (AC11).
@@ -64,7 +64,7 @@
 ## 6. Manual Check (owner, with the real `.env`)
 
 - [x] 9. `/health` answers 200 with no `x-powered-by`; `/ready` answers 200 (AC3, AC9). Result 2026-11-25 (owner, cloud Mongo and Redis): `/health` 200 `{"status":"ok","uptimeSeconds":65}`, `/ready` 200 `{"status":"ok","dependencies":{"mongo":"ok","redis":"ok"}}`, helmet headers present, no `X-Powered-By`, a new `X-Request-Id` on each response.
-- [x] 10. Ctrl+C exits with code 0 (AC4). Result 2026-11-25 (owner, `node dist/index.js`): logged `SIGINT: shutting down`, workers closed, queues closed, Mongo closed, `Shutdown complete` in about 0.1 s, `$LASTEXITCODE` was `0`. The "no request id on Redis client log lines" part (AC10) is covered by `redis-factory.test.ts`, not checked by eye.
+- [x] 10. Ctrl+C exits with code 0 (AC4). Result 2026-11-25 (owner, `node dist/index.js`): logged `SIGINT: shutting down`, workers closed, queues closed, Mongo closed, `Shutdown complete` in about 0.1 s, `$LASTEXITCODE` was `0`. The "no request id on Redis client log lines" part (AC10) is covered by `src/core/redis/redis-client.util.test.ts`, not checked by eye.
 - [ ] 11. With Redis stopped, `/ready` answers 503 and `/health` still 200 (AC3). Open: not applicable with a cloud Redis; the 503 behavior is covered by the automated test `GET /ready is 200 when dependencies answer and 503 when one is down`. Proposal: drop this task, owner to confirm.
 
 ## 7. Docs Follow Code

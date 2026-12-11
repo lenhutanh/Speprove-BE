@@ -34,7 +34,7 @@ Harden the shared runtime layer (`core/errors`, `core/middlewares`, `core/http`,
 - **AC4 (DB Timeout & Index Sync):** `maxTimeMS` (`DB_QUERY_TIMEOUT_MS`) applies to Mongoose queries and repository aggregations; a timed-out query answers `503 SYS_004`. `autoIndex` follows `DB_AUTO_INDEX`; `pnpm db:sync-indexes` runs `syncIndexes()` across all models and prints results.
 - **AC5 (Typed Populate):** Repository read methods support typed populated paths (`populate<Paths>()`) so mappers read populated references without `as any`.
 - **AC6 (Redis & Queue Resilience):** `BaseConsumer` logs worker `error` events; `Worker` keeps `maxRetriesPerRequest: null` while `Queue` and HTTP Redis clients fail fast; Redis keys and BullMQ queues use an environment/app prefix from config.
-- **AC7 (Verification):** Automated tests cover AC1–AC6 (`errors.test.ts`, `timeout.test.ts`, `repository.test.ts`, `base-validation.test.ts`). `pnpm build`, `pnpm lint`, `pnpm deps`, and `pnpm test` pass.
+- **AC7 (Verification):** Automated tests cover AC1–AC6 (`src/core/middlewares/error.middleware.test.ts`, `timeout.test.ts`, `repository.test.ts`, `base.validation.test.ts`). `pnpm build`, `pnpm lint`, `pnpm deps`, and `pnpm test` pass.
 
 ## 4. Client-Visible Changes
 

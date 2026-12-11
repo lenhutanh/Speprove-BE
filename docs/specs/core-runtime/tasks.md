@@ -19,12 +19,12 @@
   - `softDelete(id)` sets `deletedAt` and `deletedBy`;
   - remove the 5 `any` warnings in `base.repository.ts`;
   - fix D12: `updateBodySchema` requires `params.id`.
-  - Add/update tests in `tests/persistence/repository.test.ts` and `tests/unit/base-validation.test.ts`.
+  - Add/update tests in `tests/integration/persistence/base.repository.test.ts` and `src/core/persistence/base.validation.test.ts`.
 - [x] **T2.2.** Timeout & index sync (AC4):
   - Add `DB_QUERY_TIMEOUT_MS` and `DB_AUTO_INDEX` to `env.config.ts` and `.env.example`;
   - Set `mongoose.set('maxTimeMS', ...)` and `autoIndex` in `database.config.ts`, plus `.option({ maxTimeMS })` in `BaseRepository.aggregate`;
   - Add `src/scripts/sync-indexes.ts` and `"db:sync-indexes"` in `package.json`;
-  - Write `tests/persistence/timeout.test.ts` (slow query stopped by small `maxTimeMS` answers `503 SYS_004`).
+  - Write `tests/integration/persistence/mongodb.config.test.ts` (slow query stopped by small `maxTimeMS` answers `503 SYS_004`).
 - [x] **T2.3.** Typed populate helper (AC5): add `asPopulated<T>` in `entity.util.ts` and remove `as any` casts on populated fields in mappers.
 - [x] **T2.4.** Commit C2 (`refactor(core-runtime): safe writes, timeout, index sync, typed populate`).
 
@@ -33,7 +33,7 @@
 - [x] **T3.1.** `ErrorCode` interface, `ERROR_CODES` (`{ code, status, message }` using `StatusCodes.*`, plus `SYS_004`), and `AppError(error, message?, { errors?, cause? })` (AC1).
 - [x] **T3.2.** Rewrite all 173 `new AppError(` call sites across modules + `auth.middleware.ts` (`hasPermission`) to pass `ERROR_CODES.*` (AC1). Verify with grep that no `new AppError(` passes a status number.
 - [x] **T3.3.** Update `error.middleware.ts` (`toAppError` + render, 4xx `warn` without stack, 5xx `error` with `cause`), `sanitize.ts` (serialize `cause`), `response-transformer.util.ts` (`requestId` on success responses), and `validate.middleware.ts` (`warn` on stripped write-body keys) (AC2).
-- [x] **T3.4.** Write `tests/api/errors.test.ts` covering every row of design §2.1, unique catalog codes, and `requestId` on success responses; update `tests/api/response-shape.test.ts` snapshots for `requestId` and specific error codes.
+- [x] **T3.4.** Write `src/core/middlewares/error.middleware.test.ts` covering every row of design §2.1, unique catalog codes, and `requestId` on success responses; update `tests/integration/main/response-shape.test.ts` snapshots for `requestId` and specific error codes.
 - [x] **T3.5.** Commit C3 (`refactor(core-runtime): error catalog, middleware, requestId, cause logging`).
 
 ## C4. Redis & Queue Resilience and Docs

@@ -91,7 +91,7 @@ Sub-folders follow the rule of the parent design: one folder per entity only in 
 | :--- | :--- | :--- |
 | Types | `pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters` | no import is broken |
 | Build, lint, tests | `pnpm build`, `pnpm lint`, `pnpm test:coverage` | the app still builds and the 28 tests (the 26 of before and the route inventory) pass; coverage must not fall |
-| Route inventory | New test `tests/api/route-inventory.test.ts` snapshots the method and path of every route of `createApp()`; written **before** the first move and checked in every branch | no route is lost or added |
+| Route inventory | New test `tests/integration/main/route-inventory.test.ts` snapshots the method and path of every route of `createApp()`; written **before** the first move and checked in every branch | no route is lost or added |
 | Static route index | The script that produced the [endpoint index](../../08-integration-contracts/03-endpoint-index.md) is run again | the auth, permission and rate limit of every route are unchanged |
 | Only moves | A script strips import and export-from specifiers from each moved file and compares it with the original (found through `git diff -M --name-status`) | no line other than imports changed |
 | File count | The script compares the set of files before and after (every old file maps to one new file; no file appears or disappears) | nothing is lost |

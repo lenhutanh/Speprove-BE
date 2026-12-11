@@ -33,27 +33,27 @@
 
 ### 2.2. Tests and CI (commit `test: add vitest`, AC7, AC8)
 
-2.2.1. `vitest.config.mts` sets the test environment inside the config so that `.env` is never read; `tests/setup.ts`, `tests/helpers/` (in-memory Mongo, in-memory fakes for cache, rate limiter and queues, token helper) and the test files under `tests/api/`, `tests/db/` and `tests/unit/`.
+2.2.1. `vitest.config.mts` sets the test environment inside the config so that `.env` is never read; `tests/setup.ts`, `tests/helpers/` (in-memory Mongo, in-memory fakes for cache, rate limiter and queues, token helper) and the test files under `tests/integration/`, `tests/db/` and `tests/unit/`.
 2.2.2. `.github/workflows/ci.yml` runs lint, build, test, `pnpm audit --audit-level=high` and gitleaks.
 
 ### 2.3. Health probes behind helmet (commit `fix(app): serve the health probes behind helmet`, AC9)
 
-`src/main/app.ts` order: `requestIdMiddleware`, `helmet()`, health router, `cookieParser()`, `cors()`, `express.json()`. The probes stay before `cors()` and the body parser. Test in `tests/api/http-basics.test.ts`.
+`src/main/app.ts` order: `requestIdMiddleware`, `helmet()`, health router, `cookieParser()`, `cors()`, `express.json()`. The probes stay before `cors()` and the body parser. Test in `tests/integration/main/http-basics.test.ts`.
 
 ### 2.4. Redis log context (commit `fix(redis): create clients outside the request context`, AC10)
 
-`runOutsideRequest(fn)` in `request-context.ts` is `storage.exit(fn)`; `createRedisClient` builds the client inside it. Only the constructor needs it; commands issued by request code keep the request context. Test in `tests/unit/redis-factory.test.ts` mocks `ioredis` with a class that records `getRequestId()` in its constructor.
+`runOutsideRequest(fn)` in `request-context.ts` is `storage.exit(fn)`; `createRedisClient` builds the client inside it. Only the constructor needs it; commands issued by request code keep the request context. Test in `src/core/redis/redis-client.util.test.ts` mocks `ioredis` with a class that records `getRequestId()` in its constructor.
 
 ### 2.5. LiveKit request timeout unit (commit `fix(livekit): pass the request timeout`, AC5)
 
-`LiveKitProvider` passed `env.HTTP_TIMEOUT_MS` (milliseconds) as `requestTimeout` to `RoomServiceClient`, which reads seconds (`AbortSignal.timeout(timeout * 1e3)` in the SDK). It now passes `Math.ceil(env.HTTP_TIMEOUT_MS / 1000)`. The other timeouts were checked and are correct: Groq, PayOS and axios all read milliseconds. Test in `tests/unit/livekit-provider.test.ts` mocks `livekit-server-sdk` and checks the options given to the client.
+`LiveKitProvider` passed `env.HTTP_TIMEOUT_MS` (milliseconds) as `requestTimeout` to `RoomServiceClient`, which reads seconds (`AbortSignal.timeout(timeout * 1e3)` in the SDK). It now passes `Math.ceil(env.HTTP_TIMEOUT_MS / 1000)`. The other timeouts were checked and are correct: Groq, PayOS and axios all read milliseconds. Test in `src/modules/voice-room/adapters/livekit.provider.test.ts` mocks `livekit-server-sdk` and checks the options given to the client.
 
 ### 2.6. Shutdown with open Socket.io clients (AC12)
 
 2.6.1. The sequence moves out of `src/index.ts` into `createShutdown` in `src/core/lifecycle/shutdown.ts`, so that it can be tested. It takes the HTTP server, the timeout, `closeSocket`, a `stopBackground` function (workers, then queues, then the database) and an `exit` function (default `process.exit`). `index.ts` only wires it.
 2.6.2. Order: ignore repeated calls; arm the forced-exit timer; call `closeSocket()` (Socket.io disconnects its clients and closes the HTTP server); call `server.close(...)` and `server.closeIdleConnections()`; when the server has closed, run `stopBackground`; then log `Shutdown complete` and exit with the requested code. A rejection of `stopBackground` is caught, logged, and exits with code 1 at once.
 2.6.3. **Alternatives considered:** (a) *only move `closeSocket()` before `server.close()` inside `index.ts`*: fixes the order but leaves the sequence untestable. (b) *`server.closeAllConnections()`*: also unblocks the server but cuts in-flight HTTP requests, which defeats graceful shutdown.
-2.6.4. Tests in `tests/unit/shutdown.test.ts`: with a real HTTP server, a Socket.io server and one WebSocket client the exit code is the requested one and arrives before the timeout; a failing cleanup step exits with 1 before the timeout; repeated calls run cleanup once.
+2.6.4. Tests in `src/core/lifecycle/shutdown.test.ts`: with a real HTTP server, a Socket.io server and one WebSocket client the exit code is the requested one and arrives before the timeout; a failing cleanup step exits with 1 before the timeout; repeated calls run cleanup once.
 
 ### 2.7. Dockerfile port (AC13)
 
@@ -67,15 +67,15 @@
 | :--- | :--- | :--- |
 | `src/core/lifecycle/shutdown.ts` | New: `createShutdown`, Socket.io closed first, cleanup failures caught | AC12 |
 | `src/index.ts` | Use `createShutdown` | AC12 |
-| `tests/unit/shutdown.test.ts` | New file, three tests | AC12 |
+| `src/core/lifecycle/shutdown.test.ts` | New file, three tests | AC12 |
 | `Dockerfile` | `ENV APP_PORT=8017` in the runner stage | AC13 |
 | `src/modules/voice-room/adapters/livekit.provider.ts` | Convert the timeout to seconds | AC5 |
-| `tests/unit/livekit-provider.test.ts` | New file, one test | AC5 |
+| `src/modules/voice-room/adapters/livekit.provider.test.ts` | New file, one test | AC5 |
 | `src/main/app.ts` | Reorder as in 2.3 | AC9 |
 | `src/core/logging/request-context.ts` | Add `runOutsideRequest` | AC10 |
 | `src/core/redis/redis-client.util.ts` | Construct the client inside `runOutsideRequest` | AC10 |
-| `tests/api/http-basics.test.ts` | One new test | AC9 |
-| `tests/unit/redis-factory.test.ts` | New file, one test | AC10 |
+| `tests/integration/main/http-basics.test.ts` | One new test | AC9 |
+| `src/core/redis/redis-client.util.test.ts` | New file, one test | AC10 |
 
 ---
 

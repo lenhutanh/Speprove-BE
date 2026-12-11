@@ -38,6 +38,6 @@
 
 | Done | # | Task | AC | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| [x] | 10 | Update existing test fixtures (`account.test.ts`, `auth-login.test.ts`, `response-shape.test.ts`, `billing-callers.test.ts`, `helpers/billing.ts`, `persistence/*.test.ts`, `perf/*.test.ts`) to remove `username`, `GROUP_KIND` and add required `fullName` | AC7 | test |
+| [x] | 10 | Update existing test fixtures (`tests/integration/account/account.test.ts`, `tests/integration/auth/login.test.ts`, `tests/integration/main/response-shape.test.ts`, `tests/integration/billing/callers.test.ts`, `tests/integration/billing/billing.fixtures.ts`, `persistence/*.test.ts`, `perf/*.test.ts`) to remove `username`, `GROUP_KIND` and add required `fullName` | AC7 | test |
 | [x] | 11 | Add API & unit tests covering `isSuperAdmin` bypass, `GET /group` & `GET /permission-group`, admin `account` endpoints + self/`isSuperAdmin` guards, RBAC referential integrity (`Group`, `Permission`, `PermissionGroup`), and `ACCOUNT_STATUS` / validation parity | AC1–AC6 | test |
 | [x] | 12 | Run full quality gates (`eslint`, `tsc --noEmit`, `build`, `depcruise`, `vitest run`) and mark tasks complete | AC7 | code |

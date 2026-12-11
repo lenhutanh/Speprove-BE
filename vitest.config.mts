@@ -16,13 +16,30 @@ export default defineConfig({
   resolve: { alias: { '~': resolve(import.meta.dirname, 'src') } },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    globalSetup: ['tests/global-setup.ts'],
-    setupFiles: ['tests/setup.ts'],
+    setupFiles: ['reflect-metadata'],
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['tests/integration/**/*.test.ts'],
+          globalSetup: ['tests/support/global-setup.ts']
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'benchmark',
+          include: ['tests/benchmark/**/*.test.ts'],
+          globalSetup: ['tests/support/global-setup.ts']
+        }
+      }
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/scripts/**', 'src/types/**', 'src/**/*.d.ts'],
+      exclude: ['src/scripts/**', 'src/types/**', 'src/**/*.d.ts', 'src/**/*.test.ts'],
       reporter: ['text-summary', 'json-summary', 'lcov'],
       reportsDirectory: 'coverage'
     },
