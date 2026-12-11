@@ -7,7 +7,8 @@ import { AttemptMapper } from '~/modules/practice/attempt/attempt.mapper'
 import { VoiceRoomType } from '~/modules/voice-room/voice-room.model'
 import { VoiceRoomMapper } from '~/modules/voice-room/voice-room.mapper'
 
-const avatarFile = { id: '6b1c299b799bd265b64f1e50', storageKey: '6b1c299b799bd265b64f1e50.png' }
+const AVATAR_ID = '6b1c299b799bd265b64f1e50'
+const avatarFile = { id: AVATAR_ID, storageKey: `${AVATAR_ID}.png` }
 const avatarUrl = `${env.STORAGE.PUBLIC_BASE_URL}/${avatarFile.storageKey}`
 
 describe('avatar URLs built from a populated file', () => {
