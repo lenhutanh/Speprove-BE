@@ -10,6 +10,12 @@ export function extractProviderStatusCode(error: unknown): number | undefined {
       if (typeof resStatus === 'number') return resStatus
     }
   }
+
+  const metadata = record.$metadata
+  if (metadata && typeof metadata === 'object') {
+    const httpStatusCode = (metadata as Record<string, unknown>).httpStatusCode
+    if (typeof httpStatusCode === 'number') return httpStatusCode
+  }
   return undefined
 }
 

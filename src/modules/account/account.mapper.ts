@@ -4,6 +4,7 @@ import type { AccountType } from './account.model'
 import type { GroupType } from './group/group.model'
 import { AccountResponseDto } from './account.dto'
 import { singleton } from 'tsyringe'
+import { buildPublicFileUrl } from '~/modules/file/public'
 import { GroupMapper } from './group/group.mapper'
 
 @singleton()
@@ -13,14 +14,14 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
   }
 
   toResponse(entity: Entity<AccountType>): AccountResponseDto {
-    const avatar = asPopulated<{ url: string }>(entity.avatarId)
+    const avatar = asPopulated<{ storageKey: string }>(entity.avatarId)
     const group = asPopulated<Entity<GroupType>>(entity.groupId)
 
     return {
       id: entity.id,
       email: entity.email,
       fullName: entity.fullName,
-      avatarUrl: avatar?.url ?? '',
+      avatarUrl: avatar ? buildPublicFileUrl(avatar.storageKey) : '',
       status: entity.status,
       group: group ? this.groupMapper.toResponse(group) : null,
       isSuperAdmin: !!entity.isSuperAdmin,

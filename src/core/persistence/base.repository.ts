@@ -183,7 +183,7 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
     const appliedFilter = this.getFilter(filter, options)
     const upsert = options?.upsert ?? false
     const query = this.model.findOneAndUpdate(appliedFilter, this.withAudit(update, upsert), {
-      returnDocument: 'after',
+      returnDocument: options?.returnPrevious ? 'before' : 'after',
       runValidators: true,
       upsert
     })

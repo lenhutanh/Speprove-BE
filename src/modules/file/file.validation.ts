@@ -1,11 +1,12 @@
-import z from 'zod'
+import { z } from 'zod'
 import { createBodySchema } from '~/core/persistence/base.validation'
-import { AUDIO_PURPOSE, IMAGE_PURPOSE } from './file.constants'
+import { CLIENT_UPLOAD_PURPOSES, FILE_LIMITS } from './file.constants'
 
-export const uploadImageSchema = createBodySchema({
-  purpose: z.enum(Object.values(IMAGE_PURPOSE))
+export const initUploadSchema = createBodySchema({
+  fileName: z.string().trim().min(1).max(FILE_LIMITS.MAX_FILE_NAME_LENGTH),
+  contentType: z.string().trim().min(1).max(FILE_LIMITS.MAX_CONTENT_TYPE_LENGTH),
+  sizeBytes: z.number().int().positive(),
+  purpose: z.enum(CLIENT_UPLOAD_PURPOSES)
 })
 
-export const uploadAudioSchema = createBodySchema({
-  purpose: z.enum(Object.values(AUDIO_PURPOSE))
-})
+export type InitUploadInput = z.infer<typeof initUploadSchema>['body']

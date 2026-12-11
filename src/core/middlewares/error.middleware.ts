@@ -4,6 +4,7 @@ import { ZodError } from 'zod'
 import { ERROR_CODES } from '../errors/error.constants'
 import { ResponseTransformer } from '../http/response-transformer.util'
 import { AppError } from '../errors/app.error'
+import { BrokenCircuitError, TaskCancelledError } from '../resilience/resilience.client'
 import { logger } from '~/core/logging/logger'
 
 const TRANSIENT_DB_ERRORS = new Set(['MongoNetworkError', 'MongoServerSelectionError', 'MongoNetworkTimeoutError'])
@@ -20,6 +21,10 @@ function duplicateMessage(record: Record<string, unknown>): string {
 
 export function toAppError(err: unknown): AppError {
   if (err instanceof AppError) return err
+
+  if (err instanceof BrokenCircuitError || err instanceof TaskCancelledError) {
+    return new AppError(ERROR_CODES.SERVICE_UNAVAILABLE, undefined, { cause: err })
+  }
 
   if (err instanceof ZodError) {
     const fieldErrors: Record<string, string> = {}

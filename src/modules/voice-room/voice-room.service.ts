@@ -4,6 +4,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountService } from '~/modules/account/public'
+import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { IVoiceRoomRepository } from './voice-room.repository.interface'
@@ -94,7 +95,7 @@ export class VoiceRoomService {
       VOICE_ROOM_LIST,
       query,
       { status: VOICE_ROOM_STATUS.ACTIVE },
-      { path: 'hostId', select: 'fullName avatarId', populate: { path: 'avatarId', select: 'url' } }
+      { path: 'hostId', select: 'fullName avatarId', populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT } }
     )
 
     if (rooms.length === 0) {
@@ -147,7 +148,7 @@ export class VoiceRoomService {
         {
           path: 'hostId',
           select: 'fullName avatarId',
-          populate: { path: 'avatarId', select: 'url' }
+          populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
         },
         {
           path: 'pinnedQuestionId',
@@ -188,7 +189,7 @@ export class VoiceRoomService {
       populate: {
         path: 'hostId',
         select: 'fullName avatarId',
-        populate: { path: 'avatarId', select: 'url' }
+        populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
       }
     })
     if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE) {
@@ -284,7 +285,7 @@ export class VoiceRoomService {
       populate: {
         path: 'hostId',
         select: 'fullName avatarId',
-        populate: { path: 'avatarId', select: 'url' }
+        populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
       }
     })
     if (!room) {
@@ -334,7 +335,7 @@ export class VoiceRoomService {
         {
           path: 'hostId',
           select: 'fullName avatarId',
-          populate: { path: 'avatarId', select: 'url' }
+          populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
         },
         {
           path: 'pinnedQuestionId',
@@ -527,7 +528,7 @@ export class VoiceRoomService {
       populate: {
         path: 'hostId',
         select: 'fullName avatarId',
-        populate: { path: 'avatarId', select: 'url' }
+        populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
       }
     })
     if (!room) {
@@ -560,7 +561,7 @@ export class VoiceRoomService {
           {
             path: 'hostId',
             select: 'fullName avatarId',
-            populate: { path: 'avatarId', select: 'url' }
+            populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
           },
           {
             path: 'pinnedQuestionId',

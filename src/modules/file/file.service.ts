@@ -1,108 +1,287 @@
 import { inject, singleton } from 'tsyringe'
+import { env } from '~/config/env.config'
 import { TOKENS } from '~/core/di/di.constants'
-import { IFileRepository } from './file.repository.interface'
-import { AUDIO_MIME_TYPES, AudioPurpose, FILE_KIND, FileKind, ImagePurpose, PURPOSE_TO_FOLDER } from './file.constants'
-import { STORAGE_PROVIDER, UploadPreset } from '~/modules/file/adapters/storage/storage.constants'
-import { generateFileName } from './file.util'
-import { CloudinaryStorageProvider } from '~/modules/file/adapters/storage/cloudinary-storage.provider'
-import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import { FileMapper } from './file.mapper'
-import { SpeechService } from './speech.service'
-import fs from 'fs/promises'
-import path from 'path'
-import os from 'os'
 import { logger } from '~/core/logging/logger'
+import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
+import { IStorageProvider, StorageObjectMetadata } from './adapters/storage/storage.provider.interface'
+import {
+  FILE_HTTP_HEADERS,
+  FILE_LIMITS,
+  FILE_PURPOSE,
+  FILE_PURPOSE_RULES,
+  FILE_REJECT_REASON,
+  FILE_STATUS,
+  FILE_TOKENS,
+  FILE_VISIBILITY,
+  FilePurpose,
+  FileRejectReason
+} from './file.constants'
+import { AudioOwnerDto, ClaimedFileDto, FileResponseDto, InitUploadResponseDto } from './file.dto'
+import { FileMapper } from './file.mapper'
+import { FileRecord, IFileRepository } from './file.repository.interface'
+import { buildPublicFileUrl } from './file.util'
+import { InitUploadInput } from './file.validation'
+import {
+  detectMagicMime,
+  extractExtension,
+  normalizeContentType,
+  sanitizeFileName
+} from './validation/file-signature.detector'
+
+export interface StoreBufferInput {
+  purpose: FilePurpose
+  originalName: string
+  mimeType: string
+  ownerId?: string
+}
 
 @singleton()
 export class FileService {
   constructor(
     @inject(TOKENS.IFileRepository)
     private readonly fileRepository: IFileRepository,
-    private readonly edgeTSSProvider: EdgeTTSProvider,
-    private readonly cloudinaryStorage: CloudinaryStorageProvider,
+    @inject(FILE_TOKENS.IStorageProvider)
+    private readonly storageProvider: IStorageProvider,
     private readonly fileMapper: FileMapper,
-    private readonly speechService: SpeechService
+    private readonly edgeTtsProvider: EdgeTTSProvider
   ) {}
 
-  public async uploadFile(userId: string, purpose: string, kind: FileKind, file?: Express.Multer.File) {
-    if (!file) throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `${kind} file is required.`)
-
-    const folder = PURPOSE_TO_FOLDER[purpose as ImagePurpose | AudioPurpose]
-
-    let finalFileName = generateFileName(file.originalname)
-
-    if (kind === FILE_KIND.IMAGE) {
-      const uploadResult = await this.cloudinaryStorage.upload(file.buffer, folder, UploadPreset.IMAGE_DEFAULT)
-
-      const result = await this.fileRepository.create({
-        kind,
-        storageKey: uploadResult.publicId,
-        provider: STORAGE_PROVIDER.CLOUDINARY,
-        url: uploadResult.url,
-        fileName: finalFileName,
-        fileSize: uploadResult.bytes,
-        mimeType: file.mimetype,
-        ownerId: userId
-      })
-
-      return this.fileMapper.toResponse(result)
+  public async initUpload(ownerId: string, input: InitUploadInput): Promise<InitUploadResponseDto> {
+    const purpose: FilePurpose = input.purpose
+    const rule = FILE_PURPOSE_RULES[purpose]
+    if (!rule) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Unsupported file purpose')
     }
 
-    if (kind === FILE_KIND.AUDIO) {
-      const tempDir = os.tmpdir()
-      const inputPath = path.join(tempDir, `input_${Date.now()}`)
-      const wavPath = path.join(tempDir, `ai_${Date.now()}.wav`)
-      const mp3Path = path.join(tempDir, `play_${Date.now()}.mp3`)
+    const sanitizedName = sanitizeFileName(input.fileName)
+    const normalizedMime = normalizeContentType(input.contentType)
+    const ext = extractExtension(sanitizedName)
 
-      try {
-        await fs.writeFile(inputPath, file.buffer)
+    const matchedType = rule.allowedTypes.find(
+      (allowed) => allowed.mime === normalizedMime && allowed.extensions.includes(ext)
+    )
+    if (!matchedType) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'File type or extension is not allowed for this purpose')
+    }
 
-        await this.speechService.convertToDual(inputPath, wavPath, mp3Path)
+    if (input.sizeBytes <= 0 || input.sizeBytes > rule.maxSizeBytes) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'File size exceeds the allowed limit')
+    }
 
-        const [wavBuffer, mp3Buffer] = await Promise.all([fs.readFile(wavPath), fs.readFile(mp3Path)])
+    const unclaimedCount = await this.fileRepository.countUnclaimedByOwner(ownerId)
+    if (unclaimedCount >= FILE_LIMITS.MAX_UNCLAIMED_PER_USER) {
+      throw new AppError(ERROR_CODES.TOO_MANY_REQUESTS, 'Too many uploaded files are not used yet')
+    }
 
-        const [aiUpload, playbackUpload] = await Promise.all([
-          this.cloudinaryStorage.upload(wavBuffer, folder, UploadPreset.AUDIO_AI),
-          this.cloudinaryStorage.upload(mp3Buffer, folder, UploadPreset.AUDIO_PLAYBACK)
-        ])
+    const created = await this.fileRepository.createWithKey({
+      ownerId,
+      purpose,
+      visibility: rule.visibility,
+      status: FILE_STATUS.PENDING_UPLOAD,
+      extension: ext,
+      originalName: sanitizedName,
+      mimeType: normalizedMime,
+      sizeBytes: input.sizeBytes,
+      claimedAt: null
+    })
 
-        const result = await this.fileRepository.createAudio({
-          kind,
-          storageKey: playbackUpload.publicId,
-          provider: STORAGE_PROVIDER.CLOUDINARY,
-          url: playbackUpload.url,
-          aiAudioUrl: aiUpload.url,
-          aiStorageKey: aiUpload.publicId,
-          fileName: finalFileName.replace(/\.[^/.]+$/, '.mp3'),
-          fileSize: mp3Buffer.length,
-          mimeType: AUDIO_MIME_TYPES.MP3,
-          ownerId: userId
-        })
+    const upload = await this.storageProvider.presignPut(
+      env.STORAGE.BUCKETS.QUARANTINE,
+      created.storageKey,
+      normalizedMime,
+      input.sizeBytes,
+      env.STORAGE.PRESIGN_PUT_TTL_SEC
+    )
 
-        return this.fileMapper.toResponse(result)
-      } catch (err) {
-        logger.error(err)
-        throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Could not process audio file.')
-      } finally {
-        await Promise.all([
-          fs.unlink(inputPath).catch(() => {}),
-          fs.unlink(wavPath).catch(() => {}),
-          fs.unlink(mp3Path).catch(() => {})
-        ])
+    return {
+      fileId: created.id,
+      upload
+    }
+  }
+
+  public async completeUpload(ownerId: string, fileId: string): Promise<FileResponseDto> {
+    const file = await this.fileRepository.findByIdAndOwner(fileId, ownerId)
+    if (!file) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    if (file.status === FILE_STATUS.READY || file.status === FILE_STATUS.REJECTED) {
+      const url = file.status === FILE_STATUS.READY ? await this.resolveUrl(file) : undefined
+      return this.fileMapper.toResponse(file, url)
+    }
+
+    if (file.status !== FILE_STATUS.PENDING_UPLOAD) {
+      throw new AppError(ERROR_CODES.CONFLICT, 'File upload is no longer active')
+    }
+
+    const purpose = file.purpose as FilePurpose
+    const rule = FILE_PURPOSE_RULES[purpose]
+    const quarantineBucket = env.STORAGE.BUCKETS.QUARANTINE
+
+    const head = await this.storageProvider.headObject(quarantineBucket, file.storageKey)
+    if (!head) {
+      throw new AppError(ERROR_CODES.CONFLICT, 'Uploaded object not found in staging bucket')
+    }
+
+    if (head.contentLength <= 0 || head.contentLength > rule.maxSizeBytes) {
+      return await this.rejectUpload(ownerId, file, FILE_REJECT_REASON.SIZE_MISMATCH)
+    }
+
+    const headBytes = await this.storageProvider.readRange(
+      quarantineBucket,
+      file.storageKey,
+      0,
+      FILE_LIMITS.MAGIC_BYTES_READ_SIZE - 1
+    )
+
+    const allowedRule = rule.allowedTypes.find((type) => type.mime === file.mimeType)
+    const detectedMime = allowedRule ? await detectMagicMime(headBytes, allowedRule) : null
+    if (!detectedMime) {
+      return await this.rejectUpload(ownerId, file, FILE_REJECT_REASON.INVALID_FILE_TYPE)
+    }
+
+    const destBucket = this.getDestinationBucket(file.visibility)
+    await this.storageProvider.copyObject(
+      quarantineBucket,
+      file.storageKey,
+      destBucket,
+      file.storageKey,
+      this.buildObjectMetadata(file.visibility, detectedMime)
+    )
+
+    const updated = await this.fileRepository.transitionFromPending(fileId, ownerId, {
+      status: FILE_STATUS.READY,
+      sizeBytes: head.contentLength,
+      mimeType: detectedMime
+    })
+
+    void this.deleteQuarantineBestEffort(file.storageKey)
+
+    const finalEntity = updated ?? (await this.fileRepository.findByIdAndOwner(fileId, ownerId))
+    if (!finalEntity) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    const url = finalEntity.status === FILE_STATUS.READY ? await this.resolveUrl(finalEntity) : undefined
+    return this.fileMapper.toResponse(finalEntity, url)
+  }
+
+  public async getById(ownerId: string, fileId: string): Promise<FileResponseDto> {
+    const file = await this.fileRepository.findByIdAndOwner(fileId, ownerId)
+    if (!file) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    const url = file.status === FILE_STATUS.READY ? await this.resolveUrl(file) : undefined
+    return this.fileMapper.toResponse(file, url)
+  }
+
+  public async claimFiles(ownerId: string, purpose: FilePurpose, fileIds: string[]): Promise<ClaimedFileDto[]> {
+    const uniqueIds = Array.from(new Set(fileIds))
+    if (uniqueIds.length === 0) {
+      return []
+    }
+
+    const files = await this.fileRepository.findManyByIds(uniqueIds)
+    if (files.length !== uniqueIds.length) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'One or more files were not found')
+    }
+
+    for (const file of files) {
+      if (file.ownerId !== ownerId) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'One or more files were not found')
+      }
+      if (file.status !== FILE_STATUS.READY) {
+        throw new AppError(ERROR_CODES.CONFLICT, 'File is not ready to be claimed')
+      }
+      if (file.purpose !== purpose) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'File purpose mismatch')
       }
     }
+
+    await this.fileRepository.claimManyUnclaimed(uniqueIds, ownerId, purpose, new Date())
+    return files.map((file) => this.fileMapper.toClaimedDto(file))
   }
 
-  public async uploadImage(userId: string, purpose: string, file?: Express.Multer.File) {
-    return this.uploadFile(userId, purpose, FILE_KIND.IMAGE, file)
+  public async getDownloadUrl(fileId: string, options?: { ownerId?: string }): Promise<string> {
+    const file = await this.fileRepository.findById(fileId)
+    if (!file || file.status !== FILE_STATUS.READY) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    if (file.visibility === FILE_VISIBILITY.PRIVATE && options?.ownerId && file.ownerId !== options.ownerId) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    return await this.resolveUrl(file as unknown as FileRecord)
   }
 
-  public async uploadAudio(userId: string, purpose: string, file?: Express.Multer.File) {
-    return this.uploadFile(userId, purpose, FILE_KIND.AUDIO, file)
+  public async getAudioForOwner(fileId: string, ownerId: string): Promise<AudioOwnerDto> {
+    const file = await this.fileRepository.findByIdAndOwner(fileId, ownerId)
+    if (!file || file.status !== FILE_STATUS.READY) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+
+    const url = await this.resolveUrl(file)
+    return {
+      fileId: file.id,
+      url,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes
+    }
   }
 
+  public async storeBuffer(buffer: Buffer, input: StoreBufferInput): Promise<FileRecord & { url: string }> {
+    const rule = FILE_PURPOSE_RULES[input.purpose]
+    if (!rule) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Unsupported file purpose')
+    }
+
+    const sanitizedName = sanitizeFileName(input.originalName)
+    const ext = extractExtension(sanitizedName) || 'bin'
+    const normalizedMime = normalizeContentType(input.mimeType)
+    const destBucket = this.getDestinationBucket(rule.visibility)
+
+    const entity = await this.fileRepository.createWithKey({
+      ownerId: input.ownerId ?? null,
+      purpose: input.purpose,
+      visibility: rule.visibility,
+      status: FILE_STATUS.READY,
+      extension: ext,
+      originalName: sanitizedName,
+      mimeType: normalizedMime,
+      sizeBytes: buffer.length,
+      claimedAt: new Date()
+    })
+
+    await this.storageProvider.putObject(
+      destBucket,
+      entity.storageKey,
+      buffer,
+      this.buildObjectMetadata(rule.visibility, normalizedMime)
+    )
+
+    const url = await this.resolveUrl(entity)
+    return { ...entity, url }
+  }
+
+  public async markDeleted(fileIds: string[]): Promise<number> {
+    return await this.fileRepository.markDeletedMany(fileIds)
+  }
+
+  /** @deprecated Removed by `refactor/practice` */
+  public async findById(id: string): Promise<FileRecord & { url: string }> {
+    const file = (await this.fileRepository.findById(id)) as unknown as FileRecord | null
+    if (!file) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+    const url = file.status === FILE_STATUS.READY ? await this.resolveUrl(file) : ''
+    return { ...file, url }
+  }
+
+  /** @deprecated Removed by `refactor/tts` */
   public async generateAndSaveAudio(data: {
     text: string
     voiceCode: string
@@ -110,29 +289,59 @@ export class FileService {
     pitch: number
     folder: string
   }) {
-    const { buffer, duration } = await this.edgeTSSProvider.textToSpeech(
-      data.text,
-      data.voiceCode,
-      data.speed,
-      data.pitch
-    )
+    const { buffer } = await this.edgeTtsProvider.textToSpeech(data.text, data.voiceCode, data.speed, data.pitch)
 
-    const uploadResult = await this.cloudinaryStorage.upload(buffer, data.folder, UploadPreset.AUDIO_PLAYBACK)
-
-    return await this.fileRepository.createAudio({
-      storageKey: uploadResult.publicId,
-      url: uploadResult.url,
-      fileName: generateFileName('audio.mp3'),
-      fileSize: uploadResult.bytes,
-      mimeType: AUDIO_MIME_TYPES.MP3,
-      duration,
-      transcript: data.text
+    return await this.storeBuffer(buffer, {
+      purpose: FILE_PURPOSE.TTS_AUDIO,
+      originalName: 'audio.mp3',
+      mimeType: 'audio/mpeg'
     })
   }
 
-  public async findById(id: string) {
-    const file = await this.fileRepository.findById(id)
-    if (!file) throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
-    return file
+  private async rejectUpload(ownerId: string, file: FileRecord, reason: FileRejectReason): Promise<FileResponseDto> {
+    const updated = await this.fileRepository.transitionFromPending(file.id, ownerId, {
+      status: FILE_STATUS.REJECTED,
+      rejectReason: reason
+    })
+    void this.deleteQuarantineBestEffort(file.storageKey)
+    const target = updated ?? { ...file, status: FILE_STATUS.REJECTED, rejectReason: reason }
+    return this.fileMapper.toResponse(target)
+  }
+
+  private async deleteQuarantineBestEffort(storageKey: string): Promise<void> {
+    try {
+      await this.storageProvider.deleteObject(env.STORAGE.BUCKETS.QUARANTINE, storageKey)
+    } catch (error) {
+      logger.warn(
+        { err: error, storageKey },
+        'Failed to delete staging object from quarantine; lifecycle will expire it'
+      )
+    }
+  }
+
+  private buildObjectMetadata(visibility: string, contentType: string): StorageObjectMetadata {
+    // Public keys are never overwritten (a new upload gets a new fileId), so the CDN may cache them forever
+    if (visibility === FILE_VISIBILITY.PUBLIC) {
+      return { contentType, cacheControl: FILE_HTTP_HEADERS.CACHE_CONTROL_IMMUTABLE }
+    }
+    return { contentType }
+  }
+
+  private getDestinationBucket(visibility: string): string {
+    return visibility === FILE_VISIBILITY.PUBLIC ? env.STORAGE.BUCKETS.PUBLIC : env.STORAGE.BUCKETS.PRIVATE
+  }
+
+  private async resolveUrl(file: FileRecord): Promise<string> {
+    if (file.visibility === FILE_VISIBILITY.PUBLIC) {
+      return buildPublicFileUrl(file.storageKey)
+    }
+
+    const rule = FILE_PURPOSE_RULES[file.purpose as FilePurpose]
+    return await this.storageProvider.presignGet(env.STORAGE.BUCKETS.PRIVATE, file.storageKey, {
+      ttlSec: env.STORAGE.PRESIGN_GET_TTL_SEC,
+      disposition: rule.downloadDisposition,
+      contentType: file.mimeType,
+      fileName: file.originalName
+    })
   }
 }

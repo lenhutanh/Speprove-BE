@@ -1,39 +1,34 @@
 import { singleton } from 'tsyringe'
-import { BaseMapper } from '~/core/persistence/base.mapper'
-import { Entity } from '~/core/persistence/entity.util'
-import type { FileType, AudioFileType, ImageFileType } from './file.model'
-import { FileResponseDto } from './file.dto'
-import { FILE_KIND } from './file.constants'
+import { FilePurpose, FileRejectReason, FileStatus, FileVisibility } from './file.constants'
+import { ClaimedFileDto, FileResponseDto } from './file.dto'
+import type { FileRecord } from './file.repository.interface'
 
 @singleton()
-export class FileMapper extends BaseMapper<Entity<FileType>, FileResponseDto> {
-  toResponse(entity: Entity<FileType>): FileResponseDto {
-    const response: FileResponseDto = {
-      id: entity.id,
-      url: entity.url,
-      fileName: entity.fileName,
-      fileSize: entity.fileSize ?? undefined,
+export class FileMapper {
+  public toResponse(entity: FileRecord, url?: string): FileResponseDto {
+    return {
+      fileId: entity.id,
+      status: entity.status as FileStatus,
+      purpose: entity.purpose as FilePurpose,
+      visibility: entity.visibility as FileVisibility,
+      fileName: entity.originalName,
       mimeType: entity.mimeType,
-      kind: entity.kind,
+      sizeBytes: entity.sizeBytes,
+      ...(url ? { url } : {}),
+      ...(entity.rejectReason ? { rejectReason: entity.rejectReason as FileRejectReason } : {}),
       createdAt: entity.createdAt
     }
+  }
 
-    switch (entity.kind) {
-      case FILE_KIND.AUDIO: {
-        const audioEntity = entity as Entity<AudioFileType>
-        response.duration = audioEntity.duration ?? undefined
-        response.transcript = audioEntity.transcript ?? undefined
-        break
-      }
-
-      case FILE_KIND.IMAGE: {
-        const imageEntity = entity as Entity<ImageFileType>
-        response.width = imageEntity.width ?? undefined
-        response.height = imageEntity.height ?? undefined
-        break
-      }
+  public toClaimedDto(entity: FileRecord): ClaimedFileDto {
+    return {
+      fileId: entity.id,
+      purpose: entity.purpose as FilePurpose,
+      visibility: entity.visibility as FileVisibility,
+      fileName: entity.originalName,
+      mimeType: entity.mimeType,
+      sizeBytes: entity.sizeBytes,
+      storageKey: entity.storageKey
     }
-
-    return response
   }
 }

@@ -1,6 +1,7 @@
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
+import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { Account, AccountType } from './account.model'
 import { IAccountRepository } from './account.repository.interface'
 import { AccountListQuery } from './account.type'
@@ -17,7 +18,7 @@ const GROUP_WITH_PERMISSIONS_POPULATE = {
   populate: { path: 'permissionIds', select: 'code' }
 }
 
-const AVATAR_URL_POPULATE = { path: 'avatarId', select: 'url' }
+const AVATAR_URL_POPULATE = { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
 
 export class AccountRepository extends BaseRepository<AccountType> implements IAccountRepository {
   constructor() {

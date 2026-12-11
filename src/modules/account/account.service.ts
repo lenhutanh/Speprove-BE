@@ -20,6 +20,7 @@ import {
 } from './account.type'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { SESSION_REVOKE_REASON, SessionService } from '~/modules/auth/public'
+import { FILE_PURPOSE, FileService } from '~/modules/file/public'
 
 @singleton()
 export class AccountService {
@@ -29,7 +30,8 @@ export class AccountService {
     private readonly voiceService: VoiceService,
     private readonly accountMapper: AccountMapper,
     @inject(delay(() => WalletService)) private readonly walletService: WalletService,
-    private readonly sessionService: SessionService
+    private readonly sessionService: SessionService,
+    private readonly fileService: FileService
   ) {}
 
   public async getList(query: AccountListQuery) {
@@ -124,8 +126,20 @@ export class AccountService {
   }
 
   public async updateProfile(userId: string, data: UpdateProfileBodyType) {
-    const updated = await this.accountRepository.updateById(userId, data)
-    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    if (data.avatarId) {
+      await this.fileService.claimFiles(userId, FILE_PURPOSE.AVATAR, [data.avatarId])
+    }
+
+    const previous = await this.accountRepository.updateById(userId, data, { returnPrevious: true })
+    if (!previous) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+
+    if (data.avatarId !== undefined) {
+      const previousAvatarId = previous.avatarId ? String(previous.avatarId) : null
+      if (previousAvatarId && previousAvatarId !== data.avatarId) {
+        await this.fileService.markDeleted([previousAvatarId])
+      }
+    }
+
     return this.getMe(userId)
   }
 
