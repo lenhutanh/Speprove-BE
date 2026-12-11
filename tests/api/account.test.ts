@@ -216,7 +216,7 @@ describe('Account & Admin API', () => {
     expect(deleted?.deletedAt).not.toBeNull()
   })
 
-  it('[AC5] PUT /api/v1/account/update-profile sets a claimed avatar and replaces the previous one', async () => {
+  it('[AC5] PUT /api/v1/account/update-profile sets, replaces and removes the avatar, and keeps it on a name change', async () => {
     const user = await Account.create({
       fullName: 'Avatar Owner',
       email: 'avatar@example.com',
@@ -251,5 +251,12 @@ describe('Account & Admin API', () => {
     const me = await request(app).get('/api/v1/account/me').set(auth)
     expect(me.body.data.avatarUrl).toBe(`${env.STORAGE.PUBLIC_BASE_URL}/${secondAvatarId}.png`)
     expect((await File.findById(firstAvatarId).lean())?.status).toBe(FILE_STATUS.DELETED)
+
+    const renamed = await request(app).put('/api/v1/account/update-profile').set(auth).send({ fullName: 'New Name' })
+    expect(renamed.body.data.avatarUrl).toBe(`${env.STORAGE.PUBLIC_BASE_URL}/${secondAvatarId}.png`)
+
+    const removed = await request(app).put('/api/v1/account/update-profile').set(auth).send({ avatarId: null })
+    expect(removed.body.data.avatarUrl).toBe('')
+    expect((await File.findById(secondAvatarId).lean())?.status).toBe(FILE_STATUS.DELETED)
   })
 })

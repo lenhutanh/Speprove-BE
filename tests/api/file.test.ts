@@ -22,6 +22,7 @@ import { IFileRepository } from '~/modules/file/file.repository.interface'
 import { InitUploadInput } from '~/modules/file/file.validation'
 import { FileCleanupConsumer } from '~/modules/file/jobs/file-cleanup.consumer'
 import { FileService } from '~/modules/file/public'
+import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { resetMongo, startMongo, stopMongo } from '../helpers/mongo'
 import { setupTestContainer } from '../helpers/test-container'
 import { accessTokenForUser } from '../helpers/tokens'
@@ -318,6 +319,33 @@ describe('file module', () => {
       expect((await complete(fileId, STRANGER)).status).toBe(404)
       expect(await statusOf(fileId)).toBe(FILE_STATUS.PENDING_UPLOAD)
     })
+
+    it('[AC5] answers the stored file when another request finished the upload first', async () => {
+      const fileId = await startUpload(OWNER, AVATAR)
+      putInQuarantine(fileId, AVATAR)
+      const fileRepository = container.resolve<IFileRepository>(TOKENS.IFileRepository)
+      const transition = fileRepository.transitionFromPending.bind(fileRepository)
+      vi.spyOn(fileRepository, 'transitionFromPending').mockImplementation(async (...args) => {
+        await transition(...args)
+        return null
+      })
+
+      const res = await complete(fileId)
+
+      expect(res.status).toBe(200)
+      expect(res.body.data).toMatchObject({ fileId, status: FILE_STATUS.READY })
+    })
+
+    it('[AC2] still answers READY when the quarantine copy cannot be deleted', async () => {
+      const fileId = await startUpload(OWNER, AVATAR)
+      putInQuarantine(fileId, AVATAR)
+      vi.spyOn(storage, 'deleteObject').mockRejectedValue(new Error('storage down'))
+
+      const res = await complete(fileId)
+
+      expect(res.body.data.status).toBe(FILE_STATUS.READY)
+      expect(storage.hasObject(env.STORAGE.BUCKETS.PUBLIC, `${fileId}.png`)).toBe(true)
+    })
   })
 
   describe('GET /file/:id', () => {
@@ -399,6 +427,15 @@ describe('file module', () => {
         `${env.STORAGE.PUBLIC_BASE_URL}/${fileId}.png`
       )
     })
+
+    it('[AC4] gives no URL for a file that is not ready', async () => {
+      const fileId = await startUpload(OWNER, ANSWER)
+
+      await expect(fileService.getDownloadUrl(fileId)).rejects.toMatchObject({ code: ERROR_CODES.NOT_FOUND.code })
+      await expect(fileService.getAudioForOwner(fileId, OWNER)).rejects.toMatchObject({
+        code: ERROR_CODES.NOT_FOUND.code
+      })
+    })
   })
 
   describe('storeBuffer', () => {
@@ -416,6 +453,47 @@ describe('file module', () => {
         contentType: 'audio/mpeg',
         cacheControl: FILE_HTTP_HEADERS.CACHE_CONTROL_IMMUTABLE
       })
+    })
+
+    it('stores a private server-made file without a cache header, under the bin extension when the name has none', async () => {
+      const stored = await fileService.storeBuffer(MP3_BYTES, {
+        purpose: FILE_PURPOSE.SPEAKING_AUDIO,
+        originalName: 'recording',
+        mimeType: 'audio/mpeg',
+        ownerId: OWNER
+      })
+
+      expect(stored.storageKey).toBe(`${stored.id}.bin`)
+      expect(stored.url).toContain(`${env.STORAGE.BUCKETS.PRIVATE}/${stored.storageKey}`)
+      expect(storage.getObject(env.STORAGE.BUCKETS.PRIVATE, stored.storageKey)?.cacheControl).toBeUndefined()
+    })
+  })
+
+  describe('deprecated callers', () => {
+    it('findById answers a ready file with its URL and a pending one without', async () => {
+      const readyId = await uploadReady(OWNER, AVATAR)
+      const pendingId = await startUpload(OWNER, AVATAR)
+
+      expect((await fileService.findById(readyId)).url).toBe(`${env.STORAGE.PUBLIC_BASE_URL}/${readyId}.png`)
+      expect((await fileService.findById(pendingId)).url).toBe('')
+      await expect(fileService.findById(new Types.ObjectId().toString())).rejects.toMatchObject({
+        code: ERROR_CODES.NOT_FOUND.code
+      })
+    })
+
+    it('generateAndSaveAudio stores the generated speech as public TTS audio', async () => {
+      vi.spyOn(container.resolve(EdgeTTSProvider), 'textToSpeech').mockResolvedValue({ buffer: MP3_BYTES, duration: 1 })
+
+      const stored = await fileService.generateAndSaveAudio({
+        text: 'Describe your hometown',
+        voiceCode: 'en-US-AriaNeural',
+        speed: 1,
+        pitch: 0,
+        folder: 'unused'
+      })
+
+      expect(stored).toMatchObject({ purpose: FILE_PURPOSE.TTS_AUDIO, status: FILE_STATUS.READY })
+      expect(storage.hasObject(env.STORAGE.BUCKETS.PUBLIC, stored.storageKey)).toBe(true)
     })
   })
 
@@ -466,6 +544,18 @@ describe('file module', () => {
       expect(result).toEqual({ expired: 0, purged: 1 })
       expect(await File.findById(fileId)).toBeNull()
       expect(storage.hasObject(env.STORAGE.BUCKETS.PUBLIC, `${fileId}.png`)).toBe(false)
+    })
+
+    it('[AC5] keeps a deleted file in the database when its object cannot be removed, so the next run retries', async () => {
+      const fileId = await uploadReady(OWNER, AVATAR)
+      await fileService.claimFiles(OWNER, FILE_PURPOSE.AVATAR, [fileId])
+      await fileService.markDeleted([fileId])
+      vi.spyOn(storage, 'deleteObject').mockRejectedValue(new Error('storage down'))
+
+      const result = await cleanup.runCleanup()
+
+      expect(result).toEqual({ expired: 0, purged: 0 })
+      expect(await statusOf(fileId)).toBe(FILE_STATUS.DELETED)
     })
 
     it('[AC5] keeps the object of a file claimed while the cleanup is running', async () => {
