@@ -47,11 +47,6 @@ const envSchema = z.object({
   SENDER_EMAIL: externalEmail,
   SENDER_NAME: external,
 
-  // Cloudinary
-  CLOUDINARY_NAME: external,
-  CLOUDINARY_API_KEY: external,
-  CLOUDINARY_API_SECRET: external,
-
   // Azure
   AZURE_SPEECH_KEY: external,
   AZURE_SPEECH_REGION: external,
@@ -82,7 +77,22 @@ const envSchema = z.object({
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
 
-  NOTIFICATION_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000)
+  NOTIFICATION_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
+  // Object Storage (S3-compatible: R2 / SeaweedFS / AWS S3)
+  STORAGE_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+  STORAGE_PUBLIC_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+  STORAGE_REGION: z.string().default('auto'),
+  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(true),
+  STORAGE_ACCESS_KEY: external,
+  STORAGE_SECRET_KEY: external,
+  STORAGE_PUBLIC_BASE_URL: external,
+  STORAGE_BUCKET_QUARANTINE: z.string().default('speprove-quarantine'),
+  STORAGE_BUCKET_PRIVATE: z.string().default('speprove-private'),
+  STORAGE_BUCKET_PUBLIC: z.string().default('speprove-public'),
+  STORAGE_PRESIGN_PUT_TTL_SEC: z.coerce.number().int().positive().default(300),
+  STORAGE_PRESIGN_GET_TTL_SEC: z.coerce.number().int().positive().default(900),
+  STORAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(10000)
 })
 
 const parsed = envSchema.safeParse(process.env)
@@ -127,5 +137,22 @@ export const env = {
   },
   NOTIFICATION: {
     PROVIDER_TIMEOUT_MS: parsed.data.NOTIFICATION_PROVIDER_TIMEOUT_MS
+  },
+  STORAGE: {
+    ENDPOINT: parsed.data.STORAGE_ENDPOINT,
+    PUBLIC_ENDPOINT: parsed.data.STORAGE_PUBLIC_ENDPOINT ?? parsed.data.STORAGE_ENDPOINT,
+    REGION: parsed.data.STORAGE_REGION,
+    FORCE_PATH_STYLE: parsed.data.STORAGE_FORCE_PATH_STYLE,
+    ACCESS_KEY: parsed.data.STORAGE_ACCESS_KEY,
+    SECRET_KEY: parsed.data.STORAGE_SECRET_KEY,
+    PUBLIC_BASE_URL: parsed.data.STORAGE_PUBLIC_BASE_URL.replace(/\/+$/, ''),
+    BUCKETS: {
+      QUARANTINE: parsed.data.STORAGE_BUCKET_QUARANTINE,
+      PRIVATE: parsed.data.STORAGE_BUCKET_PRIVATE,
+      PUBLIC: parsed.data.STORAGE_BUCKET_PUBLIC
+    },
+    PRESIGN_PUT_TTL_SEC: parsed.data.STORAGE_PRESIGN_PUT_TTL_SEC,
+    PRESIGN_GET_TTL_SEC: parsed.data.STORAGE_PRESIGN_GET_TTL_SEC,
+    TIMEOUT_MS: parsed.data.STORAGE_TIMEOUT_MS
   }
 }

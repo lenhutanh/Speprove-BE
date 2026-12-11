@@ -29,11 +29,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV APP_PORT=8017
 
-# Ffmpeg
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
 RUN mkdir -p /app/logs \
     && chown -R node:node /app/logs
 

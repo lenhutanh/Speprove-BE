@@ -156,7 +156,6 @@ exports[`response shapes > practice history 1`] = `
         },
         "analysisProfile": "standard",
         "analysisVersion": "v1",
-        "audioUrl": "https://files.test/answers/a.mp3",
         "createdAt": "<date>",
         "forecastQuestionId": "<id>",
         "id": "<id>",

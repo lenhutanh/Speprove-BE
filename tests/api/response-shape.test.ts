@@ -16,8 +16,8 @@ import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.m
 import { PART_KIND } from '~/modules/content/question/question.constants'
 import { Part1Question } from '~/modules/content/question/question.model'
 import { Topic } from '~/modules/content/topic/topic.model'
-import { STORAGE_PROVIDER } from '~/modules/file/adapters/storage/storage.constants'
-import { AudioFile } from '~/modules/file/file.model'
+import { File } from '~/modules/file/file.model'
+import { FILE_PURPOSE, FILE_STATUS, FILE_VISIBILITY } from '~/modules/file/public'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
 import { SPEAKING_SESSION_MODE } from '~/modules/practice/mock-test/speaking-session.constants'
 import { VOICE_ROOM_LEVEL, VOICE_ROOM_STATUS, VOICE_ROOM_TOPIC_TYPE } from '~/modules/voice-room/voice-room.constants'
@@ -53,12 +53,14 @@ async function seed() {
     status: ACCOUNT_STATUS.ACTIVE,
     balance: 40
   })
-  const audio = await AudioFile.create({
-    provider: STORAGE_PROVIDER.CLOUDINARY,
+  const audio = await File.create({
+    purpose: FILE_PURPOSE.SPEAKING_AUDIO,
+    visibility: FILE_VISIBILITY.PRIVATE,
+    status: FILE_STATUS.READY,
     storageKey: 'answers/a.mp3',
-    url: 'https://files.test/answers/a.mp3',
-    fileName: 'a.mp3',
+    originalName: 'a.mp3',
     mimeType: 'audio/mpeg',
+    sizeBytes: 1024,
     ownerId: LEARNER_ID
   })
   const forecast = await Forecast.create({

@@ -1,7 +1,8 @@
 export const QUEUE_NAME = {
   NOTIFICATION: 'notification-queue',
   SPEAKING: 'speaking-queue',
-  BILLING: 'billing-queue'
+  BILLING: 'billing-queue',
+  FILE: 'file-queue'
 } as const
 
 export type QueueName = (typeof QUEUE_NAME)[keyof typeof QUEUE_NAME]

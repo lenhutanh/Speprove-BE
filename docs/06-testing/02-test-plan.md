@@ -58,7 +58,7 @@ What is tested, at which level, by which test, and what must be added. The user 
 ## 5. Test Data
 
 5.1. Each test creates the accounts, groups and payments it needs (see `createAccount` in `credit-and-payment.test.ts`) and does not depend on another test.
-5.2. Third-party providers (Groq, Azure, PayOS, Brevo, Cloudinary, LiveKit, Google) are faked behind their interfaces. No test calls a real provider.
+5.2. Third-party providers (Groq, Azure, PayOS, Brevo, object storage, LiveKit, Google) are faked behind their interfaces. No test calls a real provider.
 5.3. The seed script is never run by a test.
 
 ## 6. Coverage

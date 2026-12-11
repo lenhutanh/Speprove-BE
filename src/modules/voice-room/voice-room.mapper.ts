@@ -1,6 +1,7 @@
 import { asPopulated, Entity } from '~/core/persistence/entity.util'
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
+import { buildPublicFileUrl } from '~/modules/file/public'
 import type { VoiceRoomType } from './voice-room.model'
 import { VoiceRoomHostDto, VoiceRoomMemberDto, VoiceRoomResponseDto } from './voice-room.type'
 
@@ -19,8 +20,9 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
       avatarId?: unknown
       avatarUrl?: string
     }>(entity.hostId)
-    const hostAvatarFile = asPopulated<{ url?: string }>(hostDoc?.avatarId)
-    const hostAvatar = customHost?.avatar || hostAvatarFile?.url || hostDoc?.avatarUrl || null
+    const hostAvatarFile = asPopulated<{ storageKey: string }>(hostDoc?.avatarId)
+    const hostAvatarUrl = hostAvatarFile ? buildPublicFileUrl(hostAvatarFile.storageKey) : null
+    const hostAvatar = customHost?.avatar || hostAvatarUrl || hostDoc?.avatarUrl || null
 
     const host: VoiceRoomHostDto = customHost || {
       id: hostDoc ? hostDoc.id : entity.hostId,

@@ -1,31 +1,23 @@
 import express from 'express'
-import { FileController } from './file.controller'
+import { bindHandler } from '~/core/http/bind-handler'
+import { idParamSchema } from '~/core/persistence/base.validation'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
-import { fileUploadMiddleware, validateFileContent } from './file.middleware'
-import { bindHandler } from '~/core/http/bind-handler'
-import { uploadAudioSchema, uploadImageSchema } from './file.validation'
+import { FileController } from './file.controller'
+import { initUploadSchema } from './file.validation'
 
 const router = express.Router()
 
 router
-  .route('/upload-image')
-  .post(
-    authMiddleware.isAuthorized,
-    fileUploadMiddleware.uploadImage,
-    validateMiddleware(uploadImageSchema),
-    validateFileContent.image,
-    bindHandler(FileController, 'uploadImage')
-  )
+  .route('/uploads')
+  .post(authMiddleware.isAuthorized, validateMiddleware(initUploadSchema), bindHandler(FileController, 'initUpload'))
 
 router
-  .route('/upload-audio')
-  .post(
-    authMiddleware.isAuthorized,
-    fileUploadMiddleware.uploadAudio,
-    validateMiddleware(uploadAudioSchema),
-    validateFileContent.audio,
-    bindHandler(FileController, 'uploadAudio')
-  )
+  .route('/:id/complete')
+  .post(authMiddleware.isAuthorized, validateMiddleware(idParamSchema), bindHandler(FileController, 'completeUpload'))
+
+router
+  .route('/:id')
+  .get(authMiddleware.isAuthorized, validateMiddleware(idParamSchema), bindHandler(FileController, 'getById'))
 
 export const fileRoutes = router

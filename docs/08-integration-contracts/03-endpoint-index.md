@@ -73,8 +73,9 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| POST | `/file/upload-image` | required | - | - |  |
-| POST | `/file/upload-audio` | required | - | - |  |
+| POST | `/file/uploads` | required | - | - |  |
+| POST | `/file/:id/complete` | required | - | - |  |
+| GET | `/file/:id` | required | - | - |  |
 
 ### 2.7. `/forecast-question`
 

@@ -10,8 +10,7 @@ How to get `speprove-be` running on a development machine, and how to check that
 | pnpm | The version in the `packageManager` field of `package.json` (`corepack enable`) |
 | MongoDB | A **replica set**, because payment and credit use transactions. A free cloud cluster works; a standalone local `mongod` does not |
 | Redis | Used by BullMQ, the cache, the rate limiter and OTP storage. A local Redis or a cloud URL |
-| `ffmpeg` | Needed locally only for audio upload and conversion; the Docker image installs it |
-| Third-party keys | Brevo, Cloudinary, Groq, Azure Speech, PayOS, Google OAuth; LiveKit only for voice rooms |
+| Third-party keys | Brevo, S3-compatible storage (Cloudflare R2), Groq, Azure Speech, PayOS, Google OAuth; LiveKit only for voice rooms |
 
 1.1. Do not copy `node_modules` between operating systems. Native packages differ; run the install on the machine that will run the code.
 

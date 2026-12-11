@@ -29,10 +29,10 @@ The project is a **Modular Monolith** that combines a **Layered Pattern** with *
 - **Third-party integrations**:
   - Email: Brevo (`@getbrevo/brevo`).
   - Payments: PayOS (`@payos/node`).
-  - Storage: Cloudinary.
+  - Storage: S3-compatible object storage (Cloudflare R2; SeaweedFS or AWS S3 by configuration).
   - LLM/AI: Groq (`groq-sdk`).
   - Speech: Microsoft Cognitive Services Speech SDK, Edge TTS.
-- **Security and other utilities**: Helmet, CORS, Winston (logging), Multer (uploads).
+- **Security and other utilities**: Helmet, CORS, Winston (logging).
 
 ## 4. Directory structure
 
@@ -71,7 +71,7 @@ Ten business modules. A module with two or more entities has one folder per enti
 - `content` (sub-folders `topic/`, `question/`, `forecast/`, `forecast-topic/`, `forecast-question/`, `vocabulary/`, `voice/`).
 - `practice` (sub-folders `attempt/`, `mock-test/`, `jobs/`) and `assessment` (scoring stages with `adapters/` for Groq, Azure and the evaluator).
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
-- `file` (upload, storage and ffmpeg adapters), `tts` (generated audio cache and the TTS providers).
+- `file` (direct upload to object storage with presigned URLs, content checks, cleanup job), `tts` (generated audio cache and the TTS providers).
 - `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo, push via FCM, device tokens, jobs and templates).
 
 ### `src/scripts/` and `src/types/`

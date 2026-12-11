@@ -158,17 +158,20 @@ A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId`, `packageI
 
 ### 7.1. `File`
 
-Metadata of an uploaded file, split by the discriminator `kind`.
+Metadata of a file in object storage. No URL is stored: it is built from `storageKey` when read ([file design](../specs/file/design.md), section 1.7).
 
 | Field | Notes |
 | :--- | :--- |
-| `kind` | `audio` or `image` |
-| `provider` | Storage provider (Cloudinary) |
-| `storageKey` | Unique key at the provider |
-| `url`, `fileName`, `fileSize`, `mimeType`, `checksum` | |
-| `status`, `ownerId` | |
-| Audio | `duration`, `transcript`, `aiAudioUrl`, `aiStorageKey` |
-| Image | `width`, `height` |
+| `ownerId` | The uploader; `null` for files made by the server |
+| `purpose` | `SPEAKING_AUDIO`, `AVATAR`, `TOPIC_IMAGE`, `TTS_AUDIO`, `CHAT_ATTACHMENT` |
+| `visibility` | `PUBLIC` or `PRIVATE`: the bucket the file lives in |
+| `status` | `PENDING_UPLOAD`, `READY`, `REJECTED`, `EXPIRED`, `DELETED` |
+| `storageKey` | `{fileId}.{ext}`, unique, the same in every bucket |
+| `originalName`, `mimeType`, `sizeBytes` | Sanitized name, detected type, real size |
+| `checksumSha256`, `rejectReason` | Optional |
+| `claimedAt` | Set when another module attaches the file; unclaimed files expire after 24 hours |
+
+Indexes: `storageKey` (unique), `(ownerId, status)`, `(status, createdAt)`.
 
 ### 7.2. `Voice`
 

@@ -21,7 +21,7 @@ Request flow: Express router → middlewares (rate limiter, auth, Zod `validateM
 
 Each `src/modules/<name>/` packages its own model, repository, service, controller, route, validation, DTO, mapper and DI file. The duties of each layer, dependency injection and how to add a module are in `docs/07-development-guides/02-layers-and-modules.md`. Import alias: `~/*` → `src/*`.
 
-External integrations sit behind interfaces in the `adapters/` folder of the module that uses them (`assessment`: Groq STT and LLM, Azure pronunciation, evaluator; `tts`: Edge TTS; `file`: Cloudinary, ffmpeg; `notification`: Brevo; `voice-room`: LiveKit). Payments go through PayOS.
+External integrations sit behind interfaces in the `adapters/` folder of the module that uses them (`assessment`: Groq STT and LLM, Azure pronunciation, evaluator; `tts`: Edge TTS; `file`: S3-compatible object storage; `notification`: Brevo; `voice-room`: LiveKit). Payments go through PayOS.
 
 The AI scoring pipeline (the `practice` and `assessment` modules) runs in stages: STT → pronunciation assessment → LLM evaluation → band score. Failed stages are retried, progress is reported over Socket.io, and credits are refunded automatically if processing fails.
 

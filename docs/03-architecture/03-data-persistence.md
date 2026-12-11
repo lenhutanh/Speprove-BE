@@ -8,7 +8,7 @@ How the backend stores data: MongoDB through Mongoose, Redis for short-lived sta
 | :--- | :--- | :--- |
 | MongoDB (replica set) | All business data: accounts, content, attempts, payments, credit ledger, sessions, voice rooms | Mongoose models, only through repositories |
 | Redis | Job queues (BullMQ), cache, OTP and pending registration, OAuth state, socket tickets, rate-limit counters | `CacheService`, `QueueRegistry`, `RateLimiterService` |
-| Cloudinary | Uploaded audio and images (the `File` collection keeps the metadata and URL) | `src/modules/file/adapters/storage` |
+| Object storage (Cloudflare R2) | Uploaded and generated files in three buckets: `quarantine`, `private`, `public` (the `File` collection keeps the metadata and `storageKey`) | `src/modules/file/adapters/storage` |
 
 1.1. MongoDB must be a **replica set**: payment and credit use multi-document transactions, which a standalone server does not support.
 1.2. One database per environment (`DATABASE_NAME`). A seed script that deletes collections must never point to a shared database.

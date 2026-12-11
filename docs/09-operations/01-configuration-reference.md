@@ -68,7 +68,7 @@ Required in every environment except `test`.
 | Service | Variables | Used for |
 | :--- | :--- | :--- |
 | Brevo | `BREVO_API_KEY`, `SENDER_EMAIL`, `SENDER_NAME` | OTP and notification email |
-| Cloudinary | `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Audio and image storage |
+| Object storage (S3-compatible: Cloudflare R2, SeaweedFS, AWS S3) | `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_PUBLIC_BASE_URL`; optional `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT`, `STORAGE_REGION` (default `auto`), `STORAGE_FORCE_PATH_STYLE` (default `true`), `STORAGE_BUCKET_QUARANTINE`, `STORAGE_BUCKET_PRIVATE`, `STORAGE_BUCKET_PUBLIC`, `STORAGE_PRESIGN_PUT_TTL_SEC` (default 300), `STORAGE_PRESIGN_GET_TTL_SEC` (default 900), `STORAGE_TIMEOUT_MS` (default 10000) | Uploaded and generated files. In production `STORAGE_PUBLIC_BASE_URL` is a custom domain on the public bucket: `r2.dev` is rate-limited and not cached by the CDN |
 | Groq | `GROQ_API_KEY` | Speech to text and the scoring LLM |
 | Azure Speech | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Pronunciation assessment |
 | PayOS | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_TIMEOUT_MS` (default 5000) | Payment creation, webhook signature and the status check. A slow PayOS does not hold a request or a job longer than the timeout |

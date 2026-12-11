@@ -7,6 +7,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { errorMiddleware, toAppError } from '~/core/middlewares/error.middleware'
 import { requestIdMiddleware } from '~/core/middlewares/request-id.middleware'
+import { BrokenCircuitError, TaskCancelledError } from '~/core/resilience/resilience.client'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 
 function makeApp() {
@@ -130,5 +131,13 @@ describe('error catalog, AppError and errorMiddleware', () => {
     const original = Object.assign(new Error('timeout'), { code: 50 })
     const wrapped = toAppError(original)
     expect(wrapped.cause).toBe(original)
+  })
+
+  it('maps an open provider circuit and a provider timeout to 503 SYS_004', () => {
+    for (const error of [new BrokenCircuitError(), new TaskCancelledError()]) {
+      const wrapped = toAppError(error)
+      expect(wrapped.code).toBe(ERROR_CODES.SERVICE_UNAVAILABLE.code)
+      expect(wrapped.cause).toBe(error)
+    }
   })
 })

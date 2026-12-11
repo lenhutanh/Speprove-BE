@@ -7,7 +7,7 @@ Where input is checked and what each check is for. Validation answers "is this r
 | Layer | Checks | Failure |
 | :--- | :--- | :--- |
 | Zod schema (`*.validation.ts`) | Shape, types, lengths, formats, cross-field rules of `body`, `params`, `query` | `422`, `REQ_001`, field map in `errors` |
-| Upload middleware (`file.middleware.ts`) | Size, MIME type, extension, and the real type of the file bytes | `4xx` from the middleware |
+| Upload completion (`FileService.completeUpload`) | Real size and the real type of the file bytes, read from object storage | The file becomes `REJECTED` with a `rejectReason` |
 | Service | Business rules and ownership | `AppError` with a status and a code |
 | Mongoose schema | Required fields, `unique`, `lowercase`, `trim`, enum values | `400` (validation) or `409` (duplicate key) through `errorMiddleware` |
 

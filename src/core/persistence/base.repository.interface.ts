@@ -19,6 +19,7 @@ export interface QueryOptions {
   skip?: number
   includeSoftDeleted?: boolean
   upsert?: boolean
+  returnPrevious?: boolean
 }
 
 export interface IBaseRepository<T> {

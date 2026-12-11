@@ -1,9 +1,5 @@
-import { randomBytes } from 'crypto'
-import path from 'path'
+import { env } from '~/config/env.config'
 
-export const generateFileName = (originalName: string) => {
-  const ext = path.extname(originalName).toLowerCase()
-  const random = randomBytes(8).toString('hex')
-  const timestamp = Date.now()
-  return `${timestamp}-${random}${ext}`
+export function buildPublicFileUrl(storageKey: string): string {
+  return `${env.STORAGE.PUBLIC_BASE_URL}/${storageKey}`
 }

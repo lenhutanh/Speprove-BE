@@ -6,7 +6,7 @@ The contract between the backend and any client (the web frontend, tests, tools)
 
 1.1. Base path: `/api/v1`. Resources are singular and `kebab-case` (`/attempt`, `/speaking-session`, `/credit-package`).
 1.2. Authentication: the access token travels in the `accessToken` cookie or in `Authorization: Bearer <token>`. Public routes need none. Optional-auth routes accept both a guest and a user.
-1.3. Content type: `application/json`, except uploads (`multipart/form-data`).
+1.3. Content type: `application/json`. Files never pass through the API: the client sends them straight to object storage with the presigned URL from `POST /file/uploads` ([file design](../specs/file/design.md), section 1.3).
 1.4. Every request gets an id. The response carries it in error bodies as `requestId`; quote it when reporting a problem.
 1.5. Input is validated by a Zod schema over `{ body, params, query }`. The controller reads the result from `req.validated`.
 

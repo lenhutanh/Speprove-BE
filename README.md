@@ -11,7 +11,7 @@ Speprove Backend is a modular monolith backend service for the Speprove IELTS Sp
 - Secure authentication utilizing JWT refresh token rotation.
 - Google OAuth2 single-sign-on integration.
 - Secure email registration verification via Brevo OTP.
-- Profile management: APIs for avatar uploads (via Cloudinary), profile editing, password updates, and user preferences.
+- Profile management: APIs for avatar uploads (direct to S3-compatible storage), profile editing, password updates, and user preferences.
 - Role-based access control (RBAC) with granular permissions.
 
 ### Speaking Content
@@ -57,7 +57,7 @@ Speprove Backend is a modular monolith backend service for the Speprove IELTS Sp
 | **Validation & Schema** | Zod (v4.x) |
 | **Logging** | Winston |
 | **Realtime** | Socket.io |
-| **Integrations** | Brevo (Email), PayOS (Payment), Cloudinary (Storage), Groq (LLM), Microsoft Speech SDK / Edge TTS (TTS) |
+| **Integrations** | Brevo (Email), PayOS (Payment), Cloudflare R2 (Storage), Groq (LLM), Microsoft Speech SDK / Edge TTS (TTS) |
 | **Package Manager** | `pnpm` (v10+) |
 
 ---
@@ -85,7 +85,7 @@ graph TD
     BullQueue -->|Handled by| Worker["Workers"]
     Worker -->|Execute Jobs| Service
     
-    Service -->|Calls Providers| Cloudinary["Cloudinary / Azure Speech / Groq / PayOS / Brevo"]
+    Service -->|Calls Providers| Providers["Object storage / Azure Speech / Groq / PayOS / Brevo"]
     
     %% Error Flow
     Controller -.->|Throws Error| ErrorHandler["Error Handler Middleware"]

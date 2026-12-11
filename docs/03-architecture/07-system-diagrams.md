@@ -19,7 +19,7 @@ flowchart LR
     ET["Edge TTS: question audio"]
     PO["PayOS: payments"]
     BR["Brevo: email"]
-    CL["Cloudinary: files"]
+    CL["Cloudflare R2: files"]
     GO["Google: sign-in"]
     LK["LiveKit: voice rooms"]
 
@@ -88,7 +88,7 @@ flowchart TB
     subgraph INF["Shared infrastructure"]
         queues["queues and workers (BullMQ)"]
         socket["Socket.io"]
-        providers["providers: Groq, Azure, Cloudinary, Brevo, ffmpeg"]
+        providers["providers: Groq, Azure, object storage, Brevo"]
         cache["cache, rate limiter (Redis)"]
         logging["logging, request context"]
     end
@@ -137,7 +137,7 @@ sequenceDiagram
 flowchart LR
     DEV["Developer"] -->|"push, pull request"| GH["GitHub"]
     GH -->|"CI: lint, build, test, audit, gitleaks"| CI["GitHub Actions"]
-    IMG["Docker image node:24-slim plus ffmpeg"] --> RUN["One Node process: API, workers, Socket.io, port 8017"]
+    IMG["Docker image node:24-slim"] --> RUN["One Node process: API, workers, Socket.io, port 8017"]
     RUN --> DB[("MongoDB replica set (cloud)")]
     RUN --> RD[("Redis (cloud)")]
     RUN --> EXT["Third-party services"]

@@ -19,6 +19,7 @@ import {
   MAX_QUESTIONS_PER_SESSION
 } from '../mock-test/speaking-session.constants'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
+import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
 import type { AudioFileType } from '../../file/file.model'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
@@ -218,7 +219,11 @@ export class AttemptService {
         limit: LEADERBOARD_SIZE,
         populate: [
           AUDIO_FIELDS,
-          { path: 'userId', select: 'fullName avatarId', populate: { path: 'avatarId', select: 'url' } }
+          {
+            path: 'userId',
+            select: 'fullName avatarId',
+            populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT }
+          }
         ]
       }
     )

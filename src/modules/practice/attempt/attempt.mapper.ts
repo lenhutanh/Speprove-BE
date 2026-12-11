@@ -1,5 +1,6 @@
 import { asPopulated, Entity, isEntity } from '~/core/persistence/entity.util'
 import { BaseMapper } from '~/core/persistence/base.mapper'
+import { buildPublicFileUrl } from '~/modules/file/public'
 import type { AssessmentIssue, AttemptAnalysisType, AttemptType, Evaluation, FluencyMetrics } from './attempt.model'
 import {
   AttemptDetailResponseDto,
@@ -84,14 +85,14 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
 
   toLeaderboardResponse(entity: Entity<AttemptType>): AttemptLeaderboardDto {
     const user = asPopulated<{ id: string; fullName?: string; avatarId?: unknown }>(entity.userId)
-    const avatar = asPopulated<{ url?: string }>(user?.avatarId)
+    const avatar = asPopulated<{ storageKey: string }>(user?.avatarId)
     const audioFile = asPopulated<{ url?: string; duration?: number }>(entity.audioFileId)
 
     const userInfo = user
       ? {
           id: user.id,
           fullName: user.fullName || 'Anonymous',
-          avatar: avatar?.url
+          avatar: avatar ? buildPublicFileUrl(avatar.storageKey) : undefined
         }
       : null
 

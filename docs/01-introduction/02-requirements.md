@@ -141,7 +141,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
 | AC-11.1 | `PUT /account/update-profile` updates the allowed fields only | none |
-| AC-11.2 | `POST /file/upload-image` accepts an image that passes the size, type and content checks and refuses others | none |
+| AC-11.2 | `POST /file/uploads` and `POST /file/:id/complete` accept a file that passes the purpose, size and content (magic bytes) checks and reject others | `tests/api/file.test.ts` |
 
 **US-12.** As a learner, I want to see every credit change, so that I can check my balance.
 
