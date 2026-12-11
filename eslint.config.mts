@@ -72,7 +72,8 @@ export default tseslint.config(
 
   {
     files: ['src/**/*.ts'],
-    ignores: PERSISTENCE_FILES,
+    // Tests build model-shaped values and ObjectIds on purpose; the layering rule is for the code that runs
+    ignores: [...PERSISTENCE_FILES, 'src/**/*.test.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', PERSISTENCE_IMPORTS] }
   },
 
