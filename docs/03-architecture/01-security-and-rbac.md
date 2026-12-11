@@ -53,7 +53,7 @@ These are true on the branch this document ships with. A change that fixes one r
 | Passwords | Hashed with bcrypt behind `IPasswordHasher`; the password field is `select: false` |
 | Input validation | Zod on every route that takes input ([validation](./04-validation.md)) |
 | Rate limiting | Redis-backed; applied today to login and refresh |
-| Upload checks | Size limit, MIME type and extension allow-list, and a content-type check on the file bytes (`src/modules/file/file.middleware.ts`) |
+| Upload checks | Size limit and MIME type and extension allow-list per purpose when the upload starts, and a check of the file bytes (magic bytes) when it completes (`src/modules/file/file.service.ts`, rules in `file.constants.ts`, bytes in `validation/file-signature.detector.ts`) |
 | Payment webhook | Signature verified with the PayOS checksum key; PayOS is asked for the status and the paid amount before credit is granted ([payment and credit](../04-business-logic/02-payment-and-credit.md)) |
 | Secrets | Only in environment variables; a secret scan (gitleaks) runs in CI |
 | Logs | Request id on every line; known sensitive keys are redacted |
