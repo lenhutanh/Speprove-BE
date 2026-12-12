@@ -57,7 +57,7 @@ Why these boundaries (checked against the code, not only the names):
 - **Roles and permissions live in `account`:** an account has a required `groupId`, creating one needs the default group, and loading an account for login populates its group and permissions. They cannot work independently.
 - **`assessment` vs `practice`:** different vocabulary (a learner's submission vs measuring speech), different speed of change (scoring v2 will replace it), different resources (external AI calls, possibly a Python service later).
 - **`voice` in `content`, not in `tts`:** a voice is an entry of a catalog that an admin curates and a learner chooses (account and mock test keep only its id). `tts` is a capability: it turns text into audio with the voice parameters it is given. Replacing or self-hosting the provider changes `tts`, not the catalog. `content` calls `tts`; `tts` never imports `content`.
-- **`tts` vs `file`:** TTS has its own reason to change (provider and voices) and currently leaks into `file` (`FileService.generateAndSaveAudio`).
+- **`tts` vs `file`:** TTS has its own reason to change (provider and voices); its leak into `file` (`FileService.generateAndSaveAudio`) was removed by `refactor/tts`.
 - **`content` is one module** because one import creates topics, questions and a forecast together and vocabulary hints attach to a question. A learner's personal vocabulary list (future) would belong to `practice`, not here.
 - The old `mail` and `speech` modules disappear as modules; their content moves to `notification` and `file`.
 
@@ -177,12 +177,12 @@ Rule: if two modules would need to call each other, the boundary is wrong; merge
 
 ### 4.5 `tts`
 
-- `tts` is a capability, not a catalog: the caller (`content`, `practice`) looks up the voice in `content/voice` and passes `voiceCode`, `speed` and `pitch`; `tts` stores the cache with the voice id as an opaque reference and has no dependency on `content`.
-- One interface `TtsProvider.textToSpeech(text, voiceCode, speed, pitch) → { buffer, duration }`. Two implementations already exist with exactly this signature: `EdgeTTSProvider` (uses the unofficial `node-edge-tts` library, no guarantee from Microsoft) and `AzureSpeechProvider` (official SDK, currently unused, `AZURE_SPEECH_KEY` is already required).
-- Provider chosen by `TTS_PROVIDER=azure|edge`; **default `azure`**. Voice codes in the seed (`en-US-AriaNeural`...) are Microsoft neural voice names, so they should work with Azure (to be tested). Self-hosted TTS is a later option.
-- Fix before switching: the Azure provider interpolates the text into SSML without escaping XML characters (`&`, `<`).
-- Audio is cached by text and voice (`generated-audio`), so each text is synthesised once; cost is small (current Azure prices not checked).
-- `FileService.generateAndSaveAudio` moves into `tts`; `tts` calls `file.storeAudio`. `file` no longer knows TTS.
+Superseded in detail by [specs/tts](../tts/design.md) (2026-12-13); the summary:
+
+- `tts` is a capability, not a catalog: `content/voice` resolves the voice and passes `voiceCode`, speed and pitch; `tts` has no dependency on `content` and calls `file` only through `file/public.ts`.
+- One port `ITTSProvider` (`synthesize`, `listVoices`). The only real adapter is Edge (`node-edge-tts`, free, unofficial); `AzureSpeechProvider` was deleted unused. No `TTS_PROVIDER` variable until a second adapter exists; a future Azure adapter uses the same Microsoft voice names.
+- Every engine call goes through `ResilienceClient` with a bulkhead (5 concurrent, 50 queued), a circuit breaker and a 10 s timeout; failures map to `SYS_004`.
+- The audio cache key is the text, `voiceCode`, speed and pitch (not the voice id), so audio is shared by every caller; audio is generated on first use and kept.
 
 ### 4.6 `file`
 
@@ -373,7 +373,7 @@ Learner endpoints used by the FE stay unchanged (`GET /forecast*`, `/voice`, `/c
 | F13 | Admin routes without a permission check: `POST /credit-package`, `POST /forecast-question` (import), all vocabulary-suggestion routes, `PUT /voice/:id` | the `*.route.ts` files (re-verify each) |
 | F14 | Two files register the Mongoose model `ForecastTopic` with different fields; only one is imported | `modules/forecast/forecast-topic.model.ts` (unused) vs `modules/forecast-topic/forecast-topic.model.ts` |
 | F15 | 75 secondary indexes, 8 redundant by prefix (`Attempt{userId}`, `File{kind}`, `File{ownerId}`, `GeneratedAudio{normalizedText}`, `Question{part}`, `VocabularySuggestion{questionId}` ×2, `AccountProvider{accountId}`) plus a duplicate `Payment.orderCode` | schema script, §11.3 |
-| F16 | `AzureSpeechProvider` interpolates text into SSML without XML escaping | `infrastructure/providers/tts/azure-speech.provider.ts` |
+| F16 | `AzureSpeechProvider` interpolates text into SSML without XML escaping (resolved: the unused class was deleted by `refactor/tts`) | `infrastructure/providers/tts/azure-speech.provider.ts` |
 | F17 | `seed.ts` deletes collections and creates a super admin with a fixed password | `scripts/seed.ts` |
 | F18 | Swagger globs point to paths that do not exist | `common/config/swagger.config.ts:36` |
 | F19 | JWT signed with the default HS256 and a shared secret | `infrastructure/security/jwt-token.service.ts` |
@@ -451,11 +451,11 @@ One ticket (GitHub issue) per step with the checklist below; each line is one sm
 1. `SubmitAnswerService`; remove both `delay()` calls (F8); `Idempotency-Key`; `questionSnapshot` on attempts.
 2. `assessment.submit`, `AssessmentListener` (defined in `assessment`, implemented in `practice`), `assessment.getResult`; the stage runner no longer imports account, billing, socket or practice (F21).
 3. Practice listener: apply results, `Notifier`, refund on failure, mock-test aggregation.
-4. Transition tables for Attempt and MockTest; reconciler job; move `INSTRUCTION_SCRIPTS` into `tts` and pricing names into `billing` (cycles §2.5).
+4. Transition tables for Attempt and MockTest; reconciler job; move pricing names into `billing` (cycles §2.5). `INSTRUCTION_SCRIPTS` stays in `practice/mock-test`: the voice ↔ practice cycle was removed by dropping the pre-warm (`refactor/tts`).
 5. `Notifier` replaces the 7 direct emits (in-app channel of `notification`).
 
 **R6 Content, tts, file, voice-room (size M–L)**
-1. `tts`: `TtsProvider` interface, `TTS_PROVIDER`, Azure default; move `generateAndSaveAudio` into `tts`; `voice` moves to `content/voice`, which removes the voice ↔ generated-audio cycle.
+1. `tts`: done by `refactor/tts` ([specs/tts](../tts/)): `ITTSProvider` with Edge, resilience, batched cache, `generateAndSaveAudio` removed from `file`; the voice ↔ generated-audio cycle is gone.
 2. `file`: `getAudioForOwner`, `storeAudio`; ffmpeg as an adapter.
 3. `content`: `public.ts`; remove cross-module imports and the `populate` calls of F1 (ports or snapshots; map in controller or mapper where only display data is needed).
 4. `voice-room`: split the service; PIN hash and attempt limit; pinned-question snapshot; chat membership check; sender from the server.

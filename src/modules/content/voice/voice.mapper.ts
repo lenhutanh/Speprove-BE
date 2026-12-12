@@ -1,21 +1,18 @@
-import { BaseMapper } from '~/core/persistence/base.mapper'
-import { asPopulated, Entity } from '~/core/persistence/entity.util'
-import type { VoiceType } from './voice.model'
-import { VoiceResponseDto } from './voice.dto'
 import { singleton } from 'tsyringe'
+import { Entity } from '~/core/persistence/entity.util'
+import { VoiceResponseDto } from './voice.dto'
+import type { VoiceType } from './voice.model'
 
 @singleton()
-export class VoiceMapper extends BaseMapper<Entity<VoiceType>, VoiceResponseDto> {
-  toResponse(entity: Entity<VoiceType>): VoiceResponseDto {
-    const file = asPopulated<{ url: string }>(entity.sampleAudioFileId)
-
+export class VoiceMapper {
+  toResponse(entity: Entity<VoiceType>, sampleAudioUrl = ''): VoiceResponseDto {
     return {
       id: entity.id,
       name: entity.name,
       voiceCode: entity.voiceCode,
       gender: entity.gender,
       locale: entity.locale,
-      sampleAudioUrl: file?.url ?? '',
+      sampleAudioUrl,
       isDefault: entity.isDefault
     }
   }

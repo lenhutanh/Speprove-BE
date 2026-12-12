@@ -14,7 +14,6 @@ import { ForecastQuestionService } from '../../content/forecast-question/forecas
 import { SPEAKING_SESSION_LIST } from './speaking-session.validation'
 import type { SpeakingSessionType } from './speaking-session.model'
 import { AttemptService } from '../attempt/attempt.service'
-import { GeneratedAudioService } from '../../tts/generated-audio.service'
 import { PART_KIND } from '../../content/question/question.constants'
 import {
   SESSION_STATUS,
@@ -41,7 +40,6 @@ export class SpeakingSessionService {
     private readonly forecastQuestionService: ForecastQuestionService,
     private readonly walletService: WalletService,
     private readonly attemptService: AttemptService,
-    private readonly generatedAudioService: GeneratedAudioService,
     private readonly speakingProducer: SpeakingProducer,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
@@ -168,15 +166,7 @@ export class SpeakingSessionService {
     }
 
     if (speakingSession.status === SESSION_STATUS.COMPLETED || speakingSession.status === SESSION_STATUS.PROCESSING) {
-      const wellDoneAudio = await this.generatedAudioService.getOrCreate({
-        text: INSTRUCTION_SCRIPTS.wellDone,
-        voiceId: speakingSession.voiceId
-      })
-      return {
-        isFinished: true,
-        instruction: wellDoneAudio.audioUrl,
-        question: null
-      }
+      return await this.finishedQuestion(speakingSession.voiceId)
     }
 
     const flatQuestions: Array<{ id: string; part: number; forecastTopicId: string | null }> = []
@@ -211,15 +201,7 @@ export class SpeakingSessionService {
 
     const index = speakingSession.currentQuestionIndex
     if (index >= flatQuestions.length) {
-      const wellDoneAudio = await this.generatedAudioService.getOrCreate({
-        text: INSTRUCTION_SCRIPTS.wellDone,
-        voiceId: speakingSession.voiceId
-      })
-      return {
-        isFinished: true,
-        instruction: wellDoneAudio.audioUrl,
-        question: null
-      }
+      return await this.finishedQuestion(speakingSession.voiceId)
     }
 
     const currentContext = flatQuestions[index]
@@ -243,20 +225,12 @@ export class SpeakingSessionService {
       }
     }
 
-    let transitionAudioUrl = null
-    if (playTransitionKey) {
-      const text = INSTRUCTION_SCRIPTS[playTransitionKey]
-      const transitionAudio = await this.generatedAudioService.getOrCreate({
-        text,
-        voiceId: speakingSession.voiceId
-      })
-      transitionAudioUrl = transitionAudio.audioUrl
-    }
-
-    const questionAudio = await this.generatedAudioService.getOrCreate({
-      text: questionDetails.content,
-      voiceId: speakingSession.voiceId
+    const texts = [questionDetails.content, ...(playTransitionKey ? [INSTRUCTION_SCRIPTS[playTransitionKey]] : [])]
+    const [questionAudio, transitionAudio] = await this.voiceService.getAudios(speakingSession.voiceId, texts, {
+      partial: true
     })
+    const transitionAudioUrl = transitionAudio?.audioUrl ?? null
+    const questionAudioUrl = questionAudio?.audioUrl ?? null
 
     return {
       isFinished: false,
@@ -270,9 +244,16 @@ export class SpeakingSessionService {
         part: currentContext.part,
         content: questionDetails.content,
         bulletPoints: questionDetails.bulletPoints || undefined,
-        audioUrl: questionAudio.audioUrl
+        audioUrl: questionAudioUrl
       }
     }
+  }
+
+  private async finishedQuestion(voiceId: string) {
+    const [wellDone] = await this.voiceService.getAudios(voiceId, [INSTRUCTION_SCRIPTS.wellDone], {
+      partial: true
+    })
+    return { isFinished: true, instruction: wellDone?.audioUrl ?? null, question: null }
   }
 
   public async updateOne(filter: any, updateData: any) {

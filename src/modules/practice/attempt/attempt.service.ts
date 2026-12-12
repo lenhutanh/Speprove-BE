@@ -25,7 +25,7 @@ import type { AudioFileType } from '../../file/file.model'
 import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
 import { ATTEMPT_LIST } from './attempt.validation'
 import type { AttemptType } from './attempt.model'
-import { GeneratedAudioService } from '../../tts/generated-audio.service'
+import { VoiceService } from '../../content/voice/voice.service'
 import { AttemptResponseDto } from './attempt.dto'
 
 const AUDIO_FIELDS = { path: 'audioFileId', select: 'url duration' }
@@ -45,7 +45,7 @@ export class AttemptService {
     private readonly attemptMapper: AttemptMapper,
     private readonly speakingProducer: SpeakingProducer,
     private readonly walletService: WalletService,
-    private readonly generatedAudioService: GeneratedAudioService,
+    private readonly voiceService: VoiceService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
@@ -276,7 +276,7 @@ export class AttemptService {
     const text = word.word?.trim()
     if (!text) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Word text is empty')
 
-    const audio = await this.generatedAudioService.getOrCreate({ text, voiceId: data.voiceId })
+    const audio = await this.voiceService.getAudio(data.voiceId, text)
 
     return { audioUrl: audio.audioUrl }
   }

@@ -108,6 +108,7 @@ Not verified: FE `pnpm build` and `pnpm lint` (blocked by the stray folder), the
 8.3. The payment webhook returns 200 for every error, including a bad signature (finding F2); handled by `fix/webhook-and-http-errors` and the `billing` refactor.
 8.4. `ROLE=worker` (a separate worker process) is blocked: `SocketService.emit` does nothing without the in-process Socket.io server.
 8.5. The scoring pipeline design (`specs/scoring-pipeline-v2/design.md`) still describes a trained model; the decision of 2026-11-20 is that an LLM scores each criterion from measured evidence, with no training.
+8.6. After `refactor/tts` is deployed, run `pnpm db:sync-indexes` on each database: the `generatedaudios` indexes changed (unique `cacheKey` only). Old rows use an older key and are never hit; they need no migration.
 
 ## 9. Setting Up on Linux
 

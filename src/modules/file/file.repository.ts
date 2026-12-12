@@ -1,6 +1,6 @@
 import { Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
-import { FILE_LIMITS, FILE_STATUS, FilePurpose } from './file.constants'
+import { FILE_LIMITS, FILE_STATUS, FILE_VISIBILITY, FilePurpose } from './file.constants'
 import { File, FileType } from './file.model'
 import {
   CreateFileRecordInput,
@@ -59,6 +59,14 @@ export class FileRepository extends BaseRepository<FileType> implements IFileRep
       { _id: { $in: ids } },
       { limit: Math.min(ids.length, FILE_LIMITS.MAX_CLAIM_BATCH_SIZE) }
     )) as unknown as FileRecord[]
+  }
+
+  public async findReadyPublicByIds(ids: string[]): Promise<Pick<FileRecord, 'id' | 'storageKey'>[]> {
+    if (ids.length === 0) return []
+    return (await this.findMany(
+      { _id: { $in: ids }, status: FILE_STATUS.READY, visibility: FILE_VISIBILITY.PUBLIC },
+      { limit: ids.length, select: 'storageKey' }
+    )) as unknown as Pick<FileRecord, 'id' | 'storageKey'>[]
   }
 
   public async claimManyUnclaimed(

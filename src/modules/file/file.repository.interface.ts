@@ -45,6 +45,7 @@ export interface IFileRepository extends IBaseRepository<FileType> {
   countUnclaimedByOwner(ownerId: string): Promise<number>
   transitionFromPending(id: string, ownerId: string, update: PendingTransitionUpdate): Promise<FileRecord | null>
   findManyByIds(ids: string[]): Promise<FileRecord[]>
+  findReadyPublicByIds(ids: string[]): Promise<Pick<FileRecord, 'id' | 'storageKey'>[]>
   claimManyUnclaimed(ids: string[], ownerId: string, purpose: FilePurpose, claimedAt: Date): Promise<number>
   markDeletedMany(ids: string[]): Promise<number>
   findCleanupCandidates(pendingBefore: Date, unclaimedBefore: Date, limit: number): Promise<FileRecord[]>

@@ -16,7 +16,7 @@ import {
 } from './vocabulary-suggestion.type'
 import { VOCABULARY_SUGGESTION_LIST } from './vocabulary-suggestion.validation'
 import { VocabularySuggestionMapper } from './vocabulary-suggestion.mapper'
-import { GeneratedAudioService } from '../../tts/generated-audio.service'
+import { VoiceService } from '../voice/voice.service'
 
 @singleton()
 export class VocabularySuggestionService {
@@ -24,7 +24,7 @@ export class VocabularySuggestionService {
     @inject(TOKENS.IVocabularySuggestionRepository)
     private readonly vocabularySuggestionRepository: IVocabularySuggestionRepository,
     private readonly vocabularySuggestionMapper: VocabularySuggestionMapper,
-    private readonly generatedAudioService: GeneratedAudioService
+    private readonly voiceService: VoiceService
   ) {}
 
   public async createManual(data: CreateVocabularySuggestionData) {
@@ -163,7 +163,7 @@ export class VocabularySuggestionService {
 
     if (!vocab) throw new AppError(ERROR_CODES.NOT_FOUND, 'Vocabulary suggestion not found')
 
-    const audio = await this.generatedAudioService.getOrCreate({ text: vocab.text, voiceId })
+    const audio = await this.voiceService.getAudio(voiceId, vocab.text)
 
     return { audioUrl: audio.audioUrl }
   }

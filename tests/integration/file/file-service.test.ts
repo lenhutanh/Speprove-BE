@@ -7,7 +7,6 @@ import { InMemoryStorageProvider } from '~/modules/file/adapters/storage/in-memo
 import { FILE_HTTP_HEADERS, FILE_PURPOSE, FILE_STATUS, FILE_TOKENS } from '~/modules/file/file.constants'
 import { File } from '~/modules/file/file.model'
 import { FileService } from '~/modules/file/public'
-import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { OWNER, STRANGER, MP3_BYTES, AVATAR, ANSWER, startUpload, uploadReady } from './file.fixtures'
@@ -131,6 +130,20 @@ describe('file service', () => {
     })
   })
 
+  describe('getPublicUrls', () => {
+    it('returns the URLs of ready public files in one query and leaves out private, pending and unknown ones', async () => {
+      const avatarId = await uploadReady(OWNER, AVATAR)
+      const answerId = await uploadReady(OWNER, ANSWER)
+      const pendingId = await startUpload(OWNER, AVATAR)
+      const unknownId = new Types.ObjectId().toString()
+
+      const urls = await fileService.getPublicUrls([avatarId, answerId, pendingId, unknownId, avatarId])
+
+      expect([...urls.entries()]).toEqual([[avatarId, `${env.STORAGE.PUBLIC_BASE_URL}/${avatarId}.png`]])
+      expect(await fileService.getPublicUrls([])).toEqual(new Map())
+    })
+  })
+
   describe('deprecated callers', () => {
     it('findById answers a ready file with its URL and a pending one without', async () => {
       const readyId = await uploadReady(OWNER, AVATAR)
@@ -141,21 +154,6 @@ describe('file service', () => {
       await expect(fileService.findById(new Types.ObjectId().toString())).rejects.toMatchObject({
         code: ERROR_CODES.NOT_FOUND.code
       })
-    })
-
-    it('generateAndSaveAudio stores the generated speech as public TTS audio', async () => {
-      vi.spyOn(container.resolve(EdgeTTSProvider), 'textToSpeech').mockResolvedValue({ buffer: MP3_BYTES, duration: 1 })
-
-      const stored = await fileService.generateAndSaveAudio({
-        text: 'Describe your hometown',
-        voiceCode: 'en-US-AriaNeural',
-        speed: 1,
-        pitch: 0,
-        folder: 'unused'
-      })
-
-      expect(stored).toMatchObject({ purpose: FILE_PURPOSE.TTS_AUDIO, status: FILE_STATUS.READY })
-      expect(storage.hasObject(env.STORAGE.BUCKETS.PUBLIC, stored.storageKey)).toBe(true)
     })
   })
 })
