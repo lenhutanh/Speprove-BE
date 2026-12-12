@@ -27,7 +27,7 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 | `SYS_001` | `INTERNAL_SERVER_ERROR` | Unexpected server failure (500) |
 | `SYS_002` | `MAINTENANCE_MODE` | Reserved (503) |
 | `SYS_003` | `TOO_MANY_REQUESTS` | Rate limit exceeded (429) |
-| `SYS_004` | `SERVICE_UNAVAILABLE` | Database timeout or unreachable service (503) |
+| `SYS_004` | `SERVICE_UNAVAILABLE` | Database timeout or unreachable service, including the text-to-speech engine on the audio endpoints (503) |
 
 ### 2.2. Request (`REQ_`)
 

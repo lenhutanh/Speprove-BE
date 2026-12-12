@@ -34,7 +34,6 @@ erDiagram
     FORECAST_QUESTION ||--o{ ATTEMPT : "forecastQuestionId"
     ATTEMPT ||--o| ATTEMPT_ANALYSIS : "attemptId"
     FILE ||--o{ ATTEMPT : "audioFileId"
-    VOICE ||--o{ GENERATED_AUDIO : "voiceId"
     FILE ||--o{ GENERATED_AUDIO : "fileId"
     ACCOUNT ||--o{ VOICE_ROOM : "hostId"
 ```
@@ -175,11 +174,11 @@ Indexes: `storageKey` (unique), `(ownerId, status)`, `(status, createdAt)`.
 
 ### 7.2. `Voice`
 
-A text-to-speech voice. Fields: `name` (unique), `voiceCode` (unique), `gender`, `locale`, `speed` (0.5 to 2), `pitch` (-20 to 20), `sampleAudioFileId`, `status`, `isDefault`. Only one voice may be the default.
+A text-to-speech voice. Fields: `name` (unique), `voiceCode` (unique), `gender`, `locale`, `speed` (0.5 to 2), `pitch` (-20 to 20), `status`, `isDefault`. Only one voice may be the default. The sample audio is not stored on the voice: it comes from the `GeneratedAudio` cache (fixed sample text in `VOICE_SAMPLE_TEXT`).
 
 ### 7.3. `GeneratedAudio`
 
-A cache of generated question audio. Fields: `text`, `normalizedText`, `voiceId`, `fileId`, `cacheKey` (unique), `lastUsedAt`, `status`. The same text and voice reuse the stored file.
+The cache of text-to-speech audio, owned by `tts`. Fields: `cacheKey` (unique: SHA-256 of the text with whitespace collapsed and case kept, `voiceCode`, speed and pitch), `fileId` (a `TTS_AUDIO` file of `file`, no ref), `text`, `voiceCode`. Any caller asking for the same text with the same voice parameters reuses the stored file. Rows are kept (no cleanup); rows written before `refactor/tts` have an older key and are never hit.
 
 ## 8. Voice Rooms
 

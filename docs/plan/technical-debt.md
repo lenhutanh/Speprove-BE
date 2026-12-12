@@ -73,7 +73,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | 5.3 | `ROLE=worker` (workers in a separate process) is blocked because `SocketService.emit` does nothing without the in-process server | Medium | Open (checked) | After defense (needs the Socket.io Redis adapter) |
 | 5.4 | Coverage is low: 22.03 percent of the lines (core modules about 20.4 percent, target 50). There is still no static analysis service (waiting for the public or private decision) | Medium | Open (checked) | each refactor ticket adds the tests of its criteria; static analysis in `ci/quality-gates` |
 | 5.5 | The Docker image has not been built and scanned in this environment | Medium | Open | `ci-cd-staging` |
-| 5.7 | Resilience: timeouts are missing for the Azure Speech SDK, Brevo, Edge TTS and MongoDB queries; no circuit breaker and no bulkhead for any provider | Medium | Open (checked) | `fix/resilience` |
+| 5.7 | Resilience: timeouts are missing for the Azure Speech SDK, Brevo and MongoDB queries; no circuit breaker and no bulkhead for any provider other than Edge TTS (timeout, breaker and bulkhead since `refactor/tts`) | Medium | Open (checked) | `fix/resilience` |
 | 5.8 | No load test, so capacity is unknown. Not measured yet: time of the Azure assessment against the length of the answer, effect of bcrypt on the thread pool, behavior when Redis is down | Medium | Open | `test/load-k6` |
 | 5.6 | Acceptance criteria with a test: 12 of 64 ([requirements](../01-introduction/02-requirements.md), section 5) | High | Open | each ticket adds the tests of its criteria |
 
