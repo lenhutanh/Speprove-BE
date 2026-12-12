@@ -1,5 +1,7 @@
 import {
   BrokenCircuitError,
+  bulkhead,
+  BulkheadRejectedError,
   circuitBreaker,
   ConsecutiveBreaker,
   handleWhen,
@@ -12,13 +14,14 @@ import {
 import { logger } from '~/core/logging/logger'
 import { isTransientProviderError } from './provider-error.util'
 
-export { BrokenCircuitError, TaskCancelledError }
+export { BrokenCircuitError, BulkheadRejectedError, TaskCancelledError }
 
 export interface ResilienceClientOptions {
   serviceName: string
   timeoutMs: number
   failureThreshold?: number
   halfOpenAfterMs?: number
+  bulkhead?: { limit: number; queue: number }
 }
 
 export const CIRCUIT_DEFAULTS = {
@@ -50,7 +53,9 @@ export class ResilienceClient {
       logger.info(`[Resilience:${serviceName}] Circuit breaker CLOSED`)
     })
 
-    this.policy = wrap(breaker, timeout(options.timeoutMs, TimeoutStrategy.Aggressive))
+    const guarded = wrap(breaker, timeout(options.timeoutMs, TimeoutStrategy.Aggressive))
+    // Outermost, so time spent queued counts against neither the timeout nor the breaker
+    this.policy = options.bulkhead ? wrap(bulkhead(options.bulkhead.limit, options.bulkhead.queue), guarded) : guarded
   }
 
   public async execute<T>(fn: (context: { signal: AbortSignal }) => Promise<T>): Promise<T> {
