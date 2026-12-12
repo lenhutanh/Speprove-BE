@@ -11,7 +11,7 @@ import { Entity } from '~/core/persistence/entity.util'
 import { QuestionMapper } from './question.mapper'
 import { QuestionSummaryDto } from './question.dto'
 import { checkSpelling, getSuggestions } from './question-spelling.service'
-import { GeneratedAudioService } from '../../tts/generated-audio.service'
+import { VoiceService } from '../voice/voice.service'
 
 type QuestionWithContext = Omit<Entity<Part2QuestionType & Part3QuestionType>, 'topicId' | 'parentId'> & {
   topicId?: { name: string } | null
@@ -23,7 +23,7 @@ export class QuestionService {
   constructor(
     @inject(TOKENS.IQuestionRepository) private readonly questionRepository: IQuestionRepository,
     private readonly questionMapper: QuestionMapper,
-    private readonly generatedAudioService: GeneratedAudioService
+    private readonly voiceService: VoiceService
   ) {}
 
   public async createNew(data: CreateQuestionBodyType) {
@@ -161,7 +161,7 @@ export class QuestionService {
 
     if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
 
-    const audio = await this.generatedAudioService.getOrCreate({ text: question.content, voiceId })
+    const audio = await this.voiceService.getAudio(voiceId, question.content)
 
     return { audioUrl: audio.audioUrl }
   }

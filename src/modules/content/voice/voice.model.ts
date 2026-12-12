@@ -1,4 +1,4 @@
-import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
+import { InferSchemaType, model, models, Types } from 'mongoose'
 import { STATUS } from '~/core/persistence/status.constants'
 import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
 import { GENDER_KIND } from './voice.constants'
@@ -11,7 +11,6 @@ const voiceSchema = createBaseSchema({
   locale: { type: String, required: true },
   speed: { type: Number, required: true, min: 0.5, max: 2, default: 1 },
   pitch: { type: Number, min: -20, max: 20, default: 0 },
-  sampleAudioFileId: { type: Schema.Types.ObjectId, ref: 'File', index: true },
   status: { type: Number, default: STATUS.PENDING, required: true },
   isDefault: { type: Boolean, default: false }
 })

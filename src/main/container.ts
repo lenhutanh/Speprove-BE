@@ -16,7 +16,7 @@ import { registerFileModule } from '~/modules/file/file.di'
 import { registerForecastQuestionModule } from '~/modules/content/forecast-question/forecast-question.di'
 import { registerForecastTopicModule } from '~/modules/content/forecast-topic/forecast-topic.di'
 import { registerForecastModule } from '~/modules/content/forecast/forecast.di'
-import { registerGeneratedAudioModule } from '~/modules/tts/generated-audio.di'
+import { registerTTSModule } from '~/modules/tts/tts.di'
 import { registerGroupModule } from '~/modules/account/group/group.di'
 import { registerNotificationModule } from '~/modules/notification/notification.di'
 import { registerPermissionGroupModule } from '~/modules/account/permission-group/permission-group.di'
@@ -59,7 +59,7 @@ export function setupContainer(): void {
   registerAttemptModule()
   registerBillingModule()
   registerAccountProviderModule()
-  registerGeneratedAudioModule()
+  registerTTSModule()
   registerVocabularySuggestionModule()
   registerVoiceRoomModule()
 

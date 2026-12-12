@@ -4,12 +4,10 @@ import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { logger } from '~/core/logging/logger'
-import { EdgeTTSProvider } from '~/modules/tts/adapters/edge-tts.provider'
 import { IStorageProvider, StorageObjectMetadata } from './adapters/storage/storage.provider.interface'
 import {
   FILE_HTTP_HEADERS,
   FILE_LIMITS,
-  FILE_PURPOSE,
   FILE_PURPOSE_RULES,
   FILE_REJECT_REASON,
   FILE_STATUS,
@@ -44,8 +42,7 @@ export class FileService {
     private readonly fileRepository: IFileRepository,
     @inject(FILE_TOKENS.IStorageProvider)
     private readonly storageProvider: IStorageProvider,
-    private readonly fileMapper: FileMapper,
-    private readonly edgeTtsProvider: EdgeTTSProvider
+    private readonly fileMapper: FileMapper
   ) {}
 
   public async initUpload(ownerId: string, input: InitUploadInput): Promise<InitUploadResponseDto> {
@@ -267,6 +264,11 @@ export class FileService {
     return { ...entity, url }
   }
 
+  public async getPublicUrls(fileIds: string[]): Promise<Map<string, string>> {
+    const files = await this.fileRepository.findReadyPublicByIds(Array.from(new Set(fileIds)))
+    return new Map(files.map((file) => [file.id, buildPublicFileUrl(file.storageKey)]))
+  }
+
   public async markDeleted(fileIds: string[]): Promise<number> {
     return await this.fileRepository.markDeletedMany(fileIds)
   }
@@ -279,23 +281,6 @@ export class FileService {
     }
     const url = file.status === FILE_STATUS.READY ? await this.resolveUrl(file) : ''
     return { ...file, url }
-  }
-
-  /** @deprecated Removed by `refactor/tts` */
-  public async generateAndSaveAudio(data: {
-    text: string
-    voiceCode: string
-    speed: number
-    pitch: number
-    folder: string
-  }) {
-    const { buffer } = await this.edgeTtsProvider.textToSpeech(data.text, data.voiceCode, data.speed, data.pitch)
-
-    return await this.storeBuffer(buffer, {
-      purpose: FILE_PURPOSE.TTS_AUDIO,
-      originalName: 'audio.mp3',
-      mimeType: 'audio/mpeg'
-    })
   }
 
   private async rejectUpload(ownerId: string, file: FileRecord, reason: FileRejectReason): Promise<FileResponseDto> {
