@@ -9,6 +9,7 @@ import { ITransactionRunner } from '~/core/persistence/transaction-runner.servic
 import { GoogleCallbackType, GoogleMobileBodyType } from './auth.type'
 import { AppError } from '~/core/errors/app.error'
 import { ICacheService } from '~/core/cache/cache.service.interface'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { UserInfoGoogleDto } from './google.type'
 import { GoogleService } from './google.service'
 import { AccountProviderService } from '~/modules/auth/social-identity/account-provider.service'
@@ -89,7 +90,7 @@ export class AuthOAuthService {
         })
       }
     } catch (error) {
-      if (!this.isDuplicateKeyError(error)) {
+      if (!isDuplicateKeyError(error)) {
         throw error
       }
 
@@ -124,7 +125,7 @@ export class AuthOAuthService {
 
       return account
     } catch (error) {
-      if (!this.isDuplicateKeyError(error)) {
+      if (!isDuplicateKeyError(error)) {
         throw error
       }
 
@@ -136,9 +137,5 @@ export class AuthOAuthService {
 
       return await this.accountService.getAuthAccountById(recoveredProvider.accountId)
     }
-  }
-
-  private isDuplicateKeyError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: number }).code === 11000
   }
 }

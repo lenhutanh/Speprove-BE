@@ -1,6 +1,7 @@
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { logger } from '~/core/logging/logger'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { FILE_PURPOSE, FileService } from '~/modules/file/public'
 import { ITTSProvider } from './adapters/tts.provider.interface'
 import { IGeneratedAudioRepository } from './generated-audio.repository.interface'
@@ -12,8 +13,6 @@ type KeyedRequest = TTSAudioRequest & { cacheKey: string }
 
 const toKeyedRequests = (requests: TTSAudioRequest[]): KeyedRequest[] =>
   requests.map((request) => ({ ...request, text: normalizeTTSText(request.text), cacheKey: buildTTSCacheKey(request) }))
-
-const isDuplicateKey = (error: unknown) => (error as { code?: number })?.code === 11000
 
 @singleton()
 export class TTSService {
@@ -120,7 +119,7 @@ export class TTSService {
       })
       return { fileId: file.id, audioUrl: file.url }
     } catch (error) {
-      if (isDuplicateKey(error)) return await this.useAudioStoredFirst(request.cacheKey, file.id, file.url)
+      if (isDuplicateKeyError(error)) return await this.useAudioStoredFirst(request.cacheKey, file.id, file.url)
       await this.fileService.markDeleted([file.id])
       throw error
     }

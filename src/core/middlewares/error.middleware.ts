@@ -6,16 +6,18 @@ import { ResponseTransformer } from '../http/response-transformer.util'
 import { AppError } from '../errors/app.error'
 import { BrokenCircuitError, TaskCancelledError } from '../resilience/resilience.client'
 import { logger } from '~/core/logging/logger'
-
-const TRANSIENT_DB_ERRORS = new Set(['MongoNetworkError', 'MongoServerSelectionError', 'MongoNetworkTimeoutError'])
+import {
+  duplicateKeyFields,
+  isDuplicateKeyError,
+  isTransientDatabaseError
+} from '~/core/persistence/database-error.util'
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
 }
 
-function duplicateMessage(record: Record<string, unknown>): string {
-  const keyPattern = asRecord(record.keyPattern)
-  const fields = keyPattern ? Object.keys(keyPattern) : []
+function duplicateMessage(error: unknown): string {
+  const fields = duplicateKeyFields(error)
   return fields.length > 0 ? `${fields.join(', ')} already exists` : ERROR_CODES.DUPLICATE_ENTRY.message
 }
 
@@ -44,10 +46,10 @@ export function toAppError(err: unknown): AppError {
     if (record.type === 'entity.too.large') {
       return new AppError(ERROR_CODES.PAYLOAD_TOO_LARGE)
     }
-    if (record.code === 11000) {
+    if (isDuplicateKeyError(record)) {
       return new AppError(ERROR_CODES.DUPLICATE_ENTRY, duplicateMessage(record))
     }
-    if (record.code === 50 || (typeof record.name === 'string' && TRANSIENT_DB_ERRORS.has(record.name))) {
+    if (isTransientDatabaseError(record)) {
       return new AppError(ERROR_CODES.SERVICE_UNAVAILABLE, undefined, { cause: err })
     }
   }

@@ -1,4 +1,5 @@
 import { Entity } from '~/core/persistence/entity.util'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { delay, inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
@@ -132,8 +133,8 @@ export class AttemptService {
 
         return newAttempt
       })
-    } catch (error: any) {
-      if (error.code === 11000) {
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
         throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
       }
       throw error

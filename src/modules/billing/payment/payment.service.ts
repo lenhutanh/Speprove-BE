@@ -7,6 +7,7 @@ import { logger } from '~/core/logging/logger'
 import { Entity } from '~/core/persistence/entity.util'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { SocketService } from '~/core/realtime/socket.service'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { NotificationService } from '~/modules/notification/public'
 import { BILLING_TOKENS } from '../billing.constants'
 import { CreditPackageService } from '../package/credit-package.service'
@@ -40,9 +41,6 @@ import { CreatePaymentBodyType } from './payment.type'
 
 type CreatedPayment = { payment: PaymentResponseDto; reused: boolean }
 type ReconcileSummary = { scanned: number; settled: number; closed: number; errors: number; durationMs: number }
-
-const isDuplicateKeyError = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000
 
 @singleton()
 export class PaymentService {
@@ -203,7 +201,11 @@ export class PaymentService {
     })
   }
 
-  private async markPaid(payment: Entity<PaymentType>, references: string[], source: SettleSource): Promise<SettleResult> {
+  private async markPaid(
+    payment: Entity<PaymentType>,
+    references: string[],
+    source: SettleSource
+  ): Promise<SettleResult> {
     const settled = await this.transactionRunner.run(async () => {
       const updated = await this.paymentRepository.updateOne(
         { _id: payment.id, status: { $in: ALLOWED_PREVIOUS_STATUS[PAYMENT_STATUS.SUCCESS] } },

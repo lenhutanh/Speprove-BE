@@ -3,6 +3,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AppError } from '~/core/errors/app.error'
 import { logger } from '~/core/logging/logger'
 import { Page } from '~/core/persistence/list'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { InAppChannel } from './channels/in-app/in-app.channel'
 import { NOTIFICATION_KIND, NOTIFICATION_REF_TYPE, NOTIFICATION_TOKENS } from './notification.constants'
 import { NotificationResponseDto, NotifyUserInput, PaymentSucceededInput } from './notification.dto'
@@ -12,11 +13,6 @@ import { GetListNotificationQuery, NOTIFICATION_LIST } from './notification.vali
 import { NotificationProducer } from './jobs/notification.producer'
 import { registerOtpTemplate } from './templates/mail-template.builder'
 import { paymentSucceededTemplate } from './templates/notification-template.builder'
-
-const isDuplicateKeyError = (error: unknown): boolean => {
-  if (!error || typeof error !== 'object') return false
-  return (error as { code?: number }).code === 11000
-}
 
 @singleton()
 export class NotificationService {
