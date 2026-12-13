@@ -42,7 +42,7 @@ describe('ledger rows of the callers (current behavior)', () => {
     container.registerInstance(VoiceService, {
       getDefault: async () => ({ id: String(oid()) }),
       getRandomVoice: async () => ({ id: String(oid()) }),
-      findActiveById: async () => ({ id: String(oid()) })
+      resolveVoice: async () => ({ id: String(oid()) })
     } as never)
     container.registerInstance(ForecastService, {
       getCurrentActiveForecast: async () => ({ id: String(oid()) })

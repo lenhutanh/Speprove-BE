@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { passwordSchema, requiredString } from '~/core/utils/validators.util'
+import { hasAtMostDecimals, passwordSchema, requiredString } from '~/core/utils/validators.util'
 
 describe('validators', () => {
   it('rejects whitespace-only strings in requiredString', () => {
@@ -19,5 +19,21 @@ describe('validators', () => {
     expect(passwordSchema.safeParse(utf8Over72).success).toBe(false)
 
     expect(passwordSchema.safeParse('Str0ng!Pass').success).toBe(true)
+  })
+
+  it('[AC5a] accepts numbers with at most the given decimals, despite float noise', () => {
+    expect(hasAtMostDecimals(1, 2)).toBe(true)
+    expect(hasAtMostDecimals(1.2, 2)).toBe(true)
+    expect(hasAtMostDecimals(1.23, 2)).toBe(true)
+    expect(hasAtMostDecimals(0.1 + 0.2, 1)).toBe(true)
+    expect(hasAtMostDecimals(1.1 * 1.1, 2)).toBe(true)
+    expect(hasAtMostDecimals(1.15, 2)).toBe(true)
+    expect(hasAtMostDecimals(-0.75, 2)).toBe(true)
+  })
+
+  it('[AC5a] rejects numbers with more decimals than allowed', () => {
+    expect(hasAtMostDecimals(1.234, 2)).toBe(false)
+    expect(hasAtMostDecimals(5.5, 0)).toBe(false)
+    expect(hasAtMostDecimals(Number.NaN, 2)).toBe(false)
   })
 })

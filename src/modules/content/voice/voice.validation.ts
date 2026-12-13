@@ -1,19 +1,48 @@
 import { z } from 'zod'
-import { createBodySchema } from '~/core/persistence/base.validation'
-import { GENDER_KIND, VOICES } from './voice.constants'
+import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
+import { hasAtMostDecimals } from '~/core/utils/validators.util'
+import { VOICE_CODE_RULE, VOICE_CODE_RULE_MESSAGE, VOICE_LIMITS, VOICE_STATUS } from './voice.constants'
+
+export const voiceNameSchema = z.string().trim().min(VOICE_LIMITS.NAME_MIN).max(VOICE_LIMITS.NAME_MAX)
+
+export const voiceCodeSchema = z
+  .string()
+  .trim()
+  .min(VOICE_LIMITS.VOICE_CODE_MIN)
+  .max(VOICE_LIMITS.VOICE_CODE_MAX)
+  .regex(VOICE_CODE_RULE, VOICE_CODE_RULE_MESSAGE)
+
+export const voiceSpeedSchema = z
+  .number()
+  .min(VOICE_LIMITS.SPEED_MIN)
+  .max(VOICE_LIMITS.SPEED_MAX)
+  .refine((value) => hasAtMostDecimals(value, VOICE_LIMITS.SPEED_DECIMALS), {
+    message: `Speed must have at most ${VOICE_LIMITS.SPEED_DECIMALS} decimals`
+  })
+
+export const voicePitchSchema = z.number().int().min(VOICE_LIMITS.PITCH_MIN).max(VOICE_LIMITS.PITCH_MAX)
+
+export const voiceStatusSchema = z.enum(VOICE_STATUS)
 
 export const createVoiceSchema = createBodySchema({
-  name: z
-    .string()
-    .min(1)
-    .transform((str) => str.trim()),
-  gender: z.nativeEnum(GENDER_KIND),
-  voiceCode: z.enum(VOICES),
-  speed: z.number().min(0.5).max(2).optional(),
-  pitch: z.number().min(-20).max(20).optional()
+  voiceCode: voiceCodeSchema,
+  name: voiceNameSchema.optional(),
+  speed: voiceSpeedSchema.optional(),
+  pitch: voicePitchSchema.optional()
 })
 
-export const updateVoiceSchema = createVoiceSchema.partial()
+export const updateVoiceSchema = updateBodySchema({
+  name: voiceNameSchema.optional(),
+  speed: voiceSpeedSchema.optional(),
+  pitch: voicePitchSchema.optional()
+}).refine((data) => Object.values(data.body).some((value) => value !== undefined), {
+  message: 'Send at least one of name, speed or pitch',
+  path: ['body']
+})
+
+export const updateVoiceStatusSchema = updateBodySchema({
+  status: voiceStatusSchema
+})
 
 export const VOICE_LIST = defineList({ pagination: 'none', cap: 100, defaultSort: { field: 'name', order: 'asc' } })

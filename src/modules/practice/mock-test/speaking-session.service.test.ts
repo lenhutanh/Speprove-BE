@@ -102,3 +102,46 @@ describe('SpeakingSessionService.getCurrentQuestion', () => {
     })
   })
 })
+
+describe('SpeakingSessionService.createNew', () => {
+  const forecastService = { getCurrentActiveForecast: vi.fn() }
+  const voiceService = { resolveVoice: vi.fn(), getRandomVoice: vi.fn(), findActiveById: vi.fn() }
+  const repository = { findMany: vi.fn() }
+  const service = new SpeakingSessionService(
+    repository as never,
+    {} as never,
+    forecastService as never,
+    voiceService as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never
+  )
+  const stop = new Error('stop after the voice is chosen')
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    forecastService.getCurrentActiveForecast.mockRejectedValue(stop)
+    repository.findMany.mockResolvedValue([])
+  })
+
+  it('[AC18] resolves a given voice id, so an off voice falls back to the default instead of failing', async () => {
+    voiceService.resolveVoice.mockResolvedValue({ id: 'default-voice' })
+
+    await expect(service.createNew(USER_ID, { type: 'mock_p1', voiceId: VOICE_ID } as never)).rejects.toBe(stop)
+
+    expect(voiceService.resolveVoice).toHaveBeenCalledWith(VOICE_ID)
+    expect(voiceService.findActiveById).not.toHaveBeenCalled()
+  })
+
+  it('[AC18] picks a random active voice when no voice id is given', async () => {
+    voiceService.getRandomVoice.mockResolvedValue({ id: 'random-voice' })
+
+    await expect(service.createNew(USER_ID, { type: 'mock_p1' } as never)).rejects.toBe(stop)
+
+    expect(voiceService.getRandomVoice).toHaveBeenCalledTimes(1)
+    expect(voiceService.resolveVoice).not.toHaveBeenCalled()
+  })
+})

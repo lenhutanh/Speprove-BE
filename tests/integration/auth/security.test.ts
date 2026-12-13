@@ -14,8 +14,7 @@ import { SessionService } from '~/modules/auth/session/session.service'
 import { SocketService } from '~/core/realtime/socket.service'
 import { NotificationProducer } from '~/modules/notification/jobs/notification.producer'
 import { Voice } from '~/modules/content/voice/voice.model'
-import { GENDER_KIND } from '~/modules/content/voice/voice.constants'
-import { STATUS } from '~/core/persistence/status.constants'
+import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenForUser } from '../../support/tokens'
@@ -49,9 +48,9 @@ describe('Auth security, OTP lifecycle, Google mobile & session revocation', () 
     await Voice.create({
       name: 'Default Voice',
       voiceCode: 'en-US-JennyNeural',
-      gender: GENDER_KIND.FEMALE,
+      gender: VOICE_GENDER.FEMALE,
       locale: 'en-US',
-      status: STATUS.ACTIVE,
+      status: VOICE_STATUS.ACTIVE,
       isDefault: true
     })
     const group = await Group.create({ name: GROUP_NAME.USER, permissionIds: [] })

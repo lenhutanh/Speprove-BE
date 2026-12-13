@@ -46,7 +46,9 @@ GET /api/v1/voice
 GET /api/v1/voice-room
 GET /api/v1/voice-room/:id
 GET /api/v1/voice/:id/sample-audio
+GET /api/v1/voice/all
 GET /api/v1/voice/default
+GET /api/v1/voice/engine-voices
 GET /health
 GET /ready
 PATCH /api/v1/account/:id/group
@@ -109,4 +111,5 @@ PUT /api/v1/vocabulary-suggestion/:id/approve
 PUT /api/v1/vocabulary-suggestion/:id/hide
 PUT /api/v1/voice-room/:id/pin-question
 PUT /api/v1/voice/:id
-PUT /api/v1/voice/activate/:id
+PUT /api/v1/voice/:id/default
+PUT /api/v1/voice/:id/status

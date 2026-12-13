@@ -23,6 +23,7 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 2.3. Do not add `eslint-disable`, `@ts-ignore` or `@ts-expect-error` without a one-line reason next to it.
 2.4. Exported functions and methods of services and repositories declare their return type.
 2.5. Use enums or `as const` objects for statuses and kinds, kept in the module's `*.constants.ts`. Do not compare against string literals scattered in the code.
+2.5.1. A new status or kind is an `as const` object whose values are `UPPER_SNAKE_CASE` strings equal to their keys (`VOICE_STATUS = { ACTIVE: 'ACTIVE', INACTIVE: 'INACTIVE' } as const`). Its type is derived from the constant (`type VoiceStatus = (typeof VOICE_STATUS)[keyof typeof VOICE_STATUS]`), never written as a literal union (`'ACTIVE' | 'INACTIVE'`). The Mongoose `enum` and the Zod schema read the same constant (`Object.values(VOICE_STATUS)`, `z.enum(VOICE_STATUS)`). Older numeric statuses (`STATUS` in `core/persistence`) move to this rule when their module is refactored.
 
 ## 3. Naming and Files
 

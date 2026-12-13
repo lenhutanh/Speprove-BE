@@ -174,7 +174,20 @@ Indexes: `storageKey` (unique), `(ownerId, status)`, `(status, createdAt)`.
 
 ### 7.2. `Voice`
 
-A text-to-speech voice. Fields: `name` (unique), `voiceCode` (unique), `gender`, `locale`, `speed` (0.5 to 2), `pitch` (-20 to 20), `status`, `isDefault`. Only one voice may be the default. The sample audio is not stored on the voice: it comes from the `GeneratedAudio` cache (fixed sample text in `VOICE_SAMPLE_TEXT`).
+A text-to-speech voice of the catalog, curated by an admin from the engine's English voices. The bounds come from `VOICE_LIMITS` and are the same in the model and in the Zod schemas.
+
+| Field | Type | Rule |
+| :--- | :--- | :--- |
+| `name` | string | 1 to 50 characters, trimmed, unique ignoring case (index with collation `en`, strength 2) |
+| `voiceCode` | string | 1 to 64 characters, unique, the engine's spelling, matches `VOICE_CODE_RULE` (`<lang>-<locale parts>-<Name>Neural`) |
+| `gender` | string | `VOICE_GENDER`: `FEMALE` or `MALE`, from the engine |
+| `locale` | string | 2 to 16 characters, from the engine (`en-US`) |
+| `speed` | number | Multiplier of the engine's rate, 0.5 to 2, at most two decimals, default 1 |
+| `pitch` | number | Percent change of the engine's pitch, integer from -20 to 20, default 0 |
+| `status` | string | `VOICE_STATUS`: `ACTIVE` or `INACTIVE`, default `INACTIVE` (a new voice is off) |
+| `isDefault` | boolean | Default `false`; a partial unique index keeps at most one default, and the service keeps it active |
+
+There is no soft delete and no route deletes a voice. The sample audio is not stored on the voice: it comes from the `GeneratedAudio` cache (fixed sample text in `VOICE_SAMPLE_TEXT`). Changing `speed` or `pitch` changes the cache key, so every text of that voice is generated again the first time it is played (the old audio stays in the cache, unused).
 
 ### 7.3. `GeneratedAudio`
 

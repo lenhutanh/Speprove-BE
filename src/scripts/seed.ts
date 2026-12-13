@@ -3,7 +3,6 @@ import { Permission } from '../modules/account/permission/permission.model'
 import { Group } from '../modules/account/group/group.model'
 import { connectDB } from '~/config/mongodb.config'
 import bcrypt from 'bcrypt'
-import { STATUS } from '~/core/persistence/status.constants'
 import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { Account } from '~/modules/account/account.model'
@@ -25,7 +24,7 @@ import { GeneratedAudio } from '~/modules/tts/generated-audio.model'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { AccountProvider } from '~/modules/auth/social-identity/account-provider.model'
-import { GENDER_KIND } from '~/modules/content/voice/voice.constants'
+import { VOICE_GENDER, VOICE_PERMISSION, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 
 export const seedData = async () => {
   try {
@@ -209,48 +208,12 @@ export const seedData = async () => {
       }
     ])
 
-    const voicePerGroup = await PermissionGroup.create({
-      name: 'Quản lý giọng đọc',
-      description: 'Nhóm quyền cho phép quản lý tài các giọng đọc'
-    })
+    const voicePerGroup = await PermissionGroup.create(VOICE_PERMISSION.GROUP)
 
     const voicePers = await Permission.insertMany([
-      {
-        name: 'Thêm mới giọng đọc',
-        code: 'VOICE:CREATE',
-        description: 'Create new voice',
-        permissionGroupId: voicePerGroup._id
-      },
-      {
-        name: 'Cập nhật giọng đọc',
-        code: 'VOICE:UPDATE',
-        description: 'Update voice',
-        permissionGroupId: voicePerGroup._id
-      },
-      {
-        name: 'Xóa giọng đọc',
-        code: 'VOICE:DELETE',
-        description: 'Delete voice',
-        permissionGroupId: voicePerGroup._id
-      },
-      {
-        name: 'Danh sách giọng đọc',
-        code: 'VOICE:VIEW:ALL',
-        description: 'List all voices',
-        permissionGroupId: voicePerGroup._id
-      },
-      {
-        name: 'Chi tiết giọng đọc',
-        code: 'VOICE:VIEW',
-        description: 'Get a specific voice',
-        permissionGroupId: voicePerGroup._id
-      },
-      {
-        name: 'Kích hoạt giọng đọc',
-        code: 'VOICE:ACTIVATE:PENDING',
-        description: 'Activate a pending voice',
-        permissionGroupId: voicePerGroup._id
-      }
+      { ...VOICE_PERMISSION.LIST, permissionGroupId: voicePerGroup._id },
+      { ...VOICE_PERMISSION.CREATE, permissionGroupId: voicePerGroup._id },
+      { ...VOICE_PERMISSION.UPDATE, permissionGroupId: voicePerGroup._id }
     ])
 
     const topicPerGroup = await PermissionGroup.create({
@@ -431,21 +394,21 @@ export const seedData = async () => {
       {
         name: 'Aria',
         voiceCode: 'en-US-AriaNeural',
-        gender: GENDER_KIND.FEMALE,
+        gender: VOICE_GENDER.FEMALE,
         locale: 'en-US',
         speed: 1.0,
         pitch: 0,
-        status: STATUS.ACTIVE,
+        status: VOICE_STATUS.ACTIVE,
         isDefault: true
       },
       {
         name: 'Guy',
         voiceCode: 'en-US-GuyNeural',
-        gender: GENDER_KIND.MALE,
+        gender: VOICE_GENDER.MALE,
         locale: 'en-US',
         speed: 0.95,
         pitch: 0,
-        status: STATUS.ACTIVE,
+        status: VOICE_STATUS.ACTIVE,
         isDefault: false
       }
     ])

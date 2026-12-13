@@ -1,10 +1,10 @@
 import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
-import { VoiceService } from './voice.service'
+import { singleton } from 'tsyringe'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
-import { injectable } from 'tsyringe'
+import { VoiceService } from './voice.service'
 
-@injectable()
+@singleton()
 export class VoiceController {
   constructor(private readonly voiceService: VoiceService) {}
 
@@ -18,9 +18,24 @@ export class VoiceController {
     return ResponseTransformer.success(res, voice, 'Updated voice successfully')
   }
 
-  public async activate(req: Request, res: Response) {
-    await this.voiceService.activate(req.validated.params.id)
-    return ResponseTransformer.successNoData(res, 'Activate voice successfully')
+  public async setStatus(req: Request, res: Response) {
+    const voice = await this.voiceService.setStatus(req.validated.params.id, req.validated.body.status)
+    return ResponseTransformer.success(res, voice, 'Updated voice status successfully')
+  }
+
+  public async setDefault(req: Request, res: Response) {
+    const voice = await this.voiceService.setDefault(req.validated.params.id)
+    return ResponseTransformer.success(res, voice, 'Set default voice successfully')
+  }
+
+  public async listAll(_req: Request, res: Response) {
+    const voices = await this.voiceService.listAll()
+    return ResponseTransformer.success(res, voices, 'Get all voices successfully')
+  }
+
+  public async listEngineVoices(_req: Request, res: Response) {
+    const voices = await this.voiceService.listEngineVoices()
+    return ResponseTransformer.success(res, voices, 'Get engine voices successfully')
   }
 
   public async getDefault(_req: Request, res: Response) {

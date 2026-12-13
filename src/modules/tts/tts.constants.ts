@@ -2,6 +2,11 @@ export const TTS_TOKENS = {
   ITTSProvider: Symbol('ITTSProvider')
 } as const
 
+export const PROVIDER_VOICE_GENDER = {
+  FEMALE: 'FEMALE',
+  MALE: 'MALE'
+} as const
+
 export const TTS_AUDIO_FORMAT = {
   MIME_TYPE: 'audio/mpeg',
   FILE_NAME: 'audio.mp3'

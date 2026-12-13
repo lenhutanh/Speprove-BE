@@ -62,18 +62,18 @@ describe('TTSService', () => {
     ctx = setup()
   })
 
-  describe('findAudios', () => {
-    it('returns cached audio and null for the rest without calling the engine', async () => {
-      const cached = await ctx.service.getOrCreateAudio({ text: 'Cached', ...ARIA })
-      ctx.provider.synthesizeCalls = 0
+  describe('listVoices', () => {
+    it('[AC1, AC21] returns the voices of the provider', async () => {
+      const voices = await ctx.service.listVoices()
 
-      const found = await ctx.service.findAudios([
-        { text: 'Missing', ...ARIA },
-        { text: 'Cached', ...ARIA }
-      ])
+      expect(voices).toEqual(await ctx.provider.listVoices())
+    })
 
-      expect(found).toEqual([null, cached])
-      expect(ctx.provider.synthesizeCalls).toBe(0)
+    it('[AC2] lets the provider error through unchanged', async () => {
+      const failure = new Error('engine down')
+      ctx.provider.failure = failure
+
+      await expect(ctx.service.listVoices()).rejects.toBe(failure)
     })
   })
 
