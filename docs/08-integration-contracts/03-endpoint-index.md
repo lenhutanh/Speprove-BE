@@ -212,12 +212,17 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| POST | `/voice` | required | VOICE:CREATE | - |  |
 | GET | `/voice` | public | - | - |  |
-| PUT | `/voice/:id` | required | - | - | yes |
-| PUT | `/voice/activate/:id` | required | VOICE:ACTIVATE | - |  |
+| POST | `/voice` | required | VOICE:CREATE | - |  |
 | GET | `/voice/default` | public | - | - |  |
+| GET | `/voice/all` | required | VOICE:LIST | - |  |
+| GET | `/voice/engine-voices` | required | VOICE:LIST | - |  |
+| PUT | `/voice/:id` | required | VOICE:UPDATE | - |  |
+| PUT | `/voice/:id/status` | required | VOICE:UPDATE | - |  |
+| PUT | `/voice/:id/default` | required | VOICE:UPDATE | - |  |
 | GET | `/voice/:id/sample-audio` | public | - | - |  |
+
+2.20.1. The public routes list active voices only, as `{ id, name, voiceCode, gender, locale, isDefault }`; `gender` is `'FEMALE'` or `'MALE'` (it was `0` or `1`). `GET /voice/all` adds `status` (`'ACTIVE'` or `'INACTIVE'`), `speed`, `pitch`, `createdAt` and `updatedAt`, for every voice. `GET /voice/engine-voices` answers the engine's English voices as `{ voiceCode, name, gender, locale, localeName, inCatalog }`. `POST /voice` takes `{ voiceCode, name?, speed?, pitch? }` (`gender` and `locale` come from the engine) and creates the voice off; `PUT /voice/:id` takes `name`, `speed` and `pitch`; `PUT /voice/:id/status` takes `{ status }`. Audio requested with a voice that is off or unknown is generated in the default voice. `GET /voice/:id/sample-audio` answers `{ audioUrl }` for any voice, on or off, and is how a voice is heard. No route deletes a voice.
 
 ## 3. Outside `/api/v1`
 

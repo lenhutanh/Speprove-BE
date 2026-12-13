@@ -156,7 +156,7 @@ Rule: if two modules would need to call each other, the boundary is wrong; merge
 - **AI vocabulary extraction is switched off by default** (feature flag). Today every scored attempt that passes `lexical ≥ 6`, `grammar ≥ 6`, `≥ 20 words` costs one more LLM call, and the result is stored as `pending` with source `llm`. There is no admin screen to approve anything, so no learner can see these rows. The extraction service also imports `attemptRepository` and `forecastQuestionRepository` of other modules and populates the question and its parent.
 - If it is kept later it lives in `practice/jobs/` (it reads attempt data) and calls `content.vocabulary.suggest(...)`. If the CMS shows it is not used, delete it (history is in git).
 - The manual flow (create, approve, hide, update, list approved, audio) stays in `content/vocabulary/`.
-- `content/voice/` owns the voice catalog (create, update, activate, list, default, sample audio) and the admin permission codes `VOICE:*`. `account` stores the selected voice id and `practice` stores the voice id of a mock test; both read voices through `content`.
+- `content/voice/` owns the voice catalog (create, update, on and off, list, default, sample audio) and the admin permission codes `VOICE:*`. `account` stores the selected voice id and `practice` stores the voice id of a mock test; both read voices through `content`.
 
 ### 4.3 `billing`
 
@@ -336,7 +336,7 @@ Admin endpoints move under `/api/v1/admin/*` with one router-level guard (authen
 | `POST/PUT/GET(list) /question`, `/topic` | `/admin/questions`, `/admin/topics` |
 | `POST /forecast` (create, import), `POST /forecast-question` (import) | `/admin/forecasts/...` |
 | `POST /credit-package` | `/admin/credit-packages` |
-| `POST /voice`, `PUT /voice/:id`, `PUT /voice/activate/:id` | `/admin/voices` |
+| `POST /voice`, `PUT /voice/:id`, `PUT /voice/:id/status`, `PUT /voice/:id/default` | `/admin/voices` |
 | `/vocabulary-suggestion` list, create, approve, hide, update | `/admin/vocabulary-suggestions` |
 | `/group`, `/permission`, `/permission-group` | `/admin/groups`, `/admin/permissions`, `/admin/permission-groups` |
 
