@@ -2,9 +2,8 @@ import request from 'supertest'
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TOKENS } from '~/core/di/di.constants'
-import { STATUS } from '~/core/persistence/status.constants'
 import { createApp } from '~/main/app'
-import { GENDER_KIND } from '~/modules/content/voice/voice.constants'
+import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { InMemoryStorageProvider } from '~/modules/file/adapters/storage/in-memory-storage.provider'
 import { FILE_TOKENS } from '~/modules/file/file.constants'
@@ -72,29 +71,30 @@ describe('generated audio', () => {
     expect(files.map((file) => file.status).sort()).toEqual([FILE_STATUS.DELETED, FILE_STATUS.READY])
   })
 
-  it('[AC16] lists voices without generating samples, then shows a sample once it was played', async () => {
+  it('[AC16] lists voices without generating samples; playing one generates it once', async () => {
     const voices = await Voice.insertMany(
       ['en-US-AriaNeural', 'en-US-GuyNeural', 'en-GB-SoniaNeural'].map((voiceCode, index) => ({
         name: `Voice ${index}`,
         voiceCode,
-        gender: GENDER_KIND.FEMALE,
+        gender: VOICE_GENDER.FEMALE,
         locale: voiceCode.slice(0, 5),
         speed: 1,
         pitch: 0,
-        status: STATUS.ACTIVE,
+        status: VOICE_STATUS.ACTIVE,
         isDefault: index === 0
       }))
     )
     const app = createApp({ readinessChecks: {} })
 
-    const cold = await request(app).get('/api/v1/voice').expect(200)
-    expect(cold.body.data.map((voice: { sampleAudioUrl: string }) => voice.sampleAudioUrl)).toEqual(['', '', ''])
+    const list = await request(app).get('/api/v1/voice').expect(200)
+    expect(list.body.data).toHaveLength(3)
+    expect(list.body.data[0]).not.toHaveProperty('sampleAudioUrl')
     expect(provider.synthesizeCalls).toBe(0)
 
-    for (const voice of voices) await request(app).get(`/api/v1/voice/${voice.id}/sample-audio`).expect(200)
+    const play = () => request(app).get(`/api/v1/voice/${voices[0]!.id}/sample-audio`).expect(200)
+    const first = await play()
 
-    const warm = await request(app).get('/api/v1/voice').expect(200)
-
-    expect(warm.body.data.every((voice: { sampleAudioUrl: string }) => voice.sampleAudioUrl !== '')).toBe(true)
+    expect((await play()).body.data.audioUrl).toBe(first.body.data.audioUrl)
+    expect(provider.synthesizeCalls).toBe(1)
   })
 })

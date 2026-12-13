@@ -5,7 +5,7 @@ import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ResilienceClient } from '~/core/resilience/resilience.client'
 import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
-import { TTS_MESSAGES, TTS_RESILIENCE } from '../tts.constants'
+import { PROVIDER_VOICE_GENDER, TTS_MESSAGES, TTS_RESILIENCE } from '../tts.constants'
 import { ITTSProvider, ProviderVoice, ProviderVoiceGender, SynthesizeOptions } from './tts.provider.interface'
 
 const EDGE_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3'
@@ -20,7 +20,10 @@ type EdgeVoice = {
 
 const toEdgePercent = (value: number): string => `${value >= 0 ? '+' : ''}${Math.round(value)}%`
 
-const EDGE_GENDERS: Record<string, ProviderVoiceGender> = { Female: 'female', Male: 'male' }
+const EDGE_GENDERS: Record<string, ProviderVoiceGender> = {
+  Female: PROVIDER_VOICE_GENDER.FEMALE,
+  Male: PROVIDER_VOICE_GENDER.MALE
+}
 
 const toProviderVoice = (voice: EdgeVoice, gender: ProviderVoiceGender): ProviderVoice => ({
   voiceCode: voice.ShortName,

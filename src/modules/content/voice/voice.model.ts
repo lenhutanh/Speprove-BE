@@ -1,23 +1,63 @@
 import { InferSchemaType, model, models, Types } from 'mongoose'
-import { STATUS } from '~/core/persistence/status.constants'
-import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
-import { GENDER_KIND } from './voice.constants'
+import { createBaseSchema } from '~/core/persistence/base.schema'
+import { hasAtMostDecimals } from '~/core/utils/validators.util'
+import {
+  VOICE_CODE_RULE,
+  VOICE_DEFAULTS,
+  VOICE_GENDER,
+  VOICE_LIMITS,
+  VOICE_NAME_COLLATION,
+  VOICE_STATUS
+} from './voice.constants'
 
 const voiceSchema = createBaseSchema({
-  ...SOFT_DELETE_FIELDS,
-  name: { type: String, required: true, unique: true, trim: true },
-  voiceCode: { type: String, required: true, unique: true },
-  gender: { type: Number, enum: Object.values(GENDER_KIND), required: true },
-  locale: { type: String, required: true },
-  speed: { type: Number, required: true, min: 0.5, max: 2, default: 1 },
-  pitch: { type: Number, min: -20, max: 20, default: 0 },
-  status: { type: Number, default: STATUS.PENDING, required: true },
-  isDefault: { type: Boolean, default: false }
+  name: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: VOICE_LIMITS.NAME_MIN,
+    maxlength: VOICE_LIMITS.NAME_MAX
+  },
+  voiceCode: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true,
+    minlength: VOICE_LIMITS.VOICE_CODE_MIN,
+    maxlength: VOICE_LIMITS.VOICE_CODE_MAX,
+    match: VOICE_CODE_RULE
+  },
+  gender: { type: String, enum: Object.values(VOICE_GENDER), required: true },
+  locale: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: VOICE_LIMITS.LOCALE_MIN,
+    maxlength: VOICE_LIMITS.LOCALE_MAX
+  },
+  speed: {
+    type: Number,
+    required: true,
+    default: VOICE_DEFAULTS.SPEED,
+    min: VOICE_LIMITS.SPEED_MIN,
+    max: VOICE_LIMITS.SPEED_MAX,
+    validate: (value: number) => hasAtMostDecimals(value, VOICE_LIMITS.SPEED_DECIMALS)
+  },
+  pitch: {
+    type: Number,
+    required: true,
+    default: VOICE_DEFAULTS.PITCH,
+    min: VOICE_LIMITS.PITCH_MIN,
+    max: VOICE_LIMITS.PITCH_MAX,
+    validate: Number.isInteger
+  },
+  status: { type: String, enum: Object.values(VOICE_STATUS), required: true, default: VOICE_STATUS.INACTIVE },
+  isDefault: { type: Boolean, required: true, default: false }
 })
 
-voiceSchema.index({ locale: 1, gender: 1 })
-
 voiceSchema.index({ isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true } })
+
+voiceSchema.index({ name: 1 }, { unique: true, collation: VOICE_NAME_COLLATION })
 
 export type VoiceType = InferSchemaType<typeof voiceSchema> & {
   _id: Types.ObjectId

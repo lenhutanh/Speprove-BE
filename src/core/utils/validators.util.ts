@@ -28,3 +28,10 @@ export const requiredString = (min = 1, max = 255, trim = true) => {
 }
 
 export const otpSchema = z.string().regex(OTP_RULE, OTP_RULE_MESSAGE)
+
+const DECIMAL_TOLERANCE = 1e-9
+
+export const hasAtMostDecimals = (value: number, digits: number): boolean => {
+  const scaled = value * 10 ** digits
+  return Number.isFinite(scaled) && Math.abs(scaled - Math.round(scaled)) < DECIMAL_TOLERANCE
+}

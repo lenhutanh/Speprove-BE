@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
+import { PROVIDER_VOICE_GENDER } from '../tts.constants'
 import { EdgeTTSProvider } from './edge-tts.provider'
 
 const { edgeOptions, streamChunks } = vi.hoisted(() => ({
@@ -96,14 +97,14 @@ describe('EdgeTTSProvider', () => {
         {
           voiceCode: 'en-GB-SoniaNeural',
           name: 'Sonia',
-          gender: 'female',
+          gender: PROVIDER_VOICE_GENDER.FEMALE,
           locale: 'en-GB',
           localeName: 'English (United Kingdom)'
         },
         {
           voiceCode: 'en-US-AndrewMultilingualNeural',
           name: 'AndrewMultilingual',
-          gender: 'male',
+          gender: PROVIDER_VOICE_GENDER.MALE,
           locale: 'en-US',
           localeName: 'English (United States)'
         }

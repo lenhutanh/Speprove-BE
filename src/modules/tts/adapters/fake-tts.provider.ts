@@ -1,23 +1,36 @@
 import { singleton } from 'tsyringe'
+import { PROVIDER_VOICE_GENDER } from '../tts.constants'
 import { ITTSProvider, ProviderVoice, SynthesizeOptions } from './tts.provider.interface'
 
 const FAKE_TTS_VOICES: ProviderVoice[] = [
   {
     voiceCode: 'en-US-AriaNeural',
     name: 'Aria',
-    gender: 'female',
+    gender: PROVIDER_VOICE_GENDER.FEMALE,
     locale: 'en-US',
     localeName: 'English (United States)'
   },
-  { voiceCode: 'en-US-GuyNeural', name: 'Guy', gender: 'male', locale: 'en-US', localeName: 'English (United States)' },
+  {
+    voiceCode: 'en-US-GuyNeural',
+    name: 'Guy',
+    gender: PROVIDER_VOICE_GENDER.MALE,
+    locale: 'en-US',
+    localeName: 'English (United States)'
+  },
   {
     voiceCode: 'en-GB-SoniaNeural',
     name: 'Sonia',
-    gender: 'female',
+    gender: PROVIDER_VOICE_GENDER.FEMALE,
     locale: 'en-GB',
     localeName: 'English (United Kingdom)'
   },
-  { voiceCode: 'fr-FR-DeniseNeural', name: 'Denise', gender: 'female', locale: 'fr-FR', localeName: 'French (France)' }
+  {
+    voiceCode: 'fr-FR-DeniseNeural',
+    name: 'Denise',
+    gender: PROVIDER_VOICE_GENDER.FEMALE,
+    locale: 'fr-FR',
+    localeName: 'French (France)'
+  }
 ]
 
 @singleton()
