@@ -15,7 +15,7 @@ import { speakingSessionRoutes } from '~/modules/practice/mock-test/speaking-ses
 import { attemptRoutes } from '~/modules/practice/attempt/attempt.route'
 import { paymentRoutes } from '~/modules/billing/payment/payment.route'
 import { creditPackageRoutes } from '~/modules/billing/package/credit-package.route'
-import { legacyVocabularyRoutes, vocabularyRoutes } from '~/modules/content/vocabulary/vocabulary.route'
+import { vocabularyRoutes } from '~/modules/content/vocabulary/vocabulary.route'
 import { creditLogRoutes } from '~/modules/billing/wallet/credit-log.route'
 import { deviceTokenRoutes } from '~/modules/notification/device-token/device-token.route'
 import { notificationRoutes } from '~/modules/notification/notification.route'
@@ -40,7 +40,6 @@ router.use('/attempt', attemptRoutes)
 router.use('/payment', paymentRoutes)
 router.use('/credit-package', creditPackageRoutes)
 router.use('/vocabulary', vocabularyRoutes)
-router.use('/vocabulary-suggestion', legacyVocabularyRoutes)
 router.use('/credit-log', creditLogRoutes)
 router.use('/notification/device-token', deviceTokenRoutes)
 router.use('/notification', notificationRoutes)

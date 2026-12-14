@@ -62,7 +62,7 @@ Make `content/topic`, `content/question` and `content/vocabulary` a question ban
 - **AC13.** The same normalized text and type exists once (`409`).
 - **AC14.** A word is attached to zero or more questions; a question has many words. An unknown `questionId` answers `400`; a repeated one is stored once.
 - **AC15.** Deleting a word also deletes its links, in one transaction.
-- **AC16.** `GET /vocabulary?questionId=` returns the `ACTIVE` words of that question with today's fields (`type` with the new values) plus `ipa`, paginated; `GET /vocabulary/:id/audio` behaves as before. `GET /vocabulary-suggestion/approved` and `/vocabulary-suggestion/:id/audio` answer the same until the frontend is renamed. The admin list is `GET /vocabulary/all`.
+- **AC16.** `GET /vocabulary?questionId=` returns the `ACTIVE` words of that question with today's fields (`type` with the new values) plus `ipa`, paginated; `GET /vocabulary/:id/audio` behaves as before. The admin list is `GET /vocabulary/all`.
 
 ### 4.4. Access and Structure
 

@@ -23,7 +23,7 @@ Vocabulary         { text, normalizedText, type, ipa?,
 QuestionVocabulary { questionId, vocabularyId }                          unique: { questionId, vocabularyId }; index: { vocabularyId }
 ```
 
-2.1. `VocabularySuggestion` is renamed to `Vocabulary` (files, class, constants, collection). The URL becomes `/vocabulary`. The frontend is renamed later, so `GET /vocabulary-suggestion/approved` and `/vocabulary-suggestion/:id/audio` keep answering until then. The two lists follow `voice`: `/` for learners, `/all` for admins.
+2.1. `VocabularySuggestion` is renamed to `Vocabulary` (files, class, constants, collection). The URL becomes `/vocabulary`. The two lists follow `voice`: `/` for learners, `/all` for admins.
 2.2. `TOPIC_STATUS`, `QUESTION_STATUS`, `VOCABULARY_STATUS`: `ACTIVE`, `INACTIVE`. `VOCABULARY_TYPE`: `NOUN`, `VERB`, `ADJECTIVE`, `ADVERB`, `PREPOSITION`, `CONJUNCTION`, `PHRASAL_VERB`, `PHRASE`, `IDIOM` (word classes as dictionaries name them, plus the two kinds of multi-word entry). `level` and `category` keep their lowercase values. `level` stays at three values, chosen from the CEFR label of a dictionary: A1-A2 `basic`, B1-B2 `intermediate`, C1-C2 `advanced`. No CEFR field is stored. The frontend prints `type` as it is and compares no value.
 2.3. Removed: soft delete fields, `source`, `occurrenceCount`, `lastOccurredAt`, the single-field index on `Question.part`.
 | Field | Min | Max |

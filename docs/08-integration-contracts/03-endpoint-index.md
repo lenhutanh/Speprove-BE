@@ -190,10 +190,6 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/vocabulary/:id` | required | VOCABULARY:UPDATE | - |  |
 | DELETE | `/vocabulary/:id` | required | VOCABULARY:DELETE | - |  |
 | PUT | `/vocabulary/:id/status` | required | VOCABULARY:UPDATE | - |  |
-| GET | `/vocabulary-suggestion/approved` | public | - | - |  |
-| GET | `/vocabulary-suggestion/:id/audio` | public | - | - |  |
-
-2.18.1. The two `/vocabulary-suggestion` routes answer as their `/vocabulary` counterparts until the frontend uses the new paths.
 
 ### 2.19. `/voice-room`
 

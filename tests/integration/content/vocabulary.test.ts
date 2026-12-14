@@ -145,34 +145,31 @@ describe('vocabulary', () => {
     ).toBe(404)
   })
 
-  it('[AC16] shows a learner the ACTIVE words of one question, paginated, on the new and old paths', async () => {
+  it('[AC16] shows a learner the ACTIVE words of one question, paginated', async () => {
     const questionId = await newQuestion()
     const shown = (await post(word({ questionIds: [questionId], ipa: '/x/' }))).body.data.id
     const hidden = (await post(word({ text: 'calm', questionIds: [questionId] }))).body.data.id
     await post(word({ text: 'vivid' }))
     await put(`/vocabulary/${hidden}/status`, { status: 'INACTIVE' })
 
-    for (const path of ['/vocabulary', '/vocabulary-suggestion/approved']) {
-      const res = await request(app).get(url(`${path}?questionId=${questionId}&level=ADVANCED`))
-      expect(res.body.data, path).toEqual([
-        {
-          id: shown,
-          questionId,
-          text: 'bustling',
-          type: 'ADJECTIVE',
-          ipa: '/x/',
-          meaning: 'nhộn nhịp',
-          example: 'A bustling street.',
-          level: 'ADVANCED'
-        }
-      ])
-      expect(res.body.meta.total).toBe(1)
-    }
+    const res = await request(app).get(url(`/vocabulary?questionId=${questionId}&level=ADVANCED`))
+    expect(res.body.data).toEqual([
+      {
+        id: shown,
+        questionId,
+        text: 'bustling',
+        type: 'ADJECTIVE',
+        ipa: '/x/',
+        meaning: 'nhộn nhịp',
+        example: 'A bustling street.',
+        level: 'ADVANCED'
+      }
+    ])
+    expect(res.body.meta.total).toBe(1)
     expect((await request(app).get(url('/vocabulary'))).status).toBe(422)
-    for (const path of ['/vocabulary', '/vocabulary-suggestion']) {
-      const audio = await request(app).get(url(`${path}/${shown}/audio?voiceId=${missing}`))
-      expect(audio.body.data, path).toEqual({ audioUrl: 'https://audio/bustling' })
-    }
+
+    const audio = await request(app).get(url(`/vocabulary/${shown}/audio?voiceId=${missing}`))
+    expect(audio.body.data).toEqual({ audioUrl: 'https://audio/bustling' })
     expect((await request(app).get(url(`/vocabulary/${hidden}/audio?voiceId=${missing}`))).status).toBe(404)
   })
 

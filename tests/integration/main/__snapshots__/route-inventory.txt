@@ -41,8 +41,6 @@ GET /api/v1/speaking-session/:id/current-question
 GET /api/v1/speaking-session/active-session
 GET /api/v1/topic
 GET /api/v1/vocabulary
-GET /api/v1/vocabulary-suggestion/:id/audio
-GET /api/v1/vocabulary-suggestion/approved
 GET /api/v1/vocabulary/:id/audio
 GET /api/v1/vocabulary/all
 GET /api/v1/voice

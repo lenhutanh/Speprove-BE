@@ -65,16 +65,3 @@ router
   )
 
 export const vocabularyRoutes = router
-
-// The frontend still calls these paths; remove them once it uses /vocabulary
-const legacyRouter = express.Router()
-
-legacyRouter
-  .route('/approved')
-  .get(validateMiddleware(getVocabularySchema), bindHandler(VocabularyController, 'getList'))
-
-legacyRouter
-  .route('/:id/audio')
-  .get(validateMiddleware(getVocabularyAudioSchema), bindHandler(VocabularyController, 'getAudio'))
-
-export const legacyVocabularyRoutes = legacyRouter
