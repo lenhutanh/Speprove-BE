@@ -34,7 +34,6 @@ sequenceDiagram
     W->>Ext: Groq LLM (prompt + parse + validate)
     W->>W: Attempt DONE, save scores
     W-->>FE: socket attempt:updated (practice only)
-    W->>Q: speaking:extract-vocabulary
     W->>W: mock: refreshSessionStatus → (all questions answered & DONE) → job speaking:score-session
 ```
 
@@ -43,7 +42,6 @@ sequenceDiagram
 | transcribe | `speaking:transcribe` (priority 1) | Groq STT on `aiAudioUrl ?? url`. Normalizes the text with `normalizeForAssessment` | `Attempt.transcriptPreview`, `duration`; `AttemptAnalysis.transcription.*` |
 | assess | `speaking:assess` | Azure Pronunciation Assessment, using the normalized transcript as the reference. `SpeechMapper` computes `speechAnalysis` (fluency metrics, etc.) and builds the display and scoring transcripts | `AttemptAnalysis.pronunciationAssessment`, `speechAnalysis`, `transcription.scoringTranscript` |
 | evaluate | `speaking:evaluate` | `LLMEvaluator`: `evaluator-prompt.builder` → Groq LLM → `evaluator-response.parser` (validation). Invalid output throws `EvaluatorValidationError`, which triggers a retry | `AttemptAnalysis.evaluation`; `Attempt.scores` + `status = DONE` |
-| vocabulary | `speaking:extract-vocabulary` | Extracts suggested vocabulary from the scored answer. Failures here do not affect the score | `vocabulary-suggestion` module |
 | score_session | `speaking:score-session` | Mock only. See the formula below | `SpeakingSession.result`, `status = COMPLETED` |
 
 Each stage enqueues the next one, and the next job carries the data it needs from the previous stage.

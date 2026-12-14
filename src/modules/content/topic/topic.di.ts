@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { TOPIC_TOKENS } from './topic.constants'
 import { TopicRepository } from './topic.repository'
 
 export const registerTopicModule = () => {
-  container.registerSingleton(TOKENS.ITopicRepository, TopicRepository)
+  container.registerSingleton(TOPIC_TOKENS.ITopicRepository, TopicRepository)
 }

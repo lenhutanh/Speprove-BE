@@ -223,8 +223,9 @@ describe('voice catalog', () => {
       })
       const question = await Part2Question.create({
         content: 'Describe a place',
+        normalizedContent: 'describe a place',
         part: PART_KIND.TWO,
-        category: 'place',
+        category: 'PLACE',
         bulletPoints: []
       })
       const audio = (voiceId: string) =>

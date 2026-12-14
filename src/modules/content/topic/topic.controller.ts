@@ -2,9 +2,9 @@ import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { TopicService } from './topic.service'
-import { injectable } from 'tsyringe'
+import { singleton } from 'tsyringe'
 
-@injectable()
+@singleton()
 export class TopicController {
   constructor(private readonly topicService: TopicService) {}
 
@@ -16,6 +16,11 @@ export class TopicController {
   public async update(req: Request, res: Response) {
     const topic = await this.topicService.update(req.validated.params.id, req.validated.body)
     return ResponseTransformer.success(res, topic, 'Update topic successfully')
+  }
+
+  public async setStatus(req: Request, res: Response) {
+    const topic = await this.topicService.setStatus(req.validated.params.id, req.validated.body.status)
+    return ResponseTransformer.success(res, topic, 'Update topic status successfully')
   }
 
   public async getList(req: Request, res: Response) {

@@ -65,7 +65,7 @@ flowchart TB
         forecast-question
         topic
         question
-        vocabulary-suggestion
+        vocabulary
     end
     subgraph PRC["Practice and scoring"]
         speaking-session

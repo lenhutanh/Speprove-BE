@@ -18,7 +18,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | ID | Debt | Impact | Status | Plan |
 | :--- | :--- | :--- | :--- | :--- |
 | F2 | The PayOS webhook controller returns `200` for every outcome, so a failed or forged webhook is never retried and is visible only in logs | High | Open (checked) | `fix/webhook-and-http-errors` |
-| F13 | Routes that change or list data without a permission check: credit package creation, forecast question import, forecast topic import, all vocabulary suggestion routes (`PUT /voice/:id` needs `VOICE:UPDATE` since `feat/voice-catalog`); other checks are commented out (`GET /account/me`, forecast list). See the [endpoint index](../08-integration-contracts/03-endpoint-index.md) | High | Open (checked) | `fix/route-permissions` |
+| F13 | Routes that change or list data without a permission check: credit package creation, forecast question import, forecast topic import (the vocabulary routes check a permission since `feat/question-bank`) (`PUT /voice/:id` needs `VOICE:UPDATE` since `feat/voice-catalog`); other checks are commented out (`GET /account/me`, forecast list). See the [endpoint index](../08-integration-contracts/03-endpoint-index.md) | High | Open (checked) | `fix/route-permissions` |
 | F6 | A foreign resource answers `403` with an explicit message instead of `404`, so a caller can learn which ids exist | Medium | Open | `fix/route-permissions` (`assertOwner`) |
 | F7 | Room PIN stored in plain text, compared with `!==`, no limit on attempts | Medium | Open | `refactor/voice-room` |
 | F12 | The access token cookie uses `sameSite=none` in production and there is no CSRF defence | Medium | Open (checked) | `refactor/account-auth` |
@@ -56,7 +56,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | F25 | 23 functions over complexity 12, 12 over 70 lines, 8 with more than 5 parameters | Medium | Open | module refactors |
 | F20 | Upload runs ffmpeg and two Cloudinary uploads inside the HTTP request; temp names use `Date.now()` | Medium | Fixed | `refactor/file`: direct upload with presigned URLs, no ffmpeg |
 | F24 | `AccountService.getList` reads the model without pagination; `getById` selects `+password` | Medium | Open | `fix/route-permissions` |
-| F26 | AI vocabulary extraction costs an LLM call per qualifying attempt and its output is invisible until an admin approves it; no approval screen exists | Low | Open | `refactor/content-tts-file` (put it behind a flag) |
+| F26 | AI vocabulary extraction cost an LLM call per qualifying attempt and its output was not reliable | Low | Fixed | `feat/question-bank`: removed |
 | F10 | Worker concurrency 1 and one queue for all scoring stages | Medium | Open (checked) | After defense |
 | 4.3 | Upload goes through the server: the file is held in memory (audio up to 50 MB), written to a temporary file, converted by ffmpeg, read back twice and uploaded twice to Cloudinary, all inside the HTTP request; no rate limit and no timeout on ffmpeg or Cloudinary (F20) | High | Fixed | `refactor/file` (section 8.1) |
 | 4.4 | Question and word audio is generated on demand inside the request when it is not cached; two parallel requests for the same text both generate and the second hits the unique `cacheKey` without handling | Medium | Open (checked by reading) | `fix/resilience` |

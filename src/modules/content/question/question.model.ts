@@ -1,30 +1,35 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
-import { PART2_CATEGORY, PART_KIND } from './question.constants'
+import { createBaseSchema } from '~/core/persistence/base.schema'
+import { PART2_CATEGORY, PART_KIND, QUESTION_LIMITS, QUESTION_STATUS } from './question.constants'
 
 const questionSchema = createBaseSchema(
   {
-    ...SOFT_DELETE_FIELDS,
     content: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      minlength: QUESTION_LIMITS.CONTENT_MIN,
+      maxlength: QUESTION_LIMITS.CONTENT_MAX
+    },
+    normalizedContent: {
+      type: String,
+      required: true
     },
     part: {
       type: Number,
       required: true,
-      enum: Object.values(PART_KIND),
-      index: true
+      enum: Object.values(PART_KIND)
     },
     status: {
-      type: Number,
+      type: String,
+      enum: Object.values(QUESTION_STATUS),
       required: true,
-      default: 1
+      default: QUESTION_STATUS.ACTIVE
     },
     topicId: {
       type: Schema.Types.ObjectId,
       ref: 'Topic',
-      required: function (this: any) {
+      required: function (this: { part: number }) {
         return this.part === PART_KIND.ONE
       },
       index: true,
@@ -35,6 +40,7 @@ const questionSchema = createBaseSchema(
 )
 
 questionSchema.index({ part: 1, status: 1 })
+questionSchema.index({ part: 1, topicId: 1, parentId: 1, normalizedContent: 1 }, { unique: true })
 
 export const Question = models.Question || model('Question', questionSchema)
 
@@ -49,12 +55,17 @@ const part2Schema = new Schema({
     index: true
   },
 
-  bulletPoints: [
-    {
-      type: String,
-      trim: true
-    }
-  ]
+  bulletPoints: {
+    type: [
+      {
+        type: String,
+        trim: true,
+        minlength: QUESTION_LIMITS.BULLET_MIN,
+        maxlength: QUESTION_LIMITS.BULLET_MAX
+      }
+    ],
+    validate: (value: string[]) => value.length <= QUESTION_LIMITS.BULLETS_MAX
+  }
 })
 
 export const Part2Question =

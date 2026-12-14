@@ -70,11 +70,21 @@ async function seed() {
     year: 2026,
     status: FORECAST_STATUS.PUBLISHED
   })
-  const topic = await Topic.create({ name: 'Hometown', slug: 'hometown', status: 1 })
+  const topic = await Topic.create({ name: 'Hometown', slug: 'hometown' })
   const forecastTopic = await ForecastTopic.create({ forecastId: forecast._id, topicId: topic._id })
   const questions = await Part1Question.create([
-    { content: 'Where is your hometown?', part: PART_KIND.ONE, topicId: topic._id },
-    { content: 'Do you like your hometown?', part: PART_KIND.ONE, topicId: topic._id }
+    {
+      content: 'Where is your hometown?',
+      normalizedContent: 'where is your hometown?',
+      part: PART_KIND.ONE,
+      topicId: topic._id
+    },
+    {
+      content: 'Do you like your hometown?',
+      normalizedContent: 'do you like your hometown?',
+      part: PART_KIND.ONE,
+      topicId: topic._id
+    }
   ])
   const forecastQuestions = await ForecastQuestion.create(
     questions.map((question, order) => ({

@@ -1,40 +1,55 @@
 import express from 'express'
+import { bindHandler } from '~/core/http/bind-handler'
+import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
+import { QUESTION_PERMISSION } from './question.constants'
+import { QuestionController } from './question.controller'
 import {
   createQuestionSchema,
   getQuestionAudioSchema,
   getQuestionsSchema,
-  updateQuestionSchema
+  updateQuestionSchema,
+  updateQuestionStatusSchema
 } from './question.validation'
-import { bindHandler } from '~/core/http/bind-handler'
-import { QuestionController } from './question.controller'
-import { authMiddleware } from '~/core/middlewares/auth.middleware'
 
-const Router = express.Router()
+const router = express.Router()
 
-Router.route('/')
-  .post(
-    authMiddleware.isAuthorized,
-    authMiddleware.hasPermission('QUESTION:CREATE'),
-    validateMiddleware(createQuestionSchema),
-    bindHandler(QuestionController, 'createNew')
-  )
+router
+  .route('/')
   .get(
-    authMiddleware.isAuthorizedOptional,
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission(QUESTION_PERMISSION.LIST.code),
     validateMiddleware(getQuestionsSchema),
     bindHandler(QuestionController, 'getList')
   )
+  .post(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission(QUESTION_PERMISSION.CREATE.code),
+    validateMiddleware(createQuestionSchema),
+    bindHandler(QuestionController, 'createNew')
+  )
 
-Router.route('/:id/audio').get(
-  validateMiddleware(getQuestionAudioSchema),
-  bindHandler(QuestionController, 'getQuestionAudio')
-)
+// Public: a learner listens to a question without signing in
+router
+  .route('/:id/audio')
+  .get(validateMiddleware(getQuestionAudioSchema), bindHandler(QuestionController, 'getQuestionAudio'))
 
-Router.route('/:id').put(
-  authMiddleware.isAuthorized,
-  authMiddleware.hasPermission('QUESTION:UPDATE'),
-  validateMiddleware(updateQuestionSchema),
-  bindHandler(QuestionController, 'update')
-)
+router
+  .route('/:id')
+  .put(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    validateMiddleware(updateQuestionSchema),
+    bindHandler(QuestionController, 'update')
+  )
 
-export const questionRoutes = Router
+router
+  .route('/:id/status')
+  .put(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    validateMiddleware(updateQuestionStatusSchema),
+    bindHandler(QuestionController, 'setStatus')
+  )
+
+export const questionRoutes = router

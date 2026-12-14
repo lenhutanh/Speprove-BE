@@ -13,10 +13,8 @@ import { QueueRegistry } from './core/queue/queue.registry'
 import { createShutdown } from './core/lifecycle/shutdown'
 import { initSocket, closeSocket } from './main/socket'
 import { startWorkers, shutdownWorkers } from './main/workers'
-import { initQuestionSpelling } from './modules/content/question/question-spelling.service'
 ;(async () => {
   try {
-    await initQuestionSpelling()
     setupContainer()
 
     logger.info('Connecting to MongoDB')

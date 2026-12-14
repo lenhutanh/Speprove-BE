@@ -1,3 +1,5 @@
+import type { QuestionStatus } from './question.constants'
+
 export type QuestionSummaryDto = {
   id: string
   content: string
@@ -12,11 +14,11 @@ export type QuestionResponseDto = {
   id: string
   content: string
   part: number
-  status: number
-  topicId: string | any
+  status: QuestionStatus
+  topicId?: string
   category?: string
   bulletPoints?: string[]
-  parentId?: string | any
+  parentId?: string
   createdAt?: Date
   updatedAt?: Date
 }

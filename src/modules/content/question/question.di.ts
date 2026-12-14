@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { QUESTION_TOKENS } from './question.constants'
 import { QuestionRepository } from './question.repository'
 
 export const registerQuestionModule = () => {
-  container.registerSingleton(TOKENS.IQuestionRepository, QuestionRepository)
+  container.registerSingleton(QUESTION_TOKENS.IQuestionRepository, QuestionRepository)
 }

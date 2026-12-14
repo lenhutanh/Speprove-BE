@@ -26,7 +26,8 @@ erDiagram
     FORECAST ||--o{ FORECAST_QUESTION : "forecastId"
     QUESTION ||--o{ FORECAST_QUESTION : "questionId"
     TOPIC ||--o{ QUESTION : "topicId (part 1)"
-    QUESTION ||--o{ VOCABULARY_SUGGESTION : "questionId"
+    QUESTION ||--o{ QUESTION_VOCABULARY : "questionId"
+    VOCABULARY ||--o{ QUESTION_VOCABULARY : "vocabularyId"
     ACCOUNT ||--o{ SPEAKING_SESSION : "userId"
     FORECAST ||--o{ SPEAKING_SESSION : "forecastId"
     SPEAKING_SESSION ||--o{ ATTEMPT : "speakingSessionId"
@@ -82,7 +83,7 @@ A predicted exam period. Fields: `name`, `slug` (unique), `description`, `thumbn
 
 ### 4.2. `Topic`
 
-A speaking topic. Fields: `name`, `slug` (unique), `status`.
+A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`ACTIVE`, `INACTIVE`).
 
 ### 4.3. `Question`
 
@@ -90,12 +91,14 @@ One collection for the three IELTS parts, split by the discriminator `part` (1, 
 
 | Part | Extra fields |
 | :--- | :--- |
-| Common | `content`, `part`, `status` |
+| Common | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`ACTIVE`, `INACTIVE`) |
 | Part 1 | `topicId` (required) |
-| Part 2 | `category` (`PART2_CATEGORY`), `bulletPoints[]` |
+| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300) |
 | Part 3 | `parentId` (ref to another `Question`, required) |
 
-Index: `(part, status)`.
+Unique: `(part, topicId, parentId, normalizedContent)`. Index: `(part, status)`.
+
+4.3.1. A question is offered to a learner only when it is `ACTIVE` and so is its topic (Part 1) or cue card (Part 3). Turning an entry off keeps its content and audio for what already refers to it; no route deletes a topic or a question.
 
 ### 4.4. `ForecastTopic`
 
@@ -105,9 +108,15 @@ Links a topic to a forecast with an `order`. Fields: `forecastId`, `topicId`, `o
 
 Links a question to a forecast. Fields: `forecastId`, `forecastTopicId` (required for part 1), `questionId`, `part`, `order`. Unique: `(forecastId, questionId)`. Index: `(forecastId, part)`.
 
-### 4.6. `VocabularySuggestion`
+### 4.6. `Vocabulary`
 
-A word or phrase suggested for a question. Fields: `questionId`, `text`, `normalizedText`, `type` (kind), `meaningVi`, `example`, `status` (pending, approved, ...), `source` (admin or AI), `level`, `occurrenceCount`, `lastOccurredAt`. Unique: `(questionId, normalizedText)`.
+A word or phrase of the catalog, entered by an admin and shared between questions. Fields: `text` (1 to 255), `normalizedText`, `type` (`NOUN`, `VERB`, `ADJECTIVE`, `ADVERB`, `PREPOSITION`, `CONJUNCTION`, `PHRASAL_VERB`, `PHRASE`, `IDIOM`), `ipa` (optional, 1 to 100), `level` (`basic`, `intermediate`, `advanced`), `meaningVi` and `example` (1 to 500), `status` (`ACTIVE`, `INACTIVE`). Unique: `(normalizedText, type)`.
+
+4.6.1. `level` follows the CEFR label of a dictionary: A1-A2 `basic`, B1-B2 `intermediate`, C1-C2 `advanced`.
+
+### 4.7. `QuestionVocabulary`
+
+Attaches a word to a question. Fields: `questionId`, `vocabularyId`. Unique: `(questionId, vocabularyId)`. Index: `vocabularyId`. Deleting a word deletes its links in the same transaction.
 
 ## 5. Practice and Scoring
 

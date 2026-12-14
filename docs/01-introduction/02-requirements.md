@@ -124,7 +124,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | AC-09.1 | `GET /attempt/:id` of a `DONE` attempt returns the overall, fluency, pronunciation, lexical and grammar bands | none |
 | AC-09.2 | The analysis gives each word with an accuracy score and error type, and lexical and grammar issues aligned to word positions | none |
 | AC-09.3 | `GET /attempt/:id/word-audio` returns a model pronunciation of a word, only for the owner | none |
-| AC-09.4 | `GET /vocabulary-suggestion/approved` returns approved suggestions for a question without a token | none |
+| AC-09.4 | `GET /vocabulary` returns the `ACTIVE` words of a question, paginated, without a token | test: `tests/integration/content/vocabulary.test.ts` (shows a learner the ACTIVE words of one question) |
 | AC-09.5 | A learner cannot read the attempt of another learner | none (the answer is `403` today; the target is `404`) |
 
 **US-10.** As a learner, I want to share a result and see the best answers, so that I get feedback and motivation.

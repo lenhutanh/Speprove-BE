@@ -4,6 +4,8 @@ import { defineList } from '~/core/persistence/list'
 import { FORECAST_STATUS } from './forecast.constants'
 import { objectIdSchema } from '~/core/utils/validators.util'
 import { PART2_CATEGORY } from '~/modules/content/question/question.constants'
+import { bulletPointsSchema, questionContentSchema } from '~/modules/content/question/question.validation'
+import { topicNameSchema } from '~/modules/content/topic/topic.validation'
 
 export const createForecastSchema = createBodySchema({
   description: z.string().optional(),
@@ -52,18 +54,18 @@ export const importForecastSchema = createBodySchema({
   part1: z
     .array(
       z.object({
-        topicName: z.string().min(1),
-        questions: z.array(z.string().min(1))
+        topicName: topicNameSchema,
+        questions: z.array(questionContentSchema)
       })
     )
     .default([]),
   part23: z
     .array(
       z.object({
-        cueCard: z.string().min(1),
+        cueCard: questionContentSchema,
         category: z.nativeEnum(PART2_CATEGORY),
-        bullets: z.array(z.string()).default([]),
-        part3Questions: z.array(z.string()).default([])
+        bullets: bulletPointsSchema.default([]),
+        part3Questions: z.array(questionContentSchema).default([])
       })
     )
     .default([])

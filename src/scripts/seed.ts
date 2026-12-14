@@ -19,7 +19,11 @@ import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-q
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
 import { AttemptAnalysis } from '~/modules/assessment/attempt-analysis.model'
 import { SpeakingSession } from '~/modules/practice/mock-test/speaking-session.model'
-import { VocabularySuggestion } from '~/modules/content/vocabulary/vocabulary-suggestion.model'
+import { QuestionVocabulary } from '~/modules/content/vocabulary/question-vocabulary.model'
+import { Vocabulary } from '~/modules/content/vocabulary/vocabulary.model'
+import { VOCABULARY_PERMISSION } from '~/modules/content/vocabulary/vocabulary.constants'
+import { TOPIC_PERMISSION } from '~/modules/content/topic/topic.constants'
+import { QUESTION_PERMISSION } from '~/modules/content/question/question.constants'
 import { GeneratedAudio } from '~/modules/tts/generated-audio.model'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -47,7 +51,8 @@ export const seedData = async () => {
       Attempt.deleteMany({}),
       AttemptAnalysis.deleteMany({}),
       SpeakingSession.deleteMany({}),
-      VocabularySuggestion.deleteMany({}),
+      Vocabulary.deleteMany({}),
+      QuestionVocabulary.deleteMany({}),
       GeneratedAudio.deleteMany({}),
       Payment.deleteMany({}),
       CreditLog.deleteMany({}),
@@ -221,82 +226,31 @@ export const seedData = async () => {
       description: 'Nhóm quyền cho phép quản lý các chủ đề'
     })
 
-    const topicPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới chủ đề',
-        code: 'TOPIC:CREATE',
-        description: 'Create new topic',
-        permissionGroupId: topicPerGroup._id
-      },
-      {
-        name: 'Cập nhật chủ đề',
-        code: 'TOPIC:UPDATE',
-        description: 'Update topic',
-        permissionGroupId: topicPerGroup._id
-      },
-      {
-        name: 'Xóa chủ đề',
-        code: 'TOPIC:DELETE',
-        description: 'Delete topic',
-        permissionGroupId: topicPerGroup._id
-      },
-      {
-        name: 'Danh sách chủ đề',
-        code: 'TOPIC:VIEW:ALL',
-        description: 'List all topics',
-        permissionGroupId: topicPerGroup._id
-      },
-      {
-        name: 'Chi tiết chủ đề',
-        code: 'TOPIC:VIEW',
-        description: 'Get a specific topic',
-        permissionGroupId: topicPerGroup._id
-      }
-    ])
+    const topicPers = await Permission.insertMany(
+      Object.values(TOPIC_PERMISSION).map((permission) => ({ ...permission, permissionGroupId: topicPerGroup._id }))
+    )
 
     const questionPerGroup = await PermissionGroup.create({
       name: 'Quản lý câu hỏi',
       description: 'Nhóm quyền cho phép quản lý các câu hỏi'
     })
 
-    const questionPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới câu hỏi',
-        code: 'QUESTION:CREATE',
-        description: 'Create new question',
+    const questionPers = await Permission.insertMany(
+      Object.values(QUESTION_PERMISSION).map((permission) => ({
+        ...permission,
         permissionGroupId: questionPerGroup._id
-      },
-      {
-        name: 'Cập nhật câu hỏi',
-        code: 'QUESTION:UPDATE',
-        description: 'Update question',
-        permissionGroupId: questionPerGroup._id
-      },
-      {
-        name: 'Xóa câu hỏi',
-        code: 'QUESTION:DELETE',
-        description: 'Delete question',
-        permissionGroupId: questionPerGroup._id
-      },
-      {
-        name: 'Danh sách câu hỏi',
-        code: 'QUESTION:VIEW:ALL',
-        description: 'List all questions',
-        permissionGroupId: questionPerGroup._id
-      },
-      {
-        name: 'Chi tiết câu hỏi',
-        code: 'QUESTION:VIEW',
-        description: 'Get a specific question',
-        permissionGroupId: questionPerGroup._id
-      },
-      {
-        name: 'Kích hoạt câu hỏi',
-        code: 'QUESTION:ACTIVATE:PENDING',
-        description: 'Activate pending question',
-        permissionGroupId: questionPerGroup._id
-      }
-    ])
+      }))
+    )
+
+    const { GROUP: vocabularyGroup, ...vocabularyPermissions } = VOCABULARY_PERMISSION
+    const vocabularyPerGroup = await PermissionGroup.create(vocabularyGroup)
+
+    const vocabularyPers = await Permission.insertMany(
+      Object.values(vocabularyPermissions).map((permission) => ({
+        ...permission,
+        permissionGroupId: vocabularyPerGroup._id
+      }))
+    )
 
     const forecastPerGroup = await PermissionGroup.create({
       name: 'Quản lý Forecast',
@@ -349,6 +303,7 @@ export const seedData = async () => {
       ...voicePers,
       ...topicPers,
       ...questionPers,
+      ...vocabularyPers,
       ...forecastPers,
       ...creditPackagePers
     ].map((p) => p._id)

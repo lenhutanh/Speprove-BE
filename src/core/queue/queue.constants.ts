@@ -12,8 +12,7 @@ export const JOB_NAME = {
     TRANSCRIBE: 'speaking:transcribe',
     ASSESS: 'speaking:assess',
     EVALUATE: 'speaking:evaluate',
-    SCORE_SESSION: 'speaking:score-session',
-    EXTRACT_VOCABULARY: 'speaking:extract-vocabulary'
+    SCORE_SESSION: 'speaking:score-session'
   },
   BILLING: {
     RECONCILE_PAYMENTS: 'billing:reconcile-payments'

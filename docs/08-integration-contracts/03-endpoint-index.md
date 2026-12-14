@@ -154,9 +154,10 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/question` | required | QUESTION:CREATE | - |  |
-| GET | `/question` | optional | - | - |  |
+| GET | `/question` | required | QUESTION:LIST | - |  |
 | GET | `/question/:id/audio` | public | - | - |  |
 | PUT | `/question/:id` | required | QUESTION:UPDATE | - |  |
+| PUT | `/question/:id/status` | required | QUESTION:UPDATE | - |  |
 
 ### 2.16. `/speaking-session`
 
@@ -174,20 +175,25 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/topic` | required | TOPIC:CREATE | - |  |
-| GET | `/topic` | optional | - | - |  |
+| GET | `/topic` | required | TOPIC:LIST | - |  |
 | PUT | `/topic/:id` | required | TOPIC:UPDATE | - |  |
+| PUT | `/topic/:id/status` | required | TOPIC:UPDATE | - |  |
 
-### 2.18. `/vocabulary-suggestion`
+### 2.18. `/vocabulary`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| GET | `/vocabulary` | public | - | - |  |
+| POST | `/vocabulary` | required | VOCABULARY:CREATE | - |  |
+| GET | `/vocabulary/all` | required | VOCABULARY:LIST | - |  |
+| GET | `/vocabulary/:id/audio` | public | - | - |  |
+| PUT | `/vocabulary/:id` | required | VOCABULARY:UPDATE | - |  |
+| DELETE | `/vocabulary/:id` | required | VOCABULARY:DELETE | - |  |
+| PUT | `/vocabulary/:id/status` | required | VOCABULARY:UPDATE | - |  |
 | GET | `/vocabulary-suggestion/approved` | public | - | - |  |
-| GET | `/vocabulary-suggestion` | required | - | - | yes |
-| POST | `/vocabulary-suggestion` | required | - | - | yes |
-| PUT | `/vocabulary-suggestion/:id/approve` | required | - | - | yes |
-| PUT | `/vocabulary-suggestion/:id/hide` | required | - | - | yes |
 | GET | `/vocabulary-suggestion/:id/audio` | public | - | - |  |
-| PUT | `/vocabulary-suggestion/:id` | required | - | - | yes |
+
+2.18.1. The two `/vocabulary-suggestion` routes answer as their `/vocabulary` counterparts until the frontend uses the new paths.
 
 ### 2.19. `/voice-room`
 

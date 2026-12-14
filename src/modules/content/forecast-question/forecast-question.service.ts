@@ -8,6 +8,7 @@ import { ForecastQuestionMapper } from './forecast-question.mapper'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastQuestionQueryType, ImportQuestionType } from './forecast-question.type'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { QUESTION_TOKENS } from '../question/question.constants'
 import { IQuestionRepository } from '../question/question.repository.interface'
 import { PART_KIND } from '../question/question.constants'
 
@@ -17,7 +18,7 @@ export class ForecastQuestionService {
     @inject(TOKENS.IForecastQuestionRepository)
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     private readonly forecastQuestionMapper: ForecastQuestionMapper,
-    @inject(TOKENS.IQuestionRepository)
+    @inject(QUESTION_TOKENS.IQuestionRepository)
     private readonly questionRepository: IQuestionRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
