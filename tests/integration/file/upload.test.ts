@@ -106,11 +106,24 @@ describe('file uploads', () => {
       expect(res.body.data.upload.headers['Content-Type']).toBe('audio/webm')
     })
 
-    it('[AC2] refuses purposes that only the server creates', async () => {
-      for (const purpose of [FILE_PURPOSE.TTS_AUDIO, FILE_PURPOSE.TOPIC_IMAGE]) {
-        const res = await send({ fileName: 'file.png', contentType: 'image/png', sizeBytes: 512, purpose })
-        expect(res.status).toBe(422)
-      }
+    it('[AC2] refuses a purpose that only the server creates', async () => {
+      const res = await send({
+        fileName: 'file.mp3',
+        contentType: 'audio/mpeg',
+        sizeBytes: 512,
+        purpose: FILE_PURPOSE.TTS_AUDIO
+      })
+      expect(res.status).toBe(422)
+    })
+
+    it('[AC2] accepts a forecast thumbnail image', async () => {
+      const res = await send({
+        fileName: 'cover.png',
+        contentType: 'image/png',
+        sizeBytes: 512,
+        purpose: FILE_PURPOSE.FORECAST_THUMBNAIL
+      })
+      expect(res.status).toBe(201)
     })
 
     it('[AC2] refuses a type, an extension or a size the purpose does not allow', async () => {

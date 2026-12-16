@@ -18,9 +18,19 @@ erDiagram
 
 ## 2. Permission Codes
 
-2.1. Format: `RESOURCE:ACTION[:SCOPE]`, upper case, for example `ACCOUNT:VIEW`, `ACCOUNT:VIEW:ALL`, `FORECAST:CREATE`, `PERMISSION_GROUP:UPDATE`.
-2.2. `RESOURCE` is the module's entity (`ACCOUNT`, `GROUP`, `PERMISSION`, `PERMISSION_GROUP`, `FORECAST`, `FORECAST_TOPIC`, ...). `ACTION` is `VIEW`, `CREATE`, `UPDATE` or `DELETE`.
-2.3. `SCOPE` is optional. `ALL` means "any record, not only the user's own". A user permission with scope `ALL` satisfies a route that requires a scope; a permission without a scope does not satisfy `:ALL`.
+2.1. Format: `RESOURCE:ACTION`, upper case, for example `ACCOUNT:VIEW`, `FORECAST:CREATE`, `PERMISSION_GROUP:UPDATE`.
+2.2. `RESOURCE` is the module's entity (`ACCOUNT`, `GROUP`, `PERMISSION`, `PERMISSION_GROUP`, `FORECAST`, `TOPIC`, ...). The basic actions are:
+
+| Action | Meaning |
+| :--- | :--- |
+| `VIEW` | Read one record by id |
+| `LIST` | The admin list (`GET /<resource>/all`), every status included |
+| `CREATE` | Create a record |
+| `UPDATE` | Change a record |
+| `DELETE` | Delete a record |
+
+2.3. An action that does not fit a basic one, because it needs its own control, gets its own code named after that action, for example `ACCOUNT:UPDATE_STATUS` and `ACCOUNT:ASSIGN_GROUP`. Add one only when a route needs it.
+2.3a. `authMiddleware.hasPermission` still accepts a third part (`RESOURCE:ACTION:SCOPE`, where a user code with `ALL` satisfies any scope), but no code uses it. New codes do not add a scope.
 2.4. At sign-in and at each refresh, the account's permission codes are read from its group and placed in the access token payload (`permissions: string[]`). A change to a group takes effect when the user's token is next issued.
 
 ## 3. How a Route Is Protected

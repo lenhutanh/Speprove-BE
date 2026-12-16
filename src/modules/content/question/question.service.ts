@@ -11,7 +11,12 @@ import { QuestionResponseDto, QuestionSummaryDto } from './question.dto'
 import { QuestionMapper } from './question.mapper'
 import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
 import { IQuestionRepository } from './question.repository.interface'
-import { CreateQuestionBodyType, QuestionsQueryType, UpdateQuestionBodyType } from './question.type'
+import {
+  CreateQuestionBodyType,
+  QuestionContentScope,
+  QuestionsQueryType,
+  UpdateQuestionBodyType
+} from './question.type'
 import {
   cleanQuestionContent,
   isOfferedQuestion,
@@ -50,6 +55,28 @@ export class QuestionService {
       normalizedContent: normalizeQuestionContent(content)
     })
     return existed ?? (await this.insert({ ...data, content }))
+  }
+
+  public async findOrCreateMany(items: CreateQuestionBodyType[]): Promise<Entity<QuestionType>[]> {
+    if (items.length === 0) return []
+    const entries = items.map((item) => this.toBankEntry(item))
+    const unique = [...new Map(entries.map((entry) => [entry.key, entry])).values()]
+
+    const found = new Map<string, Entity<QuestionType>>()
+    const collect = (questions: Entity<QuestionType>[]) => {
+      for (const question of questions) found.set(this.toBankEntry(question as CreateQuestionBodyType).key, question)
+    }
+    collect(await this.questionRepository.findInScopes(this.groupByScope(unique)))
+
+    const missing = unique.filter((entry) => !found.has(entry.key))
+    if (missing.length > 0) {
+      await this.questionRepository.bulkWrite(
+        missing.map(({ item, normalizedContent }) => ({ insertOne: { document: { ...item, normalizedContent } } }))
+      )
+      collect(await this.questionRepository.findInScopes(this.groupByScope(missing)))
+    }
+
+    return entries.map((entry) => found.get(entry.key) as Entity<QuestionType>)
   }
 
   public async update(id: string, data: UpdateQuestionBodyType): Promise<QuestionResponseDto> {
@@ -130,6 +157,24 @@ export class QuestionService {
     const question = await this.questionRepository.findById(id)
     if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
     return question
+  }
+
+  private toBankEntry(question: CreateQuestionBodyType) {
+    const item = { ...question, content: cleanQuestionContent(question.content) }
+    const scope = { topicId: undefined, parentId: undefined, ...questionScope(item) }
+    const normalizedContent = normalizeQuestionContent(item.content)
+    const scopeKey = `${scope.part}|${scope.topicId ?? ''}|${scope.parentId ?? ''}`
+    return { item, scope, scopeKey, normalizedContent, key: `${scopeKey}|${normalizedContent}` }
+  }
+
+  private groupByScope(entries: ReturnType<QuestionService['toBankEntry']>[]): QuestionContentScope[] {
+    const scopes = new Map<string, QuestionContentScope>()
+    for (const { scope, scopeKey, normalizedContent } of entries) {
+      const group = scopes.get(scopeKey) ?? { ...scope, normalizedContents: [] }
+      group.normalizedContents.push(normalizedContent)
+      scopes.set(scopeKey, group)
+    }
+    return [...scopes.values()]
   }
 
   private async insert(data: CreateQuestionBodyType): Promise<Entity<QuestionType>> {

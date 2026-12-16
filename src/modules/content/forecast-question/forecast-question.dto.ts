@@ -9,7 +9,7 @@ type ForecastTopicSummaryDto = {
 }
 
 type ParentDto = {
-  id: string
+  id: string | null
   questionId: string
   content: string
   part: 1 | 2 | 3
@@ -29,5 +29,5 @@ export type ForecastQuestionResponseDto = {
   parent?: ParentDto
   prev?: NeighborDto | null
   next?: NeighborDto | null
-  childPart3?: ForecastQuestionResponseDto[]
+  part3Count?: number
 }

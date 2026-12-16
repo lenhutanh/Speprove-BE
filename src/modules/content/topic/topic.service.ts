@@ -42,6 +42,29 @@ export class TopicService {
     return await this.topicRepository.create({ name: data.name, slug })
   }
 
+  public async findOrCreateMany(names: string[]): Promise<Entity<TopicType>[]> {
+    if (names.length === 0) return []
+    const nameBySlug = new Map<string, string>()
+    for (const name of names) {
+      const slug = generateSlug(name)
+      if (!nameBySlug.has(slug)) nameBySlug.set(slug, name)
+    }
+
+    const existing = await this.topicRepository.findBySlugs([...nameBySlug.keys()])
+    const topicBySlug = new Map(existing.map((topic) => [topic.slug, topic]))
+
+    const missing = [...nameBySlug.keys()].filter((slug) => !topicBySlug.has(slug))
+    if (missing.length > 0) {
+      await this.topicRepository.bulkWrite(
+        missing.map((slug) => ({ insertOne: { document: { name: nameBySlug.get(slug), slug } } }))
+      )
+      const created = await this.topicRepository.findBySlugs(missing)
+      for (const topic of created) topicBySlug.set(topic.slug, topic)
+    }
+
+    return names.map((name) => topicBySlug.get(generateSlug(name)) as Entity<TopicType>)
+  }
+
   public async update(id: string, data: UpdateTopicBodyType): Promise<TopicResponseDto> {
     const slug = generateSlug(data.name)
     await this.assertSlugFree(slug, id)
@@ -66,6 +89,10 @@ export class TopicService {
   public async getList(query: TopicsQueryType): Promise<Page<TopicResponseDto>> {
     const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query)
     return { data: this.topicMapper.toResponseList(data), meta }
+  }
+
+  public async countExisting(ids: string[]): Promise<number> {
+    return await this.topicRepository.count({ _id: { $in: ids } })
   }
 
   public async exists(id: string): Promise<boolean> {

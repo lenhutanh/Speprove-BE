@@ -79,7 +79,6 @@ describe('question', () => {
     const file = {
       quarter: 1,
       year: 2026,
-      isDefault: false,
       part1: [{ topicName: 'Music', questions: ['Do you like music?'] }],
       part23: [
         { cueCard: 'Describe a place', category: 'PLACE', bullets: ['where it is'], part3Questions: ['Why travel?'] }

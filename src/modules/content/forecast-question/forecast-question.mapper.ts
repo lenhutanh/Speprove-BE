@@ -51,7 +51,7 @@ export class ForecastQuestionMapper extends BaseMapper<Entity<ForecastQuestionTy
 
     if (isEntity(q.parentId)) {
       res.parent = {
-        id: q.parentId.id,
+        id: entity.cueCardLinkId ?? null,
         questionId: q.parentId.id,
         content: q.parentId.content,
         part: q.parentId.part,
@@ -62,10 +62,7 @@ export class ForecastQuestionMapper extends BaseMapper<Entity<ForecastQuestionTy
     if (q.part === 2) {
       res.category = q.category
       res.bulletPoints = q.bulletPoints || []
-
-      if (entity.followUpForecastQuestions && entity.followUpForecastQuestions.length > 0) {
-        res.childPart3 = entity.followUpForecastQuestions.map((p3Record: any) => this.toResponse(p3Record))
-      }
+      if (typeof entity.part3Count === 'number') res.part3Count = entity.part3Count
     }
 
     return res

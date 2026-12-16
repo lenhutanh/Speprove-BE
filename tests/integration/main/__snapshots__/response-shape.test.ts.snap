@@ -84,6 +84,7 @@ exports[`response shapes > forecast list 1`] = `
         "name": "Forecast Q1 2026",
         "quarter": 1,
         "slug": "forecast-q1-2026",
+        "status": "PUBLISHED",
         "thumbnail": null,
         "validFrom": "<date>",
         "validTo": "<date>",

@@ -12,7 +12,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Gap | `yes` marks a route that changes or lists data and has no permission check (section 4.1 of the security document) |
 
 1.1. A route with Auth `required` and Permission `-` is available to every signed-in user; the service then restricts it to the user's own resources where that applies.
-1.2. A permission check that exists in the code but is commented out is not shown, because it does not run. `GET /group` and `PUT /forecast/:id` are in that state and are not routes today.
+1.2. A permission check that exists in the code but is commented out is not shown, because it does not run. `GET /group` is in that state and are not routes today.
 1.3. This index is updated in the same change that adds, removes or protects a route.
 
 ## 2. Routes
@@ -21,7 +21,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| GET | `/account` | required | ACCOUNT:VIEW:ALL | - |  |
+| GET | `/account` | required | ACCOUNT:LIST | - |  |
 | GET | `/account/me` | required | - | - |  |
 | PUT | `/account/update-profile` | required | - | - |  |
 | PUT | `/account/select-voice` | required | - | - |  |
@@ -81,16 +81,16 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| GET | `/forecast-question` | public | - | - |  |
-| GET | `/forecast-question/:id` | public | - | - |  |
-| POST | `/forecast-question/import` | required | - | - | yes |
+| GET | `/forecast-question` | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | - |  |
+| GET | `/forecast-question/:id` | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | - |  |
+| POST | `/forecast-question/import` | required | FORECAST:UPDATE | - |  |
 
 ### 2.8. `/forecast-topic`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| GET | `/forecast-topic` | public | - | - |  |
-| GET | `/forecast-topic/:id` | public | - | - |  |
+| GET | `/forecast-topic` | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | - |  |
+| GET | `/forecast-topic/:id` | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | - |  |
 
 ### 2.9. `/forecast`
 
@@ -98,9 +98,13 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/forecast` | required | FORECAST:CREATE | - |  |
 | GET | `/forecast` | optional | - | - |  |
+| GET | `/forecast/all` | required | FORECAST:LIST | - |  |
 | POST | `/forecast/import` | required | FORECAST:CREATE | - |  |
-| GET | `/forecast/:id` | optional | - | - |  |
-| POST | `/forecast/:id/import-topics` | required | - | - | yes |
+| GET | `/forecast/:id` | optional | - (a `DRAFT` needs FORECAST:LIST) | - |  |
+| PUT | `/forecast/:id` | required | FORECAST:UPDATE | - |  |
+| DELETE | `/forecast/:id` | required | FORECAST:DELETE | - |  |
+| PUT | `/forecast/:id/status` | required | FORECAST:UPDATE | - |  |
+| POST | `/forecast/:id/import-topics` | required | FORECAST:UPDATE | - |  |
 
 ### 2.10. `/group`
 
@@ -143,7 +147,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| GET | `/permission` | required | PERMISSION:VIEW:ALL | - |  |
+| GET | `/permission` | required | PERMISSION:LIST | - |  |
 | POST | `/permission` | required | PERMISSION:CREATE | - |  |
 | GET | `/permission/:id` | required | PERMISSION:VIEW | - |  |
 | PUT | `/permission/:id` | required | PERMISSION:UPDATE | - |  |

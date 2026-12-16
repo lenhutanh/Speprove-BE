@@ -1,4 +1,5 @@
 DELETE /api/v1/account/:id
+DELETE /api/v1/forecast/:id
 DELETE /api/v1/group/:id
 DELETE /api/v1/notification/device-token
 DELETE /api/v1/permission-group/:id
@@ -24,6 +25,7 @@ GET /api/v1/forecast-question/:id
 GET /api/v1/forecast-topic
 GET /api/v1/forecast-topic/:id
 GET /api/v1/forecast/:id
+GET /api/v1/forecast/all
 GET /api/v1/group
 GET /api/v1/group/:id
 GET /api/v1/notification
@@ -102,6 +104,8 @@ PUT /api/v1/account/update-profile
 PUT /api/v1/attempt/:id/share
 PUT /api/v1/auth/change-password
 PUT /api/v1/auth/set-password
+PUT /api/v1/forecast/:id
+PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id

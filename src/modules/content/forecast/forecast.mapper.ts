@@ -1,13 +1,12 @@
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
-import { Entity, isEntity } from '~/core/persistence/entity.util'
+import { Entity } from '~/core/persistence/entity.util'
 import type { ForecastType } from './forecast.model'
 import { ForecastResponseDto } from './forecast.dto'
-import type { ImageFileType } from '../../file/file.model'
 
 @singleton()
 export class ForecastMapper extends BaseMapper<Entity<ForecastType>, ForecastResponseDto> {
-  toResponse(entity: Entity<ForecastType>): ForecastResponseDto {
+  toResponse(entity: Entity<ForecastType>, thumbnail: string | null = null): ForecastResponseDto {
     const { validFrom, validTo } = getQuarterRange(entity.quarter, entity.year)
 
     return {
@@ -16,7 +15,8 @@ export class ForecastMapper extends BaseMapper<Entity<ForecastType>, ForecastRes
       slug: entity.slug,
       quarter: entity.quarter,
       year: entity.year,
-      thumbnail: isEntity(entity.thumbnailId) ? (entity.thumbnailId as unknown as Entity<ImageFileType>).url : null,
+      status: entity.status,
+      thumbnail,
       description: entity.description || null,
       validFrom: validFrom.toISOString(),
       validTo: validTo.toISOString(),
