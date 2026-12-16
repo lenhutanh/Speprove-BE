@@ -2,13 +2,7 @@ import { singleton } from 'tsyringe'
 import { BaseProducer } from '~/core/queue/base.producer'
 import { JOB_NAME, QUEUE_NAME } from '~/core/queue/queue.constants'
 import { QueueRegistry } from '~/core/queue/queue.registry'
-import {
-  AssessJobData,
-  EvaluateJobData,
-  ExtractVocabularyJobData,
-  ScoreSessionJobData,
-  TranscribeJobData
-} from './speaking-job.type'
+import { AssessJobData, EvaluateJobData, ScoreSessionJobData, TranscribeJobData } from './speaking-job.type'
 import { logger } from '~/core/logging/logger'
 
 @singleton()
@@ -45,12 +39,6 @@ export class SpeakingProducer extends BaseProducer {
   public async scoreSession(data: ScoreSessionJobData) {
     return this.addJob(JOB_NAME.SPEAKING.SCORE_SESSION, data, {
       attempts: 3
-    })
-  }
-
-  public async extractVocabulary(data: ExtractVocabularyJobData) {
-    return this.addJob(JOB_NAME.SPEAKING.EXTRACT_VOCABULARY, data, {
-      attempts: 2
     })
   }
 }

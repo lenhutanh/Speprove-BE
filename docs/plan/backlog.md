@@ -113,7 +113,7 @@ Owner-managed and not assigned to the assistant: the product commitment (gate G1
 - [ ] Drop redundant indexes in code and run `syncIndexes` on each database (design F15).
 - [ ] `console.*` to the logger; `no-explicit-any` as an error for new code with a ratchet baseline.
 - [ ] Seed: `seed:reference` (idempotent) and `seed:demo` (development only, admin password from env).
-- [ ] AI vocabulary extraction behind a flag, off by default.
+- [x] AI vocabulary extraction: removed instead of put behind a flag (`feat/question-bank`).
 - [ ] `getById` no longer selects `+password`; `getList` goes through the repository with pagination; upload temp names use `randomUUID()`; escape SSML text in the Azure TTS provider.
 
 ## E3 Staging and CI/CD

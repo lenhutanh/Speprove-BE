@@ -6,15 +6,12 @@ import { QUEUE_NAME, JOB_NAME } from '~/core/queue/queue.constants'
 import {
   AssessJobData,
   EvaluateJobData,
-  ExtractVocabularyJobData,
   ScoreSessionJobData,
   TranscribeJobData
 } from '~/modules/practice/jobs/speaking-job.type'
 import { SpeakingAnalysisService } from '~/modules/assessment/speaking-analysis.service'
-import { VocabularyExtractionService } from '~/modules/practice/jobs/vocabulary-extraction.service'
 
-type SpeakingJobData =
-  TranscribeJobData | AssessJobData | EvaluateJobData | ScoreSessionJobData | ExtractVocabularyJobData
+type SpeakingJobData = TranscribeJobData | AssessJobData | EvaluateJobData | ScoreSessionJobData
 
 @singleton()
 export class SpeakingConsumer extends BaseConsumer<SpeakingJobData> {
@@ -22,8 +19,7 @@ export class SpeakingConsumer extends BaseConsumer<SpeakingJobData> {
 
   constructor(
     workerRegistry: WorkerRegistry,
-    private readonly speakingAnalysisService: SpeakingAnalysisService,
-    private readonly vocabularyExtractionService: VocabularyExtractionService
+    private readonly speakingAnalysisService: SpeakingAnalysisService
   ) {
     super(workerRegistry)
   }
@@ -49,9 +45,6 @@ export class SpeakingConsumer extends BaseConsumer<SpeakingJobData> {
         break
       case JOB_NAME.SPEAKING.SCORE_SESSION:
         await this.speakingAnalysisService.scoreSession(job.data as ScoreSessionJobData)
-        break
-      case JOB_NAME.SPEAKING.EXTRACT_VOCABULARY:
-        await this.vocabularyExtractionService.extractFromAttempt(job.data as ExtractVocabularyJobData)
         break
       default:
         throw new Error(`[Speaking Consumer] Unknown job: ${job.name}`)

@@ -3,6 +3,7 @@ DELETE /api/v1/group/:id
 DELETE /api/v1/notification/device-token
 DELETE /api/v1/permission-group/:id
 DELETE /api/v1/permission/:id
+DELETE /api/v1/vocabulary/:id
 DELETE /api/v1/voice-room/:id
 DELETE /api/v1/voice-room/:id/pin-question
 GET /api/v1/account
@@ -39,9 +40,9 @@ GET /api/v1/speaking-session/:id
 GET /api/v1/speaking-session/:id/current-question
 GET /api/v1/speaking-session/active-session
 GET /api/v1/topic
-GET /api/v1/vocabulary-suggestion
-GET /api/v1/vocabulary-suggestion/:id/audio
-GET /api/v1/vocabulary-suggestion/approved
+GET /api/v1/vocabulary
+GET /api/v1/vocabulary/:id/audio
+GET /api/v1/vocabulary/all
 GET /api/v1/voice
 GET /api/v1/voice-room
 GET /api/v1/voice-room/:id
@@ -86,7 +87,7 @@ POST /api/v1/question
 POST /api/v1/speaking-session
 POST /api/v1/speaking-session/:id/retry
 POST /api/v1/topic
-POST /api/v1/vocabulary-suggestion
+POST /api/v1/vocabulary
 POST /api/v1/voice
 POST /api/v1/voice-room
 POST /api/v1/voice-room/:id/join
@@ -105,10 +106,11 @@ PUT /api/v1/group/:id
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
 PUT /api/v1/question/:id
+PUT /api/v1/question/:id/status
 PUT /api/v1/topic/:id
-PUT /api/v1/vocabulary-suggestion/:id
-PUT /api/v1/vocabulary-suggestion/:id/approve
-PUT /api/v1/vocabulary-suggestion/:id/hide
+PUT /api/v1/topic/:id/status
+PUT /api/v1/vocabulary/:id
+PUT /api/v1/vocabulary/:id/status
 PUT /api/v1/voice-room/:id/pin-question
 PUT /api/v1/voice/:id
 PUT /api/v1/voice/:id/default

@@ -68,7 +68,7 @@ The composition root, the only place allowed to import every module: the Express
 Ten business modules. A module with two or more entities has one folder per entity; the others are flat.
 
 - `account` (profile; sub-folders `group/`, `permission/`, `permission-group/`) and `auth` (credentials, OTP, Google; sub-folders `session/`, `social-identity/`).
-- `content` (sub-folders `topic/`, `question/`, `forecast/`, `forecast-topic/`, `forecast-question/`, `vocabulary/`, `voice/`).
+- `content` (sub-folders `topic/`, `question/`, `forecast/`, `forecast-topic/`, `forecast-question/`, `vocabulary/`, `voice/`). Other modules take questions through `content/public.ts`.
 - `practice` (sub-folders `attempt/`, `mock-test/`, `jobs/`) and `assessment` (scoring stages with `adapters/` for Groq, Azure and the evaluator).
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
 - `file` (direct upload to object storage with presigned URLs, content checks, cleanup job), `tts` (generated audio cache and the TTS providers).

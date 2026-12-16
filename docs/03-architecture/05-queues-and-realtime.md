@@ -23,7 +23,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo and push notifications through FCM (`concurrency: 10`) |
 | `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
-| `speaking-queue` | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate`, `speaking:score-session`, `speaking:extract-vocabulary` | The scoring pipeline stages, session scoring, vocabulary extraction |
+| `speaking-queue` | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate`, `speaking:score-session` | The scoring pipeline stages, session scoring |
 
 2.1. Queue names are constants in `src/core/queue/queue.constants.ts`. Module-specific job names live in their module constants (for example `NOTIFICATION_JOB_NAME` in `src/modules/notification/notification.constants.ts`). Do not write a queue or job name as a string elsewhere.
 2.2. A **producer** is the only code that adds jobs: `BaseProducer` (`src/core/queue/base.producer.ts`) and its subclasses `SpeakingProducer` (`src/modules/practice/jobs/`), `PaymentReconcileProducer` (`src/modules/billing/payment/`), and `NotificationProducer` (`src/modules/notification/jobs/`).
@@ -41,7 +41,6 @@ flowchart LR
 | Failed jobs | kept | `BaseProducer.defaultOptions` (`removeOnFail: false`) |
 | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate` | 3 attempts, exponential backoff starting at 5000 ms; transcribe has priority 1 | `SpeakingProducer` |
 | `speaking:score-session` | 3 attempts | `SpeakingProducer` |
-| `speaking:extract-vocabulary` | 2 attempts | `SpeakingProducer` |
 | `billing:reconcile-payments` | 1 attempt (the next run is the retry); every 60 s | `PaymentReconcileProducer.schedule()` at start |
 | `notification:send-otp` | 5 attempts, exponential backoff (5000 ms), priority 1; removed on failure because it holds the code | `NotificationProducer` |
 | `notification:send-push` | 5 attempts, exponential backoff (5000 ms), priority 5; the last 500 failed jobs are kept; `UnrecoverableError` skips retries on permanent 4xx / dead FCM tokens | `NotificationProducer`, `NotificationConsumer` |

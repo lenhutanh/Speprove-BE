@@ -15,13 +15,9 @@ export const TOKENS = {
 
   IPermissionGroupRepository: Symbol('IPermissionGroupRepository'),
 
-  IQuestionRepository: Symbol('IQuestionRepository'),
-
   IGeneratedAudioRepository: Symbol('IGeneratedAudioRepository'),
 
   ISessionRepository: Symbol('ISessionRepository'),
-
-  ITopicRepository: Symbol('ITopicRepository'),
 
   IVoiceRepository: Symbol('IVoiceRepository'),
 
@@ -41,8 +37,6 @@ export const TOKENS = {
   ILLMProvider: Symbol('ILLMProvider'),
 
   IAccountProviderRepository: Symbol('IAccountProviderRepository'),
-
-  IVocabularySuggestionRepository: Symbol('IVocabularySuggestionRepository'),
 
   IVoiceRoomRepository: Symbol('IVoiceRoomRepository')
 }

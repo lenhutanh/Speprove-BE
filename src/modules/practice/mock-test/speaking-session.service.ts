@@ -14,7 +14,7 @@ import { ForecastQuestionService } from '../../content/forecast-question/forecas
 import { SPEAKING_SESSION_LIST } from './speaking-session.validation'
 import type { SpeakingSessionType } from './speaking-session.model'
 import { AttemptService } from '../attempt/attempt.service'
-import { PART_KIND } from '../../content/question/question.constants'
+import { PART_KIND } from '~/modules/content/public'
 import {
   SESSION_STATUS,
   SPEAKING_SESSION_TYPE,

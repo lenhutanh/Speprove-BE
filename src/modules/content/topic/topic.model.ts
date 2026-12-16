@@ -1,12 +1,14 @@
 import { InferSchemaType, model, models, Types } from 'mongoose'
-import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
+import { createBaseSchema } from '~/core/persistence/base.schema'
+import { TOPIC_LIMITS, TOPIC_STATUS } from './topic.constants'
 
 const topicSchema = createBaseSchema({
-  ...SOFT_DELETE_FIELDS,
   name: {
     type: String,
     required: true,
-    trim: true
+    trim: true,
+    minlength: TOPIC_LIMITS.NAME_MIN,
+    maxlength: TOPIC_LIMITS.NAME_MAX
   },
   slug: {
     type: String,
@@ -15,9 +17,10 @@ const topicSchema = createBaseSchema({
     trim: true
   },
   status: {
-    type: Number,
+    type: String,
+    enum: Object.values(TOPIC_STATUS),
     required: true,
-    default: 1
+    default: TOPIC_STATUS.ACTIVE
   }
 })
 

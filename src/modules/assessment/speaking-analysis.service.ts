@@ -3,7 +3,7 @@ import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { ATTEMPT_STATUS } from '../practice/attempt/attempt.constants'
-import { PART_KIND } from '../content/question/question.constants'
+import { PART_KIND } from '~/modules/content/public'
 import {
   SESSION_STATUS,
   SPEAKING_SESSION_MODE,
@@ -304,12 +304,6 @@ export class SpeakingAnalysisService {
       }
 
       logger.info(`Finish evaluating attempt ${attemptId} at: `, Date.now())
-
-      try {
-        await this.speakingProducer.extractVocabulary({ attemptId })
-      } catch (error) {
-        logger.warn(`Skip enqueueing vocabulary extraction for attempt ${attemptId}: ${this._formatError(error)}`)
-      }
 
       if (updatedAttempt.mode === SPEAKING_SESSION_MODE.MOCK && updatedAttempt.speakingSessionId) {
         const sessionId = updatedAttempt.speakingSessionId

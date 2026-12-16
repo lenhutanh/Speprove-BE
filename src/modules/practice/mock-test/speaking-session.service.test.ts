@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PART_KIND } from '~/modules/content/question/question.constants'
+import { PART_KIND } from '~/modules/content/public'
 import { INSTRUCTION_SCRIPTS, SESSION_STATUS } from './speaking-session.constants'
 import { SpeakingSessionService } from './speaking-session.service'
 

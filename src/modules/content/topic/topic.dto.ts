@@ -1,8 +1,10 @@
+import type { TopicStatus } from './topic.constants'
+
 export type TopicResponseDto = {
   id: string
   name: string
   slug: string
-  status: number
+  status: TopicStatus
 }
 
 export type TopicSummaryDto = {

@@ -12,7 +12,6 @@ import { TopicService } from '../topic/topic.service'
 import { QuestionService } from '../question/question.service'
 import { IForecastTopicRepository } from '~/modules/content/forecast-topic/forecast-topic.repository.interface'
 import { IForecastQuestionRepository } from '~/modules/content/forecast-question/forecast-question.repository.interface'
-import { STATUS } from '~/core/persistence/status.constants'
 import { PART_KIND } from '~/modules/content/question/question.constants'
 
 @singleton()
@@ -135,8 +134,7 @@ export class ForecastService {
         const question = await this.questionService.findOrCreate({
           content: qContent,
           part: PART_KIND.ONE,
-          topicId: topic.id,
-          status: STATUS.ACTIVE
+          topicId: topic.id
         })
 
         await this.forecastQuestionRepository.create({
@@ -157,8 +155,7 @@ export class ForecastService {
         content: item.cueCard,
         part: PART_KIND.TWO,
         category,
-        bulletPoints: item.bullets,
-        status: STATUS.ACTIVE
+        bulletPoints: item.bullets
       })
 
       await this.forecastQuestionRepository.create({
@@ -174,8 +171,7 @@ export class ForecastService {
         const part3Question = await this.questionService.findOrCreate({
           content: qContent,
           part: PART_KIND.THREE,
-          parentId: part2Question.id,
-          status: STATUS.ACTIVE
+          parentId: part2Question.id
         })
 
         await this.forecastQuestionRepository.create({

@@ -31,7 +31,7 @@ import {
   VOICE_ROOM_SOCKET_ROOMS,
   VOICE_ROOM_STATUS
 } from './voice-room.constants'
-import { QuestionService } from '~/modules/content/question/question.service'
+import { QuestionService } from '~/modules/content/public'
 import { logger } from '~/core/logging/logger'
 
 @singleton()

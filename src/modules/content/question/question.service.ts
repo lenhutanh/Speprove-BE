@@ -1,136 +1,109 @@
-import { PART_KIND } from './question.constants'
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
-import { IQuestionRepository } from './question.repository.interface'
-import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
-import { CreateQuestionBodyType, QuestionsQueryType, UpdateQuestionBodyType } from './question.type'
-import { QUESTION_LIST } from './question.validation'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { Entity } from '~/core/persistence/entity.util'
-import { QuestionMapper } from './question.mapper'
-import { QuestionSummaryDto } from './question.dto'
-import { checkSpelling, getSuggestions } from './question-spelling.service'
+import { Page } from '~/core/persistence/list'
+import { TopicService } from '../topic/topic.service'
 import { VoiceService } from '../voice/voice.service'
-
-type QuestionWithContext = Omit<Entity<Part2QuestionType & Part3QuestionType>, 'topicId' | 'parentId'> & {
-  topicId?: { name: string } | null
-  parentId?: { content: string } | null
-}
+import { PART_KIND, QUESTION_MESSAGES, QUESTION_STATUS, QUESTION_TOKENS, QuestionStatus } from './question.constants'
+import { QuestionResponseDto, QuestionSummaryDto } from './question.dto'
+import { QuestionMapper } from './question.mapper'
+import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
+import { IQuestionRepository } from './question.repository.interface'
+import { CreateQuestionBodyType, QuestionsQueryType, UpdateQuestionBodyType } from './question.type'
+import {
+  cleanQuestionContent,
+  isOfferedQuestion,
+  normalizeQuestionContent,
+  questionScope,
+  QuestionWithContext
+} from './question.util'
 
 @singleton()
 export class QuestionService {
   constructor(
-    @inject(TOKENS.IQuestionRepository) private readonly questionRepository: IQuestionRepository,
+    @inject(QUESTION_TOKENS.IQuestionRepository) private readonly questionRepository: IQuestionRepository,
     private readonly questionMapper: QuestionMapper,
+    private readonly topicService: TopicService,
     private readonly voiceService: VoiceService
   ) {}
 
-  public async createNew(data: CreateQuestionBodyType) {
-    const { errors } = checkSpelling(data.content)
+  public async createNew(data: CreateQuestionBodyType): Promise<QuestionResponseDto> {
+    const content = cleanQuestionContent(data.content)
+    await this.assertReferences(data)
+    await this.assertContentFree(questionScope(data), content)
 
-    if (errors.length) {
-      const suggestions = errors.map((w) => ({
-        word: w,
-        suggestion: getSuggestions(w)
-      }))
-
-      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `Spelling errors: ${JSON.stringify(suggestions)}`)
+    try {
+      const question = await this.insert({ ...data, content })
+      return this.questionMapper.toResponse(question)
+    } catch (error) {
+      if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, QUESTION_MESSAGES.TAKEN)
+      throw error
     }
-
-    let question: Entity<QuestionType> | null = null
-
-    switch (data.part) {
-      case PART_KIND.ONE:
-        question = await this.questionRepository.createPart1Question({
-          ...data,
-          topicId: data.topicId
-        })
-        break
-
-      case PART_KIND.TWO:
-        question = await this.questionRepository.createPart2Question(data)
-        break
-
-      case PART_KIND.THREE:
-        question = await this.questionRepository.createPart3Question({
-          ...data,
-          parentId: data.parentId
-        })
-        break
-    }
-
-    return this.questionMapper.toResponse(question)
   }
 
   public async findOrCreate(data: CreateQuestionBodyType): Promise<Entity<QuestionType>> {
-    let question: Entity<QuestionType> | null = null
+    const content = cleanQuestionContent(data.content)
+    const existed = await this.questionRepository.findOne({
+      ...questionScope(data),
+      normalizedContent: normalizeQuestionContent(content)
+    })
+    return existed ?? (await this.insert({ ...data, content }))
+  }
 
-    switch (data.part) {
-      case PART_KIND.ONE:
-        question = await this.questionRepository.findOne({
-          content: data.content.trim(),
-          part: PART_KIND.ONE,
-          topicId: data.topicId
-        })
-        break
-
-      case PART_KIND.TWO:
-        question = await this.questionRepository.findOne({
-          content: data.content.trim(),
-          part: PART_KIND.TWO
-        })
-        break
-
-      case PART_KIND.THREE:
-        question = await this.questionRepository.findOne({
-          content: data.content.trim(),
-          part: PART_KIND.THREE,
-          parentId: data.parentId
-        })
-        break
+  public async update(id: string, data: UpdateQuestionBodyType): Promise<QuestionResponseDto> {
+    const question = (await this.findExisting(id)) as Entity<Part3QuestionType>
+    const changesCard = data.category !== undefined || data.bulletPoints !== undefined
+    if (changesCard && question.part !== PART_KIND.TWO) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART2_ONLY)
     }
 
-    if (question) {
-      return question
+    const content = data.content === undefined ? undefined : cleanQuestionContent(data.content)
+    if (content !== undefined && content !== question.content) {
+      const scope = { part: question.part, topicId: question.topicId, parentId: question.parentId }
+      await this.assertContentFree(scope, content, question.id)
     }
 
-    let createdQuestion: Entity<QuestionType> | null = null
-    switch (data.part) {
-      case PART_KIND.ONE:
-        createdQuestion = await this.questionRepository.createPart1Question({
+    // The part in the filter makes Mongoose cast with the discriminator, which owns category and bulletPoints
+    let updated: Entity<QuestionType> | null
+    try {
+      updated = await this.questionRepository.updateOne(
+        { _id: id, part: question.part },
+        {
           ...data,
-          topicId: data.topicId
-        })
-        break
-
-      case PART_KIND.TWO:
-        createdQuestion = await this.questionRepository.createPart2Question(data)
-        break
-
-      case PART_KIND.THREE:
-        createdQuestion = await this.questionRepository.createPart3Question({
-          ...data,
-          parentId: data.parentId
-        })
-        break
+          ...(content !== undefined && { content, normalizedContent: normalizeQuestionContent(content) })
+        }
+      )
+    } catch (error) {
+      if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, QUESTION_MESSAGES.TAKEN)
+      throw error
     }
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
+    return this.questionMapper.toResponse(updated)
+  }
 
-    if (!createdQuestion) {
-      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create question')
-    }
+  public async setStatus(id: string, status: QuestionStatus): Promise<QuestionResponseDto> {
+    const question = await this.questionRepository.updateById(id, { status })
+    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
+    return this.questionMapper.toResponse(question)
+  }
 
-    return createdQuestion
+  public async getList(query: QuestionsQueryType): Promise<Page<QuestionResponseDto>> {
+    const { data, meta } = await this.questionRepository.listByQuery(query)
+    return { data: this.questionMapper.toResponseList(data), meta }
   }
 
   public async getSummary(id: string): Promise<QuestionSummaryDto> {
     const question = (await this.questionRepository.findById(id, {
       populate: [
-        { path: 'topicId', select: 'name' },
-        { path: 'parentId', select: 'content' }
+        { path: 'topicId', select: 'name status' },
+        { path: 'parentId', select: 'content status' }
       ]
     })) as QuestionWithContext | null
-    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
+    if (!question || !isOfferedQuestion(question)) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
+    }
 
     return {
       id: question.id,
@@ -143,26 +116,51 @@ export class QuestionService {
     }
   }
 
-  public async update(id: string, data: UpdateQuestionBodyType) {
-    const question = await this.questionRepository.updateById(id, data)
-    if (!question) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
-    }
+  public async getQuestionAudio(questionId: string, voiceId: string): Promise<{ audioUrl: string }> {
+    const question = await this.findExisting(questionId)
+    const audio = await this.voiceService.getAudio(voiceId, question.content)
+    return { audioUrl: audio.audioUrl }
+  }
+
+  public async countExisting(ids: string[]): Promise<number> {
+    return await this.questionRepository.count({ _id: { $in: ids } })
+  }
+
+  private async findExisting(id: string): Promise<Entity<QuestionType>> {
+    const question = await this.questionRepository.findById(id)
+    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
     return question
   }
 
-  public async getList(query: QuestionsQueryType) {
-    const { data, meta } = await this.questionRepository.list(QUESTION_LIST, query)
-    return { data: this.questionMapper.toResponseList(data), meta }
+  private async insert(data: CreateQuestionBodyType): Promise<Entity<QuestionType>> {
+    const fields = { ...data, normalizedContent: normalizeQuestionContent(data.content) }
+    switch (fields.part) {
+      case PART_KIND.ONE:
+        return await this.questionRepository.createPart1Question(fields)
+      case PART_KIND.TWO:
+        return await this.questionRepository.createPart2Question(fields)
+      case PART_KIND.THREE:
+        return await this.questionRepository.createPart3Question(fields)
+    }
   }
 
-  public async getQuestionAudio(questionId: string, voiceId: string) {
-    const question = await this.questionRepository.findById(questionId)
+  private async assertReferences(data: CreateQuestionBodyType): Promise<void> {
+    if (data.part === PART_KIND.ONE && !(await this.topicService.exists(data.topicId))) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.TOPIC_MISSING)
+    }
+    if (data.part !== PART_KIND.THREE) return
 
-    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, 'Question not found')
+    const isCueCard = await this.questionRepository.count({ _id: data.parentId, part: PART_KIND.TWO })
+    if (!isCueCard) throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.CUE_CARD_MISSING)
+  }
 
-    const audio = await this.voiceService.getAudio(voiceId, question.content)
-
-    return { audioUrl: audio.audioUrl }
+  private async assertContentFree(scope: object, content: string, ownId?: string): Promise<void> {
+    const holder = await this.questionRepository.findOne({
+      ...scope,
+      normalizedContent: normalizeQuestionContent(content)
+    })
+    if (holder && holder.id !== ownId) {
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, QUESTION_MESSAGES.TAKEN)
+    }
   }
 }

@@ -25,7 +25,7 @@ import { registerQuestionModule } from '~/modules/content/question/question.di'
 import { registerSessionModule } from '~/modules/auth/session/session.di'
 import { registerSpeakingSessionModule } from '~/modules/practice/mock-test/speaking-session.di'
 import { registerTopicModule } from '~/modules/content/topic/topic.di'
-import { registerVocabularySuggestionModule } from '~/modules/content/vocabulary/vocabulary-suggestion.di'
+import { registerVocabularyModule } from '~/modules/content/vocabulary/vocabulary.di'
 import { registerVoiceModule } from '~/modules/content/voice/voice.di'
 import { registerVoiceRoomModule } from '~/modules/voice-room/voice-room.di'
 import { logger } from '~/core/logging/logger'
@@ -60,7 +60,7 @@ export function setupContainer(): void {
   registerBillingModule()
   registerAccountProviderModule()
   registerTTSModule()
-  registerVocabularySuggestionModule()
+  registerVocabularyModule()
   registerVoiceRoomModule()
 
   logger.info('DI container ready\n')
