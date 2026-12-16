@@ -19,11 +19,11 @@ const yearSchema = z
   .refine((year) => year <= latestForecastYear())
 const quarterSchema = z.number().int().min(FORECAST_LIMITS.QUARTER_MIN).max(FORECAST_LIMITS.QUARTER_MAX)
 
-const quarterFilterSchema = z.coerce
+const yearFilterSchema = z.coerce
   .number()
   .int()
-  .min(FORECAST_LIMITS.QUARTER_MIN)
-  .max(FORECAST_LIMITS.QUARTER_MAX)
+  .min(FORECAST_LIMITS.YEAR_MIN)
+  .refine((year) => year <= latestForecastYear())
   .optional()
 
 export const createForecastSchema = createBodySchema({
@@ -48,7 +48,7 @@ export const setForecastStatusSchema = updateBodySchema({
 export const FORECAST_LIST = defineList({
   pagination: 'offset',
   filters: {
-    quarter: quarterFilterSchema
+    year: yearFilterSchema
   },
   searchable: ['name'],
   sortable: ['createdAt'],
@@ -61,7 +61,7 @@ export const FORECAST_ADMIN_LIST = defineList({
   pagination: 'offset',
   filters: {
     status: z.enum(FORECAST_STATUS).optional(),
-    quarter: quarterFilterSchema
+    year: yearFilterSchema
   },
   searchable: ['name'],
   sortable: ['createdAt'],
