@@ -7,6 +7,7 @@ import { ForecastTopicQueryType } from './forecast-topic.type'
 import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
 import { FORECAST_TOPIC_LIST } from './forecast-topic.validation'
+import { TOPIC_STATUS } from '../topic/topic.constants'
 
 const withTopic = (row: any) => ({ ...toEntity(row), topicId: toEntity(row.topicId) })
 
@@ -46,7 +47,7 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
     return rows.map(withTopic)
   }
 
-  public async getList(query: ForecastTopicQueryType): Promise<any> {
+  public async getList(query: ForecastTopicQueryType, onlyActive: boolean): Promise<any> {
     const { page, limit, search, forecastId, topicId } = query
     const pipeline: PipelineStage[] = [
       {
@@ -71,6 +72,7 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
       },
       { $unwind: '$topicId' }
     )
+    if (onlyActive) pipeline.push({ $match: { 'topicId.status': TOPIC_STATUS.ACTIVE } })
 
     const searchMatch = searchCondition(FORECAST_TOPIC_LIST, search)
     if (searchMatch) pipeline.push({ $match: searchMatch })
@@ -79,5 +81,23 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
 
     const result = await this.aggregatePage(pipeline, page, limit)
     return { ...result, data: result.data.map(withTopic) }
+  }
+
+  public async findInactiveLinkIds(forecastId: string): Promise<string[]> {
+    const rows = await this.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { forecastId: new Types.ObjectId(forecastId) } },
+      {
+        $lookup: {
+          from: 'topics',
+          localField: 'topicId',
+          foreignField: '_id',
+          pipeline: [{ $match: { status: TOPIC_STATUS.INACTIVE } }, { $project: { _id: 1 } }],
+          as: 'inactive'
+        }
+      },
+      { $match: { inactive: { $ne: [] } } },
+      { $project: { _id: 1 } }
+    ])
+    return rows.map((row) => String(row._id))
   }
 }

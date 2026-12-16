@@ -1,18 +1,29 @@
-import { CreateForecastBodyType, ForecastQueryType } from '~/modules/content/forecast/forecast.type'
+import {
+  CreateForecastBodyType,
+  ForecastAdminQueryType,
+  ForecastQueryType,
+  ImportForecastBodyType,
+  SetForecastStatusBodyType,
+  UpdateForecastBodyType
+} from '~/modules/content/forecast/forecast.type'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { IForecastRepository } from './forecast.repository.interface'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastMapper } from './forecast.mapper'
-import { generateSlug } from '~/core/utils/slugify.util'
-import { FORECAST_STATUS } from './forecast.constants'
-import { FORECAST_LIST } from './forecast.validation'
+import { forecastPeriodName, forecastPeriodSlug } from './forecast.util'
+import { FORECAST_LIMITS, FORECAST_MESSAGES, FORECAST_STATUS, FORECAST_STATUS_FLOW } from './forecast.constants'
+import { FORECAST_ADMIN_LIST, FORECAST_LIST } from './forecast.validation'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { Entity } from '~/core/persistence/entity.util'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
+import type { ForecastType } from './forecast.model'
 import { TopicService } from '../topic/topic.service'
 import { QuestionService } from '../question/question.service'
 import { IForecastTopicRepository } from '~/modules/content/forecast-topic/forecast-topic.repository.interface'
 import { IForecastQuestionRepository } from '~/modules/content/forecast-question/forecast-question.repository.interface'
 import { PART_KIND } from '~/modules/content/question/question.constants'
+import { FILE_PURPOSE, FileService } from '~/modules/file/public'
 
 @singleton()
 export class ForecastService {
@@ -22,63 +33,117 @@ export class ForecastService {
     private readonly topicService: TopicService,
     private readonly questionService: QuestionService,
     @inject(TOKENS.IForecastTopicRepository) private readonly forecastTopicRepository: IForecastTopicRepository,
-    @inject(TOKENS.IForecastQuestionRepository) private readonly forecastQuestionRepository: IForecastQuestionRepository
+    @inject(TOKENS.IForecastQuestionRepository)
+    private readonly forecastQuestionRepository: IForecastQuestionRepository,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
+    private readonly fileService: FileService
   ) {}
-  public async createNew(data: CreateForecastBodyType) {
-    const existed = await this.forecastRepository.findOne({
-      quarter: data.quarter,
-      year: data.year
+  public async createNew(userId: string, data: CreateForecastBodyType) {
+    await this.assertPeriodFree(data.quarter, data.year)
+
+    const name = forecastPeriodName(data.quarter, data.year)
+    const forecast = await this.transactionRunner.run(async () => {
+      if (data.thumbnailId) {
+        await this.fileService.claimFiles(userId, FILE_PURPOSE.FORECAST_THUMBNAIL, [data.thumbnailId])
+      }
+      return await this.forecastRepository.create({ ...data, name, slug: forecastPeriodSlug(data.quarter, data.year) })
     })
-    if (existed) {
-      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, `Forecast for Q${data.quarter} ${data.year} already exists`)
+    const [response] = await this.toResponses([forecast])
+    return response
+  }
+
+  public async update(userId: string, id: string, data: UpdateForecastBodyType) {
+    const current = await this.findById(id)
+    const oldThumbnailId = current.thumbnailId ? String(current.thumbnailId) : null
+    const changesThumbnail = data.thumbnailId !== undefined && data.thumbnailId !== oldThumbnailId
+    const quarter = data.quarter ?? current.quarter
+    const year = data.year ?? current.year
+    const changesPeriod = quarter !== current.quarter || year !== current.year
+    if (changesPeriod) await this.assertPeriodFree(quarter, year, id)
+
+    const forecast = await this.transactionRunner.run(async () => {
+      if (changesThumbnail && data.thumbnailId) {
+        await this.fileService.claimFiles(userId, FILE_PURPOSE.FORECAST_THUMBNAIL, [data.thumbnailId])
+      }
+      if (changesThumbnail && oldThumbnailId) await this.fileService.markDeleted([oldThumbnailId])
+      const slug = changesPeriod ? { slug: forecastPeriodSlug(quarter, year) } : {}
+      return await this.forecastRepository.updateById(id, { $set: { ...data, ...slug } })
+    })
+    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NOT_FOUND)
+    const [response] = await this.toResponses([forecast])
+    return response
+  }
+
+  public async setStatus(id: string, { status }: SetForecastStatusBodyType) {
+    const current = await this.findById(id)
+    if (!FORECAST_STATUS_FLOW[current.status].includes(status)) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.STATUS_CHANGE)
+    }
+    if (
+      status === FORECAST_STATUS.PUBLISHED &&
+      (await this.forecastQuestionRepository.count({ forecastId: id })) === 0
+    ) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.PUBLISH_EMPTY)
     }
 
-    const name = `IELTS Speaking Forecast Q${data.quarter} ${data.year}`
-    const slug = generateSlug(name)
+    const forecast = await this.forecastRepository.updateOne({ _id: id, status: current.status }, { $set: { status } })
+    if (!forecast) throw new AppError(ERROR_CODES.CONFLICT, FORECAST_MESSAGES.STATUS_CHANGE)
+    const [response] = await this.toResponses([forecast])
+    return response
+  }
 
-    const createData = {
-      ...data,
-      name,
-      slug,
-      thumbnailId: data.thumbnailId || undefined
+  public async delete(id: string) {
+    const current = await this.findById(id)
+    if (current.status !== FORECAST_STATUS.DRAFT) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.DELETE_DRAFT_ONLY)
     }
 
-    const forecast = await this.forecastRepository.create(createData)
-    return this.forecastMapper.toResponse(forecast)
+    await this.transactionRunner.run(async () => {
+      const deleted = await this.forecastRepository.hardDeleteMany({ _id: id, status: FORECAST_STATUS.DRAFT })
+      if (deleted === 0) throw new AppError(ERROR_CODES.CONFLICT, FORECAST_MESSAGES.DELETE_DRAFT_ONLY)
+      await this.forecastTopicRepository.hardDeleteMany({ forecastId: id })
+      await this.forecastQuestionRepository.hardDeleteMany({ forecastId: id })
+      if (current.thumbnailId) await this.fileService.markDeleted([String(current.thumbnailId)])
+    })
   }
 
   public async getList(query: ForecastQueryType) {
-    const { data, meta } = await this.forecastRepository.list(FORECAST_LIST, query)
-    return { data: this.forecastMapper.toResponseList(data), meta }
+    const { data, meta } = await this.forecastRepository.list(FORECAST_LIST, query, {
+      status: FORECAST_STATUS.PUBLISHED
+    })
+    return { data: await this.toResponses(data), meta }
   }
 
-  public async getDetails(id: string) {
-    const forecast = await this.forecastRepository.findById(id, {
-      populate: 'thumbnailId'
-    })
-    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast not found')
-    return this.forecastMapper.toResponse(forecast)
+  public async listAll(query: ForecastAdminQueryType) {
+    const { data, meta } = await this.forecastRepository.list(FORECAST_ADMIN_LIST, query)
+    return { data: await this.toResponses(data), meta }
+  }
+
+  public async getDetails(id: string, asAdmin: boolean) {
+    const forecast = await this.findReadable(id, asAdmin)
+    const [response] = await this.toResponses([forecast])
+    return response
+  }
+
+  public async assertExists(id: string): Promise<void> {
+    await this.findById(id)
+  }
+
+  public async assertReadable(id: string, asAdmin: boolean): Promise<void> {
+    await this.findReadable(id, asAdmin)
   }
 
   public async findById(id: string) {
     const forecast = await this.forecastRepository.findById(id)
-    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast not found')
+    if (!forecast) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NOT_FOUND)
     return forecast
   }
 
   public async getCurrentActiveForecast() {
-    let forecast = await this.forecastRepository.findOne({ isDefault: true, status: FORECAST_STATUS.PUBLISHED })
-
-    if (!forecast) {
-      const activeForecasts = await this.forecastRepository.findMany(
-        { status: FORECAST_STATUS.PUBLISHED },
-        { sort: { year: -1, quarter: -1 }, limit: 1 }
-      )
-      if (activeForecasts && activeForecasts.length > 0) {
-        forecast = activeForecasts[0]
-      }
-    }
-
+    const forecast = await this.forecastRepository.findOne(
+      { status: FORECAST_STATUS.PUBLISHED },
+      { sort: { year: -1, quarter: -1 } }
+    )
     if (!forecast) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'No active forecast is currently available')
     }
@@ -86,103 +151,115 @@ export class ForecastService {
     return forecast
   }
 
-  public async importForecast(data: any) {
-    const { quarter, year, isDefault, part1, part23 } = data
+  public async importForecast({ quarter, year, part1, part23 }: ImportForecastBodyType) {
+    const name = forecastPeriodName(quarter, year)
+    const forecast = await this.transactionRunner.run(async () => {
+      const forecast = (await this.forecastRepository.updateOne(
+        { quarter, year },
+        { $setOnInsert: { name, slug: forecastPeriodSlug(quarter, year), status: FORECAST_STATUS.DRAFT } },
+        { upsert: true }
+      )) as Entity<ForecastType>
 
-    if (isDefault) {
-      await this.forecastRepository.updateMany({ isDefault: true }, { isDefault: false })
-    }
+      const topics = await this.topicService.findOrCreateMany(part1.map((item) => item.topicName))
+      const topicLinkIds = await this.syncTopicLinks(
+        forecast.id,
+        topics.map((topic) => topic.id)
+      )
 
-    const forecastName = `IELTS Speaking Forecast Q${quarter} ${year}`
-    const forecastSlug = generateSlug(forecastName)
+      const part1Rows = part1.flatMap((item, index) =>
+        item.questions.map((content, order) => ({ topicId: topics[index].id, content, order: order + 1 }))
+      )
+      const part1Questions = await this.questionService.findOrCreateMany(
+        part1Rows.map(({ topicId, content }) => ({ part: PART_KIND.ONE, topicId, content }))
+      )
 
-    let forecast = await this.forecastRepository.findOne({ quarter, year })
-    if (!forecast) {
-      forecast = await this.forecastRepository.create({
-        name: forecastName,
-        slug: forecastSlug,
-        quarter,
-        year,
-        isDefault,
-        status: FORECAST_STATUS.PUBLISHED
-      })
-    } else {
-      forecast.isDefault = isDefault
-      forecast.status = FORECAST_STATUS.PUBLISHED
-      await this.forecastRepository.updateById(forecast.id, { isDefault, status: FORECAST_STATUS.PUBLISHED })
-    }
+      const cueCards = await this.questionService.findOrCreateMany(
+        part23.map((item) => ({
+          part: PART_KIND.TWO,
+          content: item.cueCard,
+          category: item.category,
+          bulletPoints: item.bullets
+        }))
+      )
 
-    await this.forecastTopicRepository.hardDeleteMany({ forecastId: forecast.id })
-    await this.forecastQuestionRepository.hardDeleteMany({ forecastId: forecast.id })
+      const part3Rows = part23.flatMap((item, index) =>
+        item.part3Questions.map((content, order) => ({ parentId: cueCards[index].id, content, order: order + 1 }))
+      )
+      const part3Questions = await this.questionService.findOrCreateMany(
+        part3Rows.map(({ parentId, content }) => ({ part: PART_KIND.THREE, parentId, content }))
+      )
 
-    for (let tIndex = 0; tIndex < part1.length; tIndex++) {
-      const item = part1[tIndex]
-
-      const topic = await this.topicService.findOrCreate({
-        name: item.topicName
-      })
-
-      const ft = await this.forecastTopicRepository.create({
-        forecastId: forecast.id,
-        topicId: topic.id,
-        order: tIndex + 1
-      })
-
-      for (let qIndex = 0; qIndex < item.questions.length; qIndex++) {
-        const qContent = item.questions[qIndex]
-
-        const question = await this.questionService.findOrCreate({
-          content: qContent,
+      await this.syncQuestionLinks(forecast.id, [
+        ...part1Rows.map((row, index) => ({
+          questionId: part1Questions[index].id,
           part: PART_KIND.ONE,
-          topicId: topic.id
-        })
-
-        await this.forecastQuestionRepository.create({
-          forecastId: forecast.id,
-          forecastTopicId: ft.id,
-          questionId: question.id,
-          part: PART_KIND.ONE,
-          order: qIndex + 1
-        })
-      }
-    }
-
-    for (let cardIndex = 0; cardIndex < part23.length; cardIndex++) {
-      const item = part23[cardIndex]
-      const category = item.category
-
-      const part2Question = await this.questionService.findOrCreate({
-        content: item.cueCard,
-        part: PART_KIND.TWO,
-        category,
-        bulletPoints: item.bullets
-      })
-
-      await this.forecastQuestionRepository.create({
-        forecastId: forecast.id,
-        questionId: part2Question.id,
-        part: PART_KIND.TWO,
-        order: cardIndex + 1
-      })
-
-      for (let qIndex = 0; qIndex < item.part3Questions.length; qIndex++) {
-        const qContent = item.part3Questions[qIndex]
-
-        const part3Question = await this.questionService.findOrCreate({
-          content: qContent,
+          order: row.order,
+          forecastTopicId: topicLinkIds.get(row.topicId)
+        })),
+        ...cueCards.map((cueCard, index) => ({ questionId: cueCard.id, part: PART_KIND.TWO, order: index + 1 })),
+        ...part3Rows.map((row, index) => ({
+          questionId: part3Questions[index].id,
           part: PART_KIND.THREE,
-          parentId: part2Question.id
-        })
+          order: row.order,
+          parentId: row.parentId
+        }))
+      ])
 
-        await this.forecastQuestionRepository.create({
-          forecastId: forecast.id,
-          questionId: part3Question.id,
-          part: PART_KIND.THREE,
-          order: qIndex + 1
-        })
-      }
+      return forecast
+    })
+
+    const [response] = await this.toResponses([forecast])
+    return response
+  }
+
+  private async findReadable(id: string, asAdmin: boolean) {
+    const forecast = await this.forecastRepository.findById(id)
+    if (!forecast || (forecast.status === FORECAST_STATUS.DRAFT && !asAdmin)) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NOT_FOUND)
     }
+    return forecast
+  }
 
-    return this.forecastMapper.toResponse(forecast)
+  private async assertPeriodFree(quarter: number, year: number, ownId?: string) {
+    const holder = await this.forecastRepository.findOne({ quarter, year })
+    if (holder && holder.id !== ownId) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, FORECAST_MESSAGES.PERIOD_TAKEN)
+  }
+
+  private async toResponses(forecasts: Entity<ForecastType>[]) {
+    const thumbnailIds = forecasts.flatMap((forecast) => (forecast.thumbnailId ? [String(forecast.thumbnailId)] : []))
+    const urls = await this.fileService.getPublicUrls(thumbnailIds)
+    return forecasts.map((forecast) =>
+      this.forecastMapper.toResponse(forecast, urls.get(String(forecast.thumbnailId)) ?? null)
+    )
+  }
+
+  private async syncTopicLinks(forecastId: string, topicIds: string[]): Promise<Map<string, string>> {
+    if (topicIds.length > 0) {
+      await this.forecastTopicRepository.bulkWrite(
+        topicIds.map((topicId, index) => ({
+          updateOne: { filter: { forecastId, topicId }, update: { $set: { order: index + 1 } }, upsert: true }
+        }))
+      )
+    }
+    await this.forecastTopicRepository.hardDeleteMany({ forecastId, topicId: { $nin: topicIds } })
+    const links = await this.forecastTopicRepository.findMany({ forecastId }, { limit: FORECAST_LIMITS.TOPICS_MAX })
+    return new Map(links.map((link) => [String(link.topicId), link.id]))
+  }
+
+  private async syncQuestionLinks(
+    forecastId: string,
+    links: { questionId: string; part: number; order: number; forecastTopicId?: string; parentId?: string }[]
+  ): Promise<void> {
+    if (links.length > 0) {
+      await this.forecastQuestionRepository.bulkWrite(
+        links.map(({ questionId, ...fields }) => ({
+          updateOne: { filter: { forecastId, questionId }, update: { $set: fields }, upsert: true }
+        }))
+      )
+    }
+    await this.forecastQuestionRepository.hardDeleteMany({
+      forecastId,
+      questionId: { $nin: links.map((link) => link.questionId) }
+    })
   }
 }

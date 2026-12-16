@@ -10,14 +10,25 @@ const router = express.Router()
 
 router
   .route('/')
-  .get(validateMiddleware(forecastQuestionQuerySchema), bindHandler(ForecastQuestionController, 'getList'))
+  .get(
+    authMiddleware.isAuthorizedOptional,
+    validateMiddleware(forecastQuestionQuerySchema),
+    bindHandler(ForecastQuestionController, 'getList')
+  )
 
-router.route('/:id').get(validateMiddleware(idParamSchema), bindHandler(ForecastQuestionController, 'getDetails'))
+router
+  .route('/:id')
+  .get(
+    authMiddleware.isAuthorizedOptional,
+    validateMiddleware(idParamSchema),
+    bindHandler(ForecastQuestionController, 'getDetails')
+  )
 
 router
   .route('/import')
   .post(
     authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('FORECAST:UPDATE'),
     validateMiddleware(importQuestionsSchema),
     bindHandler(ForecastQuestionController, 'importQuestions')
   )

@@ -30,11 +30,11 @@ Refactor `src/modules/file/` into a clean, stateless, S3-compatible file managem
 2.2.2. **Three-bucket zero-trust isolation with flat keys.**
 - **`quarantine` bucket:** Staging target for untrusted browser `PUT` uploads. Configured with CORS `PUT` and a 1-day auto-expiration lifecycle rule. Never readable by end users.
 - **`private` bucket:** Verified private files (e.g., learner `SPEAKING_AUDIO`, future `CHAT_ATTACHMENT`). Accessed exclusively via short-lived presigned `GET` URLs issued after authorization checks.
-- **`public` bucket:** Verified public media (e.g., `AVATAR`, `TOPIC_IMAGE`, `TTS_AUDIO`), served directly via `STORAGE_PUBLIC_BASE_URL` (CDN / `r2.dev`).
+- **`public` bucket:** Verified public media (e.g., `AVATAR`, `FORECAST_THUMBNAIL`, `TTS_AUDIO`), served directly via `STORAGE_PUBLIC_BASE_URL` (CDN / `r2.dev`).
 - **Flat `storageKey`:** Drop `PURPOSE_TO_FOLDER` completely. Every file uses a flat key `{uuid}.{ext}` consistent across `quarantine` and its destination bucket (`private`/`public`).
 
 2.2.3. **Two-step direct upload (`initUpload` → `complete`) & `purpose`-driven rules.**
-- **`POST /api/v1/file/uploads` (`initUpload`):** Accepts only the purposes a client may upload (`CLIENT_UPLOAD_PURPOSES`: `AVATAR`, `SPEAKING_AUDIO`, `CHAT_ATTACHMENT`; `TOPIC_IMAGE` and `TTS_AUDIO` are created by the server), validates the type and size from `FILE_PURPOSE_RULES`, checks the unclaimed quota (`PENDING_UPLOAD` plus `READY` with `claimedAt: null` < `MAX_UNCLAIMED_PER_USER`), creates a `File` record (`PENDING_UPLOAD`), and returns a short-lived presigned `PUT` URL to `quarantine` signing `Content-Type` and `Content-Length`.
+- **`POST /api/v1/file/uploads` (`initUpload`):** Accepts only the purposes a client may upload (`CLIENT_UPLOAD_PURPOSES`: `AVATAR`, `SPEAKING_AUDIO`, `CHAT_ATTACHMENT`, `FORECAST_THUMBNAIL` (since `feat/forecast-catalog`; the forecast route that claims it needs `FORECAST:CREATE`); `TTS_AUDIO` is created by the server), validates the type and size from `FILE_PURPOSE_RULES`, checks the unclaimed quota (`PENDING_UPLOAD` plus `READY` with `claimedAt: null` < `MAX_UNCLAIMED_PER_USER`), creates a `File` record (`PENDING_UPLOAD`), and returns a short-lived presigned `PUT` URL to `quarantine` signing `Content-Type` and `Content-Length`.
 - **`POST /api/v1/file/:id/complete`:** Idempotent for finalized states (`READY`, `REJECTED`). For `PENDING_UPLOAD`:
   1. Calls `headObject` on `quarantine` to verify existence and actual `sizeBytes` ≤ `maxSizeBytes`. The presigned `PUT` signs `Content-Length`, so the store itself refuses a body of another size.
   2. Calls `readRange` (first 8 KB) and verifies magic bytes (`file-type`) against the `purpose`'s `allowedMimeTypes`.
@@ -46,7 +46,7 @@ Refactor `src/modules/file/` into a clean, stateless, S3-compatible file managem
 - Drop `AudioFile`/`ImageFile` discriminators, `aiAudioUrl`, `aiStorageKey`, `transcript`, `url`, `deletedAt`, and `ffmpeg` transcoding (`SpeechService`). Audio decoding to 16 kHz mono PCM is the responsibility of downstream consumers (Python `/qc`, `/analyze`) at processing time.
 - `File` schema (`files` collection):
   - `ownerId` (`ObjectId`, ref `Account`, optional for system/TTS files)
-  - `purpose` (`string`, required — e.g. `SPEAKING_AUDIO`, `AVATAR`, `TOPIC_IMAGE`, `TTS_AUDIO`, extensible for lightweight `CHAT_ATTACHMENT` later)
+  - `purpose` (`string`, required — e.g. `SPEAKING_AUDIO`, `AVATAR`, `FORECAST_THUMBNAIL`, `TTS_AUDIO`, extensible for lightweight `CHAT_ATTACHMENT` later)
   - `visibility` (`'PUBLIC' | 'PRIVATE'`, required)
   - `status` (`'PENDING_UPLOAD' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED'`, required)
   - `storageKey` (`string`, required, unique)

@@ -171,7 +171,7 @@ Metadata of a file in object storage. No URL is stored: it is built from `storag
 | Field | Notes |
 | :--- | :--- |
 | `ownerId` | The uploader; `null` for files made by the server |
-| `purpose` | `SPEAKING_AUDIO`, `AVATAR`, `TOPIC_IMAGE`, `TTS_AUDIO`, `CHAT_ATTACHMENT` |
+| `purpose` | `SPEAKING_AUDIO`, `AVATAR`, `FORECAST_THUMBNAIL`, `TTS_AUDIO`, `CHAT_ATTACHMENT` |
 | `visibility` | `PUBLIC` or `PRIVATE`: the bucket the file lives in |
 | `status` | `PENDING_UPLOAD`, `READY`, `REJECTED`, `EXPIRED`, `DELETED` |
 | `storageKey` | `{fileId}.{ext}`, unique, the same in every bucket |

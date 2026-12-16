@@ -1,8 +1,7 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
+import { createBaseSchema } from '~/core/persistence/base.schema'
 
 const forecastTopicSchema = createBaseSchema({
-  ...SOFT_DELETE_FIELDS,
   forecastId: {
     type: Schema.Types.ObjectId,
     ref: 'Forecast',

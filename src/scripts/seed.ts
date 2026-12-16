@@ -277,9 +277,9 @@ export const seedData = async () => {
         permissionGroupId: forecastPerGroup._id
       },
       {
-        name: 'Danh sách Forecast',
-        code: 'FORECAST:VIEW:ALL',
-        description: 'List all forecasts',
+        name: 'Danh sách Forecast (admin)',
+        code: 'FORECAST:LIST',
+        description: 'List forecasts of every status and read drafts',
         permissionGroupId: forecastPerGroup._id
       },
       {

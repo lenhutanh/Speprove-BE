@@ -63,7 +63,7 @@ Known violations that the refactor removes are listed in section 11.1 of [the ar
 ## 5. Authorization
 
 5.1. `authMiddleware.isAuthorized` reads the access token from the `accessToken` cookie or the `Authorization: Bearer` header and sets `req.user`. `isAuthorizedOptional` does the same but lets a guest through.
-5.2. `authMiddleware.hasPermission('RESOURCE:ACTION[:SCOPE]')` checks `req.user.permissions`. A user permission with scope `ALL` satisfies a required scope. A missing permission answers 403.
+5.2. `authMiddleware.hasPermission('RESOURCE:ACTION')` checks `req.user.permissions` (codes: `01-security-and-rbac.md` section 2). A missing permission answers 403.
 5.3. A route that changes data or lists data of other users has a `hasPermission` check. A route that is public says so in a comment.
 5.4. A resource that belongs to a user is checked in the service against `req.user.id`.
 

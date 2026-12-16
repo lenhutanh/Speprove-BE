@@ -119,13 +119,13 @@ sequenceDiagram
 - **`file.constants.ts`**:
   - `FILE_STATUS`: `{ PENDING_UPLOAD: 'PENDING_UPLOAD', READY: 'READY', REJECTED: 'REJECTED', EXPIRED: 'EXPIRED', DELETED: 'DELETED' } as const`
   - `FILE_VISIBILITY`: `{ PUBLIC: 'PUBLIC', PRIVATE: 'PRIVATE' } as const`
-  - `FILE_PURPOSE`: `{ SPEAKING_AUDIO: 'SPEAKING_AUDIO', AVATAR: 'AVATAR', TOPIC_IMAGE: 'TOPIC_IMAGE', TTS_AUDIO: 'TTS_AUDIO', CHAT_ATTACHMENT: 'CHAT_ATTACHMENT' } as const`
+  - `FILE_PURPOSE`: `{ SPEAKING_AUDIO: 'SPEAKING_AUDIO', AVATAR: 'AVATAR', FORECAST_THUMBNAIL: 'FORECAST_THUMBNAIL', TTS_AUDIO: 'TTS_AUDIO', CHAT_ATTACHMENT: 'CHAT_ATTACHMENT' } as const`
   - `FILE_PURPOSE_RULES`: per-purpose `{ visibility, downloadDisposition, maxSizeBytes, allowedTypes: [{ mime, extensions }] }`:
     - `SPEAKING_AUDIO`: `PRIVATE`, `inline`, 15 MB, `audio/webm`, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/wav`
-    - `AVATAR`, `TOPIC_IMAGE`: `PUBLIC`, `inline`, 5 MB, `image/jpeg`, `image/png`, `image/webp`
+    - `AVATAR`, `FORECAST_THUMBNAIL`: `PUBLIC`, `inline`, 5 MB, `image/jpeg`, `image/png`, `image/webp`
     - `TTS_AUDIO`: `PUBLIC`, `inline`, 10 MB, `audio/mpeg`
     - `CHAT_ATTACHMENT`: `PRIVATE`, `attachment` (or `inline` for `image/*`/`audio/*`), 15 MB, `image/jpeg`, `image/png`, `image/webp`, `audio/webm`, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `application/pdf`
-  - `CLIENT_UPLOAD_PURPOSES`: `[AVATAR, SPEAKING_AUDIO, CHAT_ATTACHMENT]`
+  - `CLIENT_UPLOAD_PURPOSES`: `[AVATAR, SPEAKING_AUDIO, CHAT_ATTACHMENT, FORECAST_THUMBNAIL]`
   - `FILE_LIMITS`: `{ MAX_UNCLAIMED_PER_USER: 20, MAGIC_BYTES_READ_SIZE: 8192, PENDING_TTL_MS: 3_600_000, UNCLAIMED_TTL_MS: 86_400_000, CLEANUP_BATCH_SIZE: 100 }`
   - `FILE_RESILIENCE`: `{ TIMEOUT_MS: 10_000, FAILURE_THRESHOLD: 5, HALF_OPEN_AFTER_MS: 30_000 }`
 - **Error codes:** Reuse `ERROR_CODES.NOT_FOUND` (`RES_001` for missing/foreign files), `ERROR_CODES.VALIDATION_ERROR` (`REQ_001` for invalid purpose/type/size/quota), and `ERROR_CODES.CONFLICT` (`RES_003` for incomplete upload or invalid state transition).

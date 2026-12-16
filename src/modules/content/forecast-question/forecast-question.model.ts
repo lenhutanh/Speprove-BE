@@ -1,9 +1,8 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
-import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
+import { createBaseSchema } from '~/core/persistence/base.schema'
 import { PART_KIND } from '../question/question.constants'
 
 const forecastQuestionSchema = createBaseSchema({
-  ...SOFT_DELETE_FIELDS,
   forecastId: {
     type: Schema.Types.ObjectId,
     ref: 'Forecast',
@@ -23,6 +22,13 @@ const forecastQuestionSchema = createBaseSchema({
     ref: 'Question',
     required: true
   },
+  parentId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Question',
+    required: function (this: { part: number }) {
+      return this.part === PART_KIND.THREE
+    }
+  },
   part: {
     type: Number,
     enum: Object.values(PART_KIND),
@@ -37,7 +43,7 @@ const forecastQuestionSchema = createBaseSchema({
 
 forecastQuestionSchema.index({ forecastId: 1, questionId: 1 }, { unique: true })
 
-forecastQuestionSchema.index({ forecastId: 1, part: 1 })
+forecastQuestionSchema.index({ forecastId: 1, part: 1, parentId: 1 })
 
 export type ForecastQuestionType = InferSchemaType<typeof forecastQuestionSchema> & {
   _id: Types.ObjectId

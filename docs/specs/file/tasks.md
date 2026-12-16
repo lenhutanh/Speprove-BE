@@ -23,5 +23,5 @@
 | :--- | :--- |
 | `FileService.generateAndSaveAudio` (makes `file` depend on `tts`), `CLOUD_FOLDERS`, voice sample `select: 'url'` in `voice.service.ts` | `refactor/tts` (with `content/voice`) |
 | `FileService.findById`, `AudioFileType`; attempt `audioUrl` is empty in history and leaderboard because `attempt.mapper.ts` still reads the removed `File.url` (the `practice history` snapshot records it); speaking audio upload through `initUpload` + `claimFiles` | `refactor/practice` |
-| `ImageFileType`, forecast thumbnail (`TOPIC_IMAGE` through an admin route) | `refactor/content-forecast` |
+| `ImageFileType`, forecast thumbnail (`FORECAST_THUMBNAIL`, uploaded by the client and claimed by `POST /forecast`) | done in `feat/forecast-catalog` |
 | Azure pronunciation reads 16 kHz mono PCM WAV, and uploads are now webm/mp3/m4a with no conversion | `refactor/practice` (convert in the scoring job or the Python service) |

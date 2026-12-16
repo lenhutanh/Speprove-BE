@@ -1,10 +1,10 @@
 import { Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
-import { CreateInput, Entity } from '~/core/persistence/entity.util'
+import { CreateInput, Entity, toEntity } from '~/core/persistence/entity.util'
 import { Part2QuestionType, Part3QuestionType, Question, QuestionType } from './question.model'
 import { IQuestionRepository } from './question.repository.interface'
 import { PART_KIND } from './question.constants'
-import type { QuestionsQueryType } from './question.type'
+import type { QuestionContentScope, QuestionsQueryType } from './question.type'
 import { QUESTION_LIST } from './question.validation'
 import { Page } from '~/core/persistence/list'
 
@@ -17,6 +17,17 @@ export class QuestionRepository extends BaseRepository<QuestionType> implements 
     // Cast here: the base model has no parentId path, so Mongoose would compare it as a string
     const where = parentId ? { parentId: new Types.ObjectId(parentId) } : {}
     return await this.list(QUESTION_LIST, query, where)
+  }
+
+  public async findInScopes(scopes: QuestionContentScope[]): Promise<Entity<QuestionType>[]> {
+    const branches = scopes.map(({ part, topicId, parentId, normalizedContents }) => ({
+      part,
+      topicId: topicId ? new Types.ObjectId(topicId) : null,
+      parentId: parentId ? new Types.ObjectId(parentId) : null,
+      normalizedContent: { $in: normalizedContents }
+    }))
+    const questions = await this.model.find({ $or: branches }).lean<QuestionType[]>()
+    return questions.map((question) => toEntity(question))
   }
 
   public async createPart1Question(data: CreateInput<QuestionType>): Promise<Entity<QuestionType>> {

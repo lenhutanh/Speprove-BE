@@ -3,6 +3,7 @@ import type { ForecastTopicType } from './forecast-topic.model'
 import { ForecastTopicQueryType } from './forecast-topic.type'
 
 export interface IForecastTopicRepository extends IBaseRepository<ForecastTopicType> {
-  getList(query: ForecastTopicQueryType): Promise<any>
+  getList(query: ForecastTopicQueryType, onlyActive: boolean): Promise<any>
+  findInactiveLinkIds(forecastId: string): Promise<string[]>
   getRandom(forecastId: string, excludeIds: string[], limit: number): Promise<any>
 }

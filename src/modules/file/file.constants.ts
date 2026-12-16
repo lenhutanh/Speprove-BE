@@ -29,7 +29,7 @@ export type FileDownloadDisposition = (typeof FILE_DOWNLOAD_DISPOSITION)[keyof t
 export const FILE_PURPOSE = {
   SPEAKING_AUDIO: 'SPEAKING_AUDIO',
   AVATAR: 'AVATAR',
-  TOPIC_IMAGE: 'TOPIC_IMAGE',
+  FORECAST_THUMBNAIL: 'FORECAST_THUMBNAIL',
   TTS_AUDIO: 'TTS_AUDIO',
   CHAT_ATTACHMENT: 'CHAT_ATTACHMENT'
 } as const
@@ -39,7 +39,8 @@ export type FilePurpose = (typeof FILE_PURPOSE)[keyof typeof FILE_PURPOSE]
 export const CLIENT_UPLOAD_PURPOSES = [
   FILE_PURPOSE.AVATAR,
   FILE_PURPOSE.SPEAKING_AUDIO,
-  FILE_PURPOSE.CHAT_ATTACHMENT
+  FILE_PURPOSE.CHAT_ATTACHMENT,
+  FILE_PURPOSE.FORECAST_THUMBNAIL
 ] as const
 
 export interface AllowedFileTypeRule {
@@ -80,7 +81,7 @@ export const FILE_PURPOSE_RULES: Record<FilePurpose, FilePurposeRule> = {
       { mime: 'image/webp', extensions: ['webp'] }
     ]
   },
-  [FILE_PURPOSE.TOPIC_IMAGE]: {
+  [FILE_PURPOSE.FORECAST_THUMBNAIL]: {
     visibility: FILE_VISIBILITY.PUBLIC,
     downloadDisposition: FILE_DOWNLOAD_DISPOSITION.INLINE,
     maxSizeBytes: 5 * MB,

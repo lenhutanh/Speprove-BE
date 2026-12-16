@@ -3,7 +3,23 @@ import type { ForecastQuestionType } from './forecast-question.model'
 import { ForecastQuestionQueryType } from './forecast-question.type'
 
 export interface IForecastQuestionRepository extends IBaseRepository<ForecastQuestionType> {
-  getList(query: ForecastQuestionQueryType): Promise<any>
+  orderStats(
+    forecastId: string,
+    part: number,
+    scope: { forecastTopicId?: string; parentIds?: string[] }
+  ): Promise<Map<string, { count: number; lastOrder: number }>>
+  findNeighbours(
+    link: {
+      forecastId: string
+      part: number
+      order: number
+      forecastTopicId?: string
+      parentId?: string
+      category?: string
+    },
+    onlyActive: boolean
+  ): Promise<{ prev: { id: string; content: string } | null; next: { id: string; content: string } | null }>
+  getList(query: ForecastQuestionQueryType, onlyActive: boolean, hiddenTopicLinkIds: string[]): Promise<any>
   getRandomPart1Questions(forecastTopicId: string, limit: number): Promise<any>
   getRandomPart2Question(forecastId: string, excludeIds: string[]): Promise<any>
   getRandomPart3Questions(forecastId: string, parentId: string, limit: number): Promise<any>

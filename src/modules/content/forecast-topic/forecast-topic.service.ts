@@ -6,6 +6,10 @@ import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ForecastTopicMapper } from './forecast-topic.mapper'
 import { ForecastTopicQueryType } from './forecast-topic.type'
+import { ForecastService } from '../forecast/forecast.service'
+import { FORECAST_LIMITS, FORECAST_MESSAGES } from '../forecast/forecast.constants'
+import { TopicService } from '../topic/topic.service'
+import { TOPIC_MESSAGES, TOPIC_STATUS } from '../topic/topic.constants'
 
 @singleton()
 export class ForecastTopicService {
@@ -13,52 +17,68 @@ export class ForecastTopicService {
     @inject(TOKENS.IForecastTopicRepository)
     private readonly forecastTopicRepository: IForecastTopicRepository,
     private readonly forecastTopicMapper: ForecastTopicMapper,
-    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
+    private readonly forecastService: ForecastService,
+    private readonly topicService: TopicService
   ) {}
 
   public async importTopics(forecastId: string, topicIds: string[]) {
+    await this.forecastService.assertExists(forecastId)
+    if ((await this.topicService.countExisting(topicIds)) !== topicIds.length) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
+    }
+
+    const links = await this.forecastTopicRepository.findMany({ forecastId }, { limit: FORECAST_LIMITS.TOPICS_MAX })
+    const linked = new Set(links.map((link) => String(link.topicId)))
+    if (topicIds.some((id) => linked.has(id))) {
+      throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, FORECAST_MESSAGES.TOPIC_LINKED)
+    }
+    if (links.length + topicIds.length > FORECAST_LIMITS.TOPICS_MAX) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.TOO_MANY_TOPICS)
+    }
+
+    const lastOrder = Math.max(0, ...links.map((link) => link.order ?? 0))
     await this.transactionRunner.run(async () => {
-      await this.forecastTopicRepository.hardDeleteMany({
-        forecastId,
-        topicId: { $nin: topicIds }
-      })
-
-      const ops = topicIds.map((id, index) => ({
-        updateOne: {
-          filter: {
-            forecastId,
-            topicId: id
-          },
-          update: {
-            $set: { order: index }
-          },
-          upsert: true
-        }
-      }))
-
-      if (ops.length > 0) {
-        await this.forecastTopicRepository.bulkWrite(ops)
-      }
+      await this.forecastTopicRepository.bulkWrite(
+        topicIds.map((topicId, index) => ({
+          insertOne: { document: { forecastId, topicId, order: lastOrder + index + 1 } }
+        }))
+      )
     })
   }
 
-  public async getList(query: ForecastTopicQueryType) {
-    const result = await this.forecastTopicRepository.getList(query)
+  public async findLinkedTopicId(forecastId: string, forecastTopicId: string): Promise<string> {
+    const link = await this.forecastTopicRepository.findOne({ _id: forecastTopicId, forecastId })
+    if (!link) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.TOPIC_LINK_NOT_FOUND)
+    return String(link.topicId)
+  }
+
+  public async getList(query: ForecastTopicQueryType, asAdmin: boolean) {
+    await this.forecastService.assertReadable(query.forecastId, asAdmin)
+    const result = await this.forecastTopicRepository.getList(query, !asAdmin)
     return { data: this.forecastTopicMapper.toResponseList(result.data), meta: result.meta }
   }
 
-  public async getDetails(id: string) {
+  public async getDetails(id: string, asAdmin: boolean) {
     const forecastTopic = await this.forecastTopicRepository.findById(id, {
       populate: [
-        { path: 'topicId', select: 'name slug' },
+        { path: 'topicId', select: 'name slug status' },
         { path: 'forecastId', select: 'name slug' }
       ]
     })
-    if (!forecastTopic) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast topic not found')
-    return this.forecastTopicMapper.toResponse(forecastTopic)
+    const hidden =
+      !asAdmin && (forecastTopic?.topicId as { status?: string } | undefined)?.status === TOPIC_STATUS.INACTIVE
+    if (!forecastTopic || hidden) throw new AppError(ERROR_CODES.NOT_FOUND, 'Forecast topic not found')
+    const response = this.forecastTopicMapper.toResponse(forecastTopic)
+    if (response.forecast) await this.forecastService.assertReadable(response.forecast.id, asAdmin)
+    return response
   }
 
   public async getRandomTopics(forecastId: string, excludeIds: string[], limit: number) {
     return await this.forecastTopicRepository.getRandom(forecastId, excludeIds, limit)
+  }
+
+  public async findInactiveLinkIds(forecastId: string): Promise<string[]> {
+    return await this.forecastTopicRepository.findInactiveLinkIds(forecastId)
   }
 }

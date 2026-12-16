@@ -4,6 +4,7 @@ export type ForecastResponseDto = {
   slug: string
   quarter: number
   year: number
+  status: string
   thumbnail: string | null
   description: string | null
   validFrom: string
