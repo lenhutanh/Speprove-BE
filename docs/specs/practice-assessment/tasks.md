@@ -71,11 +71,11 @@
 - [x] 43a. [BE] `Notifier.mockTestCompleted` and `Notifier.refunded` through `NotificationService.notifyUser` (read `notification-template.builder.ts` first and add the two templates there); call them from the aggregation job and from `RefundService` after the commit. Tests: one notification per mock test and per refund even when the job or the reconciler runs twice (idempotency key); a failing `notifyUser` does not undo the refund or the `COMPLETED` status; no notification for a finished practice attempt. (AC22a)
 - [x] 44. [BE] Rewrite `src/scripts/seed.ts` for the new shapes. Do not run it; the owner reseeds. (AC24)
 - [x] 45. [BE] Update the documents of AC25 in the same change: `01-ai-scoring.md`, `06-data-dictionary.md`, `03-data-persistence.md`, `05-queues-and-realtime.md`, `03-endpoint-index.md`, `02-error-codes.md`, `01-configuration-reference.md`, `docs/layout-and-index.md`, the architecture paragraph of `AGENTS.md`, a note in `architecture-refactor/design.md`, the outdated notes in `scoring-pipeline-v2/design.md`, `docs/plan/backlog.md` row 14, `docs/plan/handoff.md`, `technical-debt.md` (F21 fixed, remaining internal imports listed). Follow `docs/docs-update-guidelines.md`. (AC25)
-- [ ] 46. [BE] Run `pnpm check`, `pnpm deps`, `pnpm test`. Commit suggestion: `refactor(practice): notifier, seed and documents for the new model`.
+- [x] 46. [BE] Run `pnpm check`, `pnpm deps`, `pnpm test`. Commit suggestion: `refactor(practice): notifier, seed and documents for the new model`.
 
 ## Group 6. Front end (AC27), in the front-end spec
 
-- [ ] 47. [FE] Done in the front-end spec: `speprove-fe/docs/specs/practice-assessment/tasks.md` (branch `refactor/practice-assessment`). Tick this task when that spec is complete. (AC27)
+- [x] 47. [FE] Done in the front-end spec: `speprove-fe/docs/specs/practice-assessment/tasks.md` (branch `refactor/practice-assessment`). Tick this task when that spec is complete. (AC27)
 
 ## Group 8. Revision 1: final failure, immediate refund, early stop (AC17 to AC20b)
 
@@ -90,11 +90,11 @@ Waits for the owner's approval of the revised `requirements.md` and `design.md` 
 - [x] 63. [BE] Rewrite the tests that assumed a re-score (`failure-and-refund.test.ts`, `mock-test-flow.test.ts`, `callers.test.ts`, `mock-test.service.test.ts`, `practice-listener` cases). (AC26)
 - [x] 64. [BE] Documents: `01-ai-scoring.md`, `02-payment-and-credit.md`, `06-data-dictionary.md`, `05-queues-and-realtime.md`, `03-endpoint-index.md`, `01-configuration-reference.md`, `02-requirements.md`, `02-test-plan.md`. (AC25)
 - [x] 65. [BE] `pnpm check`, `pnpm deps`, `pnpm test`. Commit suggestion: `feat(practice): final failures, immediate refund and early stop of a mock test`.
-- [ ] 66. [FE] Follow in the front-end spec: remove the rescore button and mutations, add "try again" for a failed practice attempt, handle the mock test `FAILED` event in the room. (AC27)
+- [x] 66. [FE] Follow in the front-end spec: remove the rescore button and mutations, add "try again" for a failed practice attempt, handle the mock test `FAILED` event in the room. (AC27)
 
 ## Group 7. Verification
 
 - [x] 53. [BE] Walk through AC1 to AC27 against the code and tests; list for each AC the test that covers it in the summary. (all)
 - [x] 54. [BE] Search the code base for `SpeakingSession`, `speaking-session`, `forecastQuestionId`, `analysisMeta`, `SPEAKING_SESSION_MODE` and the old job names: no match left. (AC1)
 - [ ] 55. [BE and FE] Manual check by the owner after emptying the four collections (`attempts`, `mocktests`, `attemptanalyses`, `attemptevidences`; no full `db:seed`), a flush of the BullMQ keys of the Redis prefix (not run by the assistant): a practice answer to `DONE`, a mock test of the smallest type to `COMPLETED`, a forced provider failure to `FAILED` with an immediate refund and no score shown, a mock test stopped at the first failed answer with one refund, and the no-speech case to `DONE` with bands 1. (AC16a, AC18, AC19, AC20a)
-- [ ] 56. Final summary to the owner: what was done per AC, what is left (the debts F30 and F31, the pipeline tickets), and what the owner must run (reseed, flush).
+- [x] 56. Final summary to the owner: what was done per AC, what is left (the debts F30 and F31, the pipeline tickets), and what the owner must run (reseed, flush).

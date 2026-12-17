@@ -39,7 +39,7 @@ Every environment variable of the backend. The source of truth is the Zod schema
 | `SCORING_RATE_MAX`, `SCORING_RATE_DURATION_MS` | unset | When both are set, the scoring worker is limited to that many jobs per window |
 | `RECONCILE_INTERVAL_MS` | `60000` | Period of the `practice:reconcile` job |
 | `RECONCILE_PENDING_AFTER_MS` | `300000` | A `PENDING` attempt older than this is submitted again |
-| `RECONCILE_SCORING_AFTER_MS` | `900000` | A `SCORING` attempt older than this is failed as `STAGE_TIMEOUT` |
+| `RECONCILE_SCORING_AFTER_MS` | `900000` | A `SCORING` attempt older than this is failed as `STAGE_TIMEOUT` and refunded. Keep it above the worst case of one scoring (3 stages × 2 tries × `AI_TIMEOUT_MS` plus the queue backoff, about 374 s with the defaults): `PracticeProducer.scheduleReconcile` logs a warning at start when it is not |
 | `RECONCILE_MAX_TRIES` | `3` | Submissions of a lost attempt before it fails as `JOB_LOST` and is refunded |
 | `RECONCILE_PAGE_SIZE` | `50` | Documents each reconciler rule reads per run |
 
