@@ -76,17 +76,17 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 | When | Where | Cost |
 | :--- | :--- | :--- |
-| Creating a practice attempt | `AttemptService.createNew` | `PRICES.PRACTICE_PART_n`: P1 5, P2 20, P3 10 |
-| Creating a mock session | `SpeakingSessionService.createNew` | `PRICES.MOCK_PART_n`: P1 40, P2 20, P3 50; `PRICES.FULL_TEST` 100 |
+| Creating a practice attempt | `AttemptService.submit` | `PRICES.PRACTICE_PART_n`: P1 5, P2 20, P3 10 |
+| Creating a mock test | `MockTestService.create` | `PRICES.MOCK_PART_n`: P1 40, P2 20, P3 50; `PRICES.FULL_TEST` 100 |
 
 - The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
-- Attempts inside a mock test are **not** charged again, since the session was already charged.
+- Attempts inside a mock test are **not** charged again, since the test was already charged.
 - `WalletService.charge` fails with `INSUFFICIENT_BALANCE` (400) when the balance is too low. `quote` throws for an unknown action instead of giving the service for free.
 
 ## Refunds
 
-Refunds happen automatically when scoring fails **after the manual retry has been used**. Details are in the [AI scoring flow](./01-ai-scoring.md#errors-retries-and-refunds).
-- The `refundedAt` flag on Attempt or SpeakingSession, combined with a `refundedAt: null` condition in the update, prevents refunding twice; the unique ledger index is the second guard.
+A refund happens automatically, in the same transaction that marks a practice attempt or a mock test `FAILED` (`RefundService`). There is no re-score and no 24 hour wait. Details are in the [AI scoring flow](./01-ai-scoring.md#5-failures-retries-and-refunds).
+- The `refundedAt` flag on Attempt or MockTest, combined with a `refundedAt: null` condition in the update, prevents refunding twice; the unique ledger index is the second guard.
 - `WalletService.refund` finds the charge row (same user, `refType usage`, same `refId`) and writes a `plus` row with `refType: refund` and **the amount that was charged**. A charge written before the change (its `refId` is the question id) has no row for the attempt id: the caller passes `fallbackAction` and the wallet refunds the current price and logs a warning.
 - A failed attempt of a mock test writes no row: its session was charged and is refunded as a whole.
 

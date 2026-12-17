@@ -1,7 +1,11 @@
 import { container } from 'tsyringe'
 import { WorkerRegistry } from '../core/queue/worker.registry'
 import { NotificationConsumer } from '../modules/notification/jobs/notification.consumer'
-import { SpeakingConsumer } from '../modules/practice/jobs/speaking.consumer'
+import { ScoringConsumer } from '../modules/assessment/jobs/scoring.consumer'
+import { AssessmentService } from '../modules/assessment/public'
+import { PracticeConsumer } from '../modules/practice/jobs/practice.consumer'
+import { PracticeProducer } from '../modules/practice/jobs/practice.producer'
+import { PracticeListener } from '../modules/practice/practice-listener.service'
 import { PaymentReconcileConsumer } from '../modules/billing/jobs/payment-reconcile.consumer'
 import { PaymentReconcileProducer } from '../modules/billing/jobs/payment-reconcile.producer'
 import { FileCleanupConsumer } from '../modules/file/jobs/file-cleanup.consumer'
@@ -12,7 +16,10 @@ export async function startWorkers(): Promise<void> {
   logger.info('Starting workers...')
 
   container.resolve(NotificationConsumer).start()
-  container.resolve(SpeakingConsumer).start()
+  container.resolve(AssessmentService).setListener(container.resolve(PracticeListener))
+  container.resolve(ScoringConsumer).startScoring()
+  container.resolve(PracticeConsumer).start()
+  await container.resolve(PracticeProducer).scheduleReconcile()
   container.resolve(PaymentReconcileConsumer).start()
   await container.resolve(PaymentReconcileProducer).schedule()
   container.resolve(FileCleanupConsumer).start()

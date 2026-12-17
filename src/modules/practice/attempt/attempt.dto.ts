@@ -1,57 +1,54 @@
-import type { AnalysisMeta, Evaluation, AttemptScores, FluencyMetrics } from './attempt.model'
-import { AnalysisProfile } from './attempt.constants'
-import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
+import type { AssessmentResultDto } from '../../assessment/public'
+import type { AttemptStatus } from './attempt.constants'
+
+export type QuestionSnapshotDto = {
+  content: string
+  part: number
+  topicId?: string
+  topicName?: string
+  category?: string
+  bulletPoints: string[]
+  parentId?: string
+  parentContent?: string
+}
+
+export type AttemptSummaryDto = {
+  overall: number | null
+  fluency: number | null
+  pronunciation: number | null
+  lexical: number | null
+  grammar: number | null
+  confidence: number | null
+  estimated: boolean
+  scoringVersion?: string
+  transcriptPreview?: string
+}
+
+export type AttemptFailureDto = { stage: string; code: string; message?: string; at: Date }
 
 export type AttemptResponseDto = {
   id: string
-  speakingSessionId?: string
-  mode: string
-  forecastQuestionId: string
+  mockTestId?: string
+  questionId: string
+  audioFileId: string
   audioUrl?: string
   duration?: number
   part: number
   order: number
-  status: number
+  status: AttemptStatus
   isPublic: boolean
-  retryCount?: number
   refundedAt?: Date
-  analysisProfile?: AnalysisProfile
-  analysisVersion?: string
-  transcriptPreview?: string
-  scores?: Partial<AttemptScores>
-  analysisMeta?: Partial<AnalysisMeta>
-  question?: ForecastQuestionResponseDto
+  question: QuestionSnapshotDto
+  summary?: AttemptSummaryDto
+  failure?: AttemptFailureDto
   createdAt: Date
   updatedAt: Date
 }
 
-export type AttemptWordAssessmentDto = {
-  wordIndex: number
-  word: string
-  accuracyScore?: number
-  errorType?: string
-  startTime?: number
-  endTime?: number
-  punctuationAfter?: string
-  expectedIpa?: string
-  spokenIpa?: string
-  phonemes?: AttemptPhonemeAssessmentDto[]
-}
-
-export type AttemptPhonemeAssessmentDto = {
-  phoneme?: string
-  expectedIpa?: string
-  spokenIpa?: string
-  accuracyScore?: number
-}
-
-export type AttemptDetailResponseDto = AttemptResponseDto & {
-  transcript?: string
-  evaluation?: Partial<Evaluation>
-  fluencyMetrics?: Partial<FluencyMetrics>
-  pronunciationScores?: Record<string, unknown>
-  wordAssessments?: AttemptWordAssessmentDto[]
-}
+export type AttemptDetailResponseDto = AttemptResponseDto &
+  Omit<AssessmentResultDto, 'stages'> & {
+    stages?: AssessmentResultDto['stages']
+  }
 
 export type AttemptLeaderboardDto = {
   id: string

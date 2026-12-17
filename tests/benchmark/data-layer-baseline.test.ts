@@ -66,14 +66,15 @@ async function seedPractice(db: mongoose.mongo.Db) {
   await db.collection('attempts').insertMany(
     Array.from({ length: ATTEMPT_COUNT }, (_, row) => ({
       userId: ownerOf(row),
-      mode: 'practice',
-      forecastQuestionId: row % 7 === 0 ? LEADERBOARD_QUESTION_ID : new Types.ObjectId(),
+      mockTestId: null,
+      questionId: row % 7 === 0 ? LEADERBOARD_QUESTION_ID : new Types.ObjectId(),
       audioFileId: FILE_ID,
       part: 1 + (row % 3),
       order: row % 5,
-      status: 2,
+      question: { content: `Question ${row}?`, part: 1 + (row % 3), bulletPoints: [] },
+      status: 'DONE',
       isPublic: row % 3 === 0,
-      scores: { overall: 5 + (row % 9) * 0.5, fluency: 6, pronunciation: 6, lexical: 6, grammar: 6 },
+      summary: { overall: 5 + (row % 9) * 0.5, fluency: 6, pronunciation: 6, lexical: 6, grammar: 6 },
       createdAt: minutesAgo(row % 2000),
       updatedAt: new Date()
     }))
@@ -241,10 +242,10 @@ describe.skipIf(!REPORT_PATH)('data layer baseline', () => {
     await measure('history-first-page', () => request(app).get('/api/v1/attempt?page=1&limit=12').set(asLearner()))
     await measure('history-deep-page', () => request(app).get('/api/v1/attempt?page=100&limit=12').set(asLearner()))
     await measure('history-sorted-by-score', () =>
-      request(app).get('/api/v1/attempt?page=1&limit=12&sortBy=scores.overall').set(asLearner())
+      request(app).get('/api/v1/attempt?page=1&limit=12&sortBy=summary.overall').set(asLearner())
     )
     await measure('leaderboard', () =>
-      request(app).get(`/api/v1/attempt/leaderboard?forecastQuestionId=${LEADERBOARD_QUESTION_ID}&band=6`)
+      request(app).get(`/api/v1/attempt/leaderboard?questionId=${LEADERBOARD_QUESTION_ID}&band=6`)
     )
     await measure('credit-history', () => request(app).get('/api/v1/credit-log?page=1&limit=12').set(asLearner()))
     await measure('voice-room-list', () => request(app).get('/api/v1/voice-room?page=1&limit=12'))

@@ -19,7 +19,6 @@ import { Topic } from '~/modules/content/topic/topic.model'
 import { File } from '~/modules/file/file.model'
 import { FILE_PURPOSE, FILE_STATUS, FILE_VISIBILITY } from '~/modules/file/public'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
-import { SPEAKING_SESSION_MODE } from '~/modules/practice/mock-test/speaking-session.constants'
 import { VOICE_ROOM_LEVEL, VOICE_ROOM_STATUS, VOICE_ROOM_TOPIC_TYPE } from '~/modules/voice-room/voice-room.constants'
 import { VoiceRoom } from '~/modules/voice-room/voice-room.model'
 import { startMongo, stopMongo } from '../../support/mongo'
@@ -97,13 +96,13 @@ async function seed() {
   )
   await Attempt.create({
     userId: LEARNER_ID,
-    mode: SPEAKING_SESSION_MODE.PRACTICE,
-    forecastQuestionId: forecastQuestions[0]._id,
+    questionId: questions[0]._id,
     audioFileId: audio._id,
     part: PART_KIND.ONE,
     order: 0,
-    status: 2,
-    scores: { overall: 6.5, fluency: 6.5, pronunciation: 6, lexical: 7, grammar: 6.5 }
+    question: { content: questions[0].content, part: PART_KIND.ONE, topicId: topic._id, topicName: topic.name },
+    status: 'DONE',
+    summary: { overall: 6.5, fluency: 6.5, pronunciation: 6, lexical: 7, grammar: 6.5, estimated: false }
   })
   await CreditLog.create({
     userId: LEARNER_ID,

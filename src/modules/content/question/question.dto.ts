@@ -6,7 +6,9 @@ export type QuestionSummaryDto = {
   part: number
   category: string | null
   bulletPoints: string[]
+  topicId: string | null
   topicName: string | null
+  parentId: string | null
   parentContent: string | null
 }
 

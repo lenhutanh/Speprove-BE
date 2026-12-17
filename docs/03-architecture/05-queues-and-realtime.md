@@ -23,12 +23,13 @@ flowchart LR
 | :--- | :--- | :--- |
 | `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo and push notifications through FCM (`concurrency: 10`) |
 | `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
-| `speaking-queue` | `speaking:transcribe`, `speaking:assess`, `speaking:evaluate`, `speaking:score-session` | The scoring pipeline stages, session scoring |
+| `speaking-queue` | `scoring:attempt` | The whole scoring run of one attempt (stages ASR, AZURE, JUDGE inside one job) |
+| `practice-queue` | `practice:aggregate-mock-test`, `practice:reconcile` | Mock test aggregation; the repeating reconciler (every `RECONCILE_INTERVAL_MS`, `upsertJobScheduler`) |
 
 2.1. Queue names are constants in `src/core/queue/queue.constants.ts`. Module-specific job names live in their module constants (for example `NOTIFICATION_JOB_NAME` in `src/modules/notification/notification.constants.ts`). Do not write a queue or job name as a string elsewhere.
-2.2. A **producer** is the only code that adds jobs: `BaseProducer` (`src/core/queue/base.producer.ts`) and its subclasses `SpeakingProducer` (`src/modules/practice/jobs/`), `PaymentReconcileProducer` (`src/modules/billing/payment/`), and `NotificationProducer` (`src/modules/notification/jobs/`).
-2.3. A **consumer** (`BaseConsumer` in `src/core/queue/`; `SpeakingConsumer` in `src/modules/practice/jobs/`, `NotificationConsumer` in `src/modules/notification/jobs/`) extends `BaseConsumer`, which creates the BullMQ `Worker`, logs start, completion and failure, and runs each job inside the request id carried in the job data, so logs of one request and its jobs share an id.
-2.4. Job payload types of scoring are in `src/modules/practice/jobs/speaking-job.type.ts`.
+2.2. A **producer** is the only code that adds jobs: `BaseProducer` (`src/core/queue/base.producer.ts`) and its subclasses `ScoringProducer` (`src/modules/assessment/jobs/`), `PracticeProducer` (`src/modules/practice/jobs/`), `PaymentReconcileProducer` (`src/modules/billing/payment/`), and `NotificationProducer` (`src/modules/notification/jobs/`).
+2.3. A **consumer** (`BaseConsumer` in `src/core/queue/`; `ScoringConsumer` in `src/modules/assessment/jobs/`, `PracticeConsumer` in `src/modules/practice/jobs/`, `NotificationConsumer` in `src/modules/notification/jobs/`) extends `BaseConsumer`, which creates the BullMQ `Worker`, logs start, completion and failure, and runs each job inside the request id carried in the job data, so logs of one request and its jobs share an id.
+2.4. The scoring job payload type is in `src/modules/assessment/jobs/scoring-job.type.ts`. A custom job id cannot contain `:`, so the scoring job id is `${attemptId}-${runs}`. BullMQ allows one worker per queue name, which is why the practice jobs have their own queue.
 
 ## 3. Job Options
 
@@ -39,15 +40,16 @@ flowchart LR
 | Default attempts and backoff | 3 attempts, exponential backoff starting at 2000 ms | `BaseProducer.defaultOptions` |
 | Completed jobs | removed | `BaseProducer.defaultOptions` (`removeOnComplete: true`) |
 | Failed jobs | kept | `BaseProducer.defaultOptions` (`removeOnFail: false`) |
-| `speaking:transcribe`, `speaking:assess`, `speaking:evaluate` | 3 attempts, exponential backoff starting at 5000 ms; transcribe has priority 1 | `SpeakingProducer` |
-| `speaking:score-session` | 3 attempts | `SpeakingProducer` |
+| `scoring:attempt` | `SCORING_JOB_ATTEMPTS` attempts (one plus one retry per stage), exponential backoff from the `BaseProducer` defaults; `StageRunner` throws `StageRetryError` for a retryable code on a stage's first try; worker concurrency and limiter from `SCORING_CONCURRENCY`, `SCORING_RATE_MAX` | `ScoringProducer`, `ScoringConsumer.startScoring()` |
+| `practice:aggregate-mock-test` | id `aggregate-<mockTestId>` | `PracticeProducer` |
+| `practice:reconcile` | 1 attempt, scheduler id `practice-reconcile` | `PracticeProducer.scheduleReconcile()` at start |
 | `billing:reconcile-payments` | 1 attempt (the next run is the retry); every 60 s | `PaymentReconcileProducer.schedule()` at start |
 | `notification:send-otp` | 5 attempts, exponential backoff (5000 ms), priority 1; removed on failure because it holds the code | `NotificationProducer` |
 | `notification:send-push` | 5 attempts, exponential backoff (5000 ms), priority 5; the last 500 failed jobs are kept; `UnrecoverableError` skips retries on permanent 4xx / dead FCM tokens | `NotificationProducer`, `NotificationConsumer` |
 | Queue fallback | 5 attempts, backoff 2000 ms, keep the last 100 completed and 500 failed | `QueueRegistry` |
 | Worker concurrency | 1 by default; `NotificationConsumer` overrides to 10 | `BaseConsumer`, `NotificationConsumer` |
 
-3.2. A job that throws is retried with backoff. The consumer passes `job.attemptsMade` and `job.opts.attempts` to the stage method (`jobAttempts`, `jobMaxAttempts`) so it can tell a retry from the last attempt. What happens on the last failed attempt is in the [AI scoring flow](../04-business-logic/01-ai-scoring.md).
+3.2. A job that throws is retried with backoff, except the scoring job, which never throws for a stage failure: it reports it to the listener. What happens on a failure is in the [AI scoring flow](../04-business-logic/01-ai-scoring.md).
 3.3. A job must be **idempotent**: it can run twice. Work that charges, refunds or changes a score checks the stored state first: the refund of an attempt is a conditional update on `refundedAt: null`, so a second run refunds nothing.
 3.4. External provider calls inside workers (such as Brevo email and FCM push in `NotificationConsumer`) are wrapped by `ResilienceRegistry` / `ResilienceClient` (`src/core/resilience/`, built on `cockatiel`) for per-provider timeouts and circuit breaking; BullMQ itself owns job retries (`attempts` + exponential backoff) so worker slots are never blocked during retry delays. While a circuit is open, `NotificationConsumer` delays the job without using an attempt, for at most 5 minutes after the job was created. A push retry targets only the devices that failed with a temporary FCM error.
 
@@ -56,12 +58,12 @@ flowchart LR
 4.1. `SocketService` wraps the Socket.io server, created once from the HTTP server with the same CORS options.
 4.2. **Handshake:** the client first calls `POST /auth/socket-ticket` (signed in) and passes the ticket in `socket.handshake.auth.ticket`. `socketAuthMiddleware` (`src/modules/auth/socket-auth.middleware.ts`, plugged in by `src/main/socket.ts`) looks the ticket up in Redis, deletes it (single use) and stores the user id on the socket. No ticket or an unknown ticket refuses the connection.
 4.3. **Rooms:** on connect the socket joins `user:<userId>`. `SocketService.emit(userId, event, data)` sends to that room, so every tab of the user receives it.
-4.4. Scoring events:
+4.4. Scoring events (`SOCKET_EVENTS` in `src/modules/practice/practice.constants.ts`; `Notifier` is the only sender):
 
 | Event | Constant | Meaning |
 | :--- | :--- | :--- |
 | `attempt:updated` | `SOCKET_EVENTS.ATTEMPT_UPDATED` | One attempt changed stage or status |
-| `mock-test:updated` | `SOCKET_EVENTS.MOCK_TEST_UPDATED` | A mock test session changed status or got its score |
+| `mock-test:updated` | `SOCKET_EVENTS.MOCK_TEST_UPDATED` | A mock test changed status or got its score |
 
 4.5. Voice-room events (`VOICE_ROOM_SOCKET_EVENTS` in `voice-room.constants.ts`) cover the lobby, joining and leaving a room, chat messages, member changes and room updates. A client sends `lobby:join`, `lobby:leave`, `room:join`, `room:leave` and `chat:send`; the server broadcasts the rest to the lobby or the room.
 4.6. Notification event: `notification:new` (`SOCKET_NOTIFICATION_EVENTS.NEW` in `notification.constants.ts`) is emitted to `user:<userId>` when a persistent notification is created.
@@ -80,5 +82,5 @@ flowchart LR
 ## 7. Known Limits
 
 7.1. `SocketService.emit` does nothing when the Socket.io server does not exist in the current process. Workers therefore cannot run in a separate process yet: they would lose every progress event. Splitting them needs the Socket.io Redis adapter or `redis-emitter` first.
-7.2. All scoring stages share one queue with concurrency 1, so a long job delays the others (finding F10).
-7.3. A job that fails every attempt stays in the failed set (failed jobs are not removed) and nobody is alerted; there is no reconciler that refunds attempts that failed and were never retried.
+7.2. The scoring queue runs with concurrency 1 by default (`SCORING_CONCURRENCY`), so a long job delays the others (finding F10).
+7.3. A scoring job that is lost (Redis flushed, process killed) is found by the reconciler after `RECONCILE_PENDING_AFTER_MS`; a job that never finishes is failed and refunded by the reconciler after `RECONCILE_SCORING_AFTER_MS`. Nobody is alerted besides the learner's notification.

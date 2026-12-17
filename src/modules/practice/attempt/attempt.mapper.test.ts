@@ -1,4 +1,3 @@
-import { container } from 'tsyringe'
 import { describe, expect, it } from 'vitest'
 import { env } from '~/config/env.config'
 import { Entity } from '~/core/persistence/entity.util'
@@ -11,7 +10,7 @@ const avatarUrl = `${env.STORAGE.PUBLIC_BASE_URL}/${avatarFile.storageKey}`
 
 describe('AttemptMapper', () => {
   it('shows the avatar of each user on the leaderboard, and none for a user without one', () => {
-    const mapper = container.resolve(AttemptMapper)
+    const mapper = new AttemptMapper()
     const attempt = (avatarId?: unknown) =>
       ({
         id: 'a1',

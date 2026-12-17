@@ -8,6 +8,7 @@ import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
 import { FORECAST_TOPIC_LIST } from './forecast-topic.validation'
 import { TOPIC_STATUS } from '../topic/topic.constants'
+import { PART_KIND, QUESTION_STATUS } from '../question/question.constants'
 
 const withTopic = (row: any) => ({ ...toEntity(row), topicId: toEntity(row.topicId) })
 
@@ -17,33 +18,55 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
     super(ForecastTopic)
   }
 
-  public async getRandom(forecastId: string, excludeIds: string[], limit: number): Promise<any> {
-    const excludeObjectIds = excludeIds.map((id) => new Types.ObjectId(id))
-
-    const pipeline: PipelineStage[] = [
+  public async getRandom(
+    forecastId: string,
+    excludeTopicIds: string[],
+    limit: number,
+    minQuestions: number
+  ): Promise<any> {
+    const rows = await this.aggregate([
       {
         $match: {
           forecastId: new Types.ObjectId(forecastId),
-          _id: { $nin: excludeObjectIds }
+          topicId: { $nin: excludeTopicIds.map((id) => new Types.ObjectId(id)) }
         }
-      },
-      {
-        $sample: { size: limit }
       },
       {
         $lookup: {
           from: 'topics',
           localField: 'topicId',
           foreignField: '_id',
+          pipeline: [{ $match: { status: TOPIC_STATUS.ACTIVE } }],
           as: 'topicId'
         }
       },
+      { $unwind: '$topicId' },
       {
-        $unwind: '$topicId'
-      }
-    ]
-
-    const rows = await this.aggregate(pipeline)
+        $lookup: {
+          from: 'forecastquestions',
+          localField: '_id',
+          foreignField: 'forecastTopicId',
+          pipeline: [
+            { $match: { part: PART_KIND.ONE } },
+            {
+              $lookup: {
+                from: 'questions',
+                localField: 'questionId',
+                foreignField: '_id',
+                pipeline: [{ $match: { status: QUESTION_STATUS.ACTIVE } }, { $project: { _id: 1 } }],
+                as: 'offered'
+              }
+            },
+            { $match: { offered: { $ne: [] } } },
+            { $count: 'total' }
+          ],
+          as: 'offeredCount'
+        }
+      },
+      { $match: { 'offeredCount.0.total': { $gte: minQuestions } } },
+      { $sample: { size: limit } },
+      { $unset: 'offeredCount' }
+    ])
     return rows.map(withTopic)
   }
 

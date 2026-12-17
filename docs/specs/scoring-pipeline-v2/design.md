@@ -155,7 +155,7 @@ The LLM correction prompt must leave grammatical spoken ellipsis ("Yeah, pretty 
 One Groq LLM call. Input: features, detected errors, bands. The prompt forbids changing the bands and requires every claim to cite a measured feature or error.
 
 ### S8 Save
-`AttemptAnalysis` stores the feature vector, errors and `asrModel`, `featureVersion`, `scoringModelVersion`. `Attempt` stores bands, confidence and the "estimated" flag.
+`AttemptAnalysis` stores the stage records, the ASR output, the judgements and the provider, model and version of each stage; `AttemptEvidence` stores the measured facts (words with times, pauses, pronunciation scores). The feature vector and `scoringModelVersion` of this ticket join them. `Attempt.summary` stores bands, confidence and the "estimated" flag (already built by [practice-assessment](../practice-assessment/design.md)).
 
 ## 6. Why ordinal logistic regression
 

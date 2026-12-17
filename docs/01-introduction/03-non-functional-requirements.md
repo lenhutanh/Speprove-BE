@@ -41,7 +41,7 @@ Quality targets with a number and a way to check each. **Implemented** is a limi
 | ID | Metric | Implemented | Proposed target | Measured | How |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | NFR-15 | Liveness and readiness | `/health` and `/ready` (503 when MongoDB or Redis is down) | both answer within 1 s | test: `tests/integration/main/http-basics.test.ts` | API test |
-| NFR-16 | Retries of failed work | scoring stages 3 attempts with exponential backoff; mail 5 attempts | unchanged | n/a | Queue configuration |
+| NFR-16 | Retries of failed work | each scoring stage 2 runs (one retry) with exponential backoff; mail 5 attempts | unchanged | n/a | Queue configuration |
 | NFR-17 | Credit refunded after a scoring failure | once, after one manual retry | 0 duplicated refunds in 100 repeated failures | | Concurrency test |
 | NFR-18 | Traceability of a request | a request id on every log line and error body, carried into jobs | 100 percent of error responses carry `requestId` | test: `tests/integration/main/http-basics.test.ts` | API test |
 | NFR-19 | Time from commit to running on staging | no pipeline | at most 15 minutes | | Pipeline run history |

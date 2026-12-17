@@ -21,6 +21,6 @@ export interface IForecastQuestionRepository extends IBaseRepository<ForecastQue
   ): Promise<{ prev: { id: string; content: string } | null; next: { id: string; content: string } | null }>
   getList(query: ForecastQuestionQueryType, onlyActive: boolean, hiddenTopicLinkIds: string[]): Promise<any>
   getRandomPart1Questions(forecastTopicId: string, limit: number): Promise<any>
-  getRandomPart2Question(forecastId: string, excludeIds: string[]): Promise<any>
+  getRandomPart2Question(forecastId: string, excludeQuestionIds: string[], minPart3Questions: number): Promise<any>
   getRandomPart3Questions(forecastId: string, parentId: string, limit: number): Promise<any>
 }

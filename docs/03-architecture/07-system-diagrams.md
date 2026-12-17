@@ -68,7 +68,7 @@ flowchart TB
         vocabulary
     end
     subgraph PRC["Practice and scoring"]
-        speaking-session
+        mock-test
         attempt
     end
     subgraph BIL["Billing"]

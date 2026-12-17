@@ -9,6 +9,19 @@ import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
 import { FORECAST_QUESTION_LIST } from './forecast-question.validation'
 
+const offeredQuestion = (): PipelineStage.FacetPipelineStage[] => [
+  {
+    $lookup: {
+      from: 'questions',
+      localField: 'questionId',
+      foreignField: '_id',
+      pipeline: [{ $match: { status: QUESTION_STATUS.ACTIVE } }, { $project: { _id: 1 } }],
+      as: 'offered'
+    }
+  },
+  { $match: { offered: { $ne: [] } } }
+]
+
 const withQuestion = (row: any) => ({ ...toEntity(row), q: toEntity(row.q) })
 
 @singleton()
@@ -21,46 +34,49 @@ export class ForecastQuestionRepository
   }
 
   public async getRandomPart1Questions(forecastTopicId: string, limit: number): Promise<any> {
-    const pipeline: PipelineStage[] = [
-      {
-        $match: {
-          forecastTopicId: new Types.ObjectId(forecastTopicId),
-          part: PART_KIND.ONE
-        }
-      },
-      {
-        $sample: { size: limit }
-      },
-      {
-        $sort: { order: 1 }
-      },
-      {
-        $project: { _id: 1, forecastTopicId: 1, questionId: 1, part: 1 }
-      }
-    ]
-    const rows = await this.aggregate(pipeline)
+    const rows = await this.aggregate([
+      { $match: { forecastTopicId: new Types.ObjectId(forecastTopicId), part: PART_KIND.ONE } },
+      ...offeredQuestion(),
+      { $sample: { size: limit } },
+      { $sort: { order: 1 } },
+      { $project: { _id: 1, forecastTopicId: 1, questionId: 1, part: 1 } }
+    ])
     return rows.map(toEntity)
   }
 
-  public async getRandomPart2Question(forecastId: string, excludeIds: string[]): Promise<any> {
-    const excludeObjectIds = excludeIds.map((id) => new Types.ObjectId(id))
-    const pipeline: PipelineStage[] = [
+  public async getRandomPart2Question(
+    forecastId: string,
+    excludeQuestionIds: string[],
+    minPart3Questions: number
+  ): Promise<any> {
+    const forecastObjectId = new Types.ObjectId(forecastId)
+    const rows = await this.aggregate([
       {
         $match: {
-          forecastId: new Types.ObjectId(forecastId),
+          forecastId: forecastObjectId,
           part: PART_KIND.TWO,
-          _id: { $nin: excludeObjectIds }
+          questionId: { $nin: excludeQuestionIds.map((id) => new Types.ObjectId(id)) }
         }
       },
+      ...offeredQuestion(),
       {
-        $sample: { size: 1 }
+        $lookup: {
+          from: 'forecastquestions',
+          localField: 'questionId',
+          foreignField: 'parentId',
+          pipeline: [
+            { $match: { forecastId: forecastObjectId, part: PART_KIND.THREE } },
+            ...offeredQuestion(),
+            { $count: 'total' }
+          ],
+          as: 'offeredCount'
+        }
       },
-      {
-        $project: { _id: 1, questionId: 1, part: 1 }
-      }
-    ]
-    const result = await this.aggregate(pipeline)
-    return result.length > 0 ? toEntity(result[0]) : null
+      { $match: { 'offeredCount.0.total': { $gte: minPart3Questions } } },
+      { $sample: { size: 1 } },
+      { $project: { _id: 1, questionId: 1, part: 1 } }
+    ])
+    return rows.length > 0 ? toEntity(rows[0]) : null
   }
 
   public async orderStats(
@@ -120,7 +136,7 @@ export class ForecastQuestionRepository
   }
 
   public async getRandomPart3Questions(forecastId: string, parentId: string, limit: number): Promise<any> {
-    const pipeline: PipelineStage[] = [
+    const rows = await this.aggregate([
       {
         $match: {
           forecastId: new Types.ObjectId(forecastId),
@@ -128,11 +144,11 @@ export class ForecastQuestionRepository
           parentId: new Types.ObjectId(parentId)
         }
       },
+      ...offeredQuestion(),
       { $sample: { size: limit } },
       { $sort: { order: 1 } },
       { $project: { _id: 1, questionId: 1, part: 1 } }
-    ]
-    const rows = await this.aggregate(pipeline)
+    ])
     return rows.map(toEntity)
   }
 

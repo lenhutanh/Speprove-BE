@@ -1,0 +1,129 @@
+import mongoose from 'mongoose'
+import { createBaseSchema } from '~/core/persistence/base.schema'
+
+const wordSchema = new mongoose.Schema(
+  {
+    index: { type: Number, required: true },
+    text: { type: String, required: true },
+    startTime: { type: Number, required: true },
+    endTime: { type: Number, required: true },
+    punctuationAfter: { type: String, default: '' }
+  },
+  { _id: false }
+)
+
+const phonemeSchema = new mongoose.Schema(
+  {
+    symbol: { type: String },
+    expectedIpa: { type: String },
+    spokenIpa: { type: String },
+    score: { type: Number },
+    startTime: { type: Number },
+    endTime: { type: Number }
+  },
+  { _id: false }
+)
+
+const pronunciationWordSchema = new mongoose.Schema(
+  {
+    wordIndex: { type: Number, required: true },
+    score: { type: Number },
+    errorType: { type: String },
+    expectedIpa: { type: String },
+    spokenIpa: { type: String },
+    phonemes: { type: [phonemeSchema], default: [] }
+  },
+  { _id: false }
+)
+
+const pronunciationScoresSchema = new mongoose.Schema(
+  {
+    pron: { type: Number },
+    accuracy: { type: Number },
+    fluency: { type: Number },
+    completeness: { type: Number },
+    prosody: { type: Number }
+  },
+  { _id: false }
+)
+
+const pronunciationSchema = new mongoose.Schema(
+  {
+    source: { type: String, enum: ['AZURE'], required: true },
+    scores: { type: pronunciationScoresSchema, default: {} },
+    words: { type: [pronunciationWordSchema], default: [] }
+  },
+  { _id: false }
+)
+
+const pauseSchema = new mongoose.Schema(
+  {
+    startTime: { type: Number },
+    endTime: { type: Number },
+    duration: { type: Number },
+    afterWordIndex: { type: Number }
+  },
+  { _id: false }
+)
+
+const attemptEvidenceSchema = createBaseSchema({
+  attemptId: { type: mongoose.Schema.Types.ObjectId, ref: 'Attempt', required: true, unique: true },
+  words: { type: [wordSchema], default: [] },
+  pronunciation: { type: [pronunciationSchema], default: [] },
+  pauses: { type: [pauseSchema], default: [] },
+  audioDurationSec: { type: Number }
+})
+
+export type EvidenceWord = {
+  index: number
+  text: string
+  startTime: number
+  endTime: number
+  punctuationAfter: string
+}
+
+export type EvidencePhoneme = {
+  symbol?: string
+  expectedIpa?: string
+  spokenIpa?: string
+  score?: number
+  startTime?: number
+  endTime?: number
+}
+
+export type EvidencePronunciationWord = {
+  wordIndex: number
+  score?: number
+  errorType?: string
+  expectedIpa?: string
+  spokenIpa?: string
+  phonemes: EvidencePhoneme[]
+}
+
+export type EvidencePronunciationScores = {
+  pron?: number
+  accuracy?: number
+  fluency?: number
+  completeness?: number
+  prosody?: number
+}
+
+export type EvidencePronunciation = {
+  source: 'AZURE'
+  scores: EvidencePronunciationScores
+  words: EvidencePronunciationWord[]
+}
+
+export type EvidencePause = { startTime: number; endTime: number; duration: number; afterWordIndex: number }
+
+export type AttemptEvidenceType = {
+  _id: mongoose.Types.ObjectId
+  attemptId: mongoose.Types.ObjectId
+  words: EvidenceWord[]
+  pronunciation: EvidencePronunciation[]
+  pauses: EvidencePause[]
+  audioDurationSec?: number
+}
+
+export const AttemptEvidence =
+  mongoose.models.AttemptEvidence || mongoose.model<AttemptEvidenceType>('AttemptEvidence', attemptEvidenceSchema)

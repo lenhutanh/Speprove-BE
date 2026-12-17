@@ -111,11 +111,11 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
-| AC-08.1 | `POST /speaking-session` charges the session cost once (BR-03) and creates a session with its questions | none |
-| AC-08.2 | `GET /speaking-session/:id/current-question` returns the next unanswered question; `GET /speaking-session/active-session` returns the unfinished session | none |
-| AC-08.3 | When the last answer is `DONE` the session band is computed once (`scoringQueuedAt`) and the status becomes `COMPLETED` (BR-09) | none |
-| AC-08.4 | If any attempt fails, the session is `FAILED`; `POST /speaking-session/:id/retry` reruns the failed attempts once | none |
-| AC-08.5 | A failed session after the retry is refunded once as a whole | none |
+| AC-08.1 | `POST /mock-test` picks the questions by eligibility, stores them as snapshots and charges the test cost once (BR-03), in one transaction | `tests/integration/practice/mock-test-flow.test.ts`, `tests/integration/billing/callers.test.ts` |
+| AC-08.2 | `GET /mock-test/:id/current-question` returns the next unanswered question from the stored items; `GET /mock-test/active-session` returns the unfinished test | `mock-test.service.test.ts` |
+| AC-08.3 | When the last answer is `DONE` the test band is computed once (`scoringQueuedAt`) and the status becomes `COMPLETED` (BR-09) | `mock-test-flow.test.ts` |
+| AC-08.4 | The first answer that fails for good fails the test at once, with the failure listed; the answers still waiting are stopped and no later answer is accepted | `mock-test-flow.test.ts` |
+| AC-08.5 | A failed test is refunded once as a whole in the same transaction as `FAILED`; results that arrive later change nothing | `mock-test-flow.test.ts` |
 
 **US-09.** As a learner, I want to see my scores and where I went wrong, so that I know what to improve.
 

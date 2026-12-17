@@ -5,8 +5,8 @@ import type { Part2QuestionType, Part3QuestionType } from './question.model'
 import type { CreateQuestionBodyType } from './question.type'
 
 export type QuestionWithContext = Omit<Entity<Part2QuestionType & Part3QuestionType>, 'topicId' | 'parentId'> & {
-  topicId?: { name: string; status: TopicStatus } | null
-  parentId?: { content: string; status: QuestionStatus } | null
+  topicId?: { id: string; name: string; status: TopicStatus } | null
+  parentId?: { id: string; content: string; status: QuestionStatus } | null
 }
 
 export const cleanQuestionContent = (content: string): string => content.trim().replace(/\s+/g, ' ')

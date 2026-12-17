@@ -24,6 +24,22 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
+  SCORING_CONCURRENCY: z.coerce.number().int().min(1).default(1),
+  SCORING_RATE_MAX: z.coerce.number().int().positive().optional(),
+  SCORING_RATE_DURATION_MS: z.coerce.number().int().positive().optional(),
+  RECONCILE_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
+  RECONCILE_PENDING_AFTER_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5 * 60_000),
+  RECONCILE_SCORING_AFTER_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60_000),
+  RECONCILE_MAX_TRIES: z.coerce.number().int().min(1).default(3),
+  RECONCILE_PAGE_SIZE: z.coerce.number().int().min(1).default(50),
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   AUTHOR: z.string().default(''),
@@ -134,6 +150,18 @@ export const env = {
     PROJECT_ID: parsed.data.FIREBASE_PROJECT_ID || '',
     CLIENT_EMAIL: parsed.data.FIREBASE_CLIENT_EMAIL || '',
     PRIVATE_KEY: (parsed.data.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
+  },
+  SCORING: {
+    CONCURRENCY: parsed.data.SCORING_CONCURRENCY,
+    RATE_MAX: parsed.data.SCORING_RATE_MAX,
+    RATE_DURATION_MS: parsed.data.SCORING_RATE_DURATION_MS
+  },
+  RECONCILE: {
+    INTERVAL_MS: parsed.data.RECONCILE_INTERVAL_MS,
+    PENDING_AFTER_MS: parsed.data.RECONCILE_PENDING_AFTER_MS,
+    SCORING_AFTER_MS: parsed.data.RECONCILE_SCORING_AFTER_MS,
+    MAX_TRIES: parsed.data.RECONCILE_MAX_TRIES,
+    PAGE_SIZE: parsed.data.RECONCILE_PAGE_SIZE
   },
   NOTIFICATION: {
     PROVIDER_TIMEOUT_MS: parsed.data.NOTIFICATION_PROVIDER_TIMEOUT_MS

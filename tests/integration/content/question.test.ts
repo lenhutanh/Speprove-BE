@@ -195,6 +195,38 @@ describe('question', () => {
     expect(await Question.countDocuments()).toBe(3)
   })
 
+  it('[practice-assessment AC4] returns the summaries in the order of the ids, with the topic and parent ids, in one call', async () => {
+    const questions = container.resolve(QuestionService)
+    const topicId = await newTopic()
+    const part1 = idOf(await newPart1(topicId))
+    const card = await newCueCard()
+    const part3 = idOf(await post('/question', { part: 3, content: 'Why do people travel?', parentId: card }))
+    for (const id of [part1, card, part3]) await activate(id)
+
+    const summaries = await questions.getSummaries([part3, part1, card])
+
+    expect(summaries.map((summary) => summary.id)).toEqual([part3, part1, card])
+    expect(summaries[0]).toMatchObject({ topicId: null, parentId: card, parentContent: 'Describe a place' })
+    expect(summaries[1]).toMatchObject({ topicId, topicName: 'Music', parentId: null })
+    expect(await questions.getSummaries([])).toEqual([])
+  })
+
+  it('[practice-assessment AC4] fails the whole call when one question is hidden or missing', async () => {
+    const questions = container.resolve(QuestionService)
+    const topicId = await newTopic()
+    const part1 = idOf(await newPart1(topicId))
+    const other = idOf(await newPart1(topicId, 'Do you play an instrument?'))
+    await activate(part1)
+    await activate(other)
+    await put(`/question/${other}/status`, { status: 'INACTIVE' })
+
+    await expect(questions.getSummaries([part1, other])).rejects.toMatchObject({ statusCode: 404 })
+    await expect(questions.getSummaries([part1, '64b000000000000000000009'])).rejects.toMatchObject({
+      statusCode: 404
+    })
+    await expect(questions.getSummaries([part1])).resolves.toHaveLength(1)
+  })
+
   it('[admin-bank AC21] names the topic of a Part 1 and the cue card of a Part 3 in the list', async () => {
     const music = await newTopic('Music')
     const travel = await newTopic('Travel')

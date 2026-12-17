@@ -27,10 +27,12 @@ export const TOKENS = {
 
   IForecastQuestionRepository: Symbol('IForecastQuestionRepository'),
 
-  ISpeakingSessionRepository: Symbol('ISpeakingSessionRepository'),
+  IMockTestRepository: Symbol('IMockTestRepository'),
 
   IAttemptRepository: Symbol('IAttemptRepository'),
   IAttemptAnalysisRepository: Symbol('IAttemptAnalysisRepository'),
+  IAttemptEvidenceRepository: Symbol('IAttemptEvidenceRepository'),
+  IAudioUrlProvider: Symbol('IAudioUrlProvider'),
 
   ISTTProvider: Symbol('ISTTProvider'),
 

@@ -1,0 +1,224 @@
+import { container } from 'tsyringe'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
+import { AttemptEvidence } from '~/modules/assessment/analysis/attempt-evidence.model'
+import { Attempt } from '~/modules/practice/attempt/attempt.model'
+import { AttemptService } from '~/modules/practice/attempt/attempt.service'
+import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
+import { createAccount } from '../billing/billing.fixtures'
+import { bindListener, harness, oid, registerPracticeFakes, runLastJob } from '../../support/practice-harness'
+import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+
+const submitPractice = async (userId: unknown, part = 1) => {
+  const questionId = harness.addQuestion(part)
+  const { attempt } = await container
+    .resolve(AttemptService)
+    .submit(String(userId), { questionId, audioFileId: String(oid()) } as never)
+  return { attemptId: attempt.id, questionId }
+}
+
+const statusOf = async (attemptId: string) => Attempt.findById(attemptId).lean()
+const analysisOf = (attemptId: string) => AttemptAnalysis.findOne({ attemptId }).lean()
+
+describe('scoring flow', () => {
+  beforeAll(async () => {
+    registerPracticeFakes()
+    await startMongo()
+    bindListener()
+  })
+  afterAll(stopMongo)
+  beforeEach(async () => {
+    await resetMongo()
+    harness.reset()
+  })
+
+  it('[AC2, AC4, AC13] submit stores the question snapshot, charges once and queues one job', async () => {
+    const account = await createAccount(100)
+    const { attemptId, questionId } = await submitPractice(account._id)
+
+    const stored = await statusOf(attemptId)
+    expect(stored).toMatchObject({
+      status: 'PENDING',
+      part: 1,
+      mockTestId: null,
+      question: { content: `Question ${questionId}?`, part: 1, topicName: 'Music' }
+    })
+    expect(await CreditLog.countDocuments({ userId: account._id, type: 'minus', refId: attemptId })).toBe(1)
+    expect(harness.jobs.score).toHaveLength(1)
+    expect(harness.jobs.score[0]).toMatchObject({ attemptId, part: 1, runs: 0 })
+    expect(harness.jobs.score[0]).not.toHaveProperty('audioUrl')
+  })
+
+  it('[AC10, AC12] a practice answer runs the three stages and ends DONE with the pinned bands', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.status).toBe('DONE')
+    expect(stored?.summary).toMatchObject({
+      overall: 6.5,
+      fluency: 6,
+      pronunciation: 7,
+      lexical: 7,
+      grammar: 5,
+      estimated: false,
+      scoringVersion: 'v1',
+      transcriptPreview: 'I think that, it is good.'
+    })
+    expect(stored?.duration).toBe(4)
+    expect(stored?.failure ?? null).toBeNull()
+    expect([harness.calls.stt, harness.calls.azure, harness.calls.llm]).toEqual([1, 1, 1])
+  })
+
+  it('[AC10, AC11] records each stage and keeps normalized evidence without a raw payload', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+
+    await runLastJob()
+
+    const analysis = await analysisOf(attemptId)
+    expect(analysis?.stages.map((stage) => [stage.name, stage.status, stage.tries])).toEqual([
+      ['ASR', 'DONE', 1],
+      ['AZURE', 'DONE', 1],
+      ['JUDGE', 'DONE', 1]
+    ])
+    expect(analysis?.stages.every((stage) => typeof stage.durationMs === 'number')).toBe(true)
+    expect(analysis?.asr).toMatchObject({
+      rawText: 'I think that, it is good.',
+      cleanText: 'I think that, it is good.',
+      scoringText: 'I think that, it is good.',
+      provider: 'groq'
+    })
+    expect(analysis?.versions).toMatchObject({
+      pipeline: 'v1',
+      asr: { provider: 'groq', model: 'whisper-large-v3' },
+      pronunciation: { provider: 'azure' },
+      judge: { provider: 'groq', promptVersion: 'speaking-evaluation-v3' }
+    })
+    expect(analysis?.judgements[0].grammar?.issues?.[0]).toMatchObject({ startWordIndex: 1, endWordIndex: 2 })
+
+    const evidence = await AttemptEvidence.findOne({ attemptId }).lean()
+    expect(evidence?.words).toHaveLength(6)
+    expect(evidence?.pauses).toHaveLength(2)
+    expect(evidence?.audioDurationSec).toBe(4)
+    expect(evidence?.pronunciation[0].scores).toEqual({
+      pron: 82,
+      accuracy: 85,
+      fluency: 78,
+      completeness: 100,
+      prosody: 70
+    })
+    expect(JSON.stringify(evidence)).not.toContain('"raw"')
+  })
+
+  it('[AC14a] asks for a fresh audio URL before each provider call', async () => {
+    const account = await createAccount(100)
+    await submitPractice(account._id)
+
+    await runLastJob()
+
+    expect(harness.calls.urls).toBe(2)
+  })
+
+  it('[AC10, AC22] emits the ordered stage list to the owner only, for a practice answer', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+
+    await runLastJob()
+
+    expect(harness.emits.every((emit) => emit.userId === String(account._id))).toBe(true)
+    const updates = harness.emits.filter((emit) => emit.event === 'attempt:updated').map((emit) => emit.data)
+    expect(updates.every((update) => update.attemptId === attemptId)).toBe(true)
+    const lastStages = (updates.at(-2)?.stages as { name: string; status: string }[]).map((stage) => stage.name)
+    expect(lastStages).toEqual(['ASR', 'AZURE', 'JUDGE'])
+    expect(updates[0]).toMatchObject({
+      stages: [{ name: 'ASR', status: 'RUNNING' }, expect.anything(), expect.anything()]
+    })
+    expect(updates.at(-1)).toMatchObject({ status: 'DONE' })
+    expect(harness.notifications.completed).toEqual([])
+  })
+
+  it('[AC16a] an answer without words skips AZURE and JUDGE, gets band 1 and ends DONE', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.transcript = '   '
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.status).toBe('DONE')
+    expect(stored?.summary).toMatchObject({
+      overall: 1,
+      fluency: 1,
+      pronunciation: 1,
+      lexical: 1,
+      grammar: 1,
+      estimated: true,
+      confidence: 0
+    })
+    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual(['DONE', 'SKIPPED', 'SKIPPED'])
+    expect([harness.calls.azure, harness.calls.llm]).toEqual([0, 0])
+  })
+
+  it('[AC15] retries a transient provider error once and then succeeds', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    let first = true
+    harness.behavior.stt = () => {
+      const failing = first
+      first = false
+      return failing ? Object.assign(new Error('Service unavailable'), { status: 503 }) : null
+    }
+
+    await runLastJob()
+
+    expect((await statusOf(attemptId))?.status).toBe('DONE')
+    expect(harness.calls.stt).toBe(2)
+    expect((await analysisOf(attemptId))?.stages[0]).toMatchObject({ status: 'DONE', tries: 2 })
+  })
+
+  it('[AC15, AC16] does not retry a rejected credential, records stage and code and refunds at once', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.stt = () => Object.assign(new Error('Invalid API key'), { status: 401 })
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.status).toBe('FAILED')
+    expect(stored?.failure).toMatchObject({ stage: 'ASR', code: 'PROVIDER_AUTH_OR_QUOTA', message: 'Invalid API key' })
+    expect(harness.calls.stt).toBe(1)
+    expect((await analysisOf(attemptId))?.stages[0]).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'PROVIDER_AUTH_OR_QUOTA'
+    })
+    expect(stored?.refundedAt).toBeTruthy()
+    expect(await CreditLog.countDocuments({ userId: account._id, type: 'plus' })).toBe(1)
+  })
+
+  it('[AC15, AC16] a judge answer that fails validation is retried by the queue and then fails as OUTPUT_INVALID', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.llmRaw = 'not json'
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.failure).toMatchObject({ stage: 'JUDGE', code: 'OUTPUT_INVALID' })
+    expect(harness.calls.llm).toBe(2)
+    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual(['DONE', 'DONE', 'FAILED'])
+  })
+
+  it('[AC16] an unexpected error is recorded as INTERNAL', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.azureError = () => new Error('boom')
+
+    await runLastJob()
+
+    expect((await statusOf(attemptId))?.failure).toMatchObject({ stage: 'AZURE', code: 'INTERNAL' })
+    expect(harness.calls.azure).toBe(1)
+  })
+})

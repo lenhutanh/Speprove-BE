@@ -35,7 +35,6 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/attempt/leaderboard` | public | - | - |  |
 | PUT | `/attempt/:id/share` | required | - | - |  |
 | GET | `/attempt/:id/word-audio` | required | - | - |  |
-| POST | `/attempt/:id/retry` | required | - | - |  |
 | GET | `/attempt/:id` | required | - | - |  |
 
 ### 2.3. `/auth`
@@ -171,16 +170,17 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 2.15.2. A question made from the admin screens starts as `DRAFT`; one made by the forecast import is `ACTIVE`. `PUT /question/:id/status` takes `ACTIVE` or `INACTIVE`: a draft goes to `ACTIVE`, an active one to `INACTIVE` and back; any other change answers `400`. `DELETE /question/:id` removes a draft only (`409` for the other statuses and for a cue card that still has Part 3 questions; `404` for a missing id). A Part 1 question cannot be added to a draft topic (`400`). `PUT /question/activate-drafts` takes `{ part: 1, topicId }` or `{ part: 3, parentId }`, activates only the drafts of that parent and answers `{ activated }`. A draft is never linked to a forecast or a word, and its audio is not served.
 
-### 2.16. `/speaking-session`
+### 2.16. `/mock-test`
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| POST | `/speaking-session` | required | - | - |  |
-| GET | `/speaking-session` | required | - | - |  |
-| GET | `/speaking-session/active-session` | required | - | - |  |
-| GET | `/speaking-session/:id/current-question` | required | - | - |  |
-| POST | `/speaking-session/:id/retry` | required | - | - |  |
-| GET | `/speaking-session/:id` | required | - | - |  |
+| POST | `/mock-test` | required | - | - |  |
+| GET | `/mock-test` | required | - | - |  |
+| GET | `/mock-test/active-session` | required | - | - |  |
+| GET | `/mock-test/:id/current-question` | required | - | - |  |
+| GET | `/mock-test/:id` | required | - | - |  |
+
+2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
 ### 2.17. `/topic`
 

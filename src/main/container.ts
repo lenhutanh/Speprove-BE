@@ -23,7 +23,7 @@ import { registerPermissionGroupModule } from '~/modules/account/permission-grou
 import { registerPermissionModule } from '~/modules/account/permission/permission.di'
 import { registerQuestionModule } from '~/modules/content/question/question.di'
 import { registerSessionModule } from '~/modules/auth/session/session.di'
-import { registerSpeakingSessionModule } from '~/modules/practice/mock-test/speaking-session.di'
+import { registerMockTestModule } from '~/modules/practice/mock-test/mock-test.di'
 import { registerTopicModule } from '~/modules/content/topic/topic.di'
 import { registerVocabularyModule } from '~/modules/content/vocabulary/vocabulary.di'
 import { registerVoiceModule } from '~/modules/content/voice/voice.di'
@@ -55,7 +55,7 @@ export function setupContainer(): void {
   registerNotificationModule()
   registerForecastTopicModule()
   registerForecastQuestionModule()
-  registerSpeakingSessionModule()
+  registerMockTestModule()
   registerAttemptModule()
   registerBillingModule()
   registerAccountProviderModule()
