@@ -128,9 +128,7 @@ export class AssessmentService {
     return {
       transcript: analysis.asr?.scoringText || analysis.asr?.cleanText || undefined,
       evaluation: toEvaluation(analysis.judgements[0]),
-      fluencyMetrics: hasWords
-        ? computeFluencyMetrics(words, evidence?.pauses ?? [], evidence?.audioDurationSec)
-        : undefined,
+      fluencyMetrics: hasWords ? computeFluencyMetrics(words, evidence?.pauses ?? []) : undefined,
       pronunciationScores: scores
         ? {
             pronScore: scores.pron,

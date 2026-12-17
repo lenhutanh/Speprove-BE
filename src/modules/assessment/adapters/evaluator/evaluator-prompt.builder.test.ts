@@ -49,14 +49,9 @@ describe('EvaluatorPromptBuilder.build', () => {
     expect(prompt).toContain('- Word Count: 6')
   })
 
-  it('[AC12] uses the audio duration when the speech duration is missing, and zero for absent metrics', () => {
-    const withoutSpeech = builder.build({
-      ...input(1),
-      speechAnalysis: { fluencyMetrics: { duration: 4 } }
-    } as unknown as EvaluateInput)
+  it('[AC12] uses zero for absent metrics', () => {
     const empty = builder.build({ ...input(1), speechAnalysis: {} } as unknown as EvaluateInput)
 
-    expect(withoutSpeech).toContain('- Duration: 4 seconds')
     expect(empty).toContain('- Speech Rate: 0 WPM')
     expect(empty).toContain('- Pause Ratio: 0%')
     expect(empty).toContain('- Duration: 0 seconds')

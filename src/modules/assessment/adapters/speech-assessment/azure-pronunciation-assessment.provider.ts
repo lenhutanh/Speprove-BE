@@ -228,7 +228,7 @@ export class AzurePronunciationAssessmentProvider implements IPronunciationAsses
   private _averageAssessment(assessments: AzurePronunciationAssessment[]): AzurePronunciationAssessment {
     const avg = (key: keyof AzurePronunciationAssessment) => {
       const values = assessments.map((a) => a[key]).filter((v): v is number => typeof v === 'number')
-      return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : 0
+      return values.length > 0 ? Math.round((values.reduce((sum, v) => sum + v, 0) / values.length) * 100) / 100 : 0
     }
 
     return {

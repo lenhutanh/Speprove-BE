@@ -43,7 +43,7 @@ export class JudgeStage implements IStage {
 
     const scores = state.pronunciation[0]?.scores ?? {}
     const speechAnalysis: SpeechAnalysis = {
-      fluencyMetrics: computeFluencyMetrics(state.words, state.pauses, state.audioDurationSec),
+      fluencyMetrics: computeFluencyMetrics(state.words, state.pauses),
       pronunciationCandidates: {
         scores: {
           pronScore: scores.pron,

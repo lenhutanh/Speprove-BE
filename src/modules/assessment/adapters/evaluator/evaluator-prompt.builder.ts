@@ -16,7 +16,7 @@ export class EvaluatorPromptBuilder {
     const pauseRatio = metrics.pauseRatio ?? 0
     const meanLengthOfRun = metrics.meanLengthOfRun ?? 0
     const longPauseCount = metrics.longPauseCount ?? 0
-    const duration = metrics.speechDuration ?? metrics.duration ?? 0
+    const duration = metrics.speechDuration ?? 0
     const wordCount = metrics.wordCount ?? 0
 
     return `You are an IELTS Speaking examiner. Score only the content-based criteria requested below.

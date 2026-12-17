@@ -1,11 +1,11 @@
 import type { EvidencePause, EvidenceWord } from './attempt-evidence.model'
 
+export const MIN_PAUSE_SECONDS = 0.25
 export const LONG_PAUSE_THRESHOLD = 1.0
 
 export type FluencyPause = EvidencePause
 
 export type FluencyMetrics = {
-  duration?: number
   speechDuration: number
   wordCount: number
   speechRate: number
@@ -28,7 +28,7 @@ export const extractPauses = (words: EvidenceWord[]): EvidencePause[] => {
     const current = words[index]
     const next = words[index + 1]
     const duration = next.startTime - current.endTime
-    if (duration <= 0) continue
+    if (duration < MIN_PAUSE_SECONDS) continue
 
     pauses.push({ startTime: current.endTime, endTime: next.startTime, duration, afterWordIndex: current.index })
   }
@@ -56,11 +56,7 @@ const meanLengthOfRun = (words: EvidenceWord[], longPauses: EvidencePause[]): nu
   return runLengths.length > 0 ? runLengths.reduce((sum, length) => sum + length, 0) / runLengths.length : 0
 }
 
-export const computeFluencyMetrics = (
-  words: EvidenceWord[],
-  pauses: EvidencePause[],
-  audioDurationSec?: number
-): FluencyMetrics => {
+export const computeFluencyMetrics = (words: EvidenceWord[], pauses: EvidencePause[]): FluencyMetrics => {
   const wordCount = words.length
   const longPauses = pauses.filter((pause) => pause.duration >= LONG_PAUSE_THRESHOLD)
   const totalPauseDuration = pauses.reduce((sum, pause) => sum + pause.duration, 0)
@@ -70,7 +66,6 @@ export const computeFluencyMetrics = (
   const articulationRate = articulationDuration > 0 ? round1(wordCount / (articulationDuration / 60)) : 0
 
   return {
-    duration: audioDurationSec,
     speechDuration,
     wordCount,
     speechRate,

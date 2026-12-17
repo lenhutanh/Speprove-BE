@@ -18,13 +18,13 @@ const word = (wordIndex: number, text: string, offset: number, duration: number)
   phonemes: []
 })
 
-const metricsOf = (words: Word[], audioDuration = 4) => {
+const metricsOf = (words: Word[]) => {
   const evidence = mapper.toEvidenceWords(words)
-  return computeFluencyMetrics(evidence, extractPauses(evidence), audioDuration)
+  return computeFluencyMetrics(evidence, extractPauses(evidence))
 }
 
 describe('computeFluencyMetrics', () => {
-  it('[AC11, AC12] gives the same numbers the stored derived metrics gave before the move', () => {
+  it('[AC12] counts only the silences of 0.25 seconds or more as pauses', () => {
     const fluencyMetrics = metricsOf([
       word(0, 'I', 0, 0.3),
       word(1, 'think', 0.4, 0.4),
@@ -35,23 +35,26 @@ describe('computeFluencyMetrics', () => {
     ])
 
     expect(fluencyMetrics).toEqual({
-      duration: 4,
       speechDuration: 3.5,
       wordCount: 6,
       speechRate: 102.9,
-      articulationRate: 211.8,
-      pauseCount: 4,
+      articulationRate: 189.5,
+      pauseCount: 2,
       longPauseCount: 1,
-      totalPauseDuration: 1.8,
-      pauseRatio: 0.51,
+      totalPauseDuration: 1.6,
+      pauseRatio: 0.46,
       meanLengthOfRun: 3,
       pauses: [
-        { startTime: 0.3, endTime: 0.4, duration: 0.1, afterWordIndex: 0 },
         { startTime: 1, endTime: 2.2, duration: 1.2, afterWordIndex: 2 },
-        { startTime: 2.4, endTime: 2.5, duration: 0.1, afterWordIndex: 3 },
         { startTime: 2.6, endTime: 3, duration: 0.4, afterWordIndex: 4 }
       ]
     })
+  })
+
+  it('[AC12] keeps a silence of exactly 0.25 seconds and drops one just below it', () => {
+    const evidence = mapper.toEvidenceWords([word(0, 'a', 0, 1), word(1, 'b', 1.25, 1), word(2, 'c', 2.49, 1)])
+
+    expect(extractPauses(evidence).map((pause) => pause.afterWordIndex)).toEqual([0])
   })
 
   it('[AC12] counts a gap of exactly one second as a long pause and ignores words that touch', () => {
@@ -64,7 +67,7 @@ describe('computeFluencyMetrics', () => {
   })
 
   it('[AC12] returns zero rates and no pauses for an answer without words', () => {
-    expect(metricsOf([], 0)).toMatchObject({
+    expect(metricsOf([])).toMatchObject({
       wordCount: 0,
       speechDuration: 0,
       speechRate: 0,

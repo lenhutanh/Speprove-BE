@@ -101,7 +101,7 @@ describe('scoring flow', () => {
 
     const evidence = await AttemptEvidence.findOne({ attemptId }).lean()
     expect(evidence?.words).toHaveLength(6)
-    expect(evidence?.pauses).toHaveLength(4)
+    expect(evidence?.pauses).toHaveLength(2)
     expect(evidence?.audioDurationSec).toBe(4)
     expect(evidence?.pronunciation[0].scores).toEqual({
       pron: 82,
