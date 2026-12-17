@@ -83,7 +83,7 @@ A predicted exam period. Fields: `name`, `slug` (unique), `description`, `thumbn
 
 ### 4.2. `Topic`
 
-A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`ACTIVE`, `INACTIVE`).
+A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen starts as `DRAFT`).
 
 ### 4.3. `Question`
 
@@ -91,7 +91,7 @@ One collection for the three IELTS parts, split by the discriminator `part` (1, 
 
 | Part | Extra fields |
 | :--- | :--- |
-| Common | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`ACTIVE`, `INACTIVE`) |
+| Common | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen or its import starts as `DRAFT`, one made by the forecast import as `ACTIVE`) |
 | Part 1 | `topicId` (required) |
 | Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300) |
 | Part 3 | `parentId` (ref to another `Question`, required) |
@@ -193,7 +193,7 @@ A text-to-speech voice of the catalog, curated by an admin from the engine's Eng
 | `locale` | string | 2 to 16 characters, from the engine (`en-US`) |
 | `speed` | number | Multiplier of the engine's rate, 0.5 to 2, at most two decimals, default 1 |
 | `pitch` | number | Percent change of the engine's pitch, integer from -20 to 20, default 0 |
-| `status` | string | `VOICE_STATUS`: `ACTIVE` or `INACTIVE`, default `INACTIVE` (a new voice is off) |
+| `status` | string | `VOICE_STATUS`: `DRAFT`, `ACTIVE` or `INACTIVE`; a new voice starts as `DRAFT` and only a draft can be deleted |
 | `isDefault` | boolean | Default `false`; a partial unique index keeps at most one default, and the service keeps it active |
 
 There is no soft delete and no route deletes a voice. The sample audio is not stored on the voice: it comes from the `GeneratedAudio` cache (fixed sample text in `VOICE_SAMPLE_TEXT`). Changing `speed` or `pitch` changes the cache key, so every text of that voice is generated again the first time it is played (the old audio stays in the cache, unused).

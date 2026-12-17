@@ -68,7 +68,7 @@ describe('voice catalog', () => {
         name: 'Aria',
         gender: VOICE_GENDER.FEMALE,
         locale: 'en-US',
-        status: VOICE_STATUS.INACTIVE,
+        status: VOICE_STATUS.DRAFT,
         isDefault: false,
         speed: 1,
         pitch: 0
@@ -169,10 +169,24 @@ describe('voice catalog', () => {
       )
     })
 
-    it('[AC14] serves no route that deletes a voice', async () => {
-      const voice = await seedVoice()
+    it('[AC40, AC45] deletes a draft voice only, and a draft never goes back from active', async () => {
+      const live = await seedVoice()
+      const draft = await seedVoice({
+        voiceCode: 'en-US-GuyNeural',
+        name: 'Guy',
+        status: VOICE_STATUS.DRAFT,
+        isDefault: false
+      })
+      const del = (id: string) => request(app).delete(`/api/v1/voice/${id}`).set(asAdmin)
 
-      expect((await request(app).delete(`/api/v1/voice/${voice.id}`).set(bearer([], true))).status).toBe(404)
+      expect((await del(live.id)).status).toBe(409)
+      expect(await Voice.countDocuments()).toBe(2)
+      const status = (id: string, value: string) =>
+        request(app).put(`/api/v1/voice/${id}/status`).set(asAdmin).send({ status: value })
+      expect((await status(draft.id, VOICE_STATUS.INACTIVE)).status).toBe(400)
+      expect((await status(draft.id, VOICE_STATUS.DRAFT)).status).toBe(422)
+      expect((await del(draft.id)).status).toBe(200)
+      expect((await del(draft.id)).status).toBe(404)
       expect(await Voice.countDocuments()).toBe(1)
     })
   })
@@ -250,6 +264,7 @@ describe('voice catalog', () => {
       { method: 'get', path: '/api/v1/voice/engine-voices', permission: VOICE_PERMISSION.LIST.code },
       { method: 'post', path: '/api/v1/voice', permission: VOICE_PERMISSION.CREATE.code },
       { method: 'put', path: `/api/v1/voice/${id}`, permission: VOICE_PERMISSION.UPDATE.code },
+      { method: 'delete', path: `/api/v1/voice/${id}`, permission: VOICE_PERMISSION.UPDATE.code },
       { method: 'put', path: `/api/v1/voice/${id}/status`, permission: VOICE_PERMISSION.UPDATE.code },
       { method: 'put', path: `/api/v1/voice/${id}/default`, permission: VOICE_PERMISSION.UPDATE.code }
     ] as const

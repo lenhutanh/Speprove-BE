@@ -10,6 +10,15 @@ export type QuestionSummaryDto = {
   parentContent: string | null
 }
 
+export type ImportQuestionsReportDto = {
+  created: number
+  reused: number
+}
+
+export type ActivateDraftsReportDto = {
+  activated: number
+}
+
 export type QuestionResponseDto = {
   id: string
   content: string
@@ -19,6 +28,8 @@ export type QuestionResponseDto = {
   category?: string
   bulletPoints?: string[]
   parentId?: string
+  topicName?: string
+  parentContent?: string
   createdAt?: Date
   updatedAt?: Date
 }

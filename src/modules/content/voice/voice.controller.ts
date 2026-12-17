@@ -18,6 +18,11 @@ export class VoiceController {
     return ResponseTransformer.success(res, voice, 'Updated voice successfully')
   }
 
+  public async deleteDraft(req: Request, res: Response) {
+    await this.voiceService.deleteDraft(req.validated.params.id)
+    return ResponseTransformer.successNoData(res, 'Deleted draft voice successfully')
+  }
+
   public async setStatus(req: Request, res: Response) {
     const voice = await this.voiceService.setStatus(req.validated.params.id, req.validated.body.status)
     return ResponseTransformer.success(res, voice, 'Updated voice status successfully')

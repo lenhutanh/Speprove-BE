@@ -7,7 +7,7 @@ import { ForecastQuestionMapper } from './forecast-question.mapper'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastQuestionQueryType, ImportQuestionType } from './forecast-question.type'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import { PART_KIND, QUESTION_STATUS, QUESTION_TOKENS } from '../question/question.constants'
+import { PART_KIND, QUESTION_MESSAGES, QUESTION_STATUS, QUESTION_TOKENS } from '../question/question.constants'
 import { IQuestionRepository } from '../question/question.repository.interface'
 import { ForecastService } from '../forecast/forecast.service'
 import { ForecastTopicService } from '../forecast-topic/forecast-topic.service'
@@ -38,6 +38,9 @@ export class ForecastQuestionService {
     )
     if (questions.length !== questionIds.length) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.QUESTIONS_NOT_IN_BANK)
+    }
+    if (questions.some((question) => question.status === QUESTION_STATUS.DRAFT)) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.IS_DRAFT)
     }
     const parentOf = new Map(
       questions.map((question) => [question.id, String((question as { parentId?: unknown }).parentId ?? '')])

@@ -1,9 +1,8 @@
-export const VOICE_STATUS = {
-  ACTIVE: 'ACTIVE',
-  INACTIVE: 'INACTIVE'
-} as const
+import { CONTENT_STATUS, ContentStatus } from '../content-status.constants'
 
-export type VoiceStatus = (typeof VOICE_STATUS)[keyof typeof VOICE_STATUS]
+export const VOICE_STATUS = CONTENT_STATUS
+
+export type VoiceStatus = ContentStatus
 
 export const VOICE_GENDER = {
   FEMALE: 'FEMALE',
@@ -48,7 +47,7 @@ export const VOICE_PERMISSION = {
   UPDATE: {
     name: 'Cập nhật giọng đọc',
     code: 'VOICE:UPDATE',
-    description: 'Update a voice, turn it on or off and choose the default voice'
+    description: 'Update a voice, activate or pause it, delete a draft and choose the default voice'
   }
 } as const
 

@@ -1,10 +1,9 @@
 import { FORECAST_LIMITS, FORECAST_MESSAGES } from '../forecast/forecast.constants'
-import { duplicateIndexes } from '../forecast/forecast.util'
 import z from 'zod'
 import { createBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
 import { PART2_CATEGORY, PART_KIND } from '../question/question.constants'
-import { objectIdSchema } from '~/core/utils/validators.util'
+import { duplicateIndexes, objectIdSchema } from '~/core/utils/validators.util'
 
 export const FORECAST_QUESTION_LIST = defineList({
   pagination: 'offset',

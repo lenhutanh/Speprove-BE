@@ -9,7 +9,7 @@ import { ForecastTopicQueryType } from './forecast-topic.type'
 import { ForecastService } from '../forecast/forecast.service'
 import { FORECAST_LIMITS, FORECAST_MESSAGES } from '../forecast/forecast.constants'
 import { TopicService } from '../topic/topic.service'
-import { TOPIC_MESSAGES, TOPIC_STATUS } from '../topic/topic.constants'
+import { TOPIC_STATUS } from '../topic/topic.constants'
 
 @singleton()
 export class ForecastTopicService {
@@ -24,9 +24,7 @@ export class ForecastTopicService {
 
   public async importTopics(forecastId: string, topicIds: string[]) {
     await this.forecastService.assertExists(forecastId)
-    if ((await this.topicService.countExisting(topicIds)) !== topicIds.length) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
-    }
+    await this.topicService.assertAllLinkable(topicIds)
 
     const links = await this.forecastTopicRepository.findMany({ forecastId }, { limit: FORECAST_LIMITS.TOPICS_MAX })
     const linked = new Set(links.map((link) => String(link.topicId)))

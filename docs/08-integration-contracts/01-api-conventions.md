@@ -22,7 +22,7 @@ All responses are JSON built by `ResponseTransformer` (`src/core/http/response-t
 ### 2.1. Success
 
 ```json
-{ "success": true, "message": "Get payment details successfully", "data": { } }
+{ "success": true, "message": "Get payment details successfully", "data": {} }
 ```
 
 2.1.1. `data` is absent when the action returns nothing (`successNoData`).
@@ -34,7 +34,7 @@ All responses are JSON built by `ResponseTransformer` (`src/core/http/response-t
 {
   "success": true,
   "message": "Get list successfully",
-  "data": [ ],
+  "data": [],
   "meta": { "page": 1, "limit": 20, "total": 134, "totalPages": 7, "hasNext": true, "hasPrev": false }
 }
 ```
@@ -57,17 +57,17 @@ All responses are JSON built by `ResponseTransformer` (`src/core/http/response-t
 
 ## 3. Status Codes
 
-| Status | Used for | Source |
-| :--- | :--- | :--- |
-| 200, 201 | Success, creation | controllers |
-| 400 | Business rule violation, Mongoose validation error, `INSUFFICIENT_BALANCE` | services, `errorMiddleware` |
-| 401 | Missing, invalid, expired or replaced token; bad Google token | `authMiddleware`, `auth` module |
-| 403 | Missing permission, locked account | `hasPermission`, services |
-| 404 | Resource not found | services |
-| 409 | Duplicate key (Mongo error 11000), account conflict | `errorMiddleware`, `auth` |
-| 422 | Zod validation failed on `body`, `params` or `query` | `errorMiddleware` |
-| 429 | Rate limit exceeded | `rateLimitMiddleware` |
-| 500 | Unexpected error | `errorMiddleware` |
+| Status   | Used for                                                                   | Source                          |
+| :------- | :------------------------------------------------------------------------- | :------------------------------ |
+| 200, 201 | Success, creation                                                          | controllers                     |
+| 400      | Business rule violation, Mongoose validation error, `INSUFFICIENT_BALANCE` | services, `errorMiddleware`     |
+| 401      | Missing, invalid, expired or replaced token; bad Google token              | `authMiddleware`, `auth` module |
+| 403      | Missing permission, locked account                                         | `hasPermission`, services       |
+| 404      | Resource not found                                                         | services                        |
+| 409      | Duplicate key (Mongo error 11000), account conflict                        | `errorMiddleware`, `auth`       |
+| 422      | Zod validation failed on `body`, `params` or `query`                       | `errorMiddleware`               |
+| 429      | Rate limit exceeded                                                        | `rateLimitMiddleware`           |
+| 500      | Unexpected error                                                           | `errorMiddleware`               |
 
 3.1. A resource of another user is answered `404` (**target**: an anti-enumeration rule; today some services answer `403`, finding F6).
 
@@ -78,10 +78,10 @@ All responses are JSON built by `ResponseTransformer` (`src/core/http/response-t
 
 ## 5. Endpoints Outside `/api/v1`
 
-| Path | Purpose |
-| :--- | :--- |
-| `GET /health` | Liveness: `200 { status: "ok", uptimeSeconds }`, no dependency is checked |
-| `GET /ready` | Readiness: pings MongoDB and Redis. `200 { status: "ok", dependencies: { mongo: "ok", redis: "ok" } }`, or `503 { status: "unavailable", ... }` with `"down"` for the failing one |
+| Path          | Purpose                                                                                                                                                                           |
+| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health` | Liveness: `200 { status: "ok", uptimeSeconds }`, no dependency is checked                                                                                                         |
+| `GET /ready`  | Readiness: pings MongoDB and Redis. `200 { status: "ok", dependencies: { mongo: "ok", redis: "ok" } }`, or `503 { status: "unavailable", ... }` with `"down"` for the failing one |
 
 ## 6. Realtime
 

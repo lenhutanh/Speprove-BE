@@ -107,6 +107,14 @@ describe('vocabulary', () => {
     expect(both.map((res) => res.status).sort()).toEqual([201, 409])
   })
 
+  it('[AC40] refuses to attach a word to a draft question, so a draft can be deleted without a dangling link', async () => {
+    const draft = await newQuestion('Describe a draft place')
+    await Part2Question.updateOne({ _id: draft }, { status: 'DRAFT' })
+
+    expect((await post(word({ questionIds: [draft] }))).status).toBe(400)
+    expect(await Vocabulary.countDocuments()).toBe(0)
+  })
+
   it('[AC14] attaches one word to many questions and refuses an unknown one', async () => {
     const [first, second] = [await newQuestion(), await newQuestion('Describe a person')]
 
