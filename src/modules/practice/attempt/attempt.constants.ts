@@ -8,18 +8,20 @@ export const PRACTICE_PRICING_ACTION: Record<number, PricingAction> = {
 }
 
 export const ATTEMPT_STATUS = {
-  PENDING: 0,
-  PROCESSING: 1,
-  DONE: 2,
-  FAILED: 3
+  PENDING: 'PENDING',
+  SCORING: 'SCORING',
+  DONE: 'DONE',
+  FAILED: 'FAILED'
 } as const
 
 export type AttemptStatus = (typeof ATTEMPT_STATUS)[keyof typeof ATTEMPT_STATUS]
 
-export const ANALYSIS_PROFILE = {
-  FAST: 'fast',
-  STANDARD: 'standard',
-  PREMIUM: 'premium'
-} as const
+export const ATTEMPT_ALLOWED_FROM: Record<AttemptStatus, readonly AttemptStatus[]> = {
+  [ATTEMPT_STATUS.PENDING]: [],
+  [ATTEMPT_STATUS.SCORING]: [ATTEMPT_STATUS.PENDING],
+  [ATTEMPT_STATUS.DONE]: [ATTEMPT_STATUS.SCORING],
+  [ATTEMPT_STATUS.FAILED]: [ATTEMPT_STATUS.PENDING, ATTEMPT_STATUS.SCORING]
+}
 
-export type AnalysisProfile = (typeof ANALYSIS_PROFILE)[keyof typeof ANALYSIS_PROFILE]
+export const LEADERBOARD_SIZE = 10
+export const IDEMPOTENCY_KEY_MAX = 128

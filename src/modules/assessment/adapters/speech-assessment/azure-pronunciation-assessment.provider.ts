@@ -7,6 +7,10 @@ import {
 } from './pronunciation-assessment.provider.interface'
 import { AZURE_TICKS_PER_SECOND } from './azure-assessment.constants'
 import axios from 'axios'
+import type { Readable } from 'node:stream'
+import { ResilienceClient } from '~/core/resilience/resilience.client'
+import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
+import { ASSESSMENT_RESILIENCE } from '../../assessment.constants'
 
 type AzurePronunciationAssessment = {
   AccuracyScore?: number
@@ -80,22 +84,29 @@ type AggregatedPaResult = {
 @singleton()
 export class AzurePronunciationAssessmentProvider implements IPronunciationAssessmentProvider {
   private readonly speechConfig: sdk.SpeechConfig
+  private readonly resilience: ResilienceClient
   private readonly phonemeAlphabet = 'IPA'
   private readonly nbestPhonemeCount = 5
 
-  constructor() {
+  constructor(resilienceRegistry: ResilienceRegistry) {
     this.speechConfig = sdk.SpeechConfig.fromSubscription(env.AZURE_SPEECH_KEY, env.AZURE_SPEECH_REGION)
     this.speechConfig.speechRecognitionLanguage = 'en-US'
+    this.resilience = resilienceRegistry.getOrCreate(ASSESSMENT_RESILIENCE.PRONUNCIATION, {
+      timeoutMs: env.AI_TIMEOUT_MS
+    })
   }
 
   public async assess(audioUrl: string, referenceText: string): Promise<PronunciationAssessmentResult> {
-    const response = await axios.get(audioUrl, { responseType: 'stream', timeout: env.HTTP_TIMEOUT_MS })
-    return this._runAssessment(response.data, referenceText)
+    return await this.resilience.execute(async ({ signal }) => {
+      const response = await axios.get(audioUrl, { responseType: 'stream', timeout: env.HTTP_TIMEOUT_MS, signal })
+      return await this._runAssessment(response.data, referenceText, signal)
+    })
   }
 
   private _runAssessment(
-    audioStream: NodeJS.ReadableStream,
-    referenceText: string
+    audioStream: Readable,
+    referenceText: string,
+    signal: AbortSignal
   ): Promise<PronunciationAssessmentResult> {
     return new Promise((resolve, reject) => {
       const pronunciationConfig = new sdk.PronunciationAssessmentConfig(
@@ -111,17 +122,35 @@ export class AzurePronunciationAssessmentProvider implements IPronunciationAsses
       const audioFormat = sdk.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1)
       const pushStream = sdk.AudioInputStream.createPushStream(audioFormat)
 
+      const audioConfig = sdk.AudioConfig.fromStreamInput(pushStream)
+      const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig)
+      pronunciationConfig.applyTo(recognizer)
+
+      let released = false
+      const release = () => {
+        if (released) return
+        released = true
+        signal.removeEventListener('abort', onAbort)
+        audioStream.destroy()
+        pushStream.close()
+        recognizer.close()
+      }
+      const fail = (error: unknown) => {
+        release()
+        reject(error)
+      }
+      const onAbort = () => fail(signal.reason ?? new Error('Pronunciation assessment aborted'))
+
+      if (signal.aborted) return onAbort()
+      signal.addEventListener('abort', onAbort, { once: true })
+
       audioStream.on('data', (chunk: Buffer) => {
         const ab = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength)
         pushStream.write(ab as ArrayBuffer)
       })
 
       audioStream.on('end', () => pushStream.close())
-      audioStream.on('error', (err) => reject(err))
-
-      const audioConfig = sdk.AudioConfig.fromStreamInput(pushStream)
-      const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig)
-      pronunciationConfig.applyTo(recognizer)
+      audioStream.on('error', fail)
 
       const recognizedWords: AzureWord[] = []
       const chunkAssessments: AzurePronunciationAssessment[] = []
@@ -152,14 +181,14 @@ export class AzurePronunciationAssessmentProvider implements IPronunciationAsses
 
       recognizer.canceled = (_s, e) => {
         if (e.reason === sdk.CancellationReason.Error) {
-          recognizer.stopContinuousRecognitionAsync()
-          reject(new Error(`Azure recognizer error: ${e.errorDetails}`))
+          fail(new Error(`Azure recognizer error: ${e.errorDetails}`))
         }
       }
 
       recognizer.sessionStopped = () => {
+        if (released) return
         recognizer.stopContinuousRecognitionAsync(() => {
-          recognizer.close()
+          release()
 
           if (chunkAssessments.length === 0) {
             return reject(new Error('No speech recognized in the audio stream.'))

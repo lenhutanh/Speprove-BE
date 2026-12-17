@@ -1,0 +1,40 @@
+import type { AttemptResponseDto, QuestionSnapshotDto } from '../attempt/attempt.dto'
+import type { MockTestStatus } from './mock-test.constants'
+
+export type MockTestResultDto = {
+  overall: number | null
+  fluency: number | null
+  pronunciation: number | null
+  lexical: number | null
+  grammar: number | null
+  confidence: number | null
+  estimated: boolean
+  byPart: {
+    part: number
+    overall: number | null
+    fluency: number | null
+    pronunciation: number | null
+    lexical: number | null
+    grammar: number | null
+  }[]
+}
+
+export type MockTestItemDto = { order: number; part: number; questionId: string; question: QuestionSnapshotDto }
+
+export type MockTestResponseDto = {
+  id: string
+  userId: string
+  forecastId: string
+  voiceId: string
+  type: string
+  status: MockTestStatus
+  currentQuestionIndex: number
+  totalQuestions: number
+  items?: MockTestItemDto[]
+  result?: MockTestResultDto
+  failures: { attemptId: string; stage: string; code: string }[]
+  startedAt: Date
+  finishedAt?: Date
+  refundedAt?: Date
+  attempts?: AttemptResponseDto[]
+}

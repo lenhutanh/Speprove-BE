@@ -5,6 +5,9 @@ import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { ISTTProvider, STTResult } from './stt.provider.interface'
 import { logger } from '~/core/logging/logger'
+import { ResilienceClient } from '~/core/resilience/resilience.client'
+import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
+import { ASSESSMENT_RESILIENCE } from '../../assessment.constants'
 
 type GroqVerboseSegment = {
   text?: string
@@ -27,13 +30,16 @@ type GroqVerboseTranscription = {
 @singleton()
 export class GroqSTTProvider implements ISTTProvider {
   private readonly client: Groq
+  private readonly resilience: ResilienceClient
   private readonly model = 'whisper-large-v3'
 
-  constructor() {
+  constructor(resilienceRegistry: ResilienceRegistry) {
     this.client = new Groq({
       apiKey: env.GROQ_API_KEY,
-      timeout: env.AI_TIMEOUT_MS
+      timeout: env.AI_TIMEOUT_MS,
+      maxRetries: 0
     })
+    this.resilience = resilienceRegistry.getOrCreate(ASSESSMENT_RESILIENCE.STT, { timeoutMs: env.AI_TIMEOUT_MS })
   }
 
   public async transcribe(audioUrl: string, question?: string): Promise<STTResult> {
@@ -44,14 +50,19 @@ export class GroqSTTProvider implements ISTTProvider {
         ? `${question}. Um, uh, I think... you know, I believe... like, it is really...`
         : `Um, uh, I think... I think it is, uh, important. Like, you know, it is... it is really good.`
 
-      const response = (await this.client.audio.transcriptions.create({
-        url: audioUrl,
-        language: 'en',
-        model: this.model,
-        response_format: 'verbose_json',
-        temperature: 0,
-        prompt: whisperPrompt
-      })) as GroqVerboseTranscription
+      const response = (await this.resilience.execute(({ signal }) =>
+        this.client.audio.transcriptions.create(
+          {
+            url: audioUrl,
+            language: 'en',
+            model: this.model,
+            response_format: 'verbose_json',
+            temperature: 0,
+            prompt: whisperPrompt
+          },
+          { signal }
+        )
+      )) as GroqVerboseTranscription
 
       return {
         transcript: response.text ?? '',

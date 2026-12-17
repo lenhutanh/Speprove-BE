@@ -11,7 +11,7 @@ import { voiceRoutes } from '../modules/content/voice/voice.route'
 import { fileRoutes } from '~/modules/file/file.route'
 import { forecastTopicRoutes } from '~/modules/content/forecast-topic/forecast-topic.route'
 import { forecastQuestionRoutes } from '~/modules/content/forecast-question/forecast-question.route'
-import { speakingSessionRoutes } from '~/modules/practice/mock-test/speaking-session.route'
+import { mockTestRoutes } from '~/modules/practice/mock-test/mock-test.route'
 import { attemptRoutes } from '~/modules/practice/attempt/attempt.route'
 import { paymentRoutes } from '~/modules/billing/payment/payment.route'
 import { creditPackageRoutes } from '~/modules/billing/package/credit-package.route'
@@ -35,7 +35,7 @@ router.use('/voice', voiceRoutes)
 router.use('/file', fileRoutes)
 router.use('/forecast-topic', forecastTopicRoutes)
 router.use('/forecast-question', forecastQuestionRoutes)
-router.use('/speaking-session', speakingSessionRoutes)
+router.use('/mock-test', mockTestRoutes)
 router.use('/attempt', attemptRoutes)
 router.use('/payment', paymentRoutes)
 router.use('/credit-package', creditPackageRoutes)

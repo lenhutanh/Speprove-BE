@@ -1,3 +1,4 @@
+import 'reflect-metadata'
 import { PermissionGroup } from '../modules/account/permission-group/permission-group.model'
 import { Permission } from '../modules/account/permission/permission.model'
 import { Group } from '../modules/account/group/group.model'
@@ -17,8 +18,9 @@ import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
-import { AttemptAnalysis } from '~/modules/assessment/attempt-analysis.model'
-import { SpeakingSession } from '~/modules/practice/mock-test/speaking-session.model'
+import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
+import { AttemptEvidence } from '~/modules/assessment/analysis/attempt-evidence.model'
+import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { QuestionVocabulary } from '~/modules/content/vocabulary/question-vocabulary.model'
 import { Vocabulary } from '~/modules/content/vocabulary/vocabulary.model'
 import { VOCABULARY_PERMISSION } from '~/modules/content/vocabulary/vocabulary.constants'
@@ -50,7 +52,8 @@ export const seedData = async () => {
       ForecastQuestion.deleteMany({}),
       Attempt.deleteMany({}),
       AttemptAnalysis.deleteMany({}),
-      SpeakingSession.deleteMany({}),
+      AttemptEvidence.deleteMany({}),
+      MockTest.deleteMany({}),
       Vocabulary.deleteMany({}),
       QuestionVocabulary.deleteMany({}),
       GeneratedAudio.deleteMany({}),

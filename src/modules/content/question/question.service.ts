@@ -198,25 +198,41 @@ export class QuestionService {
   }
 
   public async getSummary(id: string): Promise<QuestionSummaryDto> {
-    const question = (await this.questionRepository.findById(id, {
-      populate: [
-        { path: 'topicId', select: 'name status' },
-        { path: 'parentId', select: 'content status' }
-      ]
-    })) as QuestionWithContext | null
-    if (!question || !isOfferedQuestion(question)) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
-    }
+    const [summary] = await this.getSummaries([id])
+    return summary
+  }
 
-    return {
-      id: question.id,
-      content: question.content,
-      part: question.part,
-      category: question.category ?? null,
-      bulletPoints: question.bulletPoints ?? [],
-      topicName: question.topicId?.name ?? null,
-      parentContent: question.parentId?.content ?? null
-    }
+  public async getSummaries(ids: string[]): Promise<QuestionSummaryDto[]> {
+    if (ids.length === 0) return []
+    const found = (await this.questionRepository.findMany(
+      { _id: { $in: ids } },
+      {
+        limit: ids.length,
+        populate: [
+          { path: 'topicId', select: 'name status' },
+          { path: 'parentId', select: 'content status' }
+        ]
+      }
+    )) as unknown as QuestionWithContext[]
+    const byId = new Map(found.map((question) => [question.id, question]))
+
+    return ids.map((id) => {
+      const question = byId.get(id)
+      if (!question || !isOfferedQuestion(question)) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
+      }
+      return {
+        id: question.id,
+        content: question.content,
+        part: question.part,
+        category: question.category ?? null,
+        bulletPoints: question.bulletPoints ?? [],
+        topicId: question.topicId?.id ?? null,
+        topicName: question.topicId?.name ?? null,
+        parentId: question.parentId?.id ?? null,
+        parentContent: question.parentId?.content ?? null
+      }
+    })
   }
 
   public async getQuestionAudio(questionId: string, voiceId: string): Promise<{ audioUrl: string }> {

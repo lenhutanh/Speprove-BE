@@ -1,151 +1,142 @@
 import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
-import { ANALYSIS_PROFILE, AnalysisProfile } from './attempt.constants'
-import { SPEAKING_SESSION_MODE } from '../mock-test/speaking-session.constants'
+import { FAILURE_STAGE, SCORING_FAILURE } from '../../assessment/public'
+import { PART2_CATEGORY, QUESTION_LIMITS, TOPIC_LIMITS } from '../../content/public'
+import { ATTEMPT_STATUS, AttemptStatus, IDEMPOTENCY_KEY_MAX } from './attempt.constants'
 
-export {
-  AnalysisProviderInfo,
-  AnalysisProviders,
-  AnalysisToken,
-  AssessmentIssue,
-  AssessmentPhoneme,
-  AssessmentScores,
-  AssessmentSyllable,
-  AssessmentWord,
-  AttemptAnalysisType,
-  Evaluation,
-  FluencyMetrics,
-  FluencyPause,
-  IssueCriterionEvaluation,
-  NBestPhoneme,
-  PronunciationAssessmentAnalysis,
-  SpeechAnalysis,
-  SimpleCriterionEvaluation,
-  TranscriptionAnalysis,
-  TranscriptionSegment
-} from '../../assessment/attempt-analysis.model'
+export const QUESTION_SNAPSHOT_LIMITS = {
+  CONTENT_MAX: QUESTION_LIMITS.CONTENT_MAX,
+  NAME_MAX: TOPIC_LIMITS.NAME_MAX,
+  BULLET_MAX: QUESTION_LIMITS.BULLET_MAX,
+  BULLETS_MAX: QUESTION_LIMITS.BULLETS_MAX
+} as const
 
-export const bandScoresSchema = new mongoose.Schema(
+export const questionSnapshotSchema = new mongoose.Schema(
+  {
+    content: { type: String, required: true, minlength: 1, maxlength: QUESTION_SNAPSHOT_LIMITS.CONTENT_MAX },
+    part: { type: Number, enum: [1, 2, 3], required: true },
+    topicId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    topicName: { type: String, maxlength: QUESTION_SNAPSHOT_LIMITS.NAME_MAX, default: null },
+    category: { type: String, enum: Object.values(PART2_CATEGORY), default: null },
+    bulletPoints: {
+      type: [{ type: String, minlength: QUESTION_LIMITS.BULLET_MIN, maxlength: QUESTION_SNAPSHOT_LIMITS.BULLET_MAX }],
+      default: [],
+      validate: (value: string[]) => value.length <= QUESTION_SNAPSHOT_LIMITS.BULLETS_MAX
+    },
+    parentId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    parentContent: { type: String, maxlength: QUESTION_SNAPSHOT_LIMITS.CONTENT_MAX, default: null }
+  },
+  { _id: false }
+)
+
+const summarySchema = new mongoose.Schema(
   {
     overall: { type: Number, default: null },
     fluency: { type: Number, default: null },
     pronunciation: { type: Number, default: null },
     lexical: { type: Number, default: null },
-    grammar: { type: Number, default: null }
+    grammar: { type: Number, default: null },
+    confidence: { type: Number, default: null },
+    estimated: { type: Boolean, default: false },
+    scoringVersion: { type: String },
+    transcriptPreview: { type: String }
   },
   { _id: false }
 )
 
-const analysisMetaSchema = new mongoose.Schema(
+const failureSchema = new mongoose.Schema(
   {
-    startedAt: { type: Date },
-    finishedAt: { type: Date },
-    currentStage: { type: String, enum: ['transcribe', 'assess', 'evaluate', 'score_session'] },
-    failedStage: { type: String, enum: ['transcribe', 'assess', 'evaluate', 'score_session'] },
-    error: { type: String },
-    warnings: { type: [String], default: [] }
+    stage: { type: String, enum: Object.values(FAILURE_STAGE), required: true },
+    code: { type: String, enum: Object.values(SCORING_FAILURE), required: true },
+    message: { type: String },
+    at: { type: Date, required: true }
   },
   { _id: false }
 )
 
 const attemptSchema = createBaseSchema({
-  userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Account',
-    required: true,
-    index: true
-  },
-  mode: { type: String, enum: Object.values(SPEAKING_SESSION_MODE), required: true },
-  speakingSessionId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'SpeakingSession',
-    default: null
-  },
-  forecastQuestionId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'ForecastQuestion',
-    required: true
-  },
-  audioFileId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'File',
-    required: true
-  },
-  part: { type: Number, enum: [1, 2, 3], required: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true },
+  mockTestId: { type: mongoose.Schema.Types.ObjectId, ref: 'MockTest', default: null },
+  questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true },
   order: { type: Number, required: true },
-  status: {
-    type: Number,
-    enum: [0, 1, 2, 3],
-    default: 0,
-    index: true
-  },
-  retryCount: { type: Number, default: 0 },
-  refundedAt: { type: Date, default: null },
-  isPublic: {
-    type: Boolean,
-    default: false,
-    index: true
-  },
-  analysisProfile: {
-    type: String,
-    enum: Object.values(ANALYSIS_PROFILE),
-    default: ANALYSIS_PROFILE.STANDARD,
-    index: true
-  },
-  analysisVersion: {
-    type: String,
-    default: 'v1'
-  },
-  transcriptPreview: { type: String },
+  part: { type: Number, enum: [1, 2, 3], required: true },
+  audioFileId: { type: mongoose.Schema.Types.ObjectId, ref: 'File', required: true },
   duration: { type: Number },
-  scores: { type: bandScoresSchema, default: {} },
-  analysisMeta: { type: analysisMetaSchema, default: {} }
+  question: { type: questionSnapshotSchema, required: true },
+  status: { type: String, enum: Object.values(ATTEMPT_STATUS), default: ATTEMPT_STATUS.PENDING },
+  summary: { type: summarySchema, default: null },
+  failure: { type: failureSchema, default: null },
+  refundedAt: { type: Date, default: null },
+  reconcileTries: { type: Number, default: 0 },
+  isPublic: { type: Boolean, default: false },
+  idempotencyKey: { type: String, maxlength: IDEMPOTENCY_KEY_MAX }
 })
 
+attemptSchema.index({ userId: 1, questionId: 1, mockTestId: 1, createdAt: -1 })
+attemptSchema.index({ questionId: 1, status: 1, isPublic: 1, 'summary.overall': -1 })
 attemptSchema.index(
-  { speakingSessionId: 1, order: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { speakingSessionId: { $type: 'objectId' } }
-  }
+  { mockTestId: 1, order: 1 },
+  { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
+)
+attemptSchema.index(
+  { mockTestId: 1, questionId: 1 },
+  { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
+)
+attemptSchema.index({ status: 1, updatedAt: 1 })
+attemptSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
 )
 
-attemptSchema.index(
-  { speakingSessionId: 1, forecastQuestionId: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { speakingSessionId: { $type: 'objectId' } }
-  }
-)
-
-attemptSchema.index({ userId: 1, createdAt: -1, _id: -1 })
-attemptSchema.index({ userId: 1, forecastQuestionId: 1, createdAt: -1 })
-attemptSchema.index({ forecastQuestionId: 1, status: 1, isPublic: 1, 'scores.overall': -1 })
-
-export type AttemptScores = {
-  overall?: number | null
-  fluency?: number | null
-  pronunciation?: number | null
-  lexical?: number | null
-  grammar?: number | null
+export type QuestionSnapshot = {
+  content: string
+  part: number
+  topicId?: string | null
+  topicName?: string | null
+  category?: string | null
+  bulletPoints: string[]
+  parentId?: string | null
+  parentContent?: string | null
 }
 
-export type AnalysisMeta = {
-  startedAt?: Date
-  finishedAt?: Date
-  currentStage?: 'transcribe' | 'assess' | 'evaluate' | 'score_session'
-  failedStage?: 'transcribe' | 'assess' | 'evaluate' | 'score_session'
-  error?: string
-  warnings?: string[]
+export type AttemptSummary = {
+  overall: number | null
+  fluency: number | null
+  pronunciation: number | null
+  lexical: number | null
+  grammar: number | null
+  confidence: number | null
+  estimated: boolean
+  scoringVersion?: string
+  transcriptPreview?: string
 }
 
-type RawAttemptType = mongoose.InferSchemaType<typeof attemptSchema>
+export type AttemptFailure = {
+  stage: (typeof FAILURE_STAGE)[keyof typeof FAILURE_STAGE]
+  code: (typeof SCORING_FAILURE)[keyof typeof SCORING_FAILURE]
+  message?: string
+  at: Date
+}
 
-export type AttemptType = Omit<RawAttemptType, 'analysisProfile' | 'scores' | 'analysisMeta'> & {
+export type AttemptType = {
   _id: mongoose.Types.ObjectId
-  analysisProfile?: AnalysisProfile
-  scores?: Partial<AttemptScores>
-  analysisMeta?: Partial<AnalysisMeta>
+  userId: mongoose.Types.ObjectId
+  mockTestId?: mongoose.Types.ObjectId | null
+  questionId: mongoose.Types.ObjectId
+  order: number
+  part: number
+  audioFileId: mongoose.Types.ObjectId
+  duration?: number
+  question: QuestionSnapshot
+  status: AttemptStatus
+  summary?: AttemptSummary | null
+  failure?: AttemptFailure | null
+  refundedAt?: Date | null
+  reconcileTries: number
+  isPublic: boolean
+  idempotencyKey?: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 export const Attempt = mongoose.models.Attempt || mongoose.model<AttemptType>('Attempt', attemptSchema)

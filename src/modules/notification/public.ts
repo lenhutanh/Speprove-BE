@@ -7,4 +7,9 @@ export {
   SOCKET_NOTIFICATION_EVENTS
 } from './notification.constants'
 export type { DevicePlatform, NotificationRefType, NotificationKind } from './notification.constants'
-export type { NotificationResponseDto, NotifyUserInput } from './notification.dto'
+export type {
+  AssessmentRefundedInput,
+  MockTestCompletedInput,
+  NotificationResponseDto,
+  NotifyUserInput
+} from './notification.dto'

@@ -72,8 +72,11 @@ export class ForecastTopicService {
     return response
   }
 
-  public async getRandomTopics(forecastId: string, excludeIds: string[], limit: number) {
-    return await this.forecastTopicRepository.getRandom(forecastId, excludeIds, limit)
+  public async getRandomTopics(forecastId: string, excludeTopicIds: string[], limit: number, minQuestions: number) {
+    const topics = await this.forecastTopicRepository.getRandom(forecastId, excludeTopicIds, limit, minQuestions)
+    if (topics.length < limit)
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
+    return topics
   }
 
   public async findInactiveLinkIds(forecastId: string): Promise<string[]> {

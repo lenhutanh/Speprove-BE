@@ -27,3 +27,14 @@ export interface PaymentSucceededInput {
   paymentId: string
   credits: number
 }
+
+export interface MockTestCompletedInput {
+  userId: string
+  mockTestId: string
+}
+
+export interface AssessmentRefundedInput {
+  userId: string
+  refType: 'attempt' | 'mock_test'
+  refId: string
+}

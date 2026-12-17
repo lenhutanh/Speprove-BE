@@ -47,6 +47,7 @@ export const FORECAST_MESSAGES = {
   QUESTION_LINKED: 'A question is already in this forecast',
   TOO_MANY_TOPICS: 'This forecast would have too many topics',
   TOO_MANY_QUESTIONS: 'This forecast would have too many questions in one topic or cue card',
+  NOT_ENOUGH_CONTENT: 'The current forecast does not have enough questions to build this test',
   TOPIC_LINK_NOT_FOUND: 'This topic is not in the forecast',
   QUESTIONS_NOT_IN_BANK: 'Some questions are not in the bank for this part or topic',
   QUESTION_NOT_FOUND: 'Forecast question not found',

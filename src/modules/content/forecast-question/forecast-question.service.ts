@@ -152,16 +152,28 @@ export class ForecastQuestionService {
   }
 
   public async getRandomPart1Questions(forecastTopicId: string, limit: number) {
-    return await this.forecastQuestionRepository.getRandomPart1Questions(forecastTopicId, limit)
+    const links = await this.forecastQuestionRepository.getRandomPart1Questions(forecastTopicId, limit)
+    return this.requireEnough(links, limit)
   }
 
-  public async getRandomPart2Question(forecastId: string, excludeIds: string[]) {
-    const result = await this.forecastQuestionRepository.getRandomPart2Question(forecastId, excludeIds)
-    if (!result) throw new AppError(ERROR_CODES.NOT_FOUND, 'No part 2 question can be found')
-    return result
+  public async getRandomPart2Question(forecastId: string, excludeQuestionIds: string[], minPart3Questions: number) {
+    const link = await this.forecastQuestionRepository.getRandomPart2Question(
+      forecastId,
+      excludeQuestionIds,
+      minPart3Questions
+    )
+    if (!link) throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
+    return link
   }
 
   public async getRandomPart3Questions(forecastId: string, parentId: string, limit: number) {
-    return await this.forecastQuestionRepository.getRandomPart3Questions(forecastId, parentId, limit)
+    const links = await this.forecastQuestionRepository.getRandomPart3Questions(forecastId, parentId, limit)
+    return this.requireEnough(links, limit)
+  }
+
+  private requireEnough<T>(links: T[], limit: number): T[] {
+    if (links.length < limit)
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
+    return links
   }
 }

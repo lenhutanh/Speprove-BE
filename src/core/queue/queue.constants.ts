@@ -1,6 +1,7 @@
 export const QUEUE_NAME = {
   NOTIFICATION: 'notification-queue',
   SPEAKING: 'speaking-queue',
+  PRACTICE: 'practice-queue',
   BILLING: 'billing-queue',
   FILE: 'file-queue'
 } as const
@@ -8,11 +9,12 @@ export const QUEUE_NAME = {
 export type QueueName = (typeof QUEUE_NAME)[keyof typeof QUEUE_NAME]
 
 export const JOB_NAME = {
-  SPEAKING: {
-    TRANSCRIBE: 'speaking:transcribe',
-    ASSESS: 'speaking:assess',
-    EVALUATE: 'speaking:evaluate',
-    SCORE_SESSION: 'speaking:score-session'
+  SCORING: {
+    ATTEMPT: 'scoring:attempt'
+  },
+  PRACTICE: {
+    AGGREGATE_MOCK_TEST: 'practice:aggregate-mock-test',
+    RECONCILE: 'practice:reconcile'
   },
   BILLING: {
     RECONCILE_PAYMENTS: 'billing:reconcile-payments'

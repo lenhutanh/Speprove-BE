@@ -1,225 +1,197 @@
-import { Entity } from '~/core/persistence/entity.util'
-import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
-import { delay, inject, singleton } from 'tsyringe'
+import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
-import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
-import { IAttemptRepository } from './attempt.repository.interface'
-import { IAttemptAnalysisRepository } from '../../assessment/attempt-analysis.repository.interface'
-import { AttemptQueryType, CreateAttemptBodyType, GetTopAttemptQueryType, GetWordAudioQueryType } from './attempt.type'
-import { SpeakingSessionService } from '../mock-test/speaking-session.service'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import { ForecastQuestionService } from '../../content/forecast-question/forecast-question.service'
-import { FileService } from '../../file/file.service'
-import { AttemptMapper } from './attempt.mapper'
-import { ANALYSIS_PROFILE, AnalysisProfile, ATTEMPT_STATUS, PRACTICE_PRICING_ACTION } from './attempt.constants'
-import {
-  SESSION_STATUS,
-  SPEAKING_SESSION_MODE,
-  MAX_RETRY,
-  MAX_QUESTIONS_PER_SESSION
-} from '../mock-test/speaking-session.constants'
+import { logger } from '~/core/logging/logger'
+import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
+import type { Entity } from '~/core/persistence/entity.util'
+import type { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
+import { AssessmentService } from '../../assessment/public'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
-import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
-import { SpeakingProducer } from '~/modules/practice/jobs/speaking.producer'
-import type { AudioFileType } from '../../file/file.model'
-import { ForecastQuestionResponseDto } from '../../content/forecast-question/forecast-question.dto'
-import { ATTEMPT_LIST } from './attempt.validation'
-import type { AttemptType } from './attempt.model'
+import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
-import { AttemptResponseDto } from './attempt.dto'
+import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
+import { MOCK_TEST_STATUS } from '../mock-test/mock-test.constants'
+import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
+import { ATTEMPT_STATUS, LEADERBOARD_SIZE, PRACTICE_PRICING_ACTION } from './attempt.constants'
+import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
+import { AttemptMapper } from './attempt.mapper'
+import type { AttemptType, QuestionSnapshot } from './attempt.model'
+import type { IAttemptRepository } from './attempt.repository.interface'
+import type {
+  AttemptQueryType,
+  CreateAttemptBodyType,
+  GetTopAttemptQueryType,
+  GetWordAudioQueryType
+} from './attempt.type'
+import { buildQuestionPrompt, toSnapshot } from './attempt.util'
+import { ATTEMPT_LIST } from './attempt.validation'
 
-const AUDIO_FIELDS = { path: 'audioFileId', select: 'url duration' }
-const LEADERBOARD_SIZE = 10
+const WORD_AUDIO_ACCURACY_LIMIT = 80
+const OPEN_MOCK_TEST_STATUSES: string[] = [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS]
 
 @singleton()
 export class AttemptService {
   constructor(
-    @inject(TOKENS.IAttemptRepository)
-    private readonly attemptRepository: IAttemptRepository,
-    @inject(TOKENS.IAttemptAnalysisRepository)
-    private readonly attemptAnalysisRepository: IAttemptAnalysisRepository,
-    @inject(delay(() => SpeakingSessionService))
-    private readonly speakingSessionService: SpeakingSessionService,
-    private readonly forecastQuestionService: ForecastQuestionService,
+    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
+    private readonly questionService: QuestionService,
     private readonly fileService: FileService,
-    private readonly attemptMapper: AttemptMapper,
-    private readonly speakingProducer: SpeakingProducer,
+    private readonly assessmentService: AssessmentService,
     private readonly walletService: WalletService,
     private readonly voiceService: VoiceService,
+    private readonly attemptMapper: AttemptMapper,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
-  public async createNew(userId: string, data: CreateAttemptBodyType) {
-    const [forecastQuestion, audioFile] = await Promise.all([
-      this.forecastQuestionService.getDetails(data.forecastQuestionId),
-      this.fileService.findById(data.audioFileId) as Promise<Entity<AudioFileType>>
-    ])
-
-    if (audioFile.ownerId !== userId) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this audio file')
+  public async submit(userId: string, data: CreateAttemptBodyType, idempotencyKey?: string) {
+    if (idempotencyKey) {
+      const existing = await this.attemptRepository.findOne({ userId, idempotencyKey })
+      if (existing) return { attempt: this.attemptMapper.toResponse(existing), created: false }
     }
 
-    let speakingSession = null
-    let order = 1
+    await this.fileService.getAudioForOwner(data.audioFileId, userId)
 
-    if (data.mode === SPEAKING_SESSION_MODE.MOCK) {
-      if (!data.speakingSessionId) {
-        throw new AppError(ERROR_CODES.BAD_REQUEST, 'Speaking session ID is required for mock mode')
-      }
+    const target = data.mockTestId
+      ? await this.resolveMockTarget(userId, data.mockTestId, data.questionId)
+      : await this.resolvePracticeTarget(data.questionId)
 
-      speakingSession = await this.speakingSessionService.findById(data.speakingSessionId)
-
-      if (speakingSession.userId !== userId) {
-        throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this session')
-      }
-
-      if (speakingSession.status === SESSION_STATUS.COMPLETED) {
-        throw new AppError(ERROR_CODES.BAD_REQUEST, 'This speaking session is already finished')
-      }
-
-      order = speakingSession.currentQuestionIndex
-    }
-
-    let attempt = null
+    let attempt: Entity<AttemptType>
     try {
       attempt = await this.transactionRunner.run(async () => {
-        const attemptPayload = {
-          userId: userId,
-          mode: data.mode,
-          speakingSessionId: speakingSession ? speakingSession.id : null,
+        const created = await this.attemptRepository.create({
+          userId,
+          mockTestId: data.mockTestId ?? null,
+          questionId: data.questionId,
+          order: target.order,
+          part: target.question.part,
           audioFileId: data.audioFileId,
-          forecastQuestionId: data.forecastQuestionId,
-          part: forecastQuestion.part ?? null,
-          order,
+          question: target.question,
           status: ATTEMPT_STATUS.PENDING,
-          analysisProfile: this._resolveAnalysisProfile(data.mode),
-          analysisVersion: 'v1',
-          transcriptPreview: undefined,
-          scores: {},
-          analysisMeta: {}
-        }
+          ...(idempotencyKey ? { idempotencyKey } : {})
+        })
 
-        const newAttempt = await this.attemptRepository.create(attemptPayload)
-
-        if (data.mode === SPEAKING_SESSION_MODE.PRACTICE) {
+        if (data.mockTestId) {
+          await this.advanceMockTest(data.mockTestId, target)
+        } else {
           await this.walletService.charge({
             userId,
-            action: PRACTICE_PRICING_ACTION[forecastQuestion.part],
+            action: PRACTICE_PRICING_ACTION[target.question.part],
             refType: CREDIT_LOG_REF_TYPE.USAGE,
-            refId: newAttempt.id,
-            ...LEDGER_NOTE.practiceCharge(forecastQuestion.part, forecastQuestion.id)
+            refId: created.id,
+            ...LEDGER_NOTE.practiceCharge(target.question.part, data.questionId)
           })
         }
-
-        if (data.mode === SPEAKING_SESSION_MODE.MOCK && speakingSession) {
-          const totalQuestions = this.speakingSessionService.getSessionTotalQuestions(speakingSession.questions)
-          const isLastQuestion = order === totalQuestions - 1
-
-          const updateQuery: any = {
-            $inc: { currentQuestionIndex: 1 }
-          }
-          if (isLastQuestion) {
-            updateQuery.$set = {
-              status: SESSION_STATUS.PROCESSING,
-              finishedAt: new Date()
-            }
-          } else if (speakingSession.status === SESSION_STATUS.NOT_STARTED) {
-            updateQuery.$set = { status: SESSION_STATUS.IN_PROGRESS }
-          }
-
-          await this.speakingSessionService.updateOne({ _id: speakingSession.id }, updateQuery)
-        }
-
-        return newAttempt
+        return created
       })
     } catch (error) {
       if (isDuplicateKeyError(error)) {
+        const existing = idempotencyKey ? await this.attemptRepository.findOne({ userId, idempotencyKey }) : null
+        if (existing) return { attempt: this.attemptMapper.toResponse(existing), created: false }
         throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
       }
       throw error
     }
 
-    await this.speakingProducer.transcribe({
-      attemptId: attempt!.id,
-      audioUrl: audioFile.aiAudioUrl ?? audioFile.url,
-      questionContent: this._getQuestionContent(forecastQuestion),
-      part: forecastQuestion.part
-    })
-
-    return this.attemptMapper.toResponse(attempt!)
+    await this.enqueue(attempt)
+    return { attempt: this.attemptMapper.toResponse(attempt), created: true }
   }
 
-  private _getQuestionContent(forecastQuestion: ForecastQuestionResponseDto): string {
-    if (forecastQuestion.part === 2) {
-      const bullets = (forecastQuestion.bulletPoints ?? []).map((b: any) => `- ${b}`).join('\n')
-      return `${forecastQuestion.content}\n${bullets}`
+  public async enqueue(attempt: Pick<Entity<AttemptType>, 'id' | 'audioFileId' | 'part' | 'question'>) {
+    try {
+      await this.assessmentService.submit({
+        attemptId: attempt.id,
+        audioFileId: attempt.audioFileId,
+        questionContent: buildQuestionPrompt(attempt.question),
+        part: attempt.part
+      })
+    } catch (error) {
+      logger.error(`[attempt] could not queue attempt ${attempt.id}; the reconciler will retry`, error)
+    }
+  }
+
+  private async resolvePracticeTarget(questionId: string) {
+    const [summary] = await this.questionService.getSummaries([questionId])
+    return { order: 0, question: toSnapshot(summary), isLast: false, wasNotStarted: false }
+  }
+
+  private async resolveMockTarget(userId: string, mockTestId: string, questionId: string) {
+    const mockTest = await this.mockTestRepository.findById(mockTestId)
+    if (!mockTest) throw new AppError(ERROR_CODES.NOT_FOUND, 'Mock test not found')
+    if (mockTest.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this mock test')
+    if (!OPEN_MOCK_TEST_STATUSES.includes(mockTest.status)) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This mock test is not accepting answers')
     }
 
-    if (forecastQuestion.part === 3) {
-      return forecastQuestion.parent?.content
-        ? `PART 2 TOPIC (context): ${forecastQuestion.parent.content}\n\nPART 3 QUESTION: ${forecastQuestion.content}`
-        : forecastQuestion.content
+    const order = mockTest.currentQuestionIndex
+    const item = mockTest.items[order]
+    if (!item || item.questionId !== questionId) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This is not the current question of the mock test')
     }
 
-    return forecastQuestion.content
+    return {
+      order,
+      question: item.question as unknown as QuestionSnapshot,
+      isLast: order === mockTest.items.length - 1,
+      wasNotStarted: mockTest.status === MOCK_TEST_STATUS.NOT_STARTED
+    }
   }
 
-  private _resolveAnalysisProfile(mode: string): AnalysisProfile {
-    return mode === SPEAKING_SESSION_MODE.MOCK ? ANALYSIS_PROFILE.PREMIUM : ANALYSIS_PROFILE.STANDARD
+  private async advanceMockTest(mockTestId: string, target: { order: number; isLast: boolean }) {
+    const advanced = target.isLast
+      ? await this.mockTestRepository.transition(
+          mockTestId,
+          MOCK_TEST_STATUS.PROCESSING,
+          { $set: { finishedAt: new Date() }, $inc: { currentQuestionIndex: 1 } },
+          { currentQuestionIndex: target.order }
+        )
+      : await this.mockTestRepository.transition(
+          mockTestId,
+          MOCK_TEST_STATUS.IN_PROGRESS,
+          { $inc: { currentQuestionIndex: 1 } },
+          { currentQuestionIndex: target.order }
+        )
+
+    if (advanced) return
+
+    const current = await this.mockTestRepository.findById(mockTestId)
+    if (!current || !OPEN_MOCK_TEST_STATUSES.includes(current.status)) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'This mock test is not accepting answers')
+    }
+    throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
   }
 
-  public async getDetails(userId: string, attemptId: string) {
-    const attempt = await this.attemptRepository.findById(attemptId, {
-      populate: 'audioFileId'
-    })
-    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
-    if (attempt.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
-    const analysis = await this.attemptAnalysisRepository.findOne(
-      { attemptId: attemptId },
+  public async getDetails(userId: string, attemptId: string): Promise<AttemptDetailResponseDto> {
+    const attempt = await this.findOwned(userId, attemptId)
+    const [result, audioUrl] = await Promise.all([
+      this.assessmentService.getResult(attemptId),
+      this.fileService.getDownloadUrl(attempt.audioFileId)
+    ])
+    return this.attemptMapper.toDetailResponse(attempt, result, audioUrl)
+  }
+
+  public async listPracticeHistory(userId: string, query: AttemptQueryType) {
+    const { data, meta } = await this.attemptRepository.list(ATTEMPT_LIST, query, { userId, mockTestId: null })
+    return { data: data.map((attempt) => this.attemptMapper.toResponse(attempt)), meta }
+  }
+
+  public async getTopAttemptsByQuestion({
+    questionId,
+    band
+  }: GetTopAttemptQueryType): Promise<AttemptLeaderboardDto[]> {
+    await this.questionService.getSummary(questionId)
+
+    const attempts = await this.attemptRepository.findMany(
       {
-        select: [
-          'transcription.scoringTranscript',
-          'evaluation',
-          'speechAnalysis.fluencyMetrics',
-          'pronunciationAssessment.scores',
-          'pronunciationAssessment.words.wordIndex',
-          'pronunciationAssessment.words.word',
-          'pronunciationAssessment.words.accuracyScore',
-          'pronunciationAssessment.words.errorType',
-          'pronunciationAssessment.words.offset',
-          'pronunciationAssessment.words.duration',
-          'pronunciationAssessment.words.punctuationAfter',
-          'pronunciationAssessment.words.expectedIpa',
-          'pronunciationAssessment.words.spokenIpa',
-          'pronunciationAssessment.words.phonemes.phoneme',
-          'pronunciationAssessment.words.phonemes.expectedIpa',
-          'pronunciationAssessment.words.phonemes.spokenIpa',
-          'pronunciationAssessment.words.phonemes.accuracyScore'
-        ].join(' ')
-      }
-    )
-    return this.attemptMapper.toDetailResponse(attempt, analysis)
-  }
-
-  public async getList(userId: string, queryOptions: AttemptQueryType) {
-    const { data, meta } = await this.attemptRepository.list(ATTEMPT_LIST, queryOptions, { userId }, AUDIO_FIELDS)
-    return { data: this.attemptMapper.toResponseList(data), meta }
-  }
-
-  public async getTopAttemptsByQuestion({ forecastQuestionId, band }: GetTopAttemptQueryType) {
-    const result = await this.attemptRepository.findMany(
-      {
-        forecastQuestionId,
+        questionId,
         status: ATTEMPT_STATUS.DONE,
         isPublic: true,
-        'scores.overall': { $gte: band, $lt: band + 1 }
+        'summary.overall': { $gte: band, $lt: band + 1 }
       },
       {
-        sort: { 'scores.overall': -1, _id: -1 },
+        sort: { 'summary.overall': -1, _id: -1 },
         limit: LEADERBOARD_SIZE,
         populate: [
-          AUDIO_FIELDS,
           {
             path: 'userId',
             select: 'fullName avatarId',
@@ -228,49 +200,39 @@ export class AttemptService {
         ]
       }
     )
-    return this.attemptMapper.toLeaderboardResponseList(result)
+
+    const urls = await Promise.all(attempts.map((attempt) => this.fileService.getDownloadUrl(attempt.audioFileId)))
+    return attempts.map((attempt, index) => this.attemptMapper.toLeaderboardResponse(attempt, urls[index]))
   }
 
   public async toggleShareStatus(userId: string, attemptId: string, isPublic: boolean) {
-    const attempt = await this.attemptRepository.findById(attemptId)
-    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
-    if (attempt.userId !== userId) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this attempt')
-    }
+    const attempt = await this.findOwned(userId, attemptId)
     if (attempt.status !== ATTEMPT_STATUS.DONE) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'You can only share fully evaluated attempts')
     }
-    const updatedAttempt = await this.attemptRepository.updateById(attemptId, { isPublic })
-    return this.attemptMapper.toResponse(updatedAttempt!)
+    const updated = await this.attemptRepository.updateById(attemptId, { isPublic })
+    return this.attemptMapper.toResponse(updated!)
   }
 
-  public async findBySpeakingSessionId(speakingSessionId: string) {
-    return await this.attemptRepository.findMany({ speakingSessionId }, { limit: MAX_QUESTIONS_PER_SESSION })
+  public async findByMockTestId(mockTestId: string) {
+    return await this.attemptRepository.findMany({ mockTestId }, { sort: { order: 1 }, limit: 50 })
+  }
+
+  public async getAttemptsByMockTestId(mockTestId: string): Promise<AttemptResponseDto[]> {
+    const attempts = await this.findByMockTestId(mockTestId)
+    return attempts.map((attempt) => this.attemptMapper.toResponse(attempt))
   }
 
   public async getWordAudio(userId: string, attemptId: string, data: GetWordAudioQueryType) {
-    const attempt = await this.attemptRepository.findById(attemptId)
-    if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
-    if (attempt.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden')
-
-    const analysis = await this.attemptAnalysisRepository.findOne(
-      { attemptId: attemptId },
-      {
-        select: [
-          'pronunciationAssessment.words.wordIndex',
-          'pronunciationAssessment.words.word',
-          'pronunciationAssessment.words.accuracyScore',
-          'pronunciationAssessment.words.errorType',
-          'pronunciationAssessment.words.expectedIpa',
-          'pronunciationAssessment.words.spokenIpa'
-        ].join(' ')
-      }
-    )
-
-    const word = analysis?.pronunciationAssessment?.words?.find((item) => item.wordIndex === data.wordIndex)
+    await this.findOwned(userId, attemptId)
+    const result = await this.assessmentService.getResult(attemptId)
+    const word = result?.wordAssessments?.find((item) => item.wordIndex === data.wordIndex)
     if (!word) throw new AppError(ERROR_CODES.NOT_FOUND, 'Word assessment not found')
 
-    if (!this._shouldGenerateWordAudio(word)) {
+    const hasErrorType = !!word.errorType && word.errorType !== 'None'
+    const hasLowAccuracy = typeof word.accuracyScore === 'number' && word.accuracyScore < WORD_AUDIO_ACCURACY_LIMIT
+    const hasIpaMismatch = !!word.expectedIpa && !!word.spokenIpa && word.expectedIpa.trim() !== word.spokenIpa.trim()
+    if (!hasErrorType && !hasLowAccuracy && !hasIpaMismatch) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This word does not need pronunciation audio')
     }
 
@@ -278,118 +240,13 @@ export class AttemptService {
     if (!text) throw new AppError(ERROR_CODES.BAD_REQUEST, 'Word text is empty')
 
     const audio = await this.voiceService.getAudio(data.voiceId, text)
-
     return { audioUrl: audio.audioUrl }
   }
 
-  private _shouldGenerateWordAudio(word: any) {
-    const hasErrorType = !!word.errorType && word.errorType !== 'None'
-    const hasLowAccuracy = typeof word.accuracyScore === 'number' && word.accuracyScore < 80
-    const hasIpaMismatch = !!word.expectedIpa && !!word.spokenIpa && word.expectedIpa.trim() !== word.spokenIpa.trim()
-
-    return hasErrorType || hasLowAccuracy || hasIpaMismatch
-  }
-
-  public async getAttemptsBySessionId(speakingSessionId: string): Promise<AttemptResponseDto[]> {
-    const attempts = await this.attemptRepository.findMany(
-      { speakingSessionId: speakingSessionId },
-      {
-        sort: { order: 1 },
-        limit: MAX_QUESTIONS_PER_SESSION,
-        populate: [
-          { path: 'audioFileId' },
-          {
-            path: 'forecastQuestionId',
-            populate: [
-              {
-                path: 'questionId',
-                populate: { path: 'parentId' }
-              }
-            ]
-          }
-        ]
-      }
-    )
-
-    return this.attemptMapper.toResponseList(attempts)
-  }
-
-  public async retryAttemptById(userId: string, attemptId: string) {
+  private async findOwned(userId: string, attemptId: string) {
     const attempt = await this.attemptRepository.findById(attemptId)
     if (!attempt) throw new AppError(ERROR_CODES.NOT_FOUND, 'Attempt not found')
-    if (attempt.userId !== userId) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this attempt')
-    }
-    if (attempt.status !== ATTEMPT_STATUS.FAILED) {
-      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Only failed attempts can be retried')
-    }
-    if (attempt.refundedAt) {
-      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot retry a refunded attempt')
-    }
-    if (attempt.retryCount != null && attempt.retryCount >= MAX_RETRY) {
-      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Max retry attempts reached for this attempt')
-    }
-
-    const updatedAttempt = await this.attemptRepository.updateById(attemptId, {
-      $inc: { retryCount: 1 }
-    })
-
-    await this.retryAttempt(updatedAttempt!)
-    return this.attemptMapper.toResponse(updatedAttempt!)
-  }
-
-  public async retryAttempt(attempt: Entity<AttemptType>) {
-    const failedStage = attempt.analysisMeta?.failedStage || 'transcribe'
-
-    await this.attemptRepository.updateById(attempt.id, {
-      $set: {
-        status: ATTEMPT_STATUS.PROCESSING,
-        'analysisMeta.currentStage': failedStage
-      },
-      $unset: {
-        'analysisMeta.error': 1,
-        'analysisMeta.failedStage': 1,
-        'analysisMeta.finishedAt': 1
-      }
-    })
-
-    const questionDetails = await this.forecastQuestionService.getDetails(attempt.forecastQuestionId)
-    const audioFile = (await this.fileService.findById(attempt.audioFileId)) as Entity<AudioFileType>
-    const audioUrl = audioFile.aiAudioUrl ?? audioFile.url
-    const questionContent = this._getQuestionContent(questionDetails)
-
-    if (failedStage === 'transcribe') {
-      await this.speakingProducer.transcribe({
-        attemptId: attempt.id,
-        audioUrl,
-        questionContent,
-        part: attempt.part
-      })
-    } else if (failedStage === 'assess') {
-      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt.id })
-      const sttTranscript = analysis?.transcription?.sttTranscript || ''
-      const normalizedReferenceText = analysis?.transcription?.normalizedReferenceText || sttTranscript
-
-      await this.speakingProducer.assess({
-        attemptId: attempt.id,
-        transcript: normalizedReferenceText,
-        referenceTranscript: sttTranscript,
-        audioUrl,
-        questionContent,
-        part: attempt.part
-      })
-    } else if (failedStage === 'evaluate') {
-      const analysis = await this.attemptAnalysisRepository.findOne({ attemptId: attempt.id })
-      const scoringTranscript = analysis?.transcription?.scoringTranscript || ''
-      const speechAnalysis = analysis?.speechAnalysis
-
-      await this.speakingProducer.evaluate({
-        attemptId: attempt.id,
-        transcript: scoringTranscript,
-        questionContent,
-        speechAnalysis: speechAnalysis as any,
-        part: attempt.part
-      })
-    }
+    if (attempt.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this attempt')
+    return attempt
   }
 }

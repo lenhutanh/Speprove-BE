@@ -6,13 +6,23 @@ import { Page } from '~/core/persistence/list'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { InAppChannel } from './channels/in-app/in-app.channel'
 import { NOTIFICATION_KIND, NOTIFICATION_REF_TYPE, NOTIFICATION_TOKENS } from './notification.constants'
-import { NotificationResponseDto, NotifyUserInput, PaymentSucceededInput } from './notification.dto'
+import {
+  AssessmentRefundedInput,
+  MockTestCompletedInput,
+  NotificationResponseDto,
+  NotifyUserInput,
+  PaymentSucceededInput
+} from './notification.dto'
 import { NotificationMapper } from './notification.mapper'
 import { INotificationRepository } from './notification.repository.interface'
 import { GetListNotificationQuery, NOTIFICATION_LIST } from './notification.validation'
 import { NotificationProducer } from './jobs/notification.producer'
 import { registerOtpTemplate } from './templates/mail-template.builder'
-import { paymentSucceededTemplate } from './templates/notification-template.builder'
+import {
+  assessmentRefundedTemplate,
+  mockTestCompletedTemplate,
+  paymentSucceededTemplate
+} from './templates/notification-template.builder'
 
 @singleton()
 export class NotificationService {
@@ -87,6 +97,28 @@ export class NotificationService {
       refType: NOTIFICATION_REF_TYPE.PAYMENT,
       refId: input.paymentId,
       idempotencyKey: `payment-succeeded:${input.paymentId}`
+    })
+  }
+
+  public async notifyMockTestCompleted(input: MockTestCompletedInput): Promise<void> {
+    await this.notifyUser({
+      userId: input.userId,
+      type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED,
+      ...mockTestCompletedTemplate(),
+      refType: NOTIFICATION_REF_TYPE.MOCK_TEST,
+      refId: input.mockTestId,
+      idempotencyKey: `mock-test-completed:${input.mockTestId}`
+    })
+  }
+
+  public async notifyAssessmentRefunded(input: AssessmentRefundedInput): Promise<void> {
+    await this.notifyUser({
+      userId: input.userId,
+      type: NOTIFICATION_KIND.ASSESSMENT_FAILED_REFUNDED,
+      ...assessmentRefundedTemplate(),
+      refType: input.refType === 'attempt' ? NOTIFICATION_REF_TYPE.ATTEMPT : NOTIFICATION_REF_TYPE.MOCK_TEST,
+      refId: input.refId,
+      idempotencyKey: `refund:${input.refType}:${input.refId}`
     })
   }
 

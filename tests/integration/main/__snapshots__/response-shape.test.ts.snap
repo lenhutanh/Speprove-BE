@@ -152,27 +152,30 @@ exports[`response shapes > practice history 1`] = `
   "body": {
     "data": [
       {
-        "analysisMeta": {
-          "warnings": [],
-        },
-        "analysisProfile": "standard",
-        "analysisVersion": "v1",
+        "audioFileId": "<id>",
         "createdAt": "<date>",
-        "forecastQuestionId": "<id>",
         "id": "<id>",
         "isPublic": false,
-        "mode": "practice",
         "order": 0,
         "part": 1,
-        "retryCount": 0,
-        "scores": {
+        "question": {
+          "bulletPoints": [],
+          "content": "Where is your hometown?",
+          "part": 1,
+          "topicId": "<id>",
+          "topicName": "Hometown",
+        },
+        "questionId": "<id>",
+        "status": "DONE",
+        "summary": {
+          "confidence": null,
+          "estimated": false,
           "fluency": 6.5,
           "grammar": 6.5,
           "lexical": 7,
           "overall": 6.5,
           "pronunciation": 6,
         },
-        "status": 2,
         "updatedAt": "<date>",
       },
     ],
