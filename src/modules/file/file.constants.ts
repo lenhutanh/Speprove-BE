@@ -68,7 +68,11 @@ export const FILE_PURPOSE_RULES: Record<FilePurpose, FilePurposeRule> = {
       { mime: 'audio/mpeg', extensions: ['mp3'] },
       { mime: 'audio/mp4', extensions: ['m4a', 'mp4'], acceptedDetectedMimes: ['audio/mp4', 'audio/m4a', 'video/mp4'] },
       { mime: 'audio/ogg', extensions: ['ogg', 'oga'], acceptedDetectedMimes: ['audio/ogg', 'application/ogg'] },
-      { mime: 'audio/wav', extensions: ['wav'], acceptedDetectedMimes: ['audio/wav', 'audio/wave', 'audio/x-wav'] }
+      {
+        mime: 'audio/wav',
+        extensions: ['wav'],
+        acceptedDetectedMimes: ['audio/wav', 'audio/wave', 'audio/x-wav', 'audio/vnd.wave']
+      }
     ]
   },
   [FILE_PURPOSE.AVATAR]: {
