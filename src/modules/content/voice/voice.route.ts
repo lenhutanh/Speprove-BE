@@ -5,7 +5,7 @@ import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
 import { VOICE_PERMISSION } from './voice.constants'
 import { VoiceController } from './voice.controller'
-import { createVoiceSchema, updateVoiceSchema, updateVoiceStatusSchema } from './voice.validation'
+import { createVoiceSchema, updateVoiceSchema, updateVoiceStatusSchema, voiceListQuerySchema } from './voice.validation'
 
 const router = express.Router()
 
@@ -26,6 +26,7 @@ router
   .get(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission(VOICE_PERMISSION.LIST.code),
+    validateMiddleware(voiceListQuerySchema),
     bindHandler(VoiceController, 'listAll')
   )
 

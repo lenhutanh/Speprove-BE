@@ -238,7 +238,7 @@ updateVoiceStatusSchema = updateBodySchema({ status: z.enum(VOICE_STATUS) })
 - `update(id, body)` (AC8, AC9): `findById` → `NOT_FOUND`. If `speed` or `pitch` differ from the stored values, generate the sample for the merged values first. Then `updateById`. Any status.
 - `setStatus(id, status)` (AC11, AC12): `findById` → `NOT_FOUND`; same status → return it unchanged. To `INACTIVE`: `updateOne({ _id, isDefault: false }, { status })`; `null` → `BAD_REQUEST` "Make another voice the default before turning this one off". To `ACTIVE`: `updateById` (skipped when already active), then, whether or not it was already active, if `count({ isDefault: true })` is `0`, `updateOne({ _id }, { isDefault: true })` (AC11a). A duplicate key error there means another request made its voice default at the same moment: ignored, that voice stays the default.
 - `setDefault(id)` (AC13): `findById` → `NOT_FOUND`; already default → return. Inside `transactionRunner.run`: `updateMany({ isDefault: true, _id: { $ne: id } }, { isDefault: false })`, then `updateOne({ _id: id, status: ACTIVE }, { isDefault: true })`; `null` → `BAD_REQUEST` "Only an active voice can be the default" (throwing aborts the transaction, so the previous default keeps its flag).
-- `listAll()` (AC15): `listAll(VOICE_LIST, {})`, one query; no audio is looked up.
+- `listAll(query)` (AC15): `listAll(VOICE_ADMIN_LIST, query)`, one query; no audio is looked up. The `search`, `locale` and `gender` of `query` come from `docs/specs/voice-list-filter/` (it was `listAll(VOICE_LIST, {})` before).
 
 **Learner and callers**
 

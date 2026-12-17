@@ -7,7 +7,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { createApp } from '~/main/app'
 import { PART_KIND } from '~/modules/content/question/question.constants'
 import { Part2Question } from '~/modules/content/question/question.model'
-import { VOICE_GENDER, VOICE_PERMISSION, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
+import { VOICE_GENDER, VOICE_LIMITS, VOICE_PERMISSION, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { VoiceService } from '~/modules/content/voice/voice.service'
 import { FakeTTSProvider } from '~/modules/tts/adapters/fake-tts.provider'
@@ -174,6 +174,72 @@ describe('voice catalog', () => {
 
       expect((await request(app).delete(`/api/v1/voice/${voice.id}`).set(bearer([], true))).status).toBe(404)
       expect(await Voice.countDocuments()).toBe(1)
+    })
+  })
+
+  describe('admin list filter', () => {
+    const names = (response: { body: { data: { name: string }[] } }) => response.body.data.map((voice) => voice.name)
+    const list = (query = '') => request(app).get(`/api/v1/voice/all${query}`).set(asAdmin)
+
+    beforeEach(async () => {
+      await seedVoice()
+      await seedVoice({
+        name: 'Guy',
+        voiceCode: 'en-US-GuyNeural',
+        gender: VOICE_GENDER.MALE,
+        isDefault: false
+      })
+      await seedVoice({
+        name: 'Sonia',
+        voiceCode: 'en-GB-SoniaNeural',
+        locale: 'en-GB',
+        isDefault: false
+      })
+      await seedVoice({
+        name: 'Connor',
+        voiceCode: 'en-IE-ConnorNeural',
+        gender: VOICE_GENDER.MALE,
+        locale: 'en-IE',
+        status: VOICE_STATUS.INACTIVE,
+        isDefault: false
+      })
+    })
+
+    it('[AC4] lists every voice by name when no parameter is sent', async () => {
+      expect(names(await list().expect(200))).toEqual(['Aria', 'Connor', 'Guy', 'Sonia'])
+    })
+
+    it('[AC1] searches the name and the voice code, ignoring case', async () => {
+      expect(names(await list('?search=ARI').expect(200))).toEqual(['Aria'])
+      expect(names(await list('?search=en-gb').expect(200))).toEqual(['Sonia'])
+    })
+
+    it('[AC1] takes the search literally and ignores a blank one', async () => {
+      expect(names(await list('?search=en.us').expect(200))).toEqual([])
+      expect(names(await list('?search=%20%20').expect(200))).toHaveLength(4)
+    })
+
+    it('[AC2] filters by accent and by gender, and combines them', async () => {
+      expect(names(await list('?locale=en-US').expect(200))).toEqual(['Aria', 'Guy'])
+      expect(names(await list('?gender=MALE').expect(200))).toEqual(['Connor', 'Guy'])
+      expect(names(await list('?locale=en-US&gender=MALE').expect(200))).toEqual(['Guy'])
+      expect(names(await list('?locale=en-US&gender=MALE&search=aria').expect(200))).toEqual([])
+    })
+
+    it('[AC2] still lists a voice that is off', async () => {
+      expect(names(await list('?locale=en-IE').expect(200))).toEqual(['Connor'])
+    })
+
+    it('[AC3] answers 422 for a gender or an accent out of bounds, and drops an unknown key', async () => {
+      await list('?gender=NEUTRAL').expect(422)
+      await list(`?locale=${'x'.repeat(VOICE_LIMITS.LOCALE_MAX + 1)}`).expect(422)
+      expect(names(await list('?status=INACTIVE').expect(200))).toHaveLength(4)
+    })
+
+    it('[AC5] leaves the learner list as it was: active voices only, no filter', async () => {
+      const response = await request(app).get('/api/v1/voice?gender=MALE').expect(200)
+
+      expect(names(response)).toEqual(['Aria', 'Guy', 'Sonia'])
     })
   })
 

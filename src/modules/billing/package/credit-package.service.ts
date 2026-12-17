@@ -21,7 +21,7 @@ export class CreditPackageService {
   }
 
   public async getList() {
-    const packages = await this.creditPackageRepository.listAll(CREDIT_PACKAGE_LIST, { isActive: true })
+    const packages = await this.creditPackageRepository.listAll(CREDIT_PACKAGE_LIST, {}, { isActive: true })
     return this.creditPackageMapper.toResponseList(packages)
   }
 

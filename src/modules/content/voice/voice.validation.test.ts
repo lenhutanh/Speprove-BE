@@ -9,6 +9,7 @@ import {
   voiceNameSchema,
   voicePitchSchema,
   voiceSpeedSchema,
+  voiceListQuerySchema,
   voiceStatusSchema
 } from './voice.validation'
 
@@ -123,5 +124,33 @@ describe('voice validation', () => {
     expect(updateVoiceSchema.safeParse({ params, body: {} }).success).toBe(false)
     expect(updateVoiceSchema.safeParse({ params, body: { voiceCode: 'en-US-GuyNeural' } }).success).toBe(false)
     expect(updateVoiceSchema.safeParse({ params, body: { name: 'Aria' } }).success).toBe(true)
+  })
+
+  describe('voice list query', () => {
+    const parse = (query: Record<string, unknown>) => voiceListQuerySchema.safeParse({ query })
+
+    it('[AC1, AC2] accepts a search, an accent and a gender', () => {
+      const result = parse({ search: '  ar ', locale: 'en-US', gender: VOICE_GENDER.FEMALE })
+
+      expect(result.success).toBe(true)
+      expect(result.data!.query).toEqual({ search: 'ar', locale: 'en-US', gender: VOICE_GENDER.FEMALE })
+    })
+
+    it('[AC3] refuses a gender that is not a voice gender', () => {
+      expect(parse({ gender: 'NEUTRAL' }).success).toBe(false)
+      expect(parse({ gender: 'female' }).success).toBe(false)
+      expect(parse({ gender: VOICE_GENDER.MALE }).success).toBe(true)
+    })
+
+    it('[AC3] bounds the accent like the model', () => {
+      expect(parse({ locale: 'x'.repeat(VOICE_LIMITS.LOCALE_MAX + 1) }).success).toBe(false)
+      expect(parse({ locale: 'x'.repeat(VOICE_LIMITS.LOCALE_MAX) }).success).toBe(true)
+      expect(parse({ locale: 'e' }).success).toBe(false)
+    })
+
+    it('[AC3, AC4] drops the keys the list does not declare and parses an empty query to {}', () => {
+      expect(parse({ status: 'ACTIVE', page: '2', sortBy: 'name' }).data!.query).toEqual({})
+      expect(parse({}).data!.query).toEqual({})
+    })
   })
 })

@@ -19,8 +19,8 @@ import { EngineVoiceResponseDto, PublicVoiceResponseDto, VoiceResponseDto } from
 import { VoiceMapper } from './voice.mapper'
 import type { VoiceType } from './voice.model'
 import { IVoiceRepository } from './voice.repository.interface'
-import { CreateVoiceBodyType, UpdateVoiceBodyType } from './voice.type'
-import { VOICE_LIST, voiceNameSchema } from './voice.validation'
+import { CreateVoiceBodyType, UpdateVoiceBodyType, VoiceListQueryType } from './voice.type'
+import { VOICE_ADMIN_LIST, VOICE_LIST, voiceNameSchema } from './voice.validation'
 
 type VoiceSound = Pick<TTSAudioRequest, 'voiceCode' | 'speed' | 'pitch'>
 
@@ -54,8 +54,8 @@ export class VoiceService {
       .map((voice) => this.voiceMapper.toEngineVoice(voice, inCatalog.has(voice.voiceCode)))
   }
 
-  public async listAll(): Promise<VoiceResponseDto[]> {
-    const voices = await this.voiceRepository.listAll(VOICE_LIST)
+  public async listAll(query: VoiceListQueryType = {}): Promise<VoiceResponseDto[]> {
+    const voices = await this.voiceRepository.listAll(VOICE_ADMIN_LIST, query)
     return voices.map((voice) => this.voiceMapper.toResponse(voice))
   }
 
@@ -135,7 +135,7 @@ export class VoiceService {
   }
 
   public async getList(): Promise<PublicVoiceResponseDto[]> {
-    const voices = await this.voiceRepository.listAll(VOICE_LIST, { status: VOICE_STATUS.ACTIVE })
+    const voices = await this.voiceRepository.listAll(VOICE_LIST, {}, { status: VOICE_STATUS.ACTIVE })
     return voices.map((voice) => this.voiceMapper.toPublicResponse(voice))
   }
 

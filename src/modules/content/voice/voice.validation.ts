@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
 import { hasAtMostDecimals } from '~/core/utils/validators.util'
-import { VOICE_CODE_RULE, VOICE_CODE_RULE_MESSAGE, VOICE_LIMITS, VOICE_STATUS } from './voice.constants'
+import { VOICE_CODE_RULE, VOICE_CODE_RULE_MESSAGE, VOICE_GENDER, VOICE_LIMITS, VOICE_STATUS } from './voice.constants'
 
 export const voiceNameSchema = z.string().trim().min(VOICE_LIMITS.NAME_MIN).max(VOICE_LIMITS.NAME_MAX)
 
@@ -45,4 +45,21 @@ export const updateVoiceStatusSchema = updateBodySchema({
   status: voiceStatusSchema
 })
 
+export const voiceLocaleFilterSchema = z.string().trim().min(VOICE_LIMITS.LOCALE_MIN).max(VOICE_LIMITS.LOCALE_MAX)
+
+export const voiceGenderSchema = z.enum(VOICE_GENDER)
+
 export const VOICE_LIST = defineList({ pagination: 'none', cap: 100, defaultSort: { field: 'name', order: 'asc' } })
+
+export const VOICE_ADMIN_LIST = defineList({
+  pagination: 'none',
+  cap: 100,
+  filters: {
+    locale: voiceLocaleFilterSchema.optional(),
+    gender: voiceGenderSchema.optional()
+  },
+  searchable: ['name', 'voiceCode'],
+  defaultSort: { field: 'name', order: 'asc' }
+})
+
+export const voiceListQuerySchema = VOICE_ADMIN_LIST.requestSchema

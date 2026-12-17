@@ -18,6 +18,16 @@ const ITEM_LIST = defineList({
 
 const CATALOG = defineList({ pagination: 'none', cap: 3, defaultSort: { field: 'rank', order: 'asc' } })
 
+const FILTERED_CATALOG = defineList({
+  pagination: 'none',
+  cap: 3,
+  filters: { code: z.string().optional() },
+  searchable: ['name'],
+  defaultSort: { field: 'rank', order: 'asc' }
+})
+
+const parseCatalog = (query: Record<string, unknown>) => FILTERED_CATALOG.requestSchema.safeParse({ query })
+
 const parse = (query: Record<string, unknown>) => ITEM_LIST.requestSchema.safeParse({ query })
 
 const ITEM_FEED = defineList({
@@ -128,6 +138,62 @@ describe('list', () => {
 
       await ListItem.create({ ownerId: OWNER, rank: 4 })
       await expect(items.listAll(CATALOG)).rejects.toThrow('more than its cap of 3')
+    })
+
+    it('[AC1] listAll searches a catalog for the text literally', async () => {
+      await ListItem.create(['a.b', 'axb', 'A.B2'].map((name, rank) => ({ ownerId: OWNER, rank, name })))
+
+      const found = await items.listAll(FILTERED_CATALOG, parseCatalog({ search: 'a.b' }).data!.query)
+
+      expect(found.map((item) => item.name)).toEqual(['a.b', 'A.B2'])
+    })
+
+    it('[AC2] listAll combines a filter with the search and keeps the order of the catalog', async () => {
+      await ListItem.create([
+        { ownerId: OWNER, rank: 2, name: 'Aria', code: 'f' },
+        { ownerId: OWNER, rank: 1, name: 'Ava', code: 'm' },
+        { ownerId: OWNER, rank: 3, name: 'Guy', code: 'm' }
+      ])
+
+      const male = await items.listAll(FILTERED_CATALOG, parseCatalog({ code: 'm' }).data!.query)
+      const maleWithA = await items.listAll(FILTERED_CATALOG, parseCatalog({ code: 'm', search: 'a' }).data!.query)
+
+      expect(male.map((item) => item.name)).toEqual(['Ava', 'Guy'])
+      expect(maleWithA.map((item) => item.name)).toEqual(['Ava'])
+    })
+
+    it('[AC4] listAll with an empty query or a blank search filters nothing', async () => {
+      await ListItem.create([1, 2].map((rank) => ({ ownerId: OWNER, rank })))
+
+      expect(await items.listAll(FILTERED_CATALOG)).toHaveLength(2)
+      expect(await items.listAll(FILTERED_CATALOG, parseCatalog({ search: '   ' }).data!.query)).toHaveLength(2)
+    })
+
+    it('[AC6] listAll adds its own condition to the query', async () => {
+      await ListItem.create([
+        { ownerId: OWNER, rank: 1, name: 'Aria' },
+        { ownerId: OTHER, rank: 2, name: 'Ava' }
+      ])
+
+      const found = await items.listAll(FILTERED_CATALOG, parseCatalog({ search: 'a' }).data!.query, {
+        ownerId: OWNER
+      })
+
+      expect(found.map((item) => item.name)).toEqual(['Aria'])
+    })
+
+    it('[AC6] listAll refuses a key that is not a filter of the catalog', async () => {
+      await expect(items.listAll(FILTERED_CATALOG, { format: 'mp3' } as never)).rejects.toThrow(
+        'format is not a filter'
+      )
+    })
+
+    it('[AC5, AC6] listAll still stops when the filtered catalog outgrows its cap', async () => {
+      await ListItem.create([1, 2, 3, 4].map((rank) => ({ ownerId: OWNER, rank, name: 'same' })))
+
+      await expect(items.listAll(FILTERED_CATALOG, parseCatalog({ search: 'same' }).data!.query)).rejects.toThrow(
+        'more than its cap of 3'
+      )
     })
   })
 
