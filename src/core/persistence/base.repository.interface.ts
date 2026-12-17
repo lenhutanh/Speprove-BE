@@ -38,7 +38,12 @@ export interface IBaseRepository<T> {
     where?: QueryFilter<T>,
     populate?: PopulateInput
   ): Promise<CursorPage<Entity<T>>>
-  listAll(config: CatalogList, where?: QueryFilter<T>, populate?: PopulateInput): Promise<Entity<T>[]>
+  listAll(
+    config: CatalogList,
+    query?: ListRequest,
+    where?: QueryFilter<T>,
+    populate?: PopulateInput
+  ): Promise<Entity<T>[]>
 
   count(filter: QueryFilter<T>, options?: QueryOptions): Promise<number>
 

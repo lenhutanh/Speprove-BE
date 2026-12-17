@@ -28,8 +28,8 @@ export class VoiceController {
     return ResponseTransformer.success(res, voice, 'Set default voice successfully')
   }
 
-  public async listAll(_req: Request, res: Response) {
-    const voices = await this.voiceService.listAll()
+  public async listAll(req: Request, res: Response) {
+    const voices = await this.voiceService.listAll(req.validated.query)
     return ResponseTransformer.success(res, voices, 'Get all voices successfully')
   }
 

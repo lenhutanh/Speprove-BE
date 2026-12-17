@@ -6,6 +6,7 @@ import { VOICE_GENDER, VOICE_LIMITS, VOICE_STATUS } from './voice.constants'
 import { VoiceMapper } from './voice.mapper'
 import { IVoiceRepository } from './voice.repository.interface'
 import { VoiceService } from './voice.service'
+import { VOICE_ADMIN_LIST, VOICE_LIST } from './voice.validation'
 
 type Row = {
   id: string
@@ -88,7 +89,7 @@ const setup = () => {
         fallback: active.find((row) => row.isDefault) ?? null
       }
     }),
-    listAll: vi.fn(async (_config: unknown, where: Record<string, unknown> = {}) =>
+    listAll: vi.fn(async (_config: unknown, _query: unknown = {}, where: Record<string, unknown> = {}) =>
       rows.filter((row) => matches(row, where))
     ),
     count: vi.fn(async (filter: Record<string, unknown>) => rows.filter((row) => matches(row, filter)).length),
@@ -137,6 +138,30 @@ describe('VoiceService', () => {
 
   beforeEach(() => {
     ctx = setup()
+  })
+
+  describe('listAll', () => {
+    it('[AC1, AC2] gives the query to the admin list and maps every voice', async () => {
+      ctx.insert({ name: 'Aria' })
+      const query = { search: 'ar', locale: 'en-US', gender: VOICE_GENDER.FEMALE }
+
+      const voices = await ctx.service.listAll(query)
+
+      expect(ctx.repository.listAll).toHaveBeenCalledWith(VOICE_ADMIN_LIST, query)
+      expect(voices.map((voice) => voice.name)).toEqual(['Aria'])
+    })
+
+    it('[AC4] reads the whole catalog when no query is sent', async () => {
+      await ctx.service.listAll()
+
+      expect(ctx.repository.listAll).toHaveBeenCalledWith(VOICE_ADMIN_LIST, {})
+    })
+
+    it('[AC5] keeps the learner list on its own list, active voices only', async () => {
+      await ctx.service.getList()
+
+      expect(ctx.repository.listAll).toHaveBeenCalledWith(VOICE_LIST, {}, { status: VOICE_STATUS.ACTIVE })
+    })
   })
 
   describe('listEngineVoices', () => {

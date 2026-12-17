@@ -122,8 +122,13 @@ export abstract class BaseRepository<T> implements IBaseRepository<T> {
     return { data, meta: pageMeta(page, limit, total) }
   }
 
-  async listAll(config: CatalogList, where: QueryFilter<T> = {}, populate?: PopulateInput): Promise<Entity<T>[]> {
-    const rows = await this.findMany(where, {
+  async listAll(
+    config: CatalogList,
+    query: ListRequest = {},
+    where: QueryFilter<T> = {},
+    populate?: PopulateInput
+  ): Promise<Entity<T>[]> {
+    const rows = await this.findMany(this.listFilter(config, query, where), {
       sort: listSort(config, {}).sort,
       select: config.select,
       populate,
