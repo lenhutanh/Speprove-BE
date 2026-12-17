@@ -1,23 +1,29 @@
 import { inject, singleton } from 'tsyringe'
+import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { logger } from '~/core/logging/logger'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { generateSlug } from '~/core/utils/slugify.util'
-import { TOPIC_MESSAGES, TOPIC_TOKENS, TopicStatus } from './topic.constants'
-import { TopicResponseDto } from './topic.dto'
+import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
+import { assertCanChangeStatus } from '../content-status.util'
+import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'
+import { ImportTopicsReportDto, TopicResponseDto } from './topic.dto'
 import { TopicMapper } from './topic.mapper'
 import type { TopicType } from './topic.model'
 import { ITopicRepository } from './topic.repository.interface'
-import { CreateTopicBodyType, TopicsQueryType, UpdateTopicBodyType } from './topic.type'
+import { CreateTopicBodyType, ImportTopicsBodyType, TopicsQueryType, UpdateTopicBodyType } from './topic.type'
 import { TOPIC_LIST } from './topic.validation'
 
 @singleton()
 export class TopicService {
   constructor(
     @inject(TOPIC_TOKENS.ITopicRepository) private readonly topicRepository: ITopicRepository,
-    private readonly topicMapper: TopicMapper
+    private readonly topicMapper: TopicMapper,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async createNew(data: CreateTopicBodyType): Promise<TopicResponseDto> {
@@ -25,7 +31,7 @@ export class TopicService {
     await this.assertSlugFree(slug)
 
     try {
-      const topic = await this.topicRepository.create({ name: data.name, slug })
+      const topic = await this.topicRepository.create({ name: data.name, slug, status: TOPIC_STATUS.DRAFT })
       return this.topicMapper.toResponse(topic)
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, TOPIC_MESSAGES.TAKEN)
@@ -43,7 +49,25 @@ export class TopicService {
   }
 
   public async findOrCreateMany(names: string[]): Promise<Entity<TopicType>[]> {
-    if (names.length === 0) return []
+    const { topics } = await this.resolveMany(names)
+    if (topics.some((topic) => topic.status === TOPIC_STATUS.DRAFT)) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, TOPIC_MESSAGES.DRAFT_IN_IMPORT)
+    }
+    return topics
+  }
+
+  public async importNames(userId: string, data: ImportTopicsBodyType): Promise<ImportTopicsReportDto> {
+    const { created } = await this.transactionRunner.run(() => this.resolveMany(data.names, TOPIC_STATUS.DRAFT))
+    const report = { created, reused: data.names.length - created }
+    logger.info(`Topic import by ${userId}: ${report.created} created, ${report.reused} reused`)
+    return report
+  }
+
+  private async resolveMany(
+    names: string[],
+    status?: TopicStatus
+  ): Promise<{ topics: Entity<TopicType>[]; created: number }> {
+    if (names.length === 0) return { topics: [], created: 0 }
     const nameBySlug = new Map<string, string>()
     for (const name of names) {
       const slug = generateSlug(name)
@@ -56,13 +80,18 @@ export class TopicService {
     const missing = [...nameBySlug.keys()].filter((slug) => !topicBySlug.has(slug))
     if (missing.length > 0) {
       await this.topicRepository.bulkWrite(
-        missing.map((slug) => ({ insertOne: { document: { name: nameBySlug.get(slug), slug } } }))
+        missing.map((slug) => ({
+          insertOne: { document: { name: nameBySlug.get(slug), slug, ...(status && { status }) } }
+        }))
       )
       const created = await this.topicRepository.findBySlugs(missing)
       for (const topic of created) topicBySlug.set(topic.slug, topic)
     }
 
-    return names.map((name) => topicBySlug.get(generateSlug(name)) as Entity<TopicType>)
+    return {
+      topics: names.map((name) => topicBySlug.get(generateSlug(name)) as Entity<TopicType>),
+      created: missing.length
+    }
   }
 
   public async update(id: string, data: UpdateTopicBodyType): Promise<TopicResponseDto> {
@@ -81,9 +110,23 @@ export class TopicService {
   }
 
   public async setStatus(id: string, status: TopicStatus): Promise<TopicResponseDto> {
-    const topic = await this.topicRepository.updateById(id, { status })
-    if (!topic) throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
+    const current = await this.findExisting(id)
+    assertCanChangeStatus(current.status, status)
+    if (current.status === status) return this.topicMapper.toResponse(current)
+    const topic = await this.topicRepository.updateOne({ _id: id, status: current.status }, { status })
+    if (!topic) throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_ALLOWED)
     return this.topicMapper.toResponse(topic)
+  }
+
+  public async deleteDraft(id: string): Promise<void> {
+    const deleted = await this.topicRepository.hardDeleteMany({ _id: id, status: TOPIC_STATUS.DRAFT })
+    if (deleted > 0) return
+    await this.findExisting(id)
+    throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_DRAFT)
+  }
+
+  public async getById(id: string): Promise<TopicResponseDto> {
+    return this.topicMapper.toResponse(await this.findExisting(id))
   }
 
   public async getList(query: TopicsQueryType): Promise<Page<TopicResponseDto>> {
@@ -91,12 +134,32 @@ export class TopicService {
     return { data: this.topicMapper.toResponseList(data), meta }
   }
 
-  public async countExisting(ids: string[]): Promise<number> {
-    return await this.topicRepository.count({ _id: { $in: ids } })
+  public async assertAllLinkable(ids: string[]): Promise<void> {
+    const found = await this.topicRepository.findMany({ _id: { $in: ids } }, { limit: ids.length, select: 'status' })
+    if (found.length !== ids.length) throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
+    if (found.some((topic) => topic.status === TOPIC_STATUS.DRAFT)) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, TOPIC_MESSAGES.IS_DRAFT)
+    }
+  }
+
+  public async isDraft(id: string): Promise<boolean> {
+    return (await this.topicRepository.count({ _id: id, status: TOPIC_STATUS.DRAFT })) > 0
+  }
+
+  public async getNames(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map()
+    const topics = await this.topicRepository.findMany({ _id: { $in: ids } }, { limit: ids.length, select: 'name' })
+    return new Map(topics.map((topic) => [topic.id, topic.name]))
   }
 
   public async exists(id: string): Promise<boolean> {
     return (await this.topicRepository.count({ _id: id })) > 0
+  }
+
+  private async findExisting(id: string): Promise<Entity<TopicType>> {
+    const topic = await this.topicRepository.findById(id)
+    if (!topic) throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
+    return topic
   }
 
   private async assertSlugFree(slug: string, ownId?: string): Promise<void> {

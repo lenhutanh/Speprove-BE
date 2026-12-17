@@ -23,7 +23,7 @@ export const voiceSpeedSchema = z
 
 export const voicePitchSchema = z.number().int().min(VOICE_LIMITS.PITCH_MIN).max(VOICE_LIMITS.PITCH_MAX)
 
-export const voiceStatusSchema = z.enum(VOICE_STATUS)
+export const voiceStatusSchema = z.enum([VOICE_STATUS.ACTIVE, VOICE_STATUS.INACTIVE])
 
 export const createVoiceSchema = createBodySchema({
   voiceCode: voiceCodeSchema,

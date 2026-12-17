@@ -23,25 +23,82 @@ describe('topic', () => {
   beforeEach(resetMongo)
 
   const get = (path: string) => request(app).get(`/api/v1${path}`).set(asAdmin)
+  const del = (path: string) => request(app).delete(`/api/v1${path}`).set(asAdmin)
   const post = (path: string, body: object) => request(app).post(`/api/v1${path}`).set(asAdmin).send(body)
   const put = (path: string, body: object) => request(app).put(`/api/v1${path}`).set(asAdmin).send(body)
   const newTopic = async (name = 'Music') => (await post('/topic', { name })).body.data.id as string
 
-  it('[AC1] creates a topic as ACTIVE, without soft delete fields', async () => {
+  it('[AC47] imports topic names as drafts, reuses one that exists and keeps its status', async () => {
+    const live = await newTopic('Hometown')
+    await put(`/topic/${live}/status`, { status: 'ACTIVE' })
+
+    const res = await post('/topic/import', { names: ['hometown', ' Music ', 'Travel'] })
+
+    expect([res.status, res.body.data]).toEqual([201, { created: 2, reused: 1 }])
+    const stored = await Topic.find().lean()
+    expect(stored.map((topic) => [topic.slug, topic.status]).sort()).toEqual([
+      ['hometown', 'ACTIVE'],
+      ['music', 'DRAFT'],
+      ['travel', 'DRAFT']
+    ])
+  })
+
+  it('[AC47] refuses a bad topic list and writes nothing', async () => {
+    const bodies = [
+      { names: [] },
+      { names: ['Music', ' MUSIC '] },
+      { names: ['Music', tooLong(150)] },
+      { names: [''] },
+      { names: Array.from({ length: 101 }, (_, i) => `Topic ${i}`) },
+      {}
+    ]
+
+    for (const body of bodies)
+      expect((await post('/topic/import', body)).status, JSON.stringify(body).slice(0, 40)).toBe(422)
+    expect(await Topic.countDocuments()).toBe(0)
+  })
+
+  it('[AC1] creates a topic as a DRAFT, without soft delete fields', async () => {
     const topic = await post('/topic', { name: 'Music' })
 
     expect(topic.status).toBe(201)
-    expect(topic.body.data.status).toBe('ACTIVE')
+    expect(topic.body.data.status).toBe('DRAFT')
     expect(await Topic.findOne().lean()).not.toHaveProperty('deletedAt')
   })
 
-  it('[AC1] takes ACTIVE or INACTIVE as a status and nothing else', async () => {
+  it('[AC37, AC38] takes ACTIVE or INACTIVE as a status and nothing else', async () => {
     const id = await newTopic()
     const path = `/topic/${id}/status`
 
     expect((await put(path, { status: 0 })).status).toBe(422)
+    expect((await put(path, { status: 'DRAFT' })).status).toBe(422)
+    expect((await put(path, { status: 'ACTIVE' })).status).toBe(200)
     expect((await put(path, { status: 'INACTIVE' })).status).toBe(200)
     expect((await Topic.findOne().lean<{ status: string }>())?.status).toBe('INACTIVE')
+  })
+
+  it('[AC38] keeps the status when it is sent again, and never goes back to a draft', async () => {
+    const id = await newTopic()
+    const path = `/topic/${id}/status`
+    await put(path, { status: 'ACTIVE' })
+
+    expect((await put(path, { status: 'ACTIVE' })).status).toBe(200)
+    expect((await put(path, { status: 'INACTIVE' })).body.data.status).toBe('INACTIVE')
+    expect((await put(path, { status: 'ACTIVE' })).body.data.status).toBe('ACTIVE')
+    expect((await put(`/topic/${'a'.repeat(24)}/status`, { status: 'ACTIVE' })).status).toBe(404)
+  })
+
+  it('[AC40] deletes a draft only', async () => {
+    const draft = await newTopic('Draft one')
+    const live = await newTopic('Live one')
+    await put(`/topic/${live}/status`, { status: 'ACTIVE' })
+
+    expect((await del(`/topic/${draft}`)).status).toBe(200)
+    expect(await Topic.countDocuments({ _id: draft })).toBe(0)
+    expect((await del(`/topic/${draft}`)).status).toBe(404)
+    const refused = await del(`/topic/${live}`)
+    expect([refused.status, refused.body.errorCode]).toEqual([409, 'RES_003'])
+    expect(await Topic.countDocuments({ _id: live })).toBe(1)
   })
 
   it('[AC18] refuses a topic name longer than its limit', async () => {
@@ -55,7 +112,7 @@ describe('topic', () => {
 
     const renamed = await put(`/topic/${id}`, { name: 'Sound of music' })
 
-    expect(renamed.body.data).toEqual({ id, name: 'Sound of music', slug: 'sound-of-music', status: 'ACTIVE' })
+    expect(renamed.body.data).toEqual({ id, name: 'Sound of music', slug: 'sound-of-music', status: 'DRAFT' })
     expect((await put(`/topic/${id}`, { name: 'Travel' })).body.errorCode).toBe('RES_002')
     expect((await post('/topic', { name: 'Travel' })).status).toBe(409)
     expect((await put(`/topic/${id}`, {})).status).toBe(422)
@@ -64,21 +121,35 @@ describe('topic', () => {
 
   it('[AC9] lists topics by status and name, paginated', async () => {
     const id = await newTopic()
-    await newTopic('Travel')
+    const other = await newTopic('Travel')
+    await put(`/topic/${id}/status`, { status: 'ACTIVE' })
     await put(`/topic/${id}/status`, { status: 'INACTIVE' })
 
+    expect((await get('/topic?status=DRAFT')).body.data.map((topic: { id: string }) => topic.id)).toEqual([other])
     const byStatus = await get('/topic?status=INACTIVE')
     expect(byStatus.body.data.map((topic: { id: string }) => topic.id)).toEqual([id])
     expect(byStatus.body.meta.total).toBe(1)
     expect((await get('/topic?search=trav')).body.data).toHaveLength(1)
   })
 
+  it('[AC35] reads one topic by id, and answers 404 or 422 for a missing or malformed id', async () => {
+    const id = await newTopic('Hometown')
+
+    const found = await get(`/topic/${id}`)
+    expect([found.status, found.body.data.id, found.body.data.name]).toEqual([200, id, 'Hometown'])
+    expect((await get(`/topic/${'a'.repeat(24)}`)).status).toBe(404)
+    expect((await get('/topic/not-an-id')).status).toBe(422)
+  })
+
   it('[AC17] asks for a login and then the permission on every admin route of topic', async () => {
     const id = 'a'.repeat(24)
-    const routes: ['get' | 'post' | 'put', string][] = [
+    const routes: ['get' | 'post' | 'put' | 'delete', string][] = [
       ['get', '/topic'],
+      ['get', `/topic/${id}`],
       ['post', '/topic'],
+      ['post', '/topic/import'],
       ['put', `/topic/${id}`],
+      ['delete', `/topic/${id}`],
       ['put', `/topic/${id}/status`]
     ]
     const nobody = { Authorization: `Bearer ${accessTokenFor([])}` }

@@ -12,3 +12,8 @@ export type TopicSummaryDto = {
   name: string
   slug: string
 }
+
+export type ImportTopicsReportDto = {
+  created: number
+  reused: number
+}

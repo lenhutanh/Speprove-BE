@@ -3,6 +3,8 @@ import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Entity } from '~/core/persistence/entity.util'
+import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
+import { assertCanChangeStatus } from '../content-status.util'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { ProviderVoice, TTSAudioOptions, TTSAudioRequest, TTSAudioResult, TTSService } from '~/modules/tts/public'
@@ -75,7 +77,7 @@ export class VoiceService {
       locale: engineVoice.locale,
       speed: data.speed ?? VOICE_DEFAULTS.SPEED,
       pitch: data.pitch ?? VOICE_DEFAULTS.PITCH,
-      status: VOICE_STATUS.INACTIVE,
+      status: VOICE_STATUS.DRAFT,
       isDefault: false
     }
     await this.ttsService.getOrCreateAudio(toAudioRequest(voice, VOICE_SAMPLE_TEXT))
@@ -102,6 +104,7 @@ export class VoiceService {
 
   public async setStatus(id: string, status: VoiceStatus): Promise<VoiceResponseDto> {
     const voice = await this.findExisting(id)
+    assertCanChangeStatus(voice.status, status)
 
     if (status === VOICE_STATUS.INACTIVE) {
       if (voice.status === VOICE_STATUS.INACTIVE) return this.voiceMapper.toResponse(voice)
@@ -113,6 +116,13 @@ export class VoiceService {
     const active = voice.status === VOICE_STATUS.ACTIVE ? voice : await this.voiceRepository.updateById(id, { status })
     if (!active) throw new AppError(ERROR_CODES.NOT_FOUND, VOICE_MESSAGES.NOT_FOUND)
     return this.voiceMapper.toResponse(await this.becomeDefaultIfNone(active))
+  }
+
+  public async deleteDraft(id: string): Promise<void> {
+    const deleted = await this.voiceRepository.hardDeleteMany({ _id: id, status: VOICE_STATUS.DRAFT })
+    if (deleted > 0) return
+    await this.findExisting(id)
+    throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_DRAFT)
   }
 
   public async setDefault(id: string): Promise<VoiceResponseDto> {

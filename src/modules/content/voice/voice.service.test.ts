@@ -179,7 +179,7 @@ describe('VoiceService', () => {
   })
 
   describe('createNew', () => {
-    it('[AC4, AC4a] creates an inactive voice from the engine data, with its sample generated first', async () => {
+    it('[AC4, AC4a] creates a draft voice from the engine data, with its sample generated first', async () => {
       const voice = await ctx.service.createNew({ voiceCode: 'en-gb-sonianeural', speed: 1.1 })
 
       expect(voice).toMatchObject({
@@ -189,7 +189,7 @@ describe('VoiceService', () => {
         locale: 'en-GB',
         speed: 1.1,
         pitch: 0,
-        status: VOICE_STATUS.INACTIVE,
+        status: VOICE_STATUS.DRAFT,
         isDefault: false
       })
       expect(ctx.tts.getOrCreateAudio.mock.invocationCallOrder[0]).toBeLessThan(

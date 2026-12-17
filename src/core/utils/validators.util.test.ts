@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasAtMostDecimals, passwordSchema, requiredString } from '~/core/utils/validators.util'
+import { duplicateIndexes, hasAtMostDecimals, passwordSchema, requiredString } from '~/core/utils/validators.util'
 
 describe('validators', () => {
   it('rejects whitespace-only strings in requiredString', () => {
@@ -35,5 +35,11 @@ describe('validators', () => {
     expect(hasAtMostDecimals(1.234, 2)).toBe(false)
     expect(hasAtMostDecimals(5.5, 0)).toBe(false)
     expect(hasAtMostDecimals(Number.NaN, 2)).toBe(false)
+  })
+
+  it('finds the index of every value that repeats an earlier one by its key', () => {
+    expect(duplicateIndexes(['a', 'b', 'A', 'c', 'a'], (value) => value.toLowerCase())).toEqual([2, 4])
+    expect(duplicateIndexes([], (value) => value)).toEqual([])
+    expect(duplicateIndexes(['a', 'b'], (value) => value)).toEqual([])
   })
 })

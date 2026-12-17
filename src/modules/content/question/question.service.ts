@@ -1,18 +1,31 @@
 import { inject, singleton } from 'tsyringe'
+import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
-import { ERROR_CODES } from '~/core/errors/error.constants'
+import { ERROR_CODES, ErrorCode } from '~/core/errors/error.constants'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
+import { logger } from '~/core/logging/logger'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
+import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { TopicService } from '../topic/topic.service'
 import { VoiceService } from '../voice/voice.service'
+import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
+import { assertCanChangeStatus } from '../content-status.util'
 import { PART_KIND, QUESTION_MESSAGES, QUESTION_STATUS, QUESTION_TOKENS, QuestionStatus } from './question.constants'
-import { QuestionResponseDto, QuestionSummaryDto } from './question.dto'
+import {
+  ActivateDraftsReportDto,
+  ImportQuestionsReportDto,
+  QuestionResponseDto,
+  QuestionSummaryDto
+} from './question.dto'
 import { QuestionMapper } from './question.mapper'
 import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
 import { IQuestionRepository } from './question.repository.interface'
 import {
+  ActivateDraftsBodyType,
   CreateQuestionBodyType,
+  ImportQuestionsBodyType,
+  ImportTargetBodyType,
   QuestionContentScope,
   QuestionsQueryType,
   UpdateQuestionBodyType
@@ -31,7 +44,8 @@ export class QuestionService {
     @inject(QUESTION_TOKENS.IQuestionRepository) private readonly questionRepository: IQuestionRepository,
     private readonly questionMapper: QuestionMapper,
     private readonly topicService: TopicService,
-    private readonly voiceService: VoiceService
+    private readonly voiceService: VoiceService,
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async createNew(data: CreateQuestionBodyType): Promise<QuestionResponseDto> {
@@ -40,7 +54,7 @@ export class QuestionService {
     await this.assertContentFree(questionScope(data), content)
 
     try {
-      const question = await this.insert({ ...data, content })
+      const question = await this.insert({ ...data, content }, QUESTION_STATUS.DRAFT)
       return this.questionMapper.toResponse(question)
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, QUESTION_MESSAGES.TAKEN)
@@ -58,7 +72,31 @@ export class QuestionService {
   }
 
   public async findOrCreateMany(items: CreateQuestionBodyType[]): Promise<Entity<QuestionType>[]> {
-    if (items.length === 0) return []
+    const { questions } = await this.resolveMany(items)
+    if (questions.some((question) => question.status === QUESTION_STATUS.DRAFT)) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.DRAFT_IN_IMPORT)
+    }
+    return questions
+  }
+
+  public async importContents(userId: string, data: ImportQuestionsBodyType): Promise<ImportQuestionsReportDto> {
+    if (data.part !== PART_KIND.TWO) await this.assertImportTarget(data)
+    const items = this.toImportItems(data)
+
+    const { created } = await this.transactionRunner.run(() => this.resolveMany(items, QUESTION_STATUS.DRAFT))
+    const report = { created, reused: items.length - created }
+    logger.info(
+      `Question import by ${userId} into ${this.importTargetName(data)}: ` +
+        `${report.created} created, ${report.reused} reused`
+    )
+    return report
+  }
+
+  private async resolveMany(
+    items: CreateQuestionBodyType[],
+    status?: QuestionStatus
+  ): Promise<{ questions: Entity<QuestionType>[]; created: number }> {
+    if (items.length === 0) return { questions: [], created: 0 }
     const entries = items.map((item) => this.toBankEntry(item))
     const unique = [...new Map(entries.map((entry) => [entry.key, entry])).values()]
 
@@ -71,12 +109,17 @@ export class QuestionService {
     const missing = unique.filter((entry) => !found.has(entry.key))
     if (missing.length > 0) {
       await this.questionRepository.bulkWrite(
-        missing.map(({ item, normalizedContent }) => ({ insertOne: { document: { ...item, normalizedContent } } }))
+        missing.map(({ item, normalizedContent }) => ({
+          insertOne: { document: { ...item, normalizedContent, ...(status && { status }) } }
+        }))
       )
       collect(await this.questionRepository.findInScopes(this.groupByScope(missing)))
     }
 
-    return entries.map((entry) => found.get(entry.key) as Entity<QuestionType>)
+    return {
+      questions: entries.map((entry) => found.get(entry.key) as Entity<QuestionType>),
+      created: missing.length
+    }
   }
 
   public async update(id: string, data: UpdateQuestionBodyType): Promise<QuestionResponseDto> {
@@ -111,14 +154,47 @@ export class QuestionService {
   }
 
   public async setStatus(id: string, status: QuestionStatus): Promise<QuestionResponseDto> {
-    const question = await this.questionRepository.updateById(id, { status })
-    if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
+    const current = await this.findExisting(id)
+    assertCanChangeStatus(current.status, status)
+    if (current.status === status) return this.questionMapper.toResponse(current)
+    const question = await this.questionRepository.updateOne({ _id: id, status: current.status }, { status })
+    if (!question) throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_ALLOWED)
     return this.questionMapper.toResponse(question)
+  }
+
+  public async activateDrafts(data: ActivateDraftsBodyType): Promise<ActivateDraftsReportDto> {
+    const parent = data.part === PART_KIND.ONE ? { topicId: data.topicId } : { parentId: data.parentId }
+    const { modified } = await this.questionRepository.updateMany(
+      { part: data.part, ...parent, status: QUESTION_STATUS.DRAFT },
+      { status: QUESTION_STATUS.ACTIVE }
+    )
+    return { activated: modified }
+  }
+
+  public async deleteDraft(id: string): Promise<void> {
+    const question = await this.findExisting(id)
+    if (question.status !== QUESTION_STATUS.DRAFT) {
+      throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_DRAFT)
+    }
+    if (
+      question.part === PART_KIND.TWO &&
+      (await this.questionRepository.count({ part: PART_KIND.THREE, parentId: id })) > 0
+    ) {
+      throw new AppError(ERROR_CODES.CONFLICT, QUESTION_MESSAGES.HAS_CHILDREN)
+    }
+    const deleted = await this.questionRepository.hardDeleteMany({ _id: id, status: QUESTION_STATUS.DRAFT })
+    if (deleted === 0) throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_DRAFT)
+  }
+
+  public async getById(id: string): Promise<QuestionResponseDto> {
+    const question = await this.findExisting(id)
+    const [detailed] = await this.withContext([this.questionMapper.toResponse(question)])
+    return detailed
   }
 
   public async getList(query: QuestionsQueryType): Promise<Page<QuestionResponseDto>> {
     const { data, meta } = await this.questionRepository.listByQuery(query)
-    return { data: this.questionMapper.toResponseList(data), meta }
+    return { data: await this.withContext(this.questionMapper.toResponseList(data)), meta }
   }
 
   public async getSummary(id: string): Promise<QuestionSummaryDto> {
@@ -145,12 +221,38 @@ export class QuestionService {
 
   public async getQuestionAudio(questionId: string, voiceId: string): Promise<{ audioUrl: string }> {
     const question = await this.findExisting(questionId)
+    if (question.status === QUESTION_STATUS.DRAFT)
+      throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
     const audio = await this.voiceService.getAudio(voiceId, question.content)
     return { audioUrl: audio.audioUrl }
   }
 
-  public async countExisting(ids: string[]): Promise<number> {
-    return await this.questionRepository.count({ _id: { $in: ids } })
+  public async countLinkable(ids: string[]): Promise<number> {
+    return await this.questionRepository.count({ _id: { $in: ids }, status: { $ne: QUESTION_STATUS.DRAFT } })
+  }
+
+  private async withContext(questions: QuestionResponseDto[]): Promise<QuestionResponseDto[]> {
+    const distinct = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))]
+
+    const [topicNames, parentContents] = await Promise.all([
+      this.topicService.getNames(distinct(questions.map((question) => question.topicId))),
+      this.getCueCardContents(distinct(questions.map((question) => question.parentId)))
+    ])
+
+    return questions.map((question) => ({
+      ...question,
+      topicName: question.topicId ? topicNames.get(question.topicId) : undefined,
+      parentContent: question.parentId ? parentContents.get(question.parentId) : undefined
+    }))
+  }
+
+  private async getCueCardContents(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map()
+    const cueCards = await this.questionRepository.findMany(
+      { _id: { $in: ids }, part: PART_KIND.TWO },
+      { limit: ids.length, select: 'content' }
+    )
+    return new Map(cueCards.map((cueCard) => [cueCard.id, cueCard.content]))
   }
 
   private async findExisting(id: string): Promise<Entity<QuestionType>> {
@@ -177,8 +279,8 @@ export class QuestionService {
     return [...scopes.values()]
   }
 
-  private async insert(data: CreateQuestionBodyType): Promise<Entity<QuestionType>> {
-    const fields = { ...data, normalizedContent: normalizeQuestionContent(data.content) }
+  private async insert(data: CreateQuestionBodyType, status?: QuestionStatus): Promise<Entity<QuestionType>> {
+    const fields = { ...data, normalizedContent: normalizeQuestionContent(data.content), ...(status && { status }) }
     switch (fields.part) {
       case PART_KIND.ONE:
         return await this.questionRepository.createPart1Question(fields)
@@ -189,9 +291,53 @@ export class QuestionService {
     }
   }
 
+  private toImportItems(data: ImportQuestionsBodyType): CreateQuestionBodyType[] {
+    switch (data.part) {
+      case PART_KIND.ONE:
+        return data.contents.map((content) => ({ part: PART_KIND.ONE, topicId: data.topicId, content }))
+      case PART_KIND.TWO:
+        return data.cueCards.map((cueCard) => ({ part: PART_KIND.TWO, ...cueCard }))
+      case PART_KIND.THREE:
+        return data.contents.map((content) => ({ part: PART_KIND.THREE, parentId: data.parentId, content }))
+    }
+  }
+
+  private importTargetName(data: ImportQuestionsBodyType): string {
+    switch (data.part) {
+      case PART_KIND.ONE:
+        return data.topicId
+      case PART_KIND.TWO:
+        return 'the cue cards'
+      case PART_KIND.THREE:
+        return data.parentId
+    }
+  }
+
+  private async assertImportTarget(data: ImportTargetBodyType): Promise<void> {
+    if (data.part === PART_KIND.ONE) {
+      if (!(await this.topicService.exists(data.topicId))) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.TOPIC_MISSING)
+      }
+      await this.assertTopicNotDraft(data.topicId, ERROR_CODES.VALIDATION_ERROR)
+      return
+    }
+    const parent = await this.questionRepository.findById(data.parentId, { select: 'part' })
+    if (!parent) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.CUE_CARD_MISSING)
+    if (parent.part !== PART_KIND.TWO) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, QUESTION_MESSAGES.PARENT_NOT_CUE_CARD)
+    }
+  }
+
+  private async assertTopicNotDraft(topicId: string, code: ErrorCode): Promise<void> {
+    if (await this.topicService.isDraft(topicId)) throw new AppError(code, QUESTION_MESSAGES.TOPIC_IS_DRAFT)
+  }
+
   private async assertReferences(data: CreateQuestionBodyType): Promise<void> {
-    if (data.part === PART_KIND.ONE && !(await this.topicService.exists(data.topicId))) {
-      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.TOPIC_MISSING)
+    if (data.part === PART_KIND.ONE) {
+      if (!(await this.topicService.exists(data.topicId))) {
+        throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.TOPIC_MISSING)
+      }
+      await this.assertTopicNotDraft(data.topicId, ERROR_CODES.BUSINESS_RULE_VIOLATION)
     }
     if (data.part !== PART_KIND.THREE) return
 

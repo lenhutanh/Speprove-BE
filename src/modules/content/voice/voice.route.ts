@@ -45,6 +45,12 @@ router
     validateMiddleware(updateVoiceSchema),
     bindHandler(VoiceController, 'update')
   )
+  .delete(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission(VOICE_PERMISSION.UPDATE.code),
+    validateMiddleware(idParamSchema),
+    bindHandler(VoiceController, 'deleteDraft')
+  )
 
 router
   .route('/:id/status')

@@ -139,7 +139,7 @@ export class VocabularyService {
 
   private async existingQuestionIds(questionIds: string[]): Promise<string[]> {
     const ids = [...new Set(questionIds)]
-    if (ids.length && (await this.questionService.countExisting(ids)) !== ids.length) {
+    if (ids.length && (await this.questionService.countLinkable(ids)) !== ids.length) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, VOCABULARY_MESSAGES.QUESTION_MISSING)
     }
     return ids

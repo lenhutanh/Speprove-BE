@@ -29,6 +29,16 @@ export const requiredString = (min = 1, max = 255, trim = true) => {
 
 export const otpSchema = z.string().regex(OTP_RULE, OTP_RULE_MESSAGE)
 
+export const duplicateIndexes = (values: string[], keyOf: (value: string) => string): number[] => {
+  const seen = new Set<string>()
+  return values.flatMap((value, index) => {
+    const key = keyOf(value)
+    if (seen.has(key)) return [index]
+    seen.add(key)
+    return []
+  })
+}
+
 const DECIMAL_TOLERANCE = 1e-9
 
 export const hasAtMostDecimals = (value: number, digits: number): boolean => {

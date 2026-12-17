@@ -4,9 +4,12 @@ DELETE /api/v1/group/:id
 DELETE /api/v1/notification/device-token
 DELETE /api/v1/permission-group/:id
 DELETE /api/v1/permission/:id
+DELETE /api/v1/question/:id
+DELETE /api/v1/topic/:id
 DELETE /api/v1/vocabulary/:id
 DELETE /api/v1/voice-room/:id
 DELETE /api/v1/voice-room/:id/pin-question
+DELETE /api/v1/voice/:id
 GET /api/v1/account
 GET /api/v1/account/:id
 GET /api/v1/account/me
@@ -36,12 +39,14 @@ GET /api/v1/permission-group
 GET /api/v1/permission-group/:id
 GET /api/v1/permission/:id
 GET /api/v1/question
+GET /api/v1/question/:id
 GET /api/v1/question/:id/audio
 GET /api/v1/speaking-session
 GET /api/v1/speaking-session/:id
 GET /api/v1/speaking-session/:id/current-question
 GET /api/v1/speaking-session/active-session
 GET /api/v1/topic
+GET /api/v1/topic/:id
 GET /api/v1/vocabulary
 GET /api/v1/vocabulary/:id/audio
 GET /api/v1/vocabulary/all
@@ -86,9 +91,11 @@ POST /api/v1/payment/webhook/payos
 POST /api/v1/permission
 POST /api/v1/permission-group
 POST /api/v1/question
+POST /api/v1/question/import
 POST /api/v1/speaking-session
 POST /api/v1/speaking-session/:id/retry
 POST /api/v1/topic
+POST /api/v1/topic/import
 POST /api/v1/vocabulary
 POST /api/v1/voice
 POST /api/v1/voice-room
@@ -111,6 +118,7 @@ PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
 PUT /api/v1/question/:id
 PUT /api/v1/question/:id/status
+PUT /api/v1/question/activate-drafts
 PUT /api/v1/topic/:id
 PUT /api/v1/topic/:id/status
 PUT /api/v1/vocabulary/:id

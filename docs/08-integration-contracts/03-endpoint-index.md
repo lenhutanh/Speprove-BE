@@ -159,9 +159,17 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/question` | required | QUESTION:CREATE | - |  |
 | GET | `/question` | required | QUESTION:LIST | - |  |
+| POST | `/question/import` | required | QUESTION:CREATE | 10, 60000, 'question-import', false |  |
+| PUT | `/question/activate-drafts` | required | QUESTION:UPDATE | - |  |
+| GET | `/question/:id` | required | QUESTION:LIST | - |  |
 | GET | `/question/:id/audio` | public | - | - |  |
 | PUT | `/question/:id` | required | QUESTION:UPDATE | - |  |
 | PUT | `/question/:id/status` | required | QUESTION:UPDATE | - |  |
+| DELETE | `/question/:id` | required | QUESTION:UPDATE | - |  |
+
+2.15.1. `GET /question/:id` answers one question in the same shape as a list item (`404` for a missing id). `GET /question` answers each Part 1 question with `topicName` and each Part 3 question with `parentContent`, read for the whole page in a fixed number of queries. `POST /question/import` takes `{ part: 1, topicId, contents }`, `{ part: 3, parentId, contents }` (`contents`: 1 to 100 texts of 1 to 1000 characters, none repeated after normalisation) or `{ part: 2, cueCards: [{ content, category, bulletPoints? }] }` and answers `201` with `{ created, reused }`. A text that already exists in the topic or cue card (or a cue card that exists) is reused and keeps its status and fields; the others are created as `DRAFT`; the list is written in one transaction. A missing topic or cue card answers `404`, a draft topic, a Part 3 parent that is not a Part 2 question and a repeated text answer `422`, and more than 10 imports a minute per account answer `429`.
+
+2.15.2. A question made from the admin screens starts as `DRAFT`; one made by the forecast import is `ACTIVE`. `PUT /question/:id/status` takes `ACTIVE` or `INACTIVE`: a draft goes to `ACTIVE`, an active one to `INACTIVE` and back; any other change answers `400`. `DELETE /question/:id` removes a draft only (`409` for the other statuses and for a cue card that still has Part 3 questions; `404` for a missing id). A Part 1 question cannot be added to a draft topic (`400`). `PUT /question/activate-drafts` takes `{ part: 1, topicId }` or `{ part: 3, parentId }`, activates only the drafts of that parent and answers `{ activated }`. A draft is never linked to a forecast or a word, and its audio is not served.
 
 ### 2.16. `/speaking-session`
 
@@ -180,8 +188,13 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/topic` | required | TOPIC:CREATE | - |  |
 | GET | `/topic` | required | TOPIC:LIST | - |  |
+| POST | `/topic/import` | required | TOPIC:CREATE | 10, 60000, 'topic-import', false |  |
+| GET | `/topic/:id` | required | TOPIC:LIST | - |  |
 | PUT | `/topic/:id` | required | TOPIC:UPDATE | - |  |
 | PUT | `/topic/:id/status` | required | TOPIC:UPDATE | - |  |
+| DELETE | `/topic/:id` | required | TOPIC:UPDATE | - |  |
+
+2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `POST /topic/import` takes `{ names }` (1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
 
 ### 2.18. `/vocabulary`
 
