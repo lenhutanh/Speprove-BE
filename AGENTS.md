@@ -13,17 +13,17 @@ Speprove backend: a Node.js + Express 5 + TypeScript modular monolith for an IEL
 - Docker: `docker compose -f docker-compose.dev.yaml up --build`
 - `pnpm test`: Vitest. Unit tests sit next to their file in `src` (`x.test.ts`, `pnpm test:unit`); integration tests with an in-memory MongoDB are in `tests/integration/<module>/` and `tests/integration/persistence/` (`pnpm test:integration`); `tests/benchmark/` measures queries only when `PERF_REPORT` is set; `tests/support/` is the shared harness. Layout rules: `docs/06-testing/01-testing-strategy.md`, section 4.1. End-to-end tests against a deployed system live in the separate `speprove-testing` repo.
 - `src/config/env.config.ts` validates env with Zod at startup, so a missing variable crashes boot. Copy `.env.example` to `.env` to get started.
-- All REST routes are mounted under `/api/v1` (`src/main/routes.ts`), with singular resource names (`/attempt`, `/payment`, `/speaking-session`). There is no Swagger: the API contract is in `docs/08-integration-contracts/`.
+- All REST routes are mounted under `/api/v1` (`src/main/routes.ts`), with singular resource names (`/attempt`, `/payment`, `/mock-test`). There is no Swagger: the API contract is in `docs/08-integration-contracts/`.
 
 ## Architecture
 
-Request flow: Express router → middlewares (rate limiter, auth, Zod `validateMiddleware`) → controller → service → repository → Mongoose. Services push long-running work onto BullMQ queues (`src/core/queue`). Workers (the consumers in `src/modules/practice/jobs/` and `src/modules/notification/jobs/`, built on `src/core/queue/base.consumer.ts`) process those jobs and send progress to clients through Socket.io (`src/core/realtime`). `src/index.ts` boots in this order: queues first, then Bull Board, workers, HTTP. Shutdown stops the workers first.
+Request flow: Express router → middlewares (rate limiter, auth, Zod `validateMiddleware`) → controller → service → repository → Mongoose. Services push long-running work onto BullMQ queues (`src/core/queue`). Workers (the consumers in `src/modules/assessment/jobs/`, `src/modules/practice/jobs/` and `src/modules/notification/jobs/`, built on `src/core/queue/base.consumer.ts`) process those jobs and send progress to clients through Socket.io (`src/core/realtime`). `src/index.ts` boots in this order: queues first, then Bull Board, workers, HTTP. Shutdown stops the workers first.
 
 Each `src/modules/<name>/` packages its own model, repository, service, controller, route, validation, DTO, mapper and DI file. The duties of each layer, dependency injection and how to add a module are in `docs/07-development-guides/02-layers-and-modules.md`. Import alias: `~/*` → `src/*`.
 
 External integrations sit behind interfaces in the `adapters/` folder of the module that uses them (`assessment`: Groq STT and LLM, Azure pronunciation, evaluator; `tts`: Edge TTS behind `ITTSProvider`, with timeout, circuit breaker and concurrency limit; `file`: S3-compatible object storage; `notification`: Brevo; `voice-room`: LiveKit). Payments go through PayOS.
 
-The AI scoring pipeline (the `practice` and `assessment` modules) runs in stages: STT → pronunciation assessment → LLM evaluation → band score. Failed stages are retried, progress is reported over Socket.io, and credits are refunded automatically if processing fails.
+The AI scoring pipeline runs in the `assessment` module as one job with three stages: ASR (STT) → AZURE (pronunciation assessment) → JUDGE (LLM evaluation and band score). `assessment` reports to `practice` through the `AssessmentListener` interface and imports nothing from `practice`, billing or the socket server. Transient failures are retried by the stage runner, a failed attempt or mock test is final and refunded in the same transaction, progress is reported over Socket.io by `practice`'s `Notifier`, and credits are refunded by `RefundService` (in the transaction that marks the failure).
 
 ## Docs
 

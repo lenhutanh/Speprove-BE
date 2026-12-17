@@ -29,7 +29,7 @@ Rules for writing code in `speprove-be`. They describe what the code does today;
 
 3.1. Files are `kebab-case` with a role suffix: `<module>.service.ts`, `.controller.ts`, `.route.ts`, `.validation.ts`, `.dto.ts`, `.mapper.ts`, `.model.ts`, `.repository.ts`, `.repository.interface.ts`, `.di.ts`, `.constants.ts`, `.type.ts`, `.util.ts`.
 3.2. Classes are `PascalCase` (`PaymentService`); interfaces start with `I` (`IAccountRepository`); constants are `UPPER_SNAKE_CASE` (`PAYMENT_STATUS`, `ERROR_CODES`, `SOFT_DELETE_FIELDS`). An object that holds behavior or one shared instance (`logger`, `env`, `authMiddleware`) is `camelCase`.
-3.3. REST resources are singular and `kebab-case` (`/speaking-session`, `/credit-package`).
+3.3. REST resources are singular and `kebab-case` (`/mock-test`, `/credit-package`).
 3.4. One class per file. A file that grows past about 300 lines or a function past about 70 lines is a signal to split it, not a hard limit. **Target:** cyclomatic complexity of a function at most 12.
 3.5. A name says what the thing is or does. Do not use `data`, `info`, `temp`, `helper`, `manager` as the whole name.
 3.6. A module keeps its files in its own folder, without a folder per layer: no `repositories/`, `services/` or `types/` folder, because the suffix of 3.1 already says the role. A folder holds a different concept: an entity of a module with two or more entities, `adapters/` (external systems behind an interface), `channels/` (one folder per delivery channel of `notification`, with its provider and interface), `jobs/` (background work) or `templates/`.

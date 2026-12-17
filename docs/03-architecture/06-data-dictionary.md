@@ -4,7 +4,7 @@ Every MongoDB collection of the backend, what it stores, its key fields, its rel
 
 ## 1. Conventions
 
-1.1. `_id` is an `ObjectId` in the database; repositories return it as `id`, a string. Every model has `createdAt`, `updatedAt`, `createdBy`, `updatedBy` and `version` from `createBaseSchema`; models that spread `SOFT_DELETE_FIELDS` also have `deletedAt` and `deletedBy` (`null` when live). The field lists below do not repeat them. The attempt `scores` and the speaking session `result` use one score sub-schema (`overall`, `fluency`, `pronunciation`, `lexical`, `grammar`).
+1.1. `_id` is an `ObjectId` in the database; repositories return it as `id`, a string. Every model has `createdAt`, `updatedAt`, `createdBy`, `updatedBy` and `version` from `createBaseSchema`; models that spread `SOFT_DELETE_FIELDS` also have `deletedAt` and `deletedBy` (`null` when live). The field lists below do not repeat them. The attempt `summary` and the mock test `result` carry the five bands (`overall`, `fluency`, `pronunciation`, `lexical`, `grammar`).
 1.2. Statuses and kinds are small numbers or strings from the module's `*.constants.ts`.
 1.3. A field named `<x>Id` is a reference to another collection and is resolved through that module's service.
 1.4. "Unique" lists unique indexes. Other indexes are listed when they matter for a query.
@@ -28,12 +28,13 @@ erDiagram
     TOPIC ||--o{ QUESTION : "topicId (part 1)"
     QUESTION ||--o{ QUESTION_VOCABULARY : "questionId"
     VOCABULARY ||--o{ QUESTION_VOCABULARY : "vocabularyId"
-    ACCOUNT ||--o{ SPEAKING_SESSION : "userId"
-    FORECAST ||--o{ SPEAKING_SESSION : "forecastId"
-    SPEAKING_SESSION ||--o{ ATTEMPT : "speakingSessionId"
+    ACCOUNT ||--o{ MOCK_TEST : "userId"
+    FORECAST ||--o{ MOCK_TEST : "forecastId"
+    MOCK_TEST ||--o{ ATTEMPT : "mockTestId"
     ACCOUNT ||--o{ ATTEMPT : "userId"
-    FORECAST_QUESTION ||--o{ ATTEMPT : "forecastQuestionId"
+    QUESTION ||--o{ ATTEMPT : "questionId"
     ATTEMPT ||--o| ATTEMPT_ANALYSIS : "attemptId"
+    ATTEMPT ||--o| ATTEMPT_EVIDENCE : "attemptId"
     FILE ||--o{ ATTEMPT : "audioFileId"
     FILE ||--o{ GENERATED_AUDIO : "fileId"
     ACCOUNT ||--o{ VOICE_ROOM : "hostId"
@@ -120,33 +121,50 @@ Attaches a word to a question. Fields: `questionId`, `vocabularyId`. Unique: `(q
 
 ## 5. Practice and Scoring
 
-### 5.1. `SpeakingSession`
+### 5.1. `MockTest`
 
-A mock test or practice run of several questions. Fields: `userId`, `forecastId`, `type`, `voiceId`, `questions` (`part1` as topics with their question ids, `part2`, `part3`), `status` (`SESSION_STATUS`), `currentQuestionIndex`, `result` (`fluency`, `lexical`, `grammar`, `pronunciation`, `overall`), `startedAt`, `finishedAt`, `retryCount`, `refundedAt`, `scoringQueuedAt`.
-
-### 5.2. `Attempt`
-
-One recorded answer.
+A mock test of one to several questions (`MOCK_TEST_TYPE`: `mock_p1`, `mock_p2`, `mock_p3`, `full_test`).
 
 | Field | Notes |
 | :--- | :--- |
-| `userId`, `forecastQuestionId`, `audioFileId` | Owner, the question answered, the recording |
-| `speakingSessionId`, `order` | Set for a mock test; `null` for a single practice |
-| `mode` | `practice` or `mock` |
-| `part` | 1, 2 or 3 |
-| `status` | `PENDING 0`, `PROCESSING 1`, `DONE 2`, `FAILED 3` |
-| `scores` | `overall`, `fluency`, `pronunciation`, `lexical`, `grammar` (bands) |
-| `analysisMeta` | `startedAt`, `finishedAt`, `currentStage`, `failedStage`, `error`, `warnings` |
-| `retryCount`, `refundedAt` | Retry counter; set once when the credit is refunded |
-| `isPublic` | Shared result link on or off |
-| `analysisProfile`, `analysisVersion` | `fast`, `standard` or `premium`; pipeline version |
-| `transcriptPreview`, `duration` | |
+| `userId`, `forecastId`, `voiceId`, `type` | Owner, the forecast the questions came from, the examiner voice, the type |
+| `items` | The questions picked at creation: `order`, `part`, `questionId` and a `question` snapshot (`content`, `part`, `topicId`, `topicName`, `category`, `bulletPoints`, `parentId`, `parentContent`). Editing or hiding a question does not change a test |
+| `status` | `NOT_STARTED`, `IN_PROGRESS`, `PROCESSING`, `COMPLETED`, `FAILED` (strings, `MOCK_TEST_STATUS`) |
+| `currentQuestionIndex` | Index of the next item to answer |
+| `result` | The five bands, `confidence`, `estimated` and `byPart` (the bands of each Part) |
+| `failures` | One `{ attemptId, stage, code }` per failed attempt |
+| `startedAt`, `finishedAt`, `scoringQueuedAt` | `scoringQueuedAt` guards a single aggregation job |
+| `refundedAt` | Set once, in the same transaction as `FAILED`, when the credit of the whole test is refunded |
 
-Unique (only when `speakingSessionId` is set): `(speakingSessionId, order)` and `(speakingSessionId, forecastQuestionId)`. Other indexes: `(userId, forecastQuestionId, createdAt)` and `(forecastQuestionId, status, isPublic, scores.overall)` for the public leaderboard.
+Indexes: `(userId, status, createdAt)` and `(status, updatedAt)` for the reconciler. Soft-deleted (`SOFT_DELETE_FIELDS`).
+
+### 5.2. `Attempt`
+
+One recorded answer, to a practice question or to an item of a mock test.
+
+| Field | Notes |
+| :--- | :--- |
+| `userId`, `questionId`, `audioFileId` | Owner, the question bank id, the recording |
+| `mockTestId`, `order` | `mockTestId` is `null` for a practice attempt; `order` is the position in the test |
+| `part` | 1, 2 or 3 |
+| `question` | Snapshot of the question at answer time (same shape as a test item) |
+| `status` | `PENDING`, `SCORING`, `DONE`, `FAILED` (strings, `ATTEMPT_STATUS`) |
+| `summary` | `overall`, `fluency`, `pronunciation`, `lexical`, `grammar`, `confidence`, `estimated`, `scoringVersion`, `transcriptPreview` |
+| `failure` | `{ stage, code, message, at }` of the last failure; `stage` is `ASR`, `AZURE`, `JUDGE` or `SUBMIT` |
+| `duration` | Audio length in seconds |
+| `refundedAt`, `reconcileTries` | Set once, in the same transaction as `FAILED`, when the credit is refunded (practice only); how many times the reconciler re-queued a lost job |
+| `isPublic` | Shared result link on or off |
+| `idempotencyKey` | From the `Idempotency-Key` header, at most 128 characters |
+
+Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, and `(status, updatedAt)` for the reconciler.
 
 ### 5.3. `AttemptAnalysis`
 
-The detailed result of one attempt (1 to 1, `attemptId` unique). Sections: `providers` (name, model and version of speech to text, pronunciation and evaluator), `transcription` (transcripts and segments), `pronunciationAssessment` (scores, words, syllables, phonemes), `speechAnalysis` (fluency metrics, pauses) and `evaluation` (per-criterion band, strengths, limitations and, for lexical and grammar, issues aligned to word indexes). The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
+The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` unique). Sections: `stages` (per stage `name`, `status` of `PENDING`, `RUNNING`, `DONE`, `FAILED`, `SKIPPED`, `startedAt`, `finishedAt`, `durationMs`, `tries`, `errorCode`), `asr` (`rawText`, `cleanText`, `scoringText`, `provider`, `model`, `confidence`, `durationSec`), `judgements` (per-criterion band, `confidence`, strengths, limitations and, for lexical and grammar, issues aligned to word indexes) and `versions` (pipeline version and the provider, model and prompt version of each stage). Raw provider payloads are not stored. The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
+
+### 5.4. `AttemptEvidence`
+
+The facts measured from the audio (module `assessment`, 1 to 1, `attemptId` unique): `words` (`index`, `text`, `startTime`, `endTime`, `punctuationAfter`, in seconds), `pronunciation` (scores and per-word results), `pauses` and `audioDurationSec`. Fluency metrics are computed from these fields when needed, never stored.
 
 ## 6. Billing
 

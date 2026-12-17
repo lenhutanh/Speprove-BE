@@ -28,8 +28,20 @@ Every environment variable of the backend. The source of truth is the Zod schema
 | Variable | Default | Used by |
 | :--- | :--- | :--- |
 | `HTTP_TIMEOUT_MS` | `30000` | LiveKit, PayOS, the Azure audio download |
-| `AI_TIMEOUT_MS` | `60000` | Groq speech to text and Groq LLM calls |
+| `AI_TIMEOUT_MS` | `60000` | Timeout of each Groq speech to text, Groq LLM and Azure pronunciation call (the resilience client of each adapter) |
 | `SHUTDOWN_TIMEOUT_MS` | `15000` | Upper bound of the graceful shutdown before the process exits |
+
+3.1. Scoring and reconciliation (`env.SCORING`, `env.RECONCILE` in `src/config/env.config.ts`; all optional):
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `SCORING_CONCURRENCY` | `1` | Jobs the scoring worker runs at once |
+| `SCORING_RATE_MAX`, `SCORING_RATE_DURATION_MS` | unset | When both are set, the scoring worker is limited to that many jobs per window |
+| `RECONCILE_INTERVAL_MS` | `60000` | Period of the `practice:reconcile` job |
+| `RECONCILE_PENDING_AFTER_MS` | `300000` | A `PENDING` attempt older than this is submitted again |
+| `RECONCILE_SCORING_AFTER_MS` | `900000` | A `SCORING` attempt older than this is failed as `STAGE_TIMEOUT` |
+| `RECONCILE_MAX_TRIES` | `3` | Submissions of a lost attempt before it fails as `JOB_LOST` and is refunded |
+| `RECONCILE_PAGE_SIZE` | `50` | Documents each reconciler rule reads per run |
 
 ## 4. MongoDB
 

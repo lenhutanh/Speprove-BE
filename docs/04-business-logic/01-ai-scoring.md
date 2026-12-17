@@ -1,102 +1,109 @@
 # AI Scoring Flow
 
-> **Status: as-is.** This document describes how the code works today, including behavior that is a known defect or an undecided product rule. It is not an approved rule set. The target design is in [`specs/architecture-refactor/design.md`](../specs/architecture-refactor/design.md).
+> A learner's spoken answer (one practice question, or each question of a mock test) is scored by the `assessment` module in **one BullMQ job** that runs three stages in order: **ASR → AZURE → JUDGE**. The `practice` module owns attempts, mock tests, credits and refunds, and listens to `assessment` through an interface. Mock tests add one aggregation job that computes the band of the whole test.
+>
+> The scoring itself (providers, prompt, rule-based scorer) is unchanged by the 2026 restructuring; only how it is staged, stored, retried and refunded changed. Spec: [`specs/practice-assessment/`](../specs/practice-assessment/design.md).
 
-> A learner's spoken answer (one practice question, or each question in a mock test) is scored by 3 chained stages on BullMQ: **transcribe → assess → evaluate**. Mock tests add a **score_session** stage that computes the band for the whole session.
+## 1. Context
 
-## Context
+1.1. **Practice:** the learner answers one question. Credits are deducted when the attempt is created (`POST /api/v1/attempt`). Practice history lists attempts with `mockTestId: null` only.
+1.2. **Mock test:** the learner creates a mock test (`POST /api/v1/mock-test`). The questions are picked from the active forecast by eligibility in the database (offered content only, enough Part 1 questions per topic, enough Part 3 questions per cue card) and stored on the test as snapshots (`items`). Credits for the whole test are deducted once, in the same transaction as the creation. Each answer is an attempt with a `mockTestId` and the `order` of its item.
+1.3. Every attempt stores a **snapshot of its question** (`Attempt.question`), so editing or hiding a question never changes history.
+1.4. Prices are in `PRICES` (`src/modules/billing/wallet/pricing.constants.ts`), read through `WalletService.quote()`.
 
-- **Practice:** the learner answers one question. Credits are deducted when the attempt is created (`POST /api/v1/attempt`).
-- **Mock test:** the learner creates a speaking session (`POST /api/v1/speaking-session`). Credits for the whole session are deducted once, at creation. Each answer is then an attempt with a `speakingSessionId`.
-- Prices are in `PRICES` (`src/modules/billing/wallet/pricing.constants.ts`), read through `WalletService.quote()`.
-
-## Flow
+## 2. Flow
 
 ```mermaid
 sequenceDiagram
     participant FE
-    participant API as AttemptService
+    participant P as AttemptService (practice)
     participant Q as speaking-queue (BullMQ)
-    participant W as SpeakingAnalysisService (worker)
+    participant A as AssessmentService (worker)
+    participant L as PracticeListener
     participant Ext as Groq / Azure
 
-    FE->>API: POST /attempt (audioFileId, forecastQuestionId, mode)
-    API->>API: Transaction: deduct credits (practice) + create Attempt PENDING (+ bump currentQuestionIndex for mock)
-    API->>Q: job speaking:transcribe
-    API-->>FE: attempt (PENDING)
-    Q->>W: transcribe
-    W->>Ext: Groq STT
-    W->>Q: job speaking:assess
-    Q->>W: assess
-    W->>Ext: Azure Pronunciation Assessment
-    W->>Q: job speaking:evaluate
-    Q->>W: evaluate
-    W->>Ext: Groq LLM (prompt + parse + validate)
-    W->>W: Attempt DONE, save scores
-    W-->>FE: socket attempt:updated (practice only)
-    W->>W: mock: refreshSessionStatus → (all questions answered & DONE) → job speaking:score-session
+    FE->>P: POST /attempt (questionId, audioFileId, mockTestId?) + Idempotency-Key
+    P->>P: Transaction: check file, snapshot question, deduct credits (practice), create Attempt PENDING (mock: advance the index)
+    P->>Q: job scoring:attempt (id attemptId-runs), after the commit
+    P-->>FE: attempt (PENDING)
+    Q->>A: process
+    A->>L: onStageChanged (attempt SCORING)
+    A->>Ext: ASR (Groq STT), then AZURE, then JUDGE (Groq LLM)
+    A->>L: onCompleted (summary) or onFailed (stage, code)
+    L->>L: Attempt DONE or FAILED
+    L-->>FE: socket attempt:updated (practice only)
+    L->>L: mock: refreshStatus, then job practice:aggregate-mock-test
 ```
 
-| Stage | Job | What it does | Writes to |
-| :--- | :--- | :--- | :--- |
-| transcribe | `speaking:transcribe` (priority 1) | Groq STT on `aiAudioUrl ?? url`. Normalizes the text with `normalizeForAssessment` | `Attempt.transcriptPreview`, `duration`; `AttemptAnalysis.transcription.*` |
-| assess | `speaking:assess` | Azure Pronunciation Assessment, using the normalized transcript as the reference. `SpeechMapper` computes `speechAnalysis` (fluency metrics, etc.) and builds the display and scoring transcripts | `AttemptAnalysis.pronunciationAssessment`, `speechAnalysis`, `transcription.scoringTranscript` |
-| evaluate | `speaking:evaluate` | `LLMEvaluator`: `evaluator-prompt.builder` → Groq LLM → `evaluator-response.parser` (validation). Invalid output throws `EvaluatorValidationError`, which triggers a retry | `AttemptAnalysis.evaluation`; `Attempt.scores` + `status = DONE` |
-| score_session | `speaking:score-session` | Mock only. See the formula below | `SpeakingSession.result`, `status = COMPLETED` |
+| Stage | What it does | Writes to |
+| :--- | :--- | :--- |
+| `ASR` | Groq STT on a fresh download URL. Normalizes the text with `normalizeForAssessment` | `AttemptAnalysis.asr` |
+| `AZURE` | Azure Pronunciation Assessment with the normalized transcript as reference. `SpeechMapper` builds the display and scoring transcripts, the words with start and end times, the pauses and the pronunciation scores | `AttemptEvidence` (`words`, `pauses`, `pronunciation`), `AttemptAnalysis.asr` texts |
+| `JUDGE` | `LLMEvaluator`: `evaluator-prompt.builder` → Groq LLM → `evaluator-response.parser` (validation) → rule-based scorer | `AttemptAnalysis.judgements`; the listener writes `Attempt.summary` |
 
-Each stage enqueues the next one, and the next job carries the data it needs from the previous stage.
+2.1. `StageRunner` (`src/modules/assessment/pipeline/stage-runner.ts`) runs the stages. It skips a stage that is `DONE` or `SKIPPED`, so a queue retry redoes only the failed stage and never calls a finished provider again. Before each stage it asks the listener `isActive(attemptId)`; an attempt that is no longer `PENDING` or `SCORING` (for example because its mock test already failed) stops there and costs no more provider calls.
+2.2. Before each provider call of `ASR` and `AZURE` (including a retry) the stage asks `IAudioUrlProvider` for a fresh download URL (`FileAudioUrlProvider`, which uses `FileService.getDownloadUrl`). No URL is stored in a job or a document.
+2.3. **No words:** when the transcript has no letter or digit, `AZURE` and `JUDGE` are `SKIPPED`, every band is 1 (`NO_WORDS_BAND`), `confidence` is 0, `estimated` is true and the attempt ends `DONE`. The credit is kept: the answer was scored.
+2.4. **Fluency metrics** are not stored. `computeFluencyMetrics` (`src/modules/assessment/analysis/fluency-metrics.util.ts`) derives them from the stored words, pauses and audio duration.
+2.5. Raw provider payloads are not stored.
 
-**Two collections:**
-- `Attempt` holds only lightweight data for list views: status, scores, `analysisMeta`.
-- `AttemptAnalysis` (1-to-1 via `attemptId`) holds the heavy data: transcripts, per-word and per-phoneme results, the evaluation, raw responses.
+**Collections:**
+- `Attempt` (`practice`): light data for lists: `status`, `summary` (bands, `confidence`, `estimated`, `scoringVersion`, `transcriptPreview`), `failure`, `refundedAt`, the question snapshot.
+- `AttemptAnalysis` (`assessment`, 1-to-1 via `attemptId`): stage records (`name`, `status`, `tries`, `startedAt`, `finishedAt`, `durationMs`, `errorCode`), `asr`, `judgements`, `versions`.
+- `AttemptEvidence` (`assessment`, 1-to-1): words, pauses, pronunciation scores, audio duration.
 
-**Mock session band formula** (`scoreSession`):
+**Mock test band formula** (`aggregateResult` in `mock-test.util.ts`):
 1. For each criterion (fluency, pronunciation, lexical, grammar), average the scores within each Part.
 2. Average across the Parts that have data.
 3. `overall` = the mean of the 4 criteria, rounded to the nearest 0.5. Each criterion is also rounded to 0.5.
+4. The result also holds `byPart`, `confidence` and `estimated` (true when any answer was estimated).
 
-## Statuses
+## 3. Statuses
 
-- `Attempt.status`: `PENDING 0 → PROCESSING 1 → DONE 2 | FAILED 3`. The current stage is in `analysisMeta.currentStage`.
-- `SpeakingSession.status`: `NOT_STARTED 0 → IN_PROGRESS 1 → PROCESSING 2 → COMPLETED 3 | FAILED 4`.
-  - The session moves to `PROCESSING` when the last answer is submitted.
-  - `refreshSessionStatus()` runs after each attempt finishes or fails. Any FAILED attempt makes the session FAILED. When every question is answered and all attempts are DONE, it enqueues `score-session`. The `scoringQueuedAt` flag prevents enqueueing twice.
+3.1. `Attempt.status` is a string: `PENDING → SCORING → DONE | FAILED`. Each change is a state-conditional update (`AttemptRepository.transition`) with the allowed sources in `ATTEMPT_ALLOWED_FROM`; a change from a state that is not allowed returns `null` and changes nothing.
+3.2. `MockTest.status`: `NOT_STARTED → IN_PROGRESS → PROCESSING → COMPLETED | FAILED`, with the allowed sources in `MOCK_TEST_ALLOWED_FROM`.
+  - Each answer moves `IN_PROGRESS` to `IN_PROGRESS` (the index advances); the first answer of a test of one question, or the last answer, moves it to `PROCESSING`.
+  - `MockTestService.refreshStatus()` runs after each attempt finishes or fails. It does nothing until every answer is in and none is `PENDING` or `SCORING`. Any `FAILED` attempt makes the test `FAILED` with `failures[]` (attempt id, stage, code). When all are `DONE` and `scoringQueuedAt` is null, a conditional update sets it and `practice:aggregate-mock-test` is enqueued, so the job is queued once.
 
-## Realtime (Socket.io)
+## 4. Realtime (Socket.io)
 
-| Event | When | FE listener |
-| :--- | :--- | :--- |
-| `attempt:updated` | Every stage change, success or failure. **Practice only** | `practice/[questionId]/_components/practice-history.tsx` |
-| `mock-test:updated` | Session COMPLETED or FAILED | `account/_components/mock-test-history-tab.tsx` |
+| Event | When | Payload | FE listener |
+| :--- | :--- | :--- | :--- |
+| `attempt:updated` | Every stage change and the final status. **Practice attempts only** | `attemptId`, `questionId`, `status`, `stages` (ordered `{ name, status }`) | `practice/[questionId]/_components/practice-history.tsx` |
+| `mock-test:updated` | The test became `COMPLETED` or `FAILED` | `mockTestId`, `status` | `account/_components/mock-test-history-tab.tsx` |
 
-Events are sent to the `userId` room. The constants are defined in `src/modules/assessment/assessment.constants.ts`, and the FE keeps a copy in `src/constants/constants.ts`. The two must stay in sync.
+4.1. Events go to the `userId` room. `Notifier` (`src/modules/practice/notifier.service.ts`) is the only user of `SocketService` in `practice`. The constants are `SOCKET_EVENTS` in `src/modules/practice/practice.constants.ts`, and the FE keeps a copy in `src/constants/constants.ts`. The two must stay in sync.
+4.2. Two persistent notifications (module `notification`, no email): `MOCK_TEST_COMPLETED` when a test becomes `COMPLETED`, and `ASSESSMENT_FAILED_REFUNDED` when a refund is paid. Their idempotency keys (`mock-test-completed:<id>`, `refund:<refType>:<id>`) make a repeated job or reconciler run notify once. A failing notification never undoes a status or a refund. A finished practice attempt and a single mock answer create none.
 
-## Errors, retries and refunds
+## 5. Failures, retries and refunds
 
-1. **Automatic retry:** transcribe, assess and evaluate use `attempts: 3` with 5s exponential backoff. Only the final attempt calls `_markAttemptFailed()`, which records `failedStage` and `error`.
-2. **Manual retry** (triggered by the user):
-   - Practice: `POST /attempt/:id/retry`.
-   - Mock: retrying the session reruns every FAILED attempt.
-   - Processing resumes **from the stage that failed** (`analysisMeta.failedStage`), reading that stage's input from `AttemptAnalysis`.
-   - Each attempt or session can be retried at most `MAX_RETRY = 1` time.
-3. **Automatic refund:** only happens when scoring **fails after the manual retry has been used** (`retryCount >= MAX_RETRY`).
-   - Practice: refunded per attempt.
-   - Mock: the whole session is refunded (`checkAndRefund`).
-   - The refund runs in a transaction. The `refundedAt: null` condition makes it idempotent, so it never refunds twice. A `REFUND` credit log is written at the same time.
-   - A refunded attempt or session can no longer be retried.
+5.1. **Failure catalog** (`SCORING_FAILURE` in `assessment.constants.ts`, `failure = { stage, code, message, at }`): `PROVIDER_TIMEOUT`, `PROVIDER_RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `PROVIDER_AUTH_OR_QUOTA`, `PROVIDER_REJECTED`, `OUTPUT_INVALID` (JUDGE only), `STAGE_TIMEOUT` (set only by the reconciler, section 5.5), `JOB_LOST` (SUBMIT only), `INTERNAL`. `FAILURE_CODE_STAGES` lists the stages where a code is valid; `classifyFailure` turns any other combination into `INTERNAL`. The stage is one of `ASR`, `AZURE`, `JUDGE`, `SUBMIT`.
+5.2. **Automatic retry:** each stage runs at most `STAGE_MAX_TRIES` (2) times, so a failed stage is retried once. The count is kept in the stage record (`tries`). When a stage fails with `PROVIDER_TIMEOUT`, `PROVIDER_RATE_LIMITED`, `PROVIDER_UNAVAILABLE` or `OUTPUT_INVALID` on its first try, the runner leaves the stage `RUNNING` and throws `StageRetryError`; BullMQ runs the job again after its exponential backoff (2 s, kept by Redis, so no worker slot is held) and the runner redoes only that stage, because `DONE` stages are skipped. A second failure of the same stage, or any other code (auth, quota, rejected input, an open circuit breaker), marks the stage `FAILED`, reports the failure and ends the run. The next stage starts with its own two tries. The job allows `SCORING_JOB_ATTEMPTS` runs (one plus one retry per stage)..
+5.2.1. **Provider resilience:** each adapter wraps its own call in a `ResilienceClient` (`core/resilience`) named `groq-stt`, `groq-llm` or `azure-speech` (`ASSESSMENT_RESILIENCE`): a timeout of `AI_TIMEOUT_MS` (`TaskCancelledError`, classified `PROVIDER_TIMEOUT`) and a circuit breaker that opens after five consecutive transient failures (`BrokenCircuitError`, classified `PROVIDER_UNAVAILABLE`). The Groq SDK's own retries are off (`maxRetries: 0`) so that retries happen only in the queue (section 5.2). The runner has no timeout of its own.
+5.3. **No re-score.** A failure is final. The learner submits the answer again (practice, charged like any submit) or starts a new mock test. `FAILED` has no way out: nothing moves an attempt from `FAILED` to `SCORING`, and `DONE` is reached only from `SCORING`, so a late result can never revive a refunded attempt. The job id is `${attemptId}-${runs}` (BullMQ does not accept `:` in a custom id).
+5.4. **Failure and refund are one step** (`RefundService`): `failAttempt` (practice) and `failMockTestAttempt` (mock test) run in one transaction a conditional update to `FAILED` (with `failure` and, for practice, `refundedAt`; the condition is the previous status and `refundedAt: null`) and `WalletService.refund`. Both happen or neither, so a refund happens once even when started many times, and an attempt is never `FAILED` without its refund. Socket events and notifications are sent after the commit.
+  - Practice attempt: the failed attempt is refunded (the amount of its own charge).
+  - Mock test: the first answer that fails for good moves the test to `FAILED` from `NOT_STARTED`, `IN_PROGRESS` or `PROCESSING`, records itself in `failures[]`, refunds the whole test once and sets the answers still `PENDING` or `SCORING` to `FAILED` (`SUBMIT`, `INTERNAL`, "stopped because another answer failed") in the same transaction. A second answer failing in the same moment marks only its own attempt. `POST /attempt` refuses an answer for a `FAILED` or `COMPLETED` test with `BAD_REQUEST`; the check is the conditional update inside the submit transaction.
+  - `GET /attempt/:id` returns the transcript, evaluation, fluency metrics, pronunciation scores and word assessments only when the attempt is `DONE`.
+5.5. **Reconciler** (`ReconcileService`, job `practice:reconcile` on `practice-queue`, every `RECONCILE_INTERVAL_MS`), each run in this order with a page size of `RECONCILE_PAGE_SIZE`:
+  1. `PENDING` for longer than `RECONCILE_PENDING_AFTER_MS`: submit again and count it in `reconcileTries`; after `RECONCILE_MAX_TRIES` fail it as `JOB_LOST` (through the same two functions, so it is refunded).
+  2. `SCORING` for longer than `RECONCILE_SCORING_AFTER_MS`: fail it as `STAGE_TIMEOUT` at the stage that was running, through the same two functions (refunded).
+5.6. **Idempotent submit:** the `Idempotency-Key` header (at most `IDEMPOTENCY_KEY_MAX` characters) is stored with the attempt under a unique partial index `{ userId, idempotencyKey }`. A repeated key returns the first attempt, charges nothing and queues nothing. An error while queuing after the commit is logged and the attempt stays `PENDING` for the reconciler.
 
-> ⚠️ The first failure does **not** refund credits, because the user still has a retry left. If they never press retry, the credits are never refunded.
+## 6. Related code
 
-## Related code
+- `src/modules/practice/attempt/attempt.service.ts`: submit, history, leaderboard, detail.
+- `src/modules/practice/mock-test/mock-test.service.ts`: creation (selection and charge), current question, `refreshStatus`, `aggregate`.
+- `src/modules/practice/practice-listener.service.ts`: implements `AssessmentListener`.
+- `src/modules/practice/refund.service.ts`, `reconcile.service.ts`, `notifier.service.ts`.
+- `src/modules/practice/jobs/practice.producer.ts`, `practice.consumer.ts`.
+- `src/modules/assessment/assessment.service.ts`: `submit`, `process`, `getResult`, `setListener`.
+- `src/modules/assessment/pipeline/`: `stage-runner.ts`, `classify-failure.util.ts`, `stages/`.
+- `src/modules/assessment/jobs/scoring.producer.ts`, `scoring.consumer.ts`.
+- `src/modules/assessment/adapters/{stt,speech-assessment,evaluator,llm,audio-url}`.
 
-- `src/modules/practice/attempt/attempt.service.ts`: creating attempts, retries.
-- `src/modules/assessment/speaking-analysis.service.ts`: the logic of each stage, session scoring, practice refunds.
-- `src/modules/practice/mock-test/speaking-session.service.ts`: creating sessions (credit deduction), `refreshSessionStatus`, `checkAndRefund`, `retrySession`.
-- `src/modules/practice/jobs/speaking.producer.ts`: retry settings for each job.
-- `src/modules/practice/jobs/speaking.consumer.ts`: job dispatch (worker `concurrency: 1`).
-- `src/modules/assessment/adapters/{stt,speech-assessment,evaluator,llm}`.
-
-## See also
+## 7. See also
 
 - [Payment & credits](./02-payment-and-credit.md)
+- [Queues and realtime](../03-architecture/05-queues-and-realtime.md)
 - [Architecture overview](../01-introduction/01-system-overview.md)

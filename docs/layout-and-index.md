@@ -27,7 +27,7 @@ docs/
 │   ├── 06-data-dictionary.md            # every collection: fields, relations, indexes, ER diagram
 │   └── 07-system-diagrams.md            # context, components, request layers, deployment
 ├── 04-business-logic/
-│   ├── 01-ai-scoring.md                 # transcribe, assess, evaluate; mock sessions; retries; refunds
+│   ├── 01-ai-scoring.md                 # ASR, AZURE, JUDGE stages; mock tests; failures, immediate refunds, reconciler
 │   ├── 02-payment-and-credit.md         # PayOS, webhook safeguards, credit deduction and refunds
 │   └── 03-feature-design-guide.md       # lifecycle of a feature: spec, approval, build order, verification
 ├── 06-testing/
