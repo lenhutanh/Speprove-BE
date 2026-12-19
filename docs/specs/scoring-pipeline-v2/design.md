@@ -98,7 +98,7 @@ flowchart TD
   - Gender-independent prosody (`praat-parselmouth`; Boersma, 1993; Jadoul et al., 2018; Hönig et al., 2012): `voicedRatio`, `f0MeanHz`, `f0SdSemitones` (relative to speaker median F0), `f0RangeSemitones` (`P95 − P5`), `intensitySdDb`, `intensityRangeDb`.
   - Transient analyzer errors retry up to `STAGE_MAX_TRIES` (2 total runs) via `StageRunner`; persistent failure, `AUD_001`/`AUD_002`, or `speechSeconds <= 0` stops before `JUDGE`, records `failure.stage = 'FEATURES'`, and refunds credits atomically.
 - **3b. Temporal Fluency & Quality Flags (`speprove-be` `src/modules/assessment/features/`):**
-  - Syllable-based `syllableSpeechRate` and `syllableArticulationRate` (syllables/second; de Jong & Wempe, 2009, using a compact CMUdict-derived syllable lookup on ASR/aligned words) alongside learner-facing WPM rates.
+  - Syllable-based `syllableSpeechRate` and `syllableArticulationRate` (syllables/second; de Jong & Wempe, 2009, using full CMUdict via `cmu-pronouncing-dictionary` with OOV fallback on ASR/aligned words) alongside learner-facing WPM rates.
   - Standard two-tier pauses (`pauseCount` ≥ 0.25 s per de Jong & Bosker, 2013; `longPauseCount` ≥ 1.0 s), duration-normalized `pauseRatePerMin`, `meanPauseDurationSec`, `maxPauseDurationSec`, `pauseRatio`, and `meanLengthOfRunWords` / `meanLengthOfRunSyllables` split on **all pauses ≥ 0.25 s** (Bosker et al., 2013).
   - Soft quality flags derived solely on BE from `SPEECH_FEATURE_LIMITS`: `LOW_SNR`, `CLIPPED`, `SHORT_SPEECH`, `LOW_ASR_CONFIDENCE`.
 

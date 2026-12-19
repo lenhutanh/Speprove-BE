@@ -96,11 +96,11 @@ describe('computeTemporalFluency', () => {
     expect(result).toEqual({
       speechDurationSec: 3.5,
       wordCount: 6,
-      syllableCount: 10,
+      syllableCount: 11,
       speechRateWpm: 102.9,
       articulationRateWpm: 189.5,
-      syllableSpeechRate: 2.86,
-      syllableArticulationRate: 5.26,
+      syllableSpeechRate: 3.14,
+      syllableArticulationRate: 5.79,
       pauseCount: 2,
       longPauseCount: 1,
       pauseRatePerMin: 34.3,
@@ -109,7 +109,7 @@ describe('computeTemporalFluency', () => {
       totalPauseDurationSec: 1.6,
       pauseRatio: 0.46,
       meanLengthOfRunWords: 2,
-      meanLengthOfRunSyllables: 3.3
+      meanLengthOfRunSyllables: 3.7
     })
   })
 

@@ -122,7 +122,7 @@ src/modules/assessment/
 │   ├── speech-features.type.ts                              # SpeechFeaturesRecord, SpeechQualityFlag (derived from const)
 │   ├── speech-features.service.ts                           # @singleton(): calls provider, computes temporal fluency, derives qualityFlags
 │   ├── fluency-metrics.util.ts                              # moved from analysis/: keeps v1 computeFluencyMetrics + adds v2 computeTemporalFluency
-│   └── syllable-counter.util.ts                             # pure function: CMUdict-derived compact lookup + vowel-group fallback
+│   └── syllable-counter.util.ts                             # pure function: full CMUdict lookup (cmu-pronouncing-dictionary) + OOV vowel-group fallback
 └── pipeline/
     ├── classify-failure.util.ts                             # map status/statusCode cleanly for STAGE.FEATURES
     ├── pipeline-state.ts                                    # + features: SpeechFeaturesRecord | null
@@ -200,7 +200,7 @@ Key calculation details:
 1. **Temporal fluency (`computeTemporalFluency` in `features/fluency-metrics.util.ts`):**
    - `speechDurationSec = wordCount > 0 ? words[last].endTime - words[0].startTime : 0` (speaking window from first word to last word).
    - `articulationDurationSec = max(0, speechDurationSec - totalPauseDurationSec)` (phonation time; de Jong & Wempe, 2009).
-   - `syllableCount`: sum of `countWordSyllables(word.text)` across `words` (CMUdict-derived irregular/common table + vowel-group fallback).
+   - `syllableCount`: sum of `countWordSyllables(word.text)` across `words` (full 135k-entry CMUdict via `cmu-pronouncing-dictionary`, counting ARPAbet stressed vowels `[012]`, with vowel-group heuristic fallback for OOV words).
    - `syllableSpeechRate = speechDurationSec > 0 ? round2(syllableCount / speechDurationSec) : 0` (syllables/second).
    - `syllableArticulationRate = articulationDurationSec > 0 ? round2(syllableCount / articulationDurationSec) : 0` (syllables/second).
    - `pauseCount`: count of pauses `>= 0.25 s` (de Jong & Bosker, 2013); `longPauseCount`: count of pauses `>= 1.0 s`.
