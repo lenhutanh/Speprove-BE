@@ -40,25 +40,24 @@ A second job, `image`, runs after `check`: it builds the Docker image, which pro
 2.1. A gate is added only with a first run that is green; a gate that is red from day one is ignored.
 2.2. Thresholds that fail a pull request: the CI steps above, no new `critical` or `blocker` static-analysis issue, and coverage of the core modules not below the agreed target ([test plan](../06-testing/02-test-plan.md), section 6).
 
-## 3. Delivery (Planned)
+## 3. Delivery (CD)
 
 ```mermaid
 flowchart LR
     PR["Pull request"] --> CI["CI: lint, build, test, audit, secrets, scan"]
     CI -->|"green, merge"| MAIN["main"]
-    MAIN --> BUILD["Build and tag the image with the commit SHA"]
-    BUILD --> PUSH["Push to the registry"]
-    PUSH --> DEPLOY["Deploy to staging"]
-    DEPLOY --> HEALTH["Health check on /health and /ready"]
-    HEALTH -->|"fails"| ROLL["Roll back to the previous SHA"]
+    MAIN --> BUILD["publish job: build & tag :sha and :latest"]
+    BUILD --> PUSH["Push to GHCR"]
+    PUSH --> DEPLOY["repository_dispatch deploy-be -> speprove-infra"]
+    DEPLOY --> HEALTH["VPS pull, up -d, verify /ready"]
+    HEALTH -->|"fails"| ROLL["Auto-rollback to previous SHA"]
 ```
 
-3.1. **Versioning:** an image is tagged with the commit SHA; a release is a SHA.
-3.2. **Rollback:** redeploy the previous SHA. The script and the steps are written when the host is chosen.
-3.3. **Secrets:** stored in the platform's secret store (GitHub Environments for CI and deploy); never in the repository ([configuration](./01-configuration-reference.md), section 8).
-3.4. **Monitoring after deploy:** the health check above, an uptime check on `/health` with an alert, and logs collected in one place. The log format is JSON with a request id on each line.
-3.5. **Record:** every deploy is recorded (SHA, time, result) so the deployment history can be shown.
-3.6. The host, the registry, the trigger and the monitoring tool are decided in the `ci-cd-staging` ticket and written here when they exist.
+3.1. **Versioning:** an image is tagged with both `github.sha` and `latest` on `ghcr.io/<owner>/speprove-be`. A release is identified by its commit SHA.
+3.2. **Deployment & Rollback:** `publish` runs only on `push` to `main` (with `packages: write` scoped to that job) and dispatches `deploy-be` to the private `speprove-infra` repository when `INFRA_DISPATCH_TOKEN` is configured. Only `speprove-infra` holds VPS SSH credentials; its `scripts/deploy.sh` checks `/ready` and rolls back automatically to the previous SHA on failure.
+3.3. **Secrets:** stored in GitHub Environments and on the VPS (`chmod 600`), never in the repository ([configuration](./01-configuration-reference.md), section 8).
+3.4. **Monitoring after deploy:** Docker healthchecks on `/health`, deploy readiness verification on `/ready`, JSON logs with `requestId`, and Docker log rotation (`10m x 5`) configured in `speprove-infra`.
+3.5. **Record:** every deploy is recorded in `speprove-infra` GitHub Actions runs (SHA, timestamp, status).
 
 ## 4. Rules for a Pull Request
 
