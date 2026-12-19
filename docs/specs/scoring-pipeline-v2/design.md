@@ -42,7 +42,7 @@ Problems:
 
 ```mermaid
 flowchart TD
-    U[FE uploads audio] --> F["File module (unchanged)<br/>ffmpeg → WAV 16 kHz mono + MP3 → Cloudinary"]
+    U[FE uploads audio] --> F["File module (unchanged)<br/>S3-compatible (R2 / MinIO)"]
     F --> A["FE: POST /attempt"]
     A --> QC{"S1 Audio gate<br/>analyzer POST /v1/vad: Silero VAD; SNR and duration move to speech-features"}
     QC -- "fail" --> R1["Reject: 'Please record again'<br/>no credit deducted, no API call"]

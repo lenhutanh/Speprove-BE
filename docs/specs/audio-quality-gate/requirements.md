@@ -31,7 +31,7 @@ Criteria AC1 to AC10 are the behaviour in `speprove-be`; AC11 to AC17 are the be
 | AC10 | `pnpm check`, `pnpm deps`, the tests run | They pass. The gate is covered with a short speech file, a silent file, a noise file and a broken file. |
 | AC11 | `speprove-be` calls `POST /v1/vad` with a valid token (scope `vad`) and audio in any format of `SPEAKING_AUDIO` | `200` with `speechSeconds`, `totalSeconds` and `durationMs`. The analyzer returns numbers and no decision. |
 | AC12 | The body is empty, corrupt or cannot be decoded, or its real type (read from the content, never from `Content-Type`) is not an accepted audio type | `422` with the analyzer code `AUD_001`, and the `errorCode`, not the status, is what the BE adapter maps to `BUS_005`. |
-| AC13 | The decoded audio is longer than `MAX_AUDIO_DURATION_SECONDS` | `422` with the analyzer code `AUD_002` (the BE side of this case is open question 8). |
+| AC13 | The decoded audio is longer than `MAX_AUDIO_DURATION_SECONDS` | `422` with the analyzer code `AUD_002`; `speprove-be` treats it as fail-open (`bypassed`, decision #8). |
 | AC14 | The analyzer decodes an audio | The decoder runs as a child process with no shell, no network protocol, a hard timeout and a cap on the size of its output; no audio is written to disk; nothing of the audio is logged. |
 | AC15 | The analyzer has not finished loading the model, or is shutting down | `GET /ready` answers `503` with the `model` check down; it answers `200` only after the model is loaded and one inference has run. |
 | AC16 | The token lacks the scope `vad`, or the audio is above `MAX_BODY_BYTES` | `403` and `413` as in the scaffold, and the audio is not decoded. |
@@ -65,18 +65,15 @@ Decided (2026-12-18):
 9. **Which BE module owns the gate?** `assessment`: provider interface in `ports/`, adapter in `adapters/audio-analysis/`, a service that applies the limits, all exported through `assessment/public.ts`; `practice` calls the service and turns a refusal into the error. The adapter is shared by the next analyzer routes.
 10. **Error codes.** Two codes in the `BUS_` group, `BUS_004` and `BUS_005`, status `400`, one per reason, because the client branches on `errorCode` and shows a different text for each reason. The analyzer has its own domain codes `AUD_001` and `AUD_002`, and the BE maps by `errorCode`.
 
-Recommended, waiting for your confirmation:
+Decided (2026-12-19):
 
-2. **Formats.** Decode all `SPEAKING_AUDIO` formats in the analyzer with a bounded `ffmpeg` (one decoding path); the alternative is WAV only, other formats pass unchecked.
-3. **Mock test (AC4).** Refuse the answer and let the learner record again; the alternative is to accept it and score it zero.
-4. **When the gate breaks (AC6).** Fail open; the alternative is fail closed.
-5. **Licence.** The model is listed as MIT on most mirrors, but the upstream README badge reads CC BY-NC 4.0. The upstream LICENSE file is read before the model goes into an image, as the first task.
-6. **Minimum speech.** Refuse when the detected speech is under 0.5 s in total (no segment counts as 0); the final value is tuned on your own recordings.
-7. **Branch.** This work needs the code of `refactor/practice-assessment`, which is pushed but not merged. Branch `feat/audio-quality-gate` from it (the PR targets that branch until it merges), or wait for the merge.
-
-New:
-
-8. **Audio longer than the limit (AC13).** The learner records at most about how long? Refuse it with `BUS_005`-like text, or fail open and let the existing scoring pipeline apply its own limits. I recommend fail open until the real maximum length of an answer is known, because refusing a long but good answer is worse than a wasted provider call.
+2. **Formats.** Decode all `SPEAKING_AUDIO` formats in the analyzer with a bounded `ffmpeg` (one decoding path).
+3. **Mock test (AC4).** Refuse the answer before `advanceMockTest` and let the learner record again (no second charge).
+4. **When the gate breaks (AC6).** Fail open, logged with `gateBypassed: true`.
+5. **Licence.** Verified upstream `snakers4/silero-vad` `LICENSE` file: MIT License.
+6. **Minimum speech.** Refuse when detected speech is under `0.5` s in total (tunable via `AUDIO_GATE_LIMITS.MIN_SPEECH_SECONDS`).
+7. **Branch.** `refactor/practice-assessment` is merged into `main`; work proceeds on `feat/audio-quality-gate` in both repos.
+8. **Audio longer than the limit (AC13).** Fail open (`AUD_002` logged as `bypassed`).
 
 ## 7. Front end (needs your approval of the file list first)
 

@@ -17,15 +17,15 @@ Naming: the route is named for the measurement (`vad`), not for a verdict, and i
 | 1 | Where does Silero run? | Decided | `speprove-analyzer`, called over internal HTTP. |
 | 9 | Which BE module? | Decided | `assessment` (stage S1; holds the audio-provider adapters; `practice` already depends on it, never the reverse). |
 | 10 | Error codes | Decided | `BUS_004` `NO_SPEECH_DETECTED` and `BUS_005` `UNREADABLE_AUDIO`, status `400`; analyzer codes `AUD_001`, `AUD_002`; the BE maps by `errorCode`. |
-| 2 | Formats | Recommended | Decode all `SPEAKING_AUDIO` formats with one bounded `ffmpeg` path. |
-| 3 | Mock test refusal | Recommended | Refuse before `advanceMockTest`; the learner records again, no second charge. |
-| 4 | Gate failure | Recommended | Fail open, counted and logged. |
-| 5 | Licence | First task | Read the upstream `LICENSE` of `snakers4/silero-vad` before the model enters an image. |
-| 6 | Threshold | Recommended | `MIN_SPEECH_SECONDS = 0.5`, tuned on recordings. |
-| 7 | Branch | Open | From `refactor/practice-assessment` or after its merge. |
-| 8 | Audio too long | Open | Recommended: fail open. |
+| 2 | Formats | Decided | Decode all `SPEAKING_AUDIO` formats with one bounded `ffmpeg` path. |
+| 3 | Mock test refusal | Decided | Refuse before `advanceMockTest`; the learner records again, no second charge. |
+| 4 | Gate failure | Decided | Fail open, counted and logged. |
+| 5 | Licence | Decided | Verified upstream `snakers4/silero-vad` `LICENSE`: MIT License. |
+| 6 | Threshold | Decided | `MIN_SPEECH_SECONDS = 0.5`, tuned on recordings. |
+| 7 | Branch | Decided | Built on `feat/audio-quality-gate` (after `refactor/practice-assessment` merge). |
+| 8 | Audio too long | Decided | Fail open (`AUD_002` logged as `bypassed`). |
 
-Items marked Recommended or Open are not built until you confirm them; the tasks that depend on them say so.
+All decisions above are confirmed and reflected in [tasks.md](./tasks.md).
 
 ## 3. Contract: `speprove-be` to `speprove-analyzer`
 
@@ -51,7 +51,7 @@ Errors use the analyzer error body (`success`, `message`, `errorCode`, `requestI
 | :--- | :--- | :--- |
 | `200` | the numbers | |
 | `AUD_001` (`422`) | `UNREADABLE_AUDIO` | the audio cannot be read |
-| `AUD_002` (`422`) | pass through, bypassed (open question 8) | the gate cannot judge it |
+| `AUD_002` (`422`) | pass through, bypassed (decision #8) | the gate cannot judge it |
 | `REQ_001`, `REQ_003` (`413`), `AUTH_003`, `AUTH_007`, `PERM_001`, `SYS_001`, `SYS_004` (`503`, with or without `Retry-After`), a network error, a timeout, an open circuit, an answer that is not the documented shape | bypassed | a problem of the BE, the deployment or the analyzer, not of the learner's audio. `REQ_003` and `REQ_001` cannot happen with a valid call and are logged at `error`. |
 
 ### 3.3. Analyzer codes
@@ -69,12 +69,17 @@ New files (the scaffold layout, one package per concern):
 
 ```text
 src/analyzer/
-├── routes/v1/vad.py                 # POST /v1/vad, dependency require_scope("vad")
-├── domain/
-│   ├── audio_decoder.py             # sniff the type, run ffmpeg, return 16 kHz mono PCM
+├── routes/v1/
+│   ├── __init__.py                  # v1 router aggregation
+│   └── vad.py                       # POST /v1/vad, dependency require_scope("vad")
+├── audio/                           # shared across VAD and future analysis routes
 │   ├── audio_type.py                # magic bytes of the accepted types
-│   └── vad_model.py                 # onnxruntime session, loaded once, speech measure
-├── config/vad_limits.py             # VAD_LIMITS: window, threshold, bounds
+│   ├── audio_decoder.py             # bounded ffmpeg subprocess -> 16 kHz mono PCM
+│   └── stream_reader.py             # bounded request.stream() reader
+├── vad/                             # VAD capability (future features sit alongside it)
+│   ├── model.py                     # onnxruntime session, loaded once, thread-capped, warmup
+│   └── service.py                   # sniff -> decode -> run_sync(model) -> VadResult
+├── config/vad_limits.py             # VAD_LIMITS: window, sample_rate, threshold, bounds
 models/silero_vad.onnx               # vendored, checked by SHA-256 at build (not in git if too large)
 ```
 
@@ -82,10 +87,10 @@ models/silero_vad.onnx               # vendored, checked by SHA-256 at build (no
 2. **Reading the audio:** the handler reads the limited stream into memory (at most `MAX_BODY_BYTES`).
 3. **Type check (AC12):** the first bytes are compared with the magic bytes of RIFF/WAVE, Ogg, ID3 or MPEG frame sync, `ftyp` (mp4/m4a) and EBML (webm). `Content-Type` is never read. An empty body or an unknown type is `AUD_001`.
 4. **Decoder (AC14):** one path for every format, `ffmpeg` started with `asyncio.create_subprocess_exec` (no shell), arguments `-nostdin -hide_banner -loglevel error -protocol_whitelist pipe -i pipe:0 -vn -sn -dn -ac 1 -ar 16000 -f s16le pipe:1`, the audio on `stdin`, the PCM read from `stdout` with a cap of `MAX_AUDIO_DURATION_SECONDS * 16000 * 2` bytes, a hard timeout `DECODER_TIMEOUT_SECONDS` (below the request timeout) after which the process is killed and reaped, an empty environment, no file on disk. A non-zero exit or an empty output is `AUD_001`; reaching the cap is `AUD_002`. `stderr` goes to the log at `warning` with the request id, truncated, never the audio.
-5. **Model (AC15):** `vad_model.py` loads the ONNX file once in the lifespan, runs one dummy inference, then registers the `model` check in `ReadinessRegistry`; `/ready` is `200` only after that. The file path is the setting `VAD_MODEL_PATH`.
+5. **Model (AC15):** `vad/model.py` loads the ONNX file once in the lifespan with `intra_op_num_threads = ONNX_INTRA_OP_THREADS` (default `1`) and `inter_op_num_threads = 1`, runs one dummy inference, then registers the `model` check in `ReadinessRegistry`; `/ready` is `200` only after that. The file path is the setting `VAD_MODEL_PATH`.
 6. **Measure:** the PCM is cut in windows of 512 samples (32 ms); the model gives a probability per window with the state carried between windows; `speechSeconds` is the number of windows at or above `VAD_LIMITS.SPEECH_THRESHOLD` times 0.032; `totalSeconds` is the decoded length. The inference runs in `anyio.to_thread.run_sync` with a capacity limiter of the concurrency setting, so the event loop keeps answering `/health` and `/ready`. Each request has its own model state; the ONNX session is shared.
-7. **Settings added** (in `SETTINGS_LIMITS`, min and max): `MAX_AUDIO_DURATION_SECONDS` (default 180, 1 to 600), `DECODER_TIMEOUT_SECONDS` (default 10, 1 to 60), `VAD_MODEL_PATH`.
-8. **Image changes:** `ffmpeg` is installed in the runtime stage from the Debian repository of the base image (`--no-install-recommends`, apt lists removed), so its fixes arrive with the base image rebuild under the policy 6.1 of the scaffold; the model file is copied in at build and its SHA-256 is verified; the dependencies added are `onnxruntime` and `numpy`, **not** the `silero-vad` package (it pulls `torch`, which is large and heavy for this disk). The service must run as PID 1 of a container with `init: true` in the compose file, so the finished `ffmpeg` children are reaped.
+7. **Settings added** (in `SETTINGS_LIMITS`, min and max): `MAX_AUDIO_DURATION_SECONDS` (default 180, 1 to 600), `DECODER_TIMEOUT_SECONDS` (default 10, 1 to 60), `ONNX_INTRA_OP_THREADS` (default 1, 1 to 8), `VAD_MODEL_PATH`.
+8. **Image changes:** `ffmpeg` is installed in the runtime stage from the Debian repository of the base image (`--no-install-recommends`, apt lists removed), so its fixes arrive with the base image rebuild under the policy 6.1 of the scaffold; `OMP_NUM_THREADS=1` is set in the runtime `ENV`; the model file is copied in at build and its SHA-256 is verified; the dependencies added are `onnxruntime` and `numpy`, **not** the `silero-vad` package (it pulls `torch`, which is large and heavy for this disk). The compose file already enables `init: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, and bounded `tmpfs` (`/tmp:size=64m,noexec,nosuid,nodev`) so finished `ffmpeg` children are reaped and container privileges stay minimal.
 9. **Logs (AC14):** `speechSeconds`, `totalSeconds`, `durationMs`, decoder exit status; never audio or its bytes.
 
 ## 5. `speprove-be` side
@@ -124,7 +129,7 @@ src/modules/practice/attempt/attempt.service.ts      # calls the gate in submit
 | `ANALYZER_JWT_ISSUER` | equals the analyzer `JWT_ISSUER` |
 | `ANALYZER_JWT_AUDIENCE` | equals the analyzer `JWT_AUDIENCE` |
 
-**`speprove-analyzer`:** `MAX_AUDIO_DURATION_SECONDS`, `DECODER_TIMEOUT_SECONDS`, `VAD_MODEL_PATH` (section 4.7); the scaffold settings stay.
+**`speprove-analyzer`:** `MAX_AUDIO_DURATION_SECONDS`, `DECODER_TIMEOUT_SECONDS`, `ONNX_INTRA_OP_THREADS`, `VAD_MODEL_PATH` (section 4.7); the scaffold settings stay.
 
 ## 7. Data flow
 
@@ -156,7 +161,7 @@ sequenceDiagram
 | Corrupt, zero length, wrong type | `AUD_001`, `REJECT` `UNREADABLE_AUDIO`, `400` `BUS_005` |
 | Analyzer down, timeout, open circuit, `401`, `403`, `5xx`, `503` overloaded | `PASS`, `bypassed`, `warn` log, `gateBypassed: true` |
 | Many bypasses | The log field `gateBypassed` is counted by the operator; a rising rate means the analyzer is overloaded or down. |
-| Audio longer than the limit | `AUD_002`, bypassed until question 8 is decided |
+| Audio longer than the limit | `AUD_002`, bypassed (decision #8) |
 | Same `Idempotency-Key` after a refusal | The gate runs again (nothing was recorded) |
 | Learner retries a refused mock-test answer | Allowed; no second charge |
 | `AUDIO_GATE_ENABLED=false` | Gate skipped, no call |
@@ -189,7 +194,7 @@ The client branches on `errorCode` `BUS_004` and `BUS_005` and shows the text of
 ## 12. Risks
 
 1. **The audio parser is the largest attack surface of the analyzer.** The mitigations are the bounded child process (no shell, no network, timeout, output cap), the non-root and read-only container, and patching `ffmpeg` through the base image rebuild. The security page records it.
-2. **`onnxruntime` for Python 3.14.** The scaffold image is Python 3.14. If the package has no wheel for it, the analyzer image uses 3.13 and the scaffold `.python-version` and base image follow; this is checked in the first analyzer task before anything else is built.
+2. **`onnxruntime` for Python 3.14.** Verified on 2026-12-19: `onnxruntime` and `numpy` both publish `cp314` `manylinux_2_28_x86_64` wheels on PyPI (exact versions pinned in `uv.lock`), so the analyzer stays on Python 3.14.
 3. **The model file.** The ONNX input and output names differ between Silero releases; the loader reads them from the file and a test with a known speech file guards a wrong version. The licence is read first (question 5).
 4. **Image size and the build disk.** `ffmpeg` and `onnxruntime` add size; the development disk is small, so the image build may run only in CI and this is stated in the result.
 5. **Fail open hides an outage.** The counted `gateBypassed` log, the bulkhead lower than the analyzer limit, and the analyzer `/ready` make it visible; an alert is for `ci-cd-staging`.
@@ -198,8 +203,5 @@ The client branches on `errorCode` `BUS_004` and `BUS_005` and shows the text of
 
 ## 13. Facts to check while building (not checked yet)
 
-- The `silero-vad` licence text upstream; the current model file and its input and output names.
-- `onnxruntime` and `numpy` wheels for the chosen Python version; the current versions of both, with `pip-audit` before the lock.
-- `ffmpeg` flags (`-protocol_whitelist pipe`) and the version in the base image, against the official ffmpeg documentation.
-- `jsonwebtoken` 9: `options.header.typ` and ES256 with a PEM private key.
-- Node 22 `fetch` streaming upload with `duplex: 'half'`, or the Node version in `.nvmrc`.
+- Checked (2026-12-19): `snakers4/silero-vad` upstream `LICENSE` is MIT; `onnxruntime` and `numpy` publish `cp314` `manylinux_2_28_x86_64` wheels (exact versions pinned in `uv.lock` after `pip-audit`).
+- Still to check while building: the current model file and its input/output names, `ffmpeg` flags (`-protocol_whitelist pipe`) and Debian base image version, `jsonwebtoken` 9 `options.header.typ` with ES256 PEM, and Node `fetch` streaming upload with `duplex: 'half'`.
