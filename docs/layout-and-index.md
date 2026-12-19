@@ -92,6 +92,7 @@ docs/
 | How to test, and what must be tested | [`06-testing/01-testing-strategy.md`](./06-testing/01-testing-strategy.md) |
 | The target module layout and refactor steps | [`specs/architecture-refactor/design.md`](./specs/architecture-refactor/design.md) |
 | The planned scoring pipeline | [`specs/scoring-pipeline-v2/design.md`](./specs/scoring-pipeline-v2/design.md) |
+| The audio quality gate (S1, BE and analyzer) | [`specs/audio-quality-gate/design.md`](./specs/audio-quality-gate/design.md) |
 | What is planned until the defense | [`plan/backlog.md`](./plan/backlog.md) |
 | Numbers measured before the refactor | [`plan/baseline-2026-11-22.md`](./plan/baseline-2026-11-22.md) |
 | How to write or change a document | [`docs-update-guidelines.md`](./docs-update-guidelines.md) |

@@ -8,108 +8,136 @@ const isTest = process.env.NODE_ENV === 'test'
 const external = isTest ? z.string().default('test-placeholder') : z.string()
 const externalEmail = isTest ? z.string().email().default('test@example.com') : z.string().email()
 
-const envSchema = z.object({
-  APP_NAME: z.string(),
-  APP_URL: z.string().url(),
-  MONGODB_URI: z.string().url(),
-  DATABASE_NAME: z.string(),
-  MONGO_MAX_POOL_SIZE: z.coerce.number().int().positive().default(20),
-  MONGO_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
-  DB_QUERY_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
-  DB_AUTO_INDEX: z.stringbool().optional(),
-  APP_HOST: z.string().default('localhost'),
-  APP_PORT: z.coerce.number().int().positive().default(5000),
-  PORT: z.preprocess((val) => (val ? Number(val) : undefined), z.number().optional()),
-  CORS_ORIGINS: z.string().default('http://localhost:3000'),
-  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
-  HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
-  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
-  SCORING_CONCURRENCY: z.coerce.number().int().min(1).default(1),
-  SCORING_RATE_MAX: z.coerce.number().int().positive().optional(),
-  SCORING_RATE_DURATION_MS: z.coerce.number().int().positive().optional(),
-  RECONCILE_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
-  RECONCILE_PENDING_AFTER_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(5 * 60_000),
-  RECONCILE_SCORING_AFTER_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(15 * 60_000),
-  RECONCILE_MAX_TRIES: z.coerce.number().int().min(1).default(3),
-  RECONCILE_PAGE_SIZE: z.coerce.number().int().min(1).default(50),
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  AUTHOR: z.string().default(''),
+const envSchema = z
+  .object({
+    APP_NAME: z.string(),
+    APP_URL: z.string().url(),
+    MONGODB_URI: z.string().url(),
+    DATABASE_NAME: z.string(),
+    MONGO_MAX_POOL_SIZE: z.coerce.number().int().positive().default(20),
+    MONGO_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    DB_QUERY_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    DB_AUTO_INDEX: z.stringbool().optional(),
+    APP_HOST: z.string().default('localhost'),
+    APP_PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.preprocess((val) => (val ? Number(val) : undefined), z.number().optional()),
+    CORS_ORIGINS: z.string().default('http://localhost:3000'),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+    AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
+    SCORING_CONCURRENCY: z.coerce.number().int().min(1).default(1),
+    SCORING_RATE_MAX: z.coerce.number().int().positive().optional(),
+    SCORING_RATE_DURATION_MS: z.coerce.number().int().positive().optional(),
+    RECONCILE_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
+    RECONCILE_PENDING_AFTER_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5 * 60_000),
+    RECONCILE_SCORING_AFTER_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(15 * 60_000),
+    RECONCILE_MAX_TRIES: z.coerce.number().int().min(1).default(3),
+    RECONCILE_PAGE_SIZE: z.coerce.number().int().min(1).default(50),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    AUTHOR: z.string().default(''),
 
-  // Auth
-  ACCESS_TOKEN_SECRET_SIGNATURE: z.string().min(32),
-  ACCESS_TOKEN_LIFE: z.custom<StringValue>(),
-  REFRESH_TOKEN_SECRET_SIGNATURE: z.string().min(32),
-  REFRESH_TOKEN_LIFE: z.custom<StringValue>(),
-  ACCESS_TOKEN_COOKIE_LIFE: z.custom<StringValue>(),
+    // Auth
+    ACCESS_TOKEN_SECRET_SIGNATURE: z.string().min(32),
+    ACCESS_TOKEN_LIFE: z.custom<StringValue>(),
+    REFRESH_TOKEN_SECRET_SIGNATURE: z.string().min(32),
+    REFRESH_TOKEN_LIFE: z.custom<StringValue>(),
+    ACCESS_TOKEN_COOKIE_LIFE: z.custom<StringValue>(),
 
-  // Redis
-  REDIS_HOST: z.string().default('127.0.0.1'),
-  REDIS_PORT: z.coerce.number().int().positive().default(6379),
-  REDIS_PASSWORD: z.string().default(''),
-  REDIS_URL: z.string().optional(),
-  REDIS_KEY_PREFIX: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
+    // Redis
+    REDIS_HOST: z.string().default('127.0.0.1'),
+    REDIS_PORT: z.coerce.number().int().positive().default(6379),
+    REDIS_PASSWORD: z.string().default(''),
+    REDIS_URL: z.string().optional(),
+    REDIS_KEY_PREFIX: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
 
-  // Mail
-  BREVO_API_KEY: external,
-  SENDER_EMAIL: externalEmail,
-  SENDER_NAME: external,
+    // Mail
+    BREVO_API_KEY: external,
+    SENDER_EMAIL: externalEmail,
+    SENDER_NAME: external,
 
-  // Azure
-  AZURE_SPEECH_KEY: external,
-  AZURE_SPEECH_REGION: external,
+    // Azure
+    AZURE_SPEECH_KEY: external,
+    AZURE_SPEECH_REGION: external,
 
-  // LOG_LEVEL
-  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'debug']).default('info'),
+    // LOG_LEVEL
+    LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'debug']).default('info'),
 
-  // Groq
-  GROQ_API_KEY: external,
+    // Groq
+    GROQ_API_KEY: external,
 
-  // PayOS
-  PAYOS_CLIENT_ID: external,
-  PAYOS_API_KEY: external,
-  PAYOS_CHECKSUM_KEY: external,
-  PAYOS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    // PayOS
+    PAYOS_CLIENT_ID: external,
+    PAYOS_API_KEY: external,
+    PAYOS_CHECKSUM_KEY: external,
+    PAYOS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
 
-  // Google
-  GOOGLE_CLIENT_ID: external,
-  GOOGLE_CLIENT_SECRET: external,
-  GOOGLE_REDIRECT_URI: external,
+    // Google
+    GOOGLE_CLIENT_ID: external,
+    GOOGLE_CLIENT_SECRET: external,
+    GOOGLE_REDIRECT_URI: external,
 
-  // LiveKit
-  LIVEKIT_URL: z.string().optional(),
-  LIVEKIT_API_KEY: z.string().optional(),
-  LIVEKIT_API_SECRET: z.string().optional(),
+    // LiveKit
+    LIVEKIT_URL: z.string().optional(),
+    LIVEKIT_API_KEY: z.string().optional(),
+    LIVEKIT_API_SECRET: z.string().optional(),
 
-  FIREBASE_PROJECT_ID: z.string().optional(),
-  FIREBASE_CLIENT_EMAIL: z.string().optional(),
-  FIREBASE_PRIVATE_KEY: z.string().optional(),
+    FIREBASE_PROJECT_ID: z.string().optional(),
+    FIREBASE_CLIENT_EMAIL: z.string().optional(),
+    FIREBASE_PRIVATE_KEY: z.string().optional(),
 
-  NOTIFICATION_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    NOTIFICATION_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 
-  // Object Storage (S3-compatible: R2 / SeaweedFS / AWS S3)
-  STORAGE_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
-  STORAGE_PUBLIC_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
-  STORAGE_REGION: z.string().default('auto'),
-  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(true),
-  STORAGE_ACCESS_KEY: external,
-  STORAGE_SECRET_KEY: external,
-  STORAGE_PUBLIC_BASE_URL: external,
-  STORAGE_BUCKET_QUARANTINE: z.string().default('speprove-quarantine'),
-  STORAGE_BUCKET_PRIVATE: z.string().default('speprove-private'),
-  STORAGE_BUCKET_PUBLIC: z.string().default('speprove-public'),
-  STORAGE_PRESIGN_PUT_TTL_SEC: z.coerce.number().int().positive().default(300),
-  STORAGE_PRESIGN_GET_TTL_SEC: z.coerce.number().int().positive().default(900),
-  STORAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(10000)
-})
+    // Object Storage (S3-compatible: R2 / SeaweedFS / AWS S3)
+    STORAGE_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+    STORAGE_PUBLIC_ENDPOINT: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+    STORAGE_REGION: z.string().default('auto'),
+    STORAGE_FORCE_PATH_STYLE: z.stringbool().default(true),
+    STORAGE_ACCESS_KEY: external,
+    STORAGE_SECRET_KEY: external,
+    STORAGE_PUBLIC_BASE_URL: external,
+    STORAGE_BUCKET_QUARANTINE: z.string().default('speprove-quarantine'),
+    STORAGE_BUCKET_PRIVATE: z.string().default('speprove-private'),
+    STORAGE_BUCKET_PUBLIC: z.string().default('speprove-public'),
+    STORAGE_PRESIGN_PUT_TTL_SEC: z.coerce.number().int().positive().default(300),
+    STORAGE_PRESIGN_GET_TTL_SEC: z.coerce.number().int().positive().default(900),
+    STORAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
+    AUDIO_GATE_ENABLED: z.stringbool().optional(),
+    ANALYZER_URL: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+    ANALYZER_JWT_PRIVATE_KEY: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
+    ANALYZER_JWT_KEY_ID: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
+    ANALYZER_JWT_ISSUER: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
+    ANALYZER_JWT_AUDIENCE: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional())
+  })
+  .superRefine((data, ctx) => {
+    const gateEnabled = data.AUDIO_GATE_ENABLED ?? data.NODE_ENV === 'production'
+    if (!gateEnabled || isTest) return
+    const requiredFields = [
+      'ANALYZER_URL',
+      'ANALYZER_JWT_PRIVATE_KEY',
+      'ANALYZER_JWT_KEY_ID',
+      'ANALYZER_JWT_ISSUER',
+      'ANALYZER_JWT_AUDIENCE'
+    ] as const
+    for (const field of requiredFields) {
+      if (!data[field]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when AUDIO_GATE_ENABLED is true`
+        })
+      }
+    }
+  })
 
 const parsed = envSchema.safeParse(process.env)
 
@@ -182,5 +210,13 @@ export const env = {
     PRESIGN_PUT_TTL_SEC: parsed.data.STORAGE_PRESIGN_PUT_TTL_SEC,
     PRESIGN_GET_TTL_SEC: parsed.data.STORAGE_PRESIGN_GET_TTL_SEC,
     TIMEOUT_MS: parsed.data.STORAGE_TIMEOUT_MS
+  },
+  AUDIO_GATE: {
+    ENABLED: parsed.data.AUDIO_GATE_ENABLED ?? parsed.data.NODE_ENV === 'production',
+    ANALYZER_URL: (parsed.data.ANALYZER_URL || '').replace(/\/+$/, ''),
+    JWT_PRIVATE_KEY: (parsed.data.ANALYZER_JWT_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
+    JWT_KEY_ID: parsed.data.ANALYZER_JWT_KEY_ID || '',
+    JWT_ISSUER: parsed.data.ANALYZER_JWT_ISSUER || '',
+    JWT_AUDIENCE: parsed.data.ANALYZER_JWT_AUDIENCE || ''
   }
 }

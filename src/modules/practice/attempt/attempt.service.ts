@@ -6,7 +6,12 @@ import { logger } from '~/core/logging/logger'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import type { Entity } from '~/core/persistence/entity.util'
 import type { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
-import { AssessmentService } from '../../assessment/public'
+import {
+  AssessmentService,
+  AUDIO_GATE_DECISION,
+  AUDIO_GATE_REJECT_REASON,
+  AudioQualityGateService
+} from '../../assessment/public'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
@@ -38,6 +43,7 @@ export class AttemptService {
     private readonly questionService: QuestionService,
     private readonly fileService: FileService,
     private readonly assessmentService: AssessmentService,
+    private readonly audioQualityGateService: AudioQualityGateService,
     private readonly walletService: WalletService,
     private readonly voiceService: VoiceService,
     private readonly attemptMapper: AttemptMapper,
@@ -50,11 +56,23 @@ export class AttemptService {
       if (existing) return { attempt: this.attemptMapper.toResponse(existing), created: false }
     }
 
-    await this.fileService.getAudioForOwner(data.audioFileId, userId)
+    const audio = await this.fileService.getAudioForOwner(data.audioFileId, userId)
 
     const target = data.mockTestId
       ? await this.resolveMockTarget(userId, data.mockTestId, data.questionId)
       : await this.resolvePracticeTarget(data.questionId)
+
+    const gate = await this.audioQualityGateService.check({
+      audioUrl: audio.url,
+      fileId: audio.fileId
+    })
+    if (gate.decision === AUDIO_GATE_DECISION.REJECT) {
+      throw new AppError(
+        gate.reason === AUDIO_GATE_REJECT_REASON.UNREADABLE_AUDIO
+          ? ERROR_CODES.UNREADABLE_AUDIO
+          : ERROR_CODES.NO_SPEECH_DETECTED
+      )
+    }
 
     let attempt: Entity<AttemptType>
     try {

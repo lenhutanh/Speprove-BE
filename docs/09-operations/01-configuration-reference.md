@@ -88,6 +88,7 @@ Required in every environment except `test`.
 | LiveKit | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Voice rooms. Optional: without them the voice-room features fail when used |
 | Firebase (FCM) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Push notifications (`ANDROID` and `WEB`). Optional: without them `FcmPushProvider` acts as a safe no-op |
 | Notification | `NOTIFICATION_PROVIDER_TIMEOUT_MS` (default 10000) | Timeout for Brevo email and FCM push provider calls |
+| Audio Quality Gate (`speprove-analyzer`) | `AUDIO_GATE_ENABLED` (default `true` in production, `false` otherwise); required when enabled: `ANALYZER_URL`, `ANALYZER_JWT_PRIVATE_KEY` (EC P-256 PEM), `ANALYZER_JWT_KEY_ID`, `ANALYZER_JWT_ISSUER`, `ANALYZER_JWT_AUDIENCE` | Internal VAD audio quality gate called before charging credits on `POST /attempt` |
 
 ## 8. Per Environment
 

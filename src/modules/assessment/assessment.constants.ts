@@ -1,3 +1,7 @@
+export const ASSESSMENT_TOKENS = {
+  IAudioAnalysisProvider: Symbol('IAudioAnalysisProvider')
+} as const
+
 export const STAGE = {
   ASR: 'ASR',
   AZURE: 'AZURE',
@@ -62,7 +66,8 @@ export const SCORING_JOB_ATTEMPTS = Object.values(STAGE).length * (STAGE_MAX_TRI
 export const ASSESSMENT_RESILIENCE = {
   STT: 'groq-stt',
   LLM: 'groq-llm',
-  PRONUNCIATION: 'azure-speech'
+  PRONUNCIATION: 'azure-speech',
+  ANALYZER: 'speprove-analyzer'
 } as const
 
 export const SCORING_VERSION = 'v1'
@@ -81,3 +86,30 @@ export const PRONUNCIATION_INFO = {
 
 export const NO_WORDS_BAND = 1
 export const NO_WORDS_CONFIDENCE = 0
+
+const BYTES_PER_MB = 1024 * 1024
+
+export const AUDIO_GATE_LIMITS = {
+  MIN_SPEECH_SECONDS: 0.5,
+  REQUEST_TIMEOUT_MS: 5000,
+  MAX_CONCURRENT_CALLS: 3,
+  BULKHEAD_QUEUE_SIZE: 4,
+  CIRCUIT_FAILURE_THRESHOLD: 5,
+  CIRCUIT_HALF_OPEN_AFTER_MS: 30_000,
+  MAX_AUDIO_BYTES: 15 * BYTES_PER_MB,
+  TOKEN_TTL_SECONDS: 60
+} as const
+
+export const AUDIO_GATE_DECISION = {
+  PASS: 'PASS',
+  REJECT: 'REJECT'
+} as const
+
+export type AudioGateDecision = (typeof AUDIO_GATE_DECISION)[keyof typeof AUDIO_GATE_DECISION]
+
+export const AUDIO_GATE_REJECT_REASON = {
+  NO_SPEECH: 'NO_SPEECH',
+  UNREADABLE_AUDIO: 'UNREADABLE_AUDIO'
+} as const
+
+export type AudioGateRejectReason = (typeof AUDIO_GATE_REJECT_REASON)[keyof typeof AUDIO_GATE_REJECT_REASON]

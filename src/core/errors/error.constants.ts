@@ -195,6 +195,16 @@ export const ERROR_CODES = {
     status: StatusCodes.BAD_REQUEST,
     message: 'Insufficient balance'
   },
+  NO_SPEECH_DETECTED: {
+    code: 'BUS_004',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'No speech detected in audio'
+  },
+  UNREADABLE_AUDIO: {
+    code: 'BUS_005',
+    status: StatusCodes.BAD_REQUEST,
+    message: 'Audio file cannot be read'
+  },
 
   // EXTERNAL
   EXTERNAL_SERVICE_ERROR: {
