@@ -2,6 +2,7 @@ import type { AsrOutput, Judgement, ProviderVersion, StageRecord } from '../anal
 import type { EvidencePause, EvidencePronunciation, EvidenceWord } from '../analysis/attempt-evidence.model'
 import type { AssessmentSubmitInput } from '../assessment.dto'
 import type { Stage } from '../assessment.constants'
+import type { SpeechFeaturesRecord } from '../features/speech-features.type'
 
 export type PipelineState = {
   input: AssessmentSubmitInput
@@ -11,11 +12,13 @@ export type PipelineState = {
   pronunciation: EvidencePronunciation[]
   pauses: EvidencePause[]
   audioDurationSec?: number
+  features?: SpeechFeaturesRecord | null
   judgements: Judgement[]
   versions: {
     pipeline?: string
     asr?: ProviderVersion | null
     pronunciation?: ProviderVersion | null
+    features?: ProviderVersion | null
     judge?: ProviderVersion | null
   }
 }

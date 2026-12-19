@@ -6,7 +6,7 @@ import type { Judgement, JudgementCriterion } from './analysis/attempt-analysis.
 import type { IAttemptAnalysisRepository } from './analysis/attempt-analysis.repository.interface'
 import type { IAttemptEvidenceRepository } from './analysis/attempt-evidence.repository.interface'
 import type { AssessmentIssue, Evaluation } from './analysis/evaluation.types'
-import { computeFluencyMetrics } from './analysis/fluency-metrics.util'
+import { computeFluencyMetrics } from './features/fluency-metrics.util'
 import type { AssessmentListener, AssessmentResultDto, AssessmentSubmitInput, WordResultDto } from './assessment.dto'
 import { STAGE_STATUS } from './assessment.constants'
 import { ScoringJobData } from './jobs/scoring-job.type'

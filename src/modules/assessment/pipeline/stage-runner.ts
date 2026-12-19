@@ -24,6 +24,7 @@ import { classifyFailure, failureMessage, StageRetryError } from './classify-fai
 import { IStage, PipelineState } from './pipeline-state'
 import { AsrStage } from './stages/asr.stage'
 import { AzureStage } from './stages/azure.stage'
+import { FeaturesStage } from './stages/features.stage'
 import { JudgeStage } from './stages/judge.stage'
 
 const hasWords = (text: string | undefined) => /[\p{L}\p{N}]/u.test(text ?? '')
@@ -35,10 +36,11 @@ export class StageRunner {
   constructor(
     asrStage: AsrStage,
     azureStage: AzureStage,
+    featuresStage: FeaturesStage,
     judgeStage: JudgeStage,
     private readonly store: AnalysisStore
   ) {
-    this.stages = [asrStage, azureStage, judgeStage]
+    this.stages = [asrStage, azureStage, featuresStage, judgeStage]
   }
 
   public async run(input: AssessmentSubmitInput, listener: AssessmentListener): Promise<void> {

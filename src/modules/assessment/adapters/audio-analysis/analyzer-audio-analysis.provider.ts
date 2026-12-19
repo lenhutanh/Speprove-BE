@@ -5,8 +5,11 @@ import { logger } from '~/core/logging/logger'
 import { ResilienceClient } from '~/core/resilience/resilience.client'
 import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
 import { ASSESSMENT_RESILIENCE, AUDIO_GATE_LIMITS } from '../../assessment.constants'
+import { SPEECH_FEATURE_LIMITS } from '../../features/speech-features.constants'
 import {
   AudioUnreadableError,
+  type AudioFeaturesMeasure,
+  type ExtractAudioFeaturesInput,
   type IAudioAnalysisProvider,
   type MeasureSpeechInput,
   type SpeechMeasure
@@ -15,6 +18,7 @@ import { ANALYZER_ERROR_CODES, ANALYZER_HEADERS, ANALYZER_JWT, ANALYZER_ROUTES }
 import { AnalyzerTokenSigner } from './analyzer-token.signer'
 
 export class AnalyzerHttpError extends Error {
+  public readonly status: number
   public readonly statusCode: number
   public readonly errorCode?: string
   public readonly retryAfter?: string
@@ -22,6 +26,7 @@ export class AnalyzerHttpError extends Error {
   constructor(message: string, statusCode: number, errorCode?: string, retryAfter?: string) {
     super(message)
     this.name = 'AnalyzerHttpError'
+    this.status = statusCode
     this.statusCode = statusCode
     this.errorCode = errorCode
     this.retryAfter = retryAfter
@@ -40,6 +45,8 @@ interface StreamingRequestInit extends RequestInit {
 }
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+const isNullableFiniteNumber = (value: unknown): value is number | null => value === null || isFiniteNumber(value)
 
 const parseContentLength = (headers: Headers): number | null => {
   const raw = headers.get('content-length')
@@ -86,13 +93,14 @@ const readBoundedBuffer = async (
 
 @singleton()
 export class AnalyzerAudioAnalysisProvider implements IAudioAnalysisProvider {
-  private readonly resilience: ResilienceClient
+  private readonly vadResilience: ResilienceClient
+  private readonly featuresResilience: ResilienceClient
 
   constructor(
     private readonly signer: AnalyzerTokenSigner,
     resilienceRegistry: ResilienceRegistry
   ) {
-    this.resilience = resilienceRegistry.getOrCreate(ASSESSMENT_RESILIENCE.ANALYZER, {
+    this.vadResilience = resilienceRegistry.getOrCreate(ASSESSMENT_RESILIENCE.ANALYZER, {
       timeoutMs: AUDIO_GATE_LIMITS.REQUEST_TIMEOUT_MS,
       failureThreshold: AUDIO_GATE_LIMITS.CIRCUIT_FAILURE_THRESHOLD,
       halfOpenAfterMs: AUDIO_GATE_LIMITS.CIRCUIT_HALF_OPEN_AFTER_MS,
@@ -101,9 +109,74 @@ export class AnalyzerAudioAnalysisProvider implements IAudioAnalysisProvider {
         queue: AUDIO_GATE_LIMITS.BULKHEAD_QUEUE_SIZE
       }
     })
+    this.featuresResilience = resilienceRegistry.getOrCreate(ASSESSMENT_RESILIENCE.ANALYZER_FEATURES, {
+      timeoutMs: SPEECH_FEATURE_LIMITS.REQUEST_TIMEOUT_MS,
+      failureThreshold: SPEECH_FEATURE_LIMITS.CIRCUIT_FAILURE_THRESHOLD,
+      halfOpenAfterMs: SPEECH_FEATURE_LIMITS.CIRCUIT_HALF_OPEN_AFTER_MS,
+      bulkhead: {
+        limit: SPEECH_FEATURE_LIMITS.MAX_CONCURRENT_CALLS,
+        queue: SPEECH_FEATURE_LIMITS.BULKHEAD_QUEUE_SIZE
+      }
+    })
   }
 
   public async measureSpeech(input: MeasureSpeechInput): Promise<SpeechMeasure> {
+    const body = await this.postAudioStream(input, ANALYZER_ROUTES.VAD, ANALYZER_JWT.SCOPE_VAD, this.vadResilience)
+    if (!isFiniteNumber(body.speechSeconds) || !isFiniteNumber(body.totalSeconds) || !isFiniteNumber(body.durationMs)) {
+      throw new AnalyzerHttpError('Unexpected analyzer response shape', StatusCodes.BAD_GATEWAY)
+    }
+    return {
+      speechSeconds: body.speechSeconds,
+      totalSeconds: body.totalSeconds,
+      durationMs: body.durationMs
+    }
+  }
+
+  public async extractAudioFeatures(input: ExtractAudioFeaturesInput): Promise<AudioFeaturesMeasure> {
+    const body = await this.postAudioStream(
+      input,
+      ANALYZER_ROUTES.SPEECH_FEATURES,
+      ANALYZER_JWT.SCOPE_SPEECH_FEATURES,
+      this.featuresResilience
+    )
+    if (
+      !isFiniteNumber(body.speechSeconds) ||
+      !isFiniteNumber(body.totalSeconds) ||
+      !isFiniteNumber(body.speechRatio) ||
+      !isNullableFiniteNumber(body.snrDb) ||
+      !isFiniteNumber(body.clippingRatio) ||
+      !isFiniteNumber(body.voicedRatio) ||
+      !isNullableFiniteNumber(body.f0MeanHz) ||
+      !isNullableFiniteNumber(body.f0SdSemitones) ||
+      !isNullableFiniteNumber(body.f0RangeSemitones) ||
+      !isNullableFiniteNumber(body.intensitySdDb) ||
+      !isNullableFiniteNumber(body.intensityRangeDb) ||
+      !isFiniteNumber(body.durationMs)
+    ) {
+      throw new AnalyzerHttpError('Unexpected speech-features analyzer response shape', StatusCodes.BAD_GATEWAY)
+    }
+    return {
+      speechSeconds: body.speechSeconds,
+      totalSeconds: body.totalSeconds,
+      speechRatio: body.speechRatio,
+      snrDb: body.snrDb,
+      clippingRatio: body.clippingRatio,
+      voicedRatio: body.voicedRatio,
+      f0MeanHz: body.f0MeanHz,
+      f0SdSemitones: body.f0SdSemitones,
+      f0RangeSemitones: body.f0RangeSemitones,
+      intensitySdDb: body.intensitySdDb,
+      intensityRangeDb: body.intensityRangeDb,
+      durationMs: body.durationMs
+    }
+  }
+
+  private async postAudioStream(
+    input: MeasureSpeechInput,
+    route: string,
+    scope: string,
+    resilience: ResilienceClient
+  ): Promise<Record<string, unknown>> {
     const baseUrl = env.AUDIO_GATE.ANALYZER_URL
     if (!baseUrl) {
       throw new AnalyzerHttpError(
@@ -113,9 +186,9 @@ export class AnalyzerAudioAnalysisProvider implements IAudioAnalysisProvider {
       )
     }
 
-    const token = this.signer.sign(ANALYZER_JWT.SCOPE_VAD)
+    const token = this.signer.sign(scope)
 
-    return await this.resilience.execute(async ({ signal }) => {
+    return await resilience.execute(async ({ signal }) => {
       const download = await fetch(input.audioUrl, { method: 'GET', signal })
       if (!download.ok || !download.body) {
         throw new AnalyzerHttpError('Failed to download audio from storage', download.status)
@@ -160,21 +233,9 @@ export class AnalyzerAudioAnalysisProvider implements IAudioAnalysisProvider {
         }
       }
 
-      const response = await fetch(`${baseUrl}${ANALYZER_ROUTES.VAD}`, init)
+      const response = await fetch(`${baseUrl}${route}`, init)
       if (response.status === StatusCodes.OK) {
-        const body = (await response.json()) as Record<string, unknown>
-        if (
-          !isFiniteNumber(body.speechSeconds) ||
-          !isFiniteNumber(body.totalSeconds) ||
-          !isFiniteNumber(body.durationMs)
-        ) {
-          throw new AnalyzerHttpError('Unexpected analyzer response shape', StatusCodes.BAD_GATEWAY)
-        }
-        return {
-          speechSeconds: body.speechSeconds,
-          totalSeconds: body.totalSeconds,
-          durationMs: body.durationMs
-        }
+        return (await response.json()) as Record<string, unknown>
       }
 
       let errorBody: AnalyzerErrorBody | null = null
@@ -192,8 +253,9 @@ export class AnalyzerAudioAnalysisProvider implements IAudioAnalysisProvider {
         errorCode === ANALYZER_ERROR_CODES.VALIDATION_FAILED ||
         errorCode === ANALYZER_ERROR_CODES.PAYLOAD_TOO_LARGE
       ) {
-        logger.error('[audio-gate] invalid call rejected by analyzer', {
+        logger.error('[analyzer] invalid call rejected by analyzer', {
           fileId: input.fileId,
+          route,
           status: response.status,
           errorCode
         })

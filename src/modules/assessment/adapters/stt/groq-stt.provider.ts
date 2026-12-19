@@ -27,6 +27,46 @@ type GroqVerboseTranscription = {
   segments?: GroqVerboseSegment[]
 }
 
+const MIN_SEGMENT_WEIGHT_SEC = 0.1
+
+const round3 = (value: number): number => Math.round(value * 1000) / 1000
+const round4 = (value: number): number => Math.round(value * 10000) / 10000
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value))
+
+export const summarizeGroqSegments = (
+  segments: GroqVerboseSegment[] | undefined
+): { avgLogprob?: number; confidence?: number; maxCompressionRatio?: number } => {
+  if (!Array.isArray(segments) || segments.length === 0) return {}
+
+  let weightedLogprobSum = 0
+  let totalWeight = 0
+  let maxCompression: number | undefined
+
+  for (const segment of segments) {
+    if (typeof segment.avg_logprob === 'number' && Number.isFinite(segment.avg_logprob)) {
+      const hasDuration =
+        typeof segment.start === 'number' &&
+        typeof segment.end === 'number' &&
+        Number.isFinite(segment.start) &&
+        Number.isFinite(segment.end)
+      const weight = hasDuration ? Math.max(segment.end! - segment.start!, MIN_SEGMENT_WEIGHT_SEC) : 1
+      weightedLogprobSum += segment.avg_logprob * weight
+      totalWeight += weight
+    }
+    if (typeof segment.compression_ratio === 'number' && Number.isFinite(segment.compression_ratio)) {
+      maxCompression =
+        maxCompression === undefined ? segment.compression_ratio : Math.max(maxCompression, segment.compression_ratio)
+    }
+  }
+
+  const avgLogprob = totalWeight > 0 ? round4(weightedLogprobSum / totalWeight) : undefined
+  const confidence = avgLogprob !== undefined ? round3(clamp01(Math.exp(avgLogprob))) : undefined
+  const maxCompressionRatio = maxCompression !== undefined ? round3(maxCompression) : undefined
+
+  return { avgLogprob, confidence, maxCompressionRatio }
+}
+
 @singleton()
 export class GroqSTTProvider implements ISTTProvider {
   private readonly client: Groq
@@ -64,6 +104,8 @@ export class GroqSTTProvider implements ISTTProvider {
         )
       )) as GroqVerboseTranscription
 
+      const summary = summarizeGroqSegments(response.segments)
+
       return {
         transcript: response.text ?? '',
         duration: response.duration || 0,
@@ -71,6 +113,9 @@ export class GroqSTTProvider implements ISTTProvider {
           name: 'groq',
           model: this.model
         },
+        confidence: summary.confidence,
+        avgLogprob: summary.avgLogprob,
+        maxCompressionRatio: summary.maxCompressionRatio,
         segments: Array.isArray(response.segments)
           ? response.segments.map((segment, index) => ({
               index,

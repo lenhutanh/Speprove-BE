@@ -18,7 +18,8 @@ describe('AudioQualityGateService', () => {
   })
 
   const makeProvider = (measureSpeech: IAudioAnalysisProvider['measureSpeech']): IAudioAnalysisProvider => ({
-    measureSpeech
+    measureSpeech,
+    extractAudioFeatures: vi.fn()
   })
 
   it('passes when speechSeconds meets or exceeds AUDIO_GATE_LIMITS.MIN_SPEECH_SECONDS', async () => {

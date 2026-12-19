@@ -6,6 +6,8 @@ export type STTResult = {
     model: string
   }
   confidence?: number
+  avgLogprob?: number
+  maxCompressionRatio?: number
   segments?: {
     index: number
     text: string

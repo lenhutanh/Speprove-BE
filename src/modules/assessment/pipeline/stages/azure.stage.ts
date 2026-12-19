@@ -1,6 +1,6 @@
 import { singleton } from 'tsyringe'
 import { AzurePronunciationAssessmentProvider } from '../../adapters/speech-assessment/azure-pronunciation-assessment.provider'
-import { extractPauses } from '../../analysis/fluency-metrics.util'
+import { extractPauses } from '../../features/fluency-metrics.util'
 import { PRONUNCIATION_INFO, STAGE } from '../../assessment.constants'
 import { SpeechMapper } from '../../speech.mapper'
 import { normalizeForAssessment } from '../../assessment-text.util'
