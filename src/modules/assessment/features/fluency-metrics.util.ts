@@ -1,4 +1,4 @@
-import type { EvidencePause, EvidenceWord } from './attempt-evidence.model'
+import type { EvidencePause, EvidenceWord } from '../analysis/attempt-evidence.model'
 
 export const MIN_PAUSE_SECONDS = 0.25
 export const LONG_PAUSE_THRESHOLD = 1.0

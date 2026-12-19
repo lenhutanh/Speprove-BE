@@ -1,4 +1,4 @@
-import type { FluencyMetrics } from './fluency-metrics.util'
+import type { FluencyMetrics } from '../features/fluency-metrics.util'
 
 export type AnalysisToken = {
   index: number

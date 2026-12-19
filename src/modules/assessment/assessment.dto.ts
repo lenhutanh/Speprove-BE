@@ -1,6 +1,6 @@
 import type { FailureStage, Stage, StageStatus, ScoringFailureCode } from './assessment.constants'
 import type { Evaluation } from './analysis/evaluation.types'
-import type { FluencyMetrics } from './analysis/fluency-metrics.util'
+import type { FluencyMetrics } from './features/fluency-metrics.util'
 
 export type StageView = { name: Stage; status: StageStatus }
 
