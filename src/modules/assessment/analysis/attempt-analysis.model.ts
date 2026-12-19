@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
 import { SCORING_FAILURE, Stage, STAGE, STAGE_STATUS, StageStatus, ScoringFailureCode } from '../assessment.constants'
+import type { SpeechFeaturesRecord } from '../features/speech-features.type'
 
 const providerSchema = new mongoose.Schema(
   { provider: { type: String }, model: { type: String }, config: { type: String }, promptVersion: { type: String } },
@@ -12,6 +13,7 @@ const versionsSchema = new mongoose.Schema(
     pipeline: { type: String },
     asr: { type: providerSchema, default: null },
     pronunciation: { type: providerSchema, default: null },
+    features: { type: providerSchema, default: null },
     judge: { type: providerSchema, default: null }
   },
   { _id: false }
@@ -38,6 +40,8 @@ const asrSchema = new mongoose.Schema(
     provider: { type: String },
     model: { type: String },
     confidence: { type: Number },
+    avgLogprob: { type: Number },
+    maxCompressionRatio: { type: Number },
     durationSec: { type: Number }
   },
   { _id: false }
@@ -112,6 +116,8 @@ export type AsrOutput = {
   provider: string
   model: string
   confidence?: number
+  avgLogprob?: number
+  maxCompressionRatio?: number
   durationSec?: number
 }
 
@@ -154,11 +160,12 @@ export type AttemptAnalysisType = {
     pipeline?: string
     asr?: ProviderVersion | null
     pronunciation?: ProviderVersion | null
+    features?: ProviderVersion | null
     judge?: ProviderVersion | null
   }
   stages: StageRecord[]
   asr?: AsrOutput | null
-  features: Record<string, unknown>
+  features: SpeechFeaturesRecord | Record<string, unknown>
   judgements: Judgement[]
 }
 

@@ -160,7 +160,7 @@ Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTes
 
 ### 5.3. `AttemptAnalysis`
 
-The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` unique). Sections: `stages` (per stage `name`, `status` of `PENDING`, `RUNNING`, `DONE`, `FAILED`, `SKIPPED`, `startedAt`, `finishedAt`, `durationMs`, `tries`, `errorCode`), `asr` (`rawText`, `cleanText`, `scoringText`, `provider`, `model`, `confidence`, `durationSec`), `judgements` (per-criterion band, `confidence`, strengths, limitations and, for lexical and grammar, issues aligned to word indexes) and `versions` (pipeline version and the provider, model and prompt version of each stage). Raw provider payloads are not stored. The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
+The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` unique). Sections: `stages` (per stage `name` of `ASR`, `AZURE`, `FEATURES`, `JUDGE`, `status` of `PENDING`, `RUNNING`, `DONE`, `FAILED`, `SKIPPED`, `startedAt`, `finishedAt`, `durationMs`, `tries`, `errorCode`), `asr` (`rawText`, `cleanText`, `scoringText`, `provider`, `model`, `confidence`, `avgLogprob`, `maxCompressionRatio`, `durationSec`), `features` (`featureVersion`, `audio`, `prosody`, `asrQuality`, `fluency`, `qualityFlags`), `judgements` (per-criterion band, `confidence`, strengths, limitations and, for lexical and grammar, issues aligned to word indexes) and `versions` (pipeline version and the provider, model, config and prompt version of each stage). Raw provider payloads are not stored. The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
 ### 5.4. `AttemptEvidence`
 

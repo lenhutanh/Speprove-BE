@@ -5,6 +5,7 @@ export const ASSESSMENT_TOKENS = {
 export const STAGE = {
   ASR: 'ASR',
   AZURE: 'AZURE',
+  FEATURES: 'FEATURES',
   JUDGE: 'JUDGE'
 } as const
 
@@ -38,7 +39,7 @@ export const SCORING_FAILURE = {
 
 export type ScoringFailureCode = (typeof SCORING_FAILURE)[keyof typeof SCORING_FAILURE]
 
-const SCORING_STAGES: Stage[] = [STAGE.ASR, STAGE.AZURE, STAGE.JUDGE]
+const SCORING_STAGES: Stage[] = [STAGE.ASR, STAGE.AZURE, STAGE.FEATURES, STAGE.JUDGE]
 
 export const FAILURE_CODE_STAGES: Record<ScoringFailureCode, readonly FailureStage[]> = {
   [SCORING_FAILURE.PROVIDER_TIMEOUT]: SCORING_STAGES,
@@ -67,7 +68,8 @@ export const ASSESSMENT_RESILIENCE = {
   STT: 'groq-stt',
   LLM: 'groq-llm',
   PRONUNCIATION: 'azure-speech',
-  ANALYZER: 'speprove-analyzer'
+  ANALYZER: 'speprove-analyzer',
+  ANALYZER_FEATURES: 'speprove-analyzer-features'
 } as const
 
 export const SCORING_VERSION = 'v1'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SpeechMapper } from '../speech.mapper'
 import type { PronunciationAssessmentResult } from '../adapters/speech-assessment/pronunciation-assessment.provider.interface'
-import { computeFluencyMetrics, extractPauses } from './fluency-metrics.util'
+import { computeFluencyMetrics, computeTemporalFluency, extractPauses } from './fluency-metrics.util'
 
 const mapper = new SpeechMapper()
 
@@ -76,6 +76,61 @@ describe('computeFluencyMetrics', () => {
       pauseRatio: 0,
       meanLengthOfRun: 0,
       pauses: []
+    })
+  })
+})
+
+describe('computeTemporalFluency', () => {
+  it('computes syllable rates, pause rate, mean/max pause, and MLR split on all pauses >= 0.25s', () => {
+    const evidence = mapper.toEvidenceWords([
+      word(0, 'I', 0, 0.3),
+      word(1, 'think', 0.4, 0.4),
+      word(2, 'business', 0.8, 0.2),
+      word(3, 'is', 2.2, 0.2),
+      word(4, 'very', 2.5, 0.1),
+      word(5, 'comfortable', 3.0, 0.5)
+    ])
+    const pauses = extractPauses(evidence)
+    const result = computeTemporalFluency(evidence, pauses)
+
+    expect(result).toEqual({
+      speechDurationSec: 3.5,
+      wordCount: 6,
+      syllableCount: 10,
+      speechRateWpm: 102.9,
+      articulationRateWpm: 189.5,
+      syllableSpeechRate: 2.86,
+      syllableArticulationRate: 5.26,
+      pauseCount: 2,
+      longPauseCount: 1,
+      pauseRatePerMin: 34.3,
+      meanPauseDurationSec: 0.8,
+      maxPauseDurationSec: 1.2,
+      totalPauseDurationSec: 1.6,
+      pauseRatio: 0.46,
+      meanLengthOfRunWords: 2,
+      meanLengthOfRunSyllables: 3.3
+    })
+  })
+
+  it('returns zero metrics for empty words', () => {
+    expect(computeTemporalFluency([], [])).toEqual({
+      speechDurationSec: 0,
+      wordCount: 0,
+      syllableCount: 0,
+      speechRateWpm: 0,
+      articulationRateWpm: 0,
+      syllableSpeechRate: 0,
+      syllableArticulationRate: 0,
+      pauseCount: 0,
+      longPauseCount: 0,
+      pauseRatePerMin: 0,
+      meanPauseDurationSec: 0,
+      maxPauseDurationSec: 0,
+      totalPauseDurationSec: 0,
+      pauseRatio: 0,
+      meanLengthOfRunWords: 0,
+      meanLengthOfRunSyllables: 0
     })
   })
 })

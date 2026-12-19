@@ -140,9 +140,86 @@ describe('AnalyzerAudioAnalysisProvider', () => {
       provider.measureSpeech({ audioUrl: 'https://r2.example/a.wav', fileId: 'file-4' })
     ).rejects.toMatchObject({
       name: AnalyzerHttpError.name,
+      status: 503,
       statusCode: 503,
       errorCode: ANALYZER_ERROR_CODES.SERVICE_UNAVAILABLE,
       retryAfter: '1'
     })
+  })
+
+  it('calls POST /v1/speech-features with speech-features scope and returns acoustic metrics', async () => {
+    const { provider, signer } = makeProvider()
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const responseBody = {
+      speechSeconds: 12.5,
+      totalSeconds: 15.0,
+      speechRatio: 0.833,
+      snrDb: 19.2,
+      clippingRatio: 0.0001,
+      voicedRatio: 0.71,
+      f0MeanHz: 165.4,
+      f0SdSemitones: 2.6,
+      f0RangeSemitones: 8.9,
+      intensitySdDb: 5.1,
+      intensityRangeDb: 16.4,
+      durationMs: 95
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(makeStream(payload), {
+          status: 200,
+          headers: { 'content-length': String(payload.byteLength) }
+        })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(responseBody), { status: 200 }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    const result = await provider.extractAudioFeatures({
+      audioUrl: 'https://r2.example/speech.wav',
+      fileId: 'file-5',
+      requestId: 'req-features-1'
+    })
+
+    expect(result).toEqual(responseBody)
+    expect(signer.sign).toHaveBeenCalledWith(ANALYZER_JWT.SCOPE_SPEECH_FEATURES)
+    const [url] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(url).toBe('http://analyzer.internal:8000/v1/speech-features')
+  })
+
+  it('accepts null optional acoustic fields and rejects malformed speech-features response', async () => {
+    const { provider } = makeProvider()
+    const payload = new Uint8Array([1, 2])
+    const nullableBody = {
+      speechSeconds: 1.0,
+      totalSeconds: 1.0,
+      speechRatio: 1.0,
+      snrDb: null,
+      clippingRatio: 0,
+      voicedRatio: 0,
+      f0MeanHz: null,
+      f0SdSemitones: null,
+      f0RangeSemitones: null,
+      intensitySdDb: null,
+      intensityRangeDb: null,
+      durationMs: 12
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(makeStream(payload), { status: 200, headers: { 'content-length': '2' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(nullableBody), { status: 200 }))
+      .mockResolvedValueOnce(new Response(makeStream(payload), { status: 200, headers: { 'content-length': '2' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ speechSeconds: 1.0 }), { status: 200 }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    const okResult = await provider.extractAudioFeatures({
+      audioUrl: 'https://r2.example/unvoiced.wav',
+      fileId: 'file-6'
+    })
+    expect(okResult).toEqual(nullableBody)
+
+    await expect(
+      provider.extractAudioFeatures({ audioUrl: 'https://r2.example/bad-shape.wav', fileId: 'file-7' })
+    ).rejects.toMatchObject({ name: AnalyzerHttpError.name, status: 502 })
   })
 })

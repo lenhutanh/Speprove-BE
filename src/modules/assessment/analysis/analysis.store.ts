@@ -31,6 +31,10 @@ export class AnalysisStore {
       pronunciation: evidence?.pronunciation ?? [],
       pauses: evidence?.pauses ?? [],
       audioDurationSec: evidence?.audioDurationSec,
+      features:
+        analysis?.features && 'featureVersion' in analysis.features
+          ? (analysis.features as PipelineState['features'])
+          : null,
       judgements: analysis?.judgements ?? [],
       versions: { pipeline: SCORING_VERSION, ...(analysis?.versions ?? {}) }
     }
@@ -46,6 +50,7 @@ export class AnalysisStore {
             attemptId,
             stages: state.stages,
             asr: state.asr,
+            features: state.features ?? {},
             judgements: state.judgements,
             versions: state.versions
           },

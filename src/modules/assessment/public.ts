@@ -1,8 +1,21 @@
 export { AssessmentService } from './assessment.service'
 export { AudioQualityGateService } from './audio-quality-gate.service'
 export type { AudioQualityGateInput, AudioQualityGateResult } from './audio-quality-gate.service'
+export { SpeechFeaturesService } from './features/speech-features.service'
+export type { ExtractSpeechFeaturesInput } from './features/speech-features.service'
+export { FEATURE_VERSION, SPEECH_FEATURE_LIMITS, SPEECH_QUALITY_FLAG } from './features/speech-features.constants'
+export type {
+  SpeechFeaturesAsrQuality,
+  SpeechFeaturesAudio,
+  SpeechFeaturesProsody,
+  SpeechFeaturesRecord,
+  SpeechQualityFlag,
+  TemporalFluencyMetrics
+} from './features/speech-features.type'
 export { AudioUnreadableError } from './ports/audio-analysis.provider.interface'
 export type {
+  AudioFeaturesMeasure,
+  ExtractAudioFeaturesInput,
   IAudioAnalysisProvider,
   MeasureSpeechInput,
   SpeechMeasure

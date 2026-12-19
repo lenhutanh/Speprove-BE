@@ -69,10 +69,10 @@ describe('scoring flow', () => {
     })
     expect(stored?.duration).toBe(4)
     expect(stored?.failure ?? null).toBeNull()
-    expect([harness.calls.stt, harness.calls.azure, harness.calls.llm]).toEqual([1, 1, 1])
+    expect([harness.calls.stt, harness.calls.azure, harness.calls.features, harness.calls.llm]).toEqual([1, 1, 1, 1])
   })
 
-  it('[AC10, AC11] records each stage and keeps normalized evidence without a raw payload', async () => {
+  it('[AC10, AC11] records each stage, features, and normalized evidence without a raw payload', async () => {
     const account = await createAccount(100)
     const { attemptId } = await submitPractice(account._id)
 
@@ -82,6 +82,7 @@ describe('scoring flow', () => {
     expect(analysis?.stages.map((stage) => [stage.name, stage.status, stage.tries])).toEqual([
       ['ASR', 'DONE', 1],
       ['AZURE', 'DONE', 1],
+      ['FEATURES', 'DONE', 1],
       ['JUDGE', 'DONE', 1]
     ])
     expect(analysis?.stages.every((stage) => typeof stage.durationMs === 'number')).toBe(true)
@@ -91,10 +92,18 @@ describe('scoring flow', () => {
       scoringText: 'I think that, it is good.',
       provider: 'groq'
     })
+    expect(analysis?.features).toMatchObject({
+      featureVersion: 'v1',
+      audio: { speechSeconds: 3.5, totalSeconds: 4, snrDb: 18.5 },
+      prosody: { voicedRatio: 0.65, f0SdSemitones: 2.4, f0RangeSemitones: 8.1 },
+      fluency: { wordCount: 6, pauseCount: 2, longPauseCount: 1 },
+      qualityFlags: ['SHORT_SPEECH']
+    })
     expect(analysis?.versions).toMatchObject({
       pipeline: 'v1',
       asr: { provider: 'groq', model: 'whisper-large-v3' },
       pronunciation: { provider: 'azure' },
+      features: { provider: 'speprove-analyzer', config: 'v1' },
       judge: { provider: 'groq', promptVersion: 'speaking-evaluation-v3' }
     })
     expect(analysis?.judgements[0].grammar?.issues?.[0]).toMatchObject({ startWordIndex: 1, endWordIndex: 2 })
@@ -119,7 +128,7 @@ describe('scoring flow', () => {
 
     await runLastJob()
 
-    expect(harness.calls.urls).toBe(2)
+    expect(harness.calls.urls).toBe(3)
   })
 
   it('[AC10, AC22] emits the ordered stage list to the owner only, for a practice answer', async () => {
@@ -132,9 +141,9 @@ describe('scoring flow', () => {
     const updates = harness.emits.filter((emit) => emit.event === 'attempt:updated').map((emit) => emit.data)
     expect(updates.every((update) => update.attemptId === attemptId)).toBe(true)
     const lastStages = (updates.at(-2)?.stages as { name: string; status: string }[]).map((stage) => stage.name)
-    expect(lastStages).toEqual(['ASR', 'AZURE', 'JUDGE'])
+    expect(lastStages).toEqual(['ASR', 'AZURE', 'FEATURES', 'JUDGE'])
     expect(updates[0]).toMatchObject({
-      stages: [{ name: 'ASR', status: 'RUNNING' }, expect.anything(), expect.anything()]
+      stages: [{ name: 'ASR', status: 'RUNNING' }, expect.anything(), expect.anything(), expect.anything()]
     })
     expect(updates.at(-1)).toMatchObject({ status: 'DONE' })
     expect(harness.notifications.completed).toEqual([])
@@ -158,8 +167,13 @@ describe('scoring flow', () => {
       estimated: true,
       confidence: 0
     })
-    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual(['DONE', 'SKIPPED', 'SKIPPED'])
-    expect([harness.calls.azure, harness.calls.llm]).toEqual([0, 0])
+    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual([
+      'DONE',
+      'SKIPPED',
+      'SKIPPED',
+      'SKIPPED'
+    ])
+    expect([harness.calls.azure, harness.calls.features, harness.calls.llm]).toEqual([0, 0, 0])
   })
 
   it('[AC15] retries a transient provider error once and then succeeds', async () => {
@@ -208,7 +222,12 @@ describe('scoring flow', () => {
     const stored = await statusOf(attemptId)
     expect(stored?.failure).toMatchObject({ stage: 'JUDGE', code: 'OUTPUT_INVALID' })
     expect(harness.calls.llm).toBe(2)
-    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual(['DONE', 'DONE', 'FAILED'])
+    expect((await analysisOf(attemptId))?.stages.map((stage) => stage.status)).toEqual([
+      'DONE',
+      'DONE',
+      'DONE',
+      'FAILED'
+    ])
   })
 
   it('[AC16] an unexpected error is recorded as INTERNAL', async () => {
@@ -220,5 +239,37 @@ describe('scoring flow', () => {
 
     expect((await statusOf(attemptId))?.failure).toMatchObject({ stage: 'AZURE', code: 'INTERNAL' })
     expect(harness.calls.azure).toBe(1)
+  })
+
+  it('retries transient FEATURES failure once then fails closed before JUDGE and refunds credit', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.featuresError = () => Object.assign(new Error('Analyzer overloaded'), { status: 503 })
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.status).toBe('FAILED')
+    expect(stored?.failure).toMatchObject({ stage: 'FEATURES', code: 'PROVIDER_UNAVAILABLE' })
+    expect(stored?.refundedAt).toBeTruthy()
+    expect(harness.calls.features).toBe(2)
+    expect(harness.calls.llm).toBe(0)
+    expect(await CreditLog.countDocuments({ userId: account._id, type: 'plus' })).toBe(1)
+  })
+
+  it('fails closed immediately at FEATURES on non-retryable 422 without calling JUDGE and refunds credit', async () => {
+    const account = await createAccount(100)
+    const { attemptId } = await submitPractice(account._id)
+    harness.behavior.featuresError = () => Object.assign(new Error('Unreadable audio'), { status: 422 })
+
+    await runLastJob()
+
+    const stored = await statusOf(attemptId)
+    expect(stored?.status).toBe('FAILED')
+    expect(stored?.failure).toMatchObject({ stage: 'FEATURES', code: 'PROVIDER_REJECTED' })
+    expect(stored?.refundedAt).toBeTruthy()
+    expect(harness.calls.features).toBe(1)
+    expect(harness.calls.llm).toBe(0)
+    expect(await CreditLog.countDocuments({ userId: account._id, type: 'plus' })).toBe(1)
   })
 })

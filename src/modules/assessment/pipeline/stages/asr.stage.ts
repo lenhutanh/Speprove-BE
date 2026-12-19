@@ -1,8 +1,10 @@
+import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { ISTTProvider } from '../../adapters/stt/stt.provider.interface'
-import { IAudioUrlProvider } from '../../ports/audio-url.provider.interface'
 import { STAGE } from '../../assessment.constants'
+import { SPEECH_FEATURE_LIMITS } from '../../features/speech-features.constants'
+import { IAudioUrlProvider } from '../../ports/audio-url.provider.interface'
 import { IStage, PipelineState } from '../pipeline-state'
 
 @singleton()
@@ -27,8 +29,19 @@ export class AsrStage implements IStage {
       provider: provider.name,
       model: provider.model,
       confidence: result.confidence,
+      avgLogprob: result.avgLogprob,
+      maxCompressionRatio: result.maxCompressionRatio,
       durationSec: result.duration
     }
     state.versions.asr = { provider: provider.name, model: provider.model }
+
+    if (
+      typeof result.maxCompressionRatio === 'number' &&
+      result.maxCompressionRatio > SPEECH_FEATURE_LIMITS.MAX_ASR_COMPRESSION_RATIO
+    ) {
+      throw Object.assign(new Error('ASR output rejected due to high compression ratio'), {
+        status: StatusCodes.UNPROCESSABLE_ENTITY
+      })
+    }
   }
 }
