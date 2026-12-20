@@ -49,6 +49,7 @@ docs/
 │   ├── scoring-pipeline-v2/             # hybrid evidence-based scoring pipeline architecture (v2)
 │   ├── audio-quality-gate/              # S1 audio quality gate (Silero VAD in analyzer + BE submit check)
 │   ├── speech-features/                 # Stage 3 objective acoustic, prosodic, fluency, and lexical features
+│   ├── gop-pronunciation/               # Stage 2 self-hosted CTC-GOP pronunciation assessment & provider switch
 │   ├── measure-baseline/                # task list of the baseline measurement (tasks only, with results)
 │   ├── ci-quality-gates/                # task list of the CI quality gates (tasks only, with results)
 │   ├── module-layout/                   # move into core, config, main and ten modules without changing behavior
@@ -96,6 +97,7 @@ docs/
 | The planned scoring pipeline | [`specs/scoring-pipeline-v2/design.md`](./specs/scoring-pipeline-v2/design.md) |
 | The audio quality gate (S1, BE and analyzer) | [`specs/audio-quality-gate/design.md`](./specs/audio-quality-gate/design.md) |
 | Speech features extraction (Stage 3, BE and analyzer) | [`specs/speech-features/design.md`](./specs/speech-features/design.md) |
+| GOP pronunciation assessment (Stage 2, analyzer, BE, FE, infra) | [`specs/gop-pronunciation/design.md`](./specs/gop-pronunciation/design.md) |
 | What is planned until the defense | [`plan/backlog.md`](./plan/backlog.md) |
 | Numbers measured before the refactor | [`plan/baseline-2026-11-22.md`](./plan/baseline-2026-11-22.md) |
 | How to write or change a document | [`docs-update-guidelines.md`](./docs-update-guidelines.md) |

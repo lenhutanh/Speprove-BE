@@ -160,11 +160,11 @@ Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTes
 
 ### 5.3. `AttemptAnalysis`
 
-The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` unique). Sections: `stages` (per stage `name` of `ASR`, `AZURE`, `FEATURES`, `JUDGE`, `status` of `PENDING`, `RUNNING`, `DONE`, `FAILED`, `SKIPPED`, `startedAt`, `finishedAt`, `durationMs`, `tries`, `errorCode`), `asr` (`rawText`, `cleanText`, `scoringText`, `provider`, `model`, `confidence`, `avgLogprob`, `maxCompressionRatio`, `durationSec`), `features` (`featureVersion`, `audio`, `prosody`, `asrQuality`, `fluency`, `qualityFlags`), `judgements` (per-criterion band, `confidence`, strengths, limitations and, for lexical and grammar, issues aligned to word indexes) and `versions` (pipeline version and the provider, model, config and prompt version of each stage). Raw provider payloads are not stored. The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
+The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` unique). Sections: `stages` (per stage `name` of `ASR`, `PRONUNCIATION`, `FEATURES`, `JUDGE`, `status` of `PENDING`, `RUNNING`, `DONE`, `FAILED`, `SKIPPED`, `startedAt`, `finishedAt`, `durationMs`, `tries`, `errorCode`), `asr` (`rawText`, `cleanText`, `scoringText`, `provider`, `model`, `confidence`, `avgLogprob`, `maxCompressionRatio`, `durationSec`), `features` (`featureVersion`, `audio`, `prosody`, `asrQuality`, `fluency`, `qualityFlags`), `judgements` (per-criterion band, `confidence`, strengths, limitations and, for lexical and grammar, issues aligned to word indexes) and `versions` (pipeline version and the provider, model, config and prompt version of each stage). Raw provider payloads are not stored. The stages that fill it are in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
 ### 5.4. `AttemptEvidence`
 
-The facts measured from the audio (module `assessment`, 1 to 1, `attemptId` unique): `words` (`index`, `text`, `startTime`, `endTime`, `punctuationAfter`, in seconds), `pronunciation` (scores and per-word results), `pauses` and `audioDurationSec`. Fluency metrics are computed from these fields when needed, never stored.
+The facts measured from the audio (module `assessment`, 1 to 1, `attemptId` unique): `words` (`index`, `text`, `startTime`, `endTime`, `punctuationAfter`, in seconds), `pronunciation` (`source` of `'AZURE'` or `'GOP'`, optional `accentMatched`, `gopMean`, `npviVowel`, scores, and per-word/per-phoneme results including optional `gop` and `editOp`), `pauses` and `audioDurationSec`. Fluency metrics are computed from these fields when needed, never stored.
 
 ## 6. Billing
 
