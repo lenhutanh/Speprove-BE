@@ -28,6 +28,7 @@ const envSchema = z
     SCORING_CONCURRENCY: z.coerce.number().int().min(1).default(1),
     SCORING_RATE_MAX: z.coerce.number().int().positive().optional(),
     SCORING_RATE_DURATION_MS: z.coerce.number().int().positive().optional(),
+    PRONUNCIATION_PROVIDER: z.enum(['azure', 'gop']).default('azure'),
     RECONCILE_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
     RECONCILE_PENDING_AFTER_MS: z.coerce
       .number()
@@ -120,7 +121,8 @@ const envSchema = z
   })
   .superRefine((data, ctx) => {
     const gateEnabled = data.AUDIO_GATE_ENABLED ?? data.NODE_ENV === 'production'
-    if (!gateEnabled || isTest) return
+    const needsAnalyzer = gateEnabled || data.PRONUNCIATION_PROVIDER === 'gop'
+    if (!needsAnalyzer || isTest) return
     const requiredFields = [
       'ANALYZER_URL',
       'ANALYZER_JWT_PRIVATE_KEY',
@@ -133,7 +135,7 @@ const envSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [field],
-          message: `${field} is required when AUDIO_GATE_ENABLED is true`
+          message: `${field} is required when AUDIO_GATE_ENABLED is true or PRONUNCIATION_PROVIDER is gop`
         })
       }
     }
@@ -182,7 +184,8 @@ export const env = {
   SCORING: {
     CONCURRENCY: parsed.data.SCORING_CONCURRENCY,
     RATE_MAX: parsed.data.SCORING_RATE_MAX,
-    RATE_DURATION_MS: parsed.data.SCORING_RATE_DURATION_MS
+    RATE_DURATION_MS: parsed.data.SCORING_RATE_DURATION_MS,
+    PRONUNCIATION_PROVIDER: parsed.data.PRONUNCIATION_PROVIDER
   },
   RECONCILE: {
     INTERVAL_MS: parsed.data.RECONCILE_INTERVAL_MS,

@@ -96,11 +96,12 @@ export const AUDIO_FEATURES_RESULT = {
 }
 
 export const harness = {
-  calls: { stt: 0, azure: 0, features: 0, llm: 0, urls: 0 },
+  calls: { stt: 0, pronunciation: 0, features: 0, llm: 0, urls: 0 },
   behavior: {
     stt: null as null | (() => Error | null),
     transcript: 'I think that, it is good.',
-    azureError: null as null | (() => Error | null),
+    pronunciationError: null as null | (() => Error | null),
+    pronunciationResult: null as null | PronunciationAssessmentResult,
     featuresError: null as null | (() => Error | null),
     llmRaw: VALID_JUDGE_ANSWER,
     llmError: null as null | (() => Error | null),
@@ -117,10 +118,11 @@ export const harness = {
     part3: [] as { questionId: string }[]
   },
   reset() {
-    this.calls = { stt: 0, azure: 0, features: 0, llm: 0, urls: 0 }
+    this.calls = { stt: 0, pronunciation: 0, features: 0, llm: 0, urls: 0 }
     this.behavior.stt = null
     this.behavior.transcript = 'I think that, it is good.'
-    this.behavior.azureError = null
+    this.behavior.pronunciationError = null
+    this.behavior.pronunciationResult = null
     this.behavior.featuresError = null
     this.behavior.llmRaw = VALID_JUDGE_ANSWER
     this.behavior.llmError = null
@@ -154,14 +156,16 @@ export function registerPracticeFakes() {
       }
     }
   } as never)
-  container.registerInstance(AzurePronunciationAssessmentProvider, {
+  const pronunciationFake = {
     assess: async () => {
-      harness.calls.azure++
-      const error = harness.behavior.azureError?.()
+      harness.calls.pronunciation++
+      const error = harness.behavior.pronunciationError?.()
       if (error) throw error
-      return AZURE_RESULT
+      return harness.behavior.pronunciationResult ?? AZURE_RESULT
     }
-  } as never)
+  }
+  container.registerInstance(AzurePronunciationAssessmentProvider, pronunciationFake as never)
+  container.registerInstance(ASSESSMENT_TOKENS.IPronunciationAssessmentProvider, pronunciationFake as never)
   container.registerInstance(ASSESSMENT_TOKENS.IAudioAnalysisProvider, {
     measureSpeech: async () => ({ speechSeconds: 3.5, totalSeconds: 4.0, durationMs: 25 }),
     extractAudioFeatures: async () => {

@@ -222,4 +222,81 @@ describe('AnalyzerAudioAnalysisProvider', () => {
       provider.extractAudioFeatures({ audioUrl: 'https://r2.example/bad-shape.wav', fileId: 'file-7' })
     ).rejects.toMatchObject({ name: AnalyzerHttpError.name, status: 502 })
   })
+
+  it('streams multipart audio and referenceText to POST /v1/pronunciation with pronunciation scope', async () => {
+    const { provider, signer } = makeProvider()
+    const payload = new Uint8Array([10, 20, 30, 40])
+    const responseBody = {
+      modelName: 'wav2vec2-xlsr53-espeak-int8-v1',
+      accentMatched: 'EN_GB',
+      audioDuration: 2.0,
+      speechDuration: 1.6,
+      gopMean: -0.9,
+      gopStd: 0.4,
+      npviVowel: 54.2,
+      words: [
+        {
+          wordIndex: 0,
+          word: 'car',
+          offset: 0.1,
+          duration: 0.4,
+          gopMean: -0.9,
+          expectedIpa: 'kɑː',
+          spokenIpa: 'kɑː',
+          editOp: 'MATCH',
+          phonemes: [
+            {
+              symbol: 'k',
+              expectedIpa: 'k',
+              spokenIpa: 'k',
+              gop: -0.3,
+              editOp: 'MATCH',
+              isVowel: false,
+              offset: 0.1,
+              duration: 0.15
+            }
+          ]
+        }
+      ],
+      durationMs: 180
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(makeStream(payload), {
+          status: 200,
+          headers: { 'content-length': String(payload.byteLength) }
+        })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(responseBody), { status: 200 }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    const result = await provider.assessPronunciation({
+      audioUrl: 'https://r2.example/car.wav',
+      referenceText: 'car',
+      fileId: 'file-8',
+      requestId: 'req-pron-1'
+    })
+
+    expect(result).toEqual(responseBody)
+    expect(signer.sign).toHaveBeenCalledWith(ANALYZER_JWT.SCOPE_PRONUNCIATION)
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit & { duplex?: string }]
+    expect(url).toBe('http://analyzer.internal:8000/v1/pronunciation')
+    expect(init.duplex).toBe('half')
+    expect((init.headers as Record<string, string>)['Content-Type']).toContain('multipart/form-data; boundary=')
+  })
+
+  it('rejects malformed pronunciation response with 502', async () => {
+    const { provider } = makeProvider()
+    const payload = new Uint8Array([1, 2])
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(makeStream(payload), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ accentMatched: 'fr-fr' }), { status: 200 }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    await expect(
+      provider.assessPronunciation({ audioUrl: 'https://r2.example/bad.wav', referenceText: 'hello', fileId: 'file-9' })
+    ).rejects.toMatchObject({ name: AnalyzerHttpError.name, status: 502 })
+  })
 })

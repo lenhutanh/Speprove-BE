@@ -1,10 +1,50 @@
 export const ASSESSMENT_TOKENS = {
-  IAudioAnalysisProvider: Symbol('IAudioAnalysisProvider')
+  IAudioAnalysisProvider: Symbol('IAudioAnalysisProvider'),
+  IPronunciationAssessmentProvider: Symbol('IPronunciationAssessmentProvider')
 } as const
+
+export const PRONUNCIATION_PROVIDER = {
+  AZURE: 'azure',
+  GOP: 'gop'
+} as const
+
+export type PronunciationProviderName = (typeof PRONUNCIATION_PROVIDER)[keyof typeof PRONUNCIATION_PROVIDER]
+
+export const PRONUNCIATION_SOURCE = {
+  AZURE: 'AZURE',
+  GOP: 'GOP'
+} as const
+
+export type PronunciationSource = (typeof PRONUNCIATION_SOURCE)[keyof typeof PRONUNCIATION_SOURCE]
+
+export const PRONUNCIATION_ACCENT = {
+  EN_US: 'EN_US',
+  EN_GB: 'EN_GB'
+} as const
+
+export type PronunciationAccent = (typeof PRONUNCIATION_ACCENT)[keyof typeof PRONUNCIATION_ACCENT]
+
+export const PRONUNCIATION_EDIT_OP = {
+  MATCH: 'MATCH',
+  SUBSTITUTION: 'SUBSTITUTION',
+  DELETION: 'DELETION',
+  INSERTION: 'INSERTION'
+} as const
+
+export type PronunciationEditOp = (typeof PRONUNCIATION_EDIT_OP)[keyof typeof PRONUNCIATION_EDIT_OP]
+
+export const PRONUNCIATION_ERROR_TYPE = {
+  NONE: 'None',
+  MISPRONUNCIATION: 'Mispronunciation',
+  OMISSION: 'Omission',
+  INSERTION: 'Insertion'
+} as const
+
+export type PronunciationErrorType = (typeof PRONUNCIATION_ERROR_TYPE)[keyof typeof PRONUNCIATION_ERROR_TYPE]
 
 export const STAGE = {
   ASR: 'ASR',
-  AZURE: 'AZURE',
+  PRONUNCIATION: 'PRONUNCIATION',
   FEATURES: 'FEATURES',
   JUDGE: 'JUDGE'
 } as const
@@ -39,7 +79,7 @@ export const SCORING_FAILURE = {
 
 export type ScoringFailureCode = (typeof SCORING_FAILURE)[keyof typeof SCORING_FAILURE]
 
-const SCORING_STAGES: Stage[] = [STAGE.ASR, STAGE.AZURE, STAGE.FEATURES, STAGE.JUDGE]
+const SCORING_STAGES: Stage[] = [STAGE.ASR, STAGE.PRONUNCIATION, STAGE.FEATURES, STAGE.JUDGE]
 
 export const FAILURE_CODE_STAGES: Record<ScoringFailureCode, readonly FailureStage[]> = {
   [SCORING_FAILURE.PROVIDER_TIMEOUT]: SCORING_STAGES,
@@ -69,7 +109,8 @@ export const ASSESSMENT_RESILIENCE = {
   LLM: 'groq-llm',
   PRONUNCIATION: 'azure-speech',
   ANALYZER: 'speprove-analyzer',
-  ANALYZER_FEATURES: 'speprove-analyzer-features'
+  ANALYZER_FEATURES: 'speprove-analyzer-features',
+  ANALYZER_PRONUNCIATION: 'speprove-analyzer-pronunciation'
 } as const
 
 export const SCORING_VERSION = 'v1'
@@ -84,6 +125,27 @@ export const PRONUNCIATION_INFO = {
   name: 'azure',
   model: 'speech-pronunciation-assessment',
   config: 'ipa-nbest-v1'
+} as const
+
+export const GOP_PRONUNCIATION_INFO = {
+  name: 'gop',
+  config: 'ctc-gop-sf-v1'
+} as const
+
+export const GOP_PRONUNCIATION_LIMITS = {
+  REQUEST_TIMEOUT_MS: 60_000,
+  MAX_CONCURRENT_CALLS: 1,
+  BULKHEAD_QUEUE_SIZE: 8,
+  CIRCUIT_FAILURE_THRESHOLD: 5,
+  CIRCUIT_HALF_OPEN_AFTER_MS: 30_000,
+  MIN_SCORE: 0,
+  MAX_SCORE: 100,
+  ACCURACY_WEIGHT: 0.8,
+  COMPLETENESS_WEIGHT: 0.2,
+  SCORE_MIDPOINT: -4.6,
+  SCORE_SLOPE: 0.5,
+  MISPRONUNCIATION_THRESHOLD: 60,
+  OMISSION_GOP_THRESHOLD: -12.0
 } as const
 
 export const NO_WORDS_BAND = 1

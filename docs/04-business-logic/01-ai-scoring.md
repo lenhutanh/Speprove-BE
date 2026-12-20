@@ -1,8 +1,8 @@
 # AI Scoring Flow
 
-> A learner's spoken answer (one practice question, or each question of a mock test) passes a synchronous S1 audio quality gate (`POST /v1/vad`) before credit deduction, and is then scored by the `assessment` module in **one BullMQ job** that runs four stages in order: **ASR → AZURE → FEATURES → JUDGE**. The `practice` module owns attempts, mock tests, credits and refunds, and listens to `assessment` through an interface. Mock tests add one aggregation job that computes the band of the whole test.
+> A learner's spoken answer (one practice question, or each question of a mock test) passes a synchronous S1 audio quality gate (`POST /v1/vad`) before credit deduction, and is then scored by the `assessment` module in **one BullMQ job** that runs four stages in order: **ASR → PRONUNCIATION → FEATURES → JUDGE**. The `practice` module owns attempts, mock tests, credits and refunds, and listens to `assessment` through an interface. Mock tests add one aggregation job that computes the band of the whole test.
 >
-> Specs: [`specs/practice-assessment/`](../specs/practice-assessment/design.md), [`specs/audio-quality-gate/`](../specs/audio-quality-gate/design.md), and [`specs/speech-features/`](../specs/speech-features/design.md).
+> Specs: [`specs/practice-assessment/`](../specs/practice-assessment/design.md), [`specs/audio-quality-gate/`](../specs/audio-quality-gate/design.md), [`specs/speech-features/`](../specs/speech-features/design.md), and [`specs/gop-pronunciation/`](../specs/gop-pronunciation/design.md).
 
 ## 1. Context
 
@@ -29,7 +29,7 @@ sequenceDiagram
     P-->>FE: attempt (PENDING)
     Q->>A: process
     A->>L: onStageChanged (attempt SCORING)
-    A->>Ext: ASR (Groq STT), AZURE, FEATURES (analyzer /v1/speech-features + BE), JUDGE (Groq LLM)
+    A->>Ext: ASR (Groq STT), PRONUNCIATION (Azure or analyzer /v1/pronunciation), FEATURES (analyzer /v1/speech-features + BE), JUDGE (Groq LLM)
     A->>L: onCompleted (summary) or onFailed (stage, code)
     L->>L: Attempt DONE or FAILED
     L-->>FE: socket attempt:updated (practice only)
@@ -39,13 +39,13 @@ sequenceDiagram
 | Stage | What it does | Writes to |
 | :--- | :--- | :--- |
 | `ASR` | Groq STT on a fresh download URL. Aggregates `avgLogprob`, `confidence`, and `maxCompressionRatio` (`> 2.4` fails stage `ASR` as `PROVIDER_REJECTED`) | `AttemptAnalysis.asr` |
-| `AZURE` | Azure Pronunciation Assessment with `normalizeForAssessment(rawText)` as reference. `SpeechMapper` builds the display and scoring transcripts, words with times, pauses and pronunciation scores | `AttemptEvidence` (`words`, `pauses`, `pronunciation`), `AttemptAnalysis.asr` texts |
+| `PRONUNCIATION` | `PronunciationStage` delegates to `IPronunciationAssessmentProvider` selected by `PRONUNCIATION_PROVIDER` (`azure` default per D7, or `gop` via `speprove-analyzer` `POST /v1/pronunciation` with CTC-GOP, `espeak-ng` `en-us`/`en-gb`, and `npviVowel`). `SpeechMapper` builds display/scoring transcripts, words with times, pauses, and pronunciation evidence (`source: 'AZURE' \| 'GOP'`) | `AttemptEvidence` (`words`, `pauses`, `pronunciation`), `AttemptAnalysis.asr` texts |
 | `FEATURES` | `SpeechFeaturesService`: streams audio on a fresh URL to `speprove-analyzer` `POST /v1/speech-features` (SNR, clipping, Praat gender-independent F0 semitones & intensity; fail-closed on errors or zero speech) and computes BE temporal fluency (syllables/s, `pauseRatePerMin`, `meanPauseDurationSec`, `MLR` on `>= 0.25s`) and `qualityFlags` | `AttemptAnalysis.features`, `AttemptAnalysis.versions.features` |
 | `JUDGE` | `LLMEvaluator`: `evaluator-prompt.builder` → Groq LLM → `evaluator-response.parser` (validation) → rule-based scorer | `AttemptAnalysis.judgements`; the listener writes `Attempt.summary` |
 
 2.1. `StageRunner` (`src/modules/assessment/pipeline/stage-runner.ts`) runs the stages. It skips a stage that is `DONE` or `SKIPPED`, so a queue retry redoes only the failed stage and never calls a finished provider again. Before each stage it asks the listener `isActive(attemptId)`; an attempt that is no longer `PENDING` or `SCORING` (for example because its mock test already failed) stops there and costs no more provider calls.
-2.2. Before each provider call of `ASR`, `AZURE`, and `FEATURES` (including a retry) the stage asks `IAudioUrlProvider` for a fresh download URL (`FileAudioUrlProvider`, which uses `FileService.getDownloadUrl`). No URL is stored in a job or a document.
-2.3. **No words:** when the transcript has no letter or digit, `AZURE`, `FEATURES`, and `JUDGE` are `SKIPPED`, every band is 1 (`NO_WORDS_BAND`), `confidence` is 0, `estimated` is true and the attempt ends `DONE`. The credit is kept: the answer was scored.
+2.2. Before each provider call of `ASR`, `PRONUNCIATION`, and `FEATURES` (including a retry) the stage asks `IAudioUrlProvider` for a fresh download URL (`FileAudioUrlProvider`, which uses `FileService.getDownloadUrl`). No URL is stored in a job or a document.
+2.3. **No words:** when the transcript has no letter or digit, `PRONUNCIATION`, `FEATURES`, and `JUDGE` are `SKIPPED`, every band is 1 (`NO_WORDS_BAND`), `confidence` is 0, `estimated` is true and the attempt ends `DONE`. The credit is kept: the answer was scored.
 2.4. **Fluency metrics:** v1 `computeFluencyMetrics` (`src/modules/assessment/features/fluency-metrics.util.ts`) derives display fluency metrics from stored words and pauses on demand (`MIN_PAUSE_SECONDS` 0.25 s per de Jong & Bosker, 2013; `LONG_PAUSE_THRESHOLD` 1.0 s). Stage `FEATURES` persists v2 `AttemptAnalysis.features` (`featureVersion: 'v1'`), including acoustic/prosodic measurements from `speprove-analyzer`, `computeTemporalFluency` (syllable rates, `pauseRatePerMin`, `meanPauseDurationSec`, and `MLR` split on all pauses `>= 0.25 s` per Bosker et al., 2013), ASR quality, and `qualityFlags`. The front end shows a pause from 0.5 seconds (a convention, not calibrated) and in red above 1 second.
 2.5. Raw provider payloads are not stored.
 
@@ -79,7 +79,7 @@ sequenceDiagram
 
 ## 5. Failures, retries and refunds
 
-5.1. **Failure catalog** (`SCORING_FAILURE` in `assessment.constants.ts`, `failure = { stage, code, message, at }`): `PROVIDER_TIMEOUT`, `PROVIDER_RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `PROVIDER_AUTH_OR_QUOTA`, `PROVIDER_REJECTED`, `OUTPUT_INVALID` (JUDGE only), `STAGE_TIMEOUT` (set only by the reconciler, section 5.5), `JOB_LOST` (SUBMIT only), `INTERNAL`. `FAILURE_CODE_STAGES` lists the stages where a code is valid; `classifyFailure` turns any other combination into `INTERNAL`. The stage is one of `ASR`, `AZURE`, `FEATURES`, `JUDGE`, `SUBMIT`.
+5.1. **Failure catalog** (`SCORING_FAILURE` in `assessment.constants.ts`, `failure = { stage, code, message, at }`): `PROVIDER_TIMEOUT`, `PROVIDER_RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `PROVIDER_AUTH_OR_QUOTA`, `PROVIDER_REJECTED`, `OUTPUT_INVALID` (JUDGE only), `STAGE_TIMEOUT` (set only by the reconciler, section 5.5), `JOB_LOST` (SUBMIT only), `INTERNAL`. `FAILURE_CODE_STAGES` lists the stages where a code is valid; `classifyFailure` turns any other combination into `INTERNAL`. The stage is one of `ASR`, `PRONUNCIATION`, `FEATURES`, `JUDGE`, `SUBMIT`.
 5.2. **Automatic retry:** each stage runs at most `STAGE_MAX_TRIES` (2) times, so a failed stage is retried once. The count is kept in the stage record (`tries`). When a stage fails with `PROVIDER_TIMEOUT`, `PROVIDER_RATE_LIMITED`, `PROVIDER_UNAVAILABLE` or `OUTPUT_INVALID` on its first try, the runner leaves the stage `RUNNING` and throws `StageRetryError`; BullMQ runs the job again after its exponential backoff (2 s, kept by Redis, so no worker slot is held) and the runner redoes only that stage, because `DONE` stages are skipped. A second failure of the same stage, or any other code (auth, quota, rejected input, an open circuit breaker), marks the stage `FAILED`, reports the failure and ends the run. The next stage starts with its own two tries. The job allows `SCORING_JOB_ATTEMPTS` runs (one plus one retry per stage)..
 5.2.1. **Provider resilience:** each adapter wraps its own call in a `ResilienceClient` (`core/resilience`) named `groq-stt`, `groq-llm` or `azure-speech` (`ASSESSMENT_RESILIENCE`): a timeout of `AI_TIMEOUT_MS` (`TaskCancelledError`, classified `PROVIDER_TIMEOUT`) and a circuit breaker that opens after five consecutive transient failures (`BrokenCircuitError`, classified `PROVIDER_UNAVAILABLE`). The Groq SDK's own retries are off (`maxRetries: 0`) so that retries happen only in the queue (section 5.2). The runner has no timeout of its own.
 5.3. **No re-score.** A failure is final. The learner submits the answer again (practice, charged like any submit) or starts a new mock test. `FAILED` has no way out: nothing moves an attempt from `FAILED` to `SCORING`, and `DONE` is reached only from `SCORING`, so a late result can never revive a refunded attempt. The job id is `${attemptId}-${runs}` (BullMQ does not accept `:` in a custom id).
@@ -102,7 +102,7 @@ sequenceDiagram
 - `src/modules/assessment/assessment.service.ts`: `submit`, `process`, `getResult`, `setListener`.
 - `src/modules/assessment/audio-quality-gate.service.ts`: S1 audio quality gate (`POST /v1/vad`).
 - `src/modules/assessment/features/`: `speech-features.service.ts`, `fluency-metrics.util.ts`, `syllable-counter.util.ts`, `speech-features.constants.ts`, `speech-features.type.ts`.
-- `src/modules/assessment/pipeline/`: `stage-runner.ts`, `classify-failure.util.ts`, `stages/` (`asr`, `azure`, `features`, `judge`).
+- `src/modules/assessment/pipeline/`: `stage-runner.ts`, `classify-failure.util.ts`, `stages/` (`asr`, `pronunciation`, `features`, `judge`).
 - `src/modules/assessment/jobs/scoring.producer.ts`, `scoring.consumer.ts`.
 - `src/modules/assessment/adapters/{audio-analysis,stt,speech-assessment,evaluator,llm,audio-url}`.
 

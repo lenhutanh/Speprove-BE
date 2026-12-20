@@ -1,18 +1,29 @@
 import { container } from 'tsyringe'
+import { env } from '~/config/env.config'
 import { TOKENS } from '~/core/di/di.constants'
 import { AnalyzerAudioAnalysisProvider } from './adapters/audio-analysis/analyzer-audio-analysis.provider'
 import { FileAudioUrlProvider } from './adapters/audio-url/file-audio-url.provider'
 import { GroqLLMProvider } from './adapters/llm/groq-llm.provider'
+import { AzurePronunciationAssessmentProvider } from './adapters/speech-assessment/azure-pronunciation-assessment.provider'
+import { GopPronunciationAssessmentProvider } from './adapters/speech-assessment/gop-pronunciation-assessment.provider'
 import { GroqSTTProvider } from './adapters/stt/groq-stt.provider'
 import { AttemptAnalysisRepository } from './analysis/attempt-analysis.repository'
 import { AttemptEvidenceRepository } from './analysis/attempt-evidence.repository'
-import { ASSESSMENT_TOKENS } from './assessment.constants'
+import { ASSESSMENT_TOKENS, PRONUNCIATION_PROVIDER } from './assessment.constants'
 
 export const registerAssessmentModule = () => {
   container.registerSingleton(TOKENS.ISTTProvider, GroqSTTProvider)
   container.registerSingleton(TOKENS.ILLMProvider, GroqLLMProvider)
   container.registerSingleton(TOKENS.IAudioUrlProvider, FileAudioUrlProvider)
   container.registerSingleton(ASSESSMENT_TOKENS.IAudioAnalysisProvider, AnalyzerAudioAnalysisProvider)
+  if (env.SCORING.PRONUNCIATION_PROVIDER === PRONUNCIATION_PROVIDER.GOP) {
+    container.registerSingleton(ASSESSMENT_TOKENS.IPronunciationAssessmentProvider, GopPronunciationAssessmentProvider)
+  } else {
+    container.registerSingleton(
+      ASSESSMENT_TOKENS.IPronunciationAssessmentProvider,
+      AzurePronunciationAssessmentProvider
+    )
+  }
   container.registerSingleton(TOKENS.IAttemptAnalysisRepository, AttemptAnalysisRepository)
   container.registerSingleton(TOKENS.IAttemptEvidenceRepository, AttemptEvidenceRepository)
 }
