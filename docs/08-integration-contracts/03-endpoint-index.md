@@ -207,6 +207,12 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/vocabulary/:id` | required | VOCABULARY:UPDATE | - |  |
 | DELETE | `/vocabulary/:id` | required | VOCABULARY:DELETE | - |  |
 | PUT | `/vocabulary/:id/status` | required | VOCABULARY:UPDATE | - |  |
+| GET | `/vocabulary/:id` | required | VOCABULARY:LIST | - |  |
+| GET | `/vocabulary/:id/questions` | required | VOCABULARY:LIST, QUESTION:LIST | - |  |
+| DELETE | `/vocabulary/:id/questions/:questionId` | required | VOCABULARY:UPDATE | - |  |
+| GET | `/vocabulary/counts` | required | VOCABULARY:LIST | - |  |
+| POST | `/vocabulary/links` | required | VOCABULARY:UPDATE | - |  |
+| POST | `/vocabulary/import` | required | VOCABULARY:CREATE | 10 per minute per account |  |
 
 ### 2.19. `/voice-room`
 

@@ -111,9 +111,9 @@ Links a question to a forecast. Fields: `forecastId`, `forecastTopicId` (require
 
 ### 4.6. `Vocabulary`
 
-A word or phrase of the catalog, entered by an admin and shared between questions. Fields: `text` (1 to 255), `normalizedText`, `type` (`NOUN`, `VERB`, `ADJECTIVE`, `ADVERB`, `PREPOSITION`, `CONJUNCTION`, `PHRASAL_VERB`, `PHRASE`, `IDIOM`), `ipa` (optional, 1 to 100), `level` (`basic`, `intermediate`, `advanced`), `meaningVi` and `example` (1 to 500), `status` (`ACTIVE`, `INACTIVE`). Unique: `(normalizedText, type)`.
+A word or phrase of the catalog, entered by an admin and shared between questions. Fields: `text` (1 to 255), `normalizedText`, `type` (`NOUN`, `VERB`, `ADJECTIVE`, `ADVERB`, `PREPOSITION`, `CONJUNCTION`, `PHRASAL_VERB`, `PHRASE`, `IDIOM`), `ipaUs` and `ipaUk` (optional, 1 to 100, between slashes), `level` (`BASIC`, `INTERMEDIATE`, `ADVANCED`), `cefr` (`A1` to `C2`), `meaningVi` and `example` (1 to 500), `status` (`ACTIVE`, `INACTIVE`). Unique: `(normalizedText, type)`.
 
-4.6.1. `level` follows the CEFR label of a dictionary: A1-A2 `basic`, B1-B2 `intermediate`, C1-C2 `advanced`.
+4.6.1. `cefr` is the label of a published word list (Cambridge English Vocabulary Profile or Oxford 3000/5000), or the admin's judgement for a phrase or an idiom with no label. The server derives `level` from it: A1-A2 `BASIC`, B1-B2 `INTERMEDIATE`, C1-C2 `ADVANCED`. A word made before `cefr` existed has a `level` only, until an admin edits it.
 
 ### 4.7. `QuestionVocabulary`
 

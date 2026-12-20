@@ -13,9 +13,15 @@ export class QuestionRepository extends BaseRepository<QuestionType> implements 
     super(Question)
   }
 
-  public async listByQuery({ parentId, ...query }: QuestionsQueryType): Promise<Page<Entity<QuestionType>>> {
+  public async listByQuery(
+    { parentId, ...query }: QuestionsQueryType,
+    ids?: string[]
+  ): Promise<Page<Entity<QuestionType>>> {
     // Cast here: the base model has no parentId path, so Mongoose would compare it as a string
-    const where = parentId ? { parentId: new Types.ObjectId(parentId) } : {}
+    const where = {
+      ...(parentId && { parentId: new Types.ObjectId(parentId) }),
+      ...(ids && { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } })
+    }
     return await this.list(QUESTION_LIST, query, where)
   }
 

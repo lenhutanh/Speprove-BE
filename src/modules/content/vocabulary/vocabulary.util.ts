@@ -1,3 +1,8 @@
+export const formatIpa = (value: string): string => {
+  const sounds = value.replace(/^[\s/[\]]+|[\s/[\]]+$/g, '')
+  return sounds && `/${sounds}/`
+}
+
 export const cleanVocabularyText = (text: string): string => text.trim().replace(/\s+/g, ' ')
 
 export const normalizeVocabularyText = (text: string): string =>
