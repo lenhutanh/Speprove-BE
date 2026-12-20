@@ -1,5 +1,6 @@
 import { singleton } from 'tsyringe'
 import { PronunciationAssessmentResult } from '~/modules/assessment/adapters/speech-assessment/pronunciation-assessment.provider.interface'
+import { PRONUNCIATION_SOURCE } from './assessment.constants'
 import type { EvidencePronunciation, EvidenceWord } from './analysis/attempt-evidence.model'
 
 const cleanWord = (s: string) => s.toLowerCase().replace(/[.,?!]/g, '')
@@ -48,13 +49,16 @@ export class SpeechMapper {
 
   toEvidencePronunciation(result: PronunciationAssessmentResult): EvidencePronunciation {
     return {
-      source: 'AZURE',
+      source: result.source ?? PRONUNCIATION_SOURCE.AZURE,
+      ...(result.accentMatched ? { accentMatched: result.accentMatched } : {}),
+      ...(result.gopMean !== undefined ? { gopMean: result.gopMean } : {}),
+      ...(result.npviVowel !== undefined ? { npviVowel: result.npviVowel } : {}),
       scores: {
         pron: result.pronunciationScore,
         accuracy: result.accuracyScore,
-        fluency: result.fluencyScore,
+        ...(result.fluencyScore !== undefined ? { fluency: result.fluencyScore } : {}),
         completeness: result.completenessScore,
-        prosody: result.prosody?.score
+        ...(result.prosody?.score !== undefined ? { prosody: result.prosody.score } : {})
       },
       words: result.words.map((word) => ({
         wordIndex: word.wordIndex,
@@ -67,6 +71,8 @@ export class SpeechMapper {
           expectedIpa: phoneme.expectedIpa,
           spokenIpa: phoneme.spokenIpa,
           score: phoneme.accuracyScore,
+          ...(phoneme.gop !== undefined ? { gop: phoneme.gop } : {}),
+          ...(phoneme.editOp ? { editOp: phoneme.editOp } : {}),
           startTime: phoneme.offset,
           endTime: phoneme.duration == null ? undefined : phoneme.offset + phoneme.duration
         }))

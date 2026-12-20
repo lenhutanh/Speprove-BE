@@ -64,7 +64,7 @@ describe('failure and refund', () => {
     expect(harness.notifications.refunded).toEqual([
       { userId: String(account._id), refType: 'attempt', refId: attemptId }
     ])
-    expect([harness.calls.stt, harness.calls.azure, harness.calls.llm]).toEqual([1, 1, 2])
+    expect([harness.calls.stt, harness.calls.pronunciation, harness.calls.llm]).toEqual([1, 1, 2])
   })
 
   it('[AC17, AC20a] a result that arrives after the failure changes nothing and shows no score', async () => {
@@ -261,7 +261,7 @@ describe('failure and refund', () => {
           $set: {
             stages: [
               { name: 'ASR', status: 'DONE', tries: 1 },
-              { name: 'AZURE', status: 'RUNNING', tries: 1 },
+              { name: 'PRONUNCIATION', status: 'RUNNING', tries: 1 },
               { name: 'JUDGE', status: 'PENDING', tries: 0 }
             ]
           }
@@ -273,7 +273,7 @@ describe('failure and refund', () => {
       await reconcile()
 
       const failed = await stored(attempt.id)
-      expect(failed).toMatchObject({ status: 'FAILED', failure: { stage: 'AZURE', code: 'STAGE_TIMEOUT' } })
+      expect(failed).toMatchObject({ status: 'FAILED', failure: { stage: 'PRONUNCIATION', code: 'STAGE_TIMEOUT' } })
       expect(failed?.refundedAt).toBeTruthy()
       expect(await plusRows(account._id)).toBe(1)
       expect(await balanceOf(account._id)).toBe(100)

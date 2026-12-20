@@ -24,7 +24,7 @@ const makeState = (overrides: Partial<PipelineState> = {}): PipelineState => ({
 const unavailable = () => Object.assign(new Error('Service unavailable'), { status: 503 })
 
 const setup = (state: PipelineState, transcript = 'hello there') => {
-  const calls = { asr: vi.fn(), azure: vi.fn(), features: vi.fn(), judge: vi.fn() }
+  const calls = { asr: vi.fn(), pronunciation: vi.fn(), features: vi.fn(), judge: vi.fn() }
   const asr = {
     name: STAGE.ASR,
     run: async (current: PipelineState) => {
@@ -32,7 +32,7 @@ const setup = (state: PipelineState, transcript = 'hello there') => {
       current.asr = { rawText: transcript, cleanText: transcript, scoringText: transcript, durationSec: 3 } as never
     }
   }
-  const azure = { name: STAGE.AZURE, run: async () => void (await calls.azure()) }
+  const pronunciation = { name: STAGE.PRONUNCIATION, run: async () => void (await calls.pronunciation()) }
   const features = { name: STAGE.FEATURES, run: async () => void (await calls.features()) }
   const judge = {
     name: STAGE.JUDGE,
@@ -42,7 +42,13 @@ const setup = (state: PipelineState, transcript = 'hello there') => {
     }
   }
   const store = { load: vi.fn(async () => state), save: vi.fn(async () => undefined) }
-  const runner = new StageRunner(asr as never, azure as never, features as never, judge as never, store as never)
+  const runner = new StageRunner(
+    asr as never,
+    pronunciation as never,
+    features as never,
+    judge as never,
+    store as never
+  )
   const listener: AssessmentListener = {
     isActive: vi.fn(async () => true),
     onStageChanged: vi.fn(async () => undefined),
@@ -63,12 +69,12 @@ describe('StageRunner', () => {
 
     await runner.run(input, listener)
 
-    expect([calls.asr, calls.azure, calls.features, calls.judge].map((call) => call.mock.calls.length)).toEqual([
-      1, 1, 1, 1
-    ])
+    expect([calls.asr, calls.pronunciation, calls.features, calls.judge].map((call) => call.mock.calls.length)).toEqual(
+      [1, 1, 1, 1]
+    )
     expect(state.stages.map((stage) => [stage.name, stage.status, stage.tries])).toEqual([
       [STAGE.ASR, STAGE_STATUS.DONE, 1],
-      [STAGE.AZURE, STAGE_STATUS.DONE, 1],
+      [STAGE.PRONUNCIATION, STAGE_STATUS.DONE, 1],
       [STAGE.FEATURES, STAGE_STATUS.DONE, 1],
       [STAGE.JUDGE, STAGE_STATUS.DONE, 1]
     ])
@@ -89,7 +95,7 @@ describe('StageRunner', () => {
     await runner.run(input, listener)
 
     expect(calls.asr).not.toHaveBeenCalled()
-    expect(calls.azure).toHaveBeenCalledTimes(1)
+    expect(calls.pronunciation).toHaveBeenCalledTimes(1)
     expect(calls.features).toHaveBeenCalledTimes(1)
     expect(listener.onCompleted).toHaveBeenCalled()
   })
@@ -112,19 +118,19 @@ describe('StageRunner', () => {
 
   it('[AC15] stops the run when a stage fails its second try, and reports the stage and code', async () => {
     const { runner, calls, listener } = setup(state)
-    calls.azure.mockRejectedValue(unavailable())
+    calls.pronunciation.mockRejectedValue(unavailable())
 
     await expect(runner.run(input, listener)).rejects.toBeInstanceOf(StageRetryError)
     await runner.run(input, listener)
 
     expect(calls.asr).toHaveBeenCalledTimes(1)
-    expect(calls.azure).toHaveBeenCalledTimes(2)
+    expect(calls.pronunciation).toHaveBeenCalledTimes(2)
     expect(calls.features).not.toHaveBeenCalled()
     expect(calls.judge).not.toHaveBeenCalled()
     expect(state.stages.map((stage) => stage.status)).toEqual([STAGE_STATUS.DONE, STAGE_STATUS.FAILED])
     expect(listener.onFailed).toHaveBeenCalledWith({
       attemptId: 'a-1',
-      failure: expect.objectContaining({ stage: STAGE.AZURE, code: 'PROVIDER_UNAVAILABLE' })
+      failure: expect.objectContaining({ stage: STAGE.PRONUNCIATION, code: 'PROVIDER_UNAVAILABLE' })
     })
   })
 
@@ -136,7 +142,7 @@ describe('StageRunner', () => {
     await runner.run(input, listener)
 
     expect(calls.asr).toHaveBeenCalledTimes(1)
-    expect(calls.azure).toHaveBeenCalledTimes(1)
+    expect(calls.pronunciation).toHaveBeenCalledTimes(1)
     expect(calls.features).toHaveBeenCalledTimes(2)
     expect(calls.judge).not.toHaveBeenCalled()
     expect(listener.onFailed).toHaveBeenCalledWith({
@@ -162,7 +168,7 @@ describe('StageRunner', () => {
   it('[AC15] gives every stage its own second try', async () => {
     const { runner, calls, listener } = setup(state)
     calls.asr.mockRejectedValueOnce(unavailable())
-    calls.azure.mockRejectedValueOnce(unavailable())
+    calls.pronunciation.mockRejectedValueOnce(unavailable())
     calls.features.mockRejectedValueOnce(unavailable())
     calls.judge.mockRejectedValueOnce(unavailable())
 
@@ -183,7 +189,7 @@ describe('StageRunner', () => {
     await runner.run(input, listener)
 
     expect(calls.asr).toHaveBeenCalledTimes(1)
-    expect(calls.azure).not.toHaveBeenCalled()
+    expect(calls.pronunciation).not.toHaveBeenCalled()
     expect(listener.onCompleted).not.toHaveBeenCalled()
     expect(listener.onFailed).not.toHaveBeenCalled()
   })
@@ -219,7 +225,7 @@ describe('StageRunner', () => {
 
     await runner.run(input, listener)
 
-    expect(calls.azure).not.toHaveBeenCalled()
+    expect(calls.pronunciation).not.toHaveBeenCalled()
     expect(calls.features).not.toHaveBeenCalled()
     expect(calls.judge).not.toHaveBeenCalled()
     expect(state.stages.map((stage) => stage.status)).toEqual([

@@ -1,5 +1,13 @@
 import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
+import {
+  PRONUNCIATION_ACCENT,
+  PRONUNCIATION_EDIT_OP,
+  PRONUNCIATION_SOURCE,
+  type PronunciationAccent,
+  type PronunciationEditOp,
+  type PronunciationSource
+} from '../assessment.constants'
 
 const wordSchema = new mongoose.Schema(
   {
@@ -18,6 +26,8 @@ const phonemeSchema = new mongoose.Schema(
     expectedIpa: { type: String },
     spokenIpa: { type: String },
     score: { type: Number },
+    gop: { type: Number, default: null },
+    editOp: { type: String, enum: Object.values(PRONUNCIATION_EDIT_OP) },
     startTime: { type: Number },
     endTime: { type: Number }
   },
@@ -49,7 +59,10 @@ const pronunciationScoresSchema = new mongoose.Schema(
 
 const pronunciationSchema = new mongoose.Schema(
   {
-    source: { type: String, enum: ['AZURE'], required: true },
+    source: { type: String, enum: Object.values(PRONUNCIATION_SOURCE), required: true },
+    accentMatched: { type: String, enum: Object.values(PRONUNCIATION_ACCENT) },
+    gopMean: { type: Number, default: null },
+    npviVowel: { type: Number, default: null },
     scores: { type: pronunciationScoresSchema, default: {} },
     words: { type: [pronunciationWordSchema], default: [] }
   },
@@ -87,6 +100,8 @@ export type EvidencePhoneme = {
   expectedIpa?: string
   spokenIpa?: string
   score?: number
+  gop?: number | null
+  editOp?: PronunciationEditOp
   startTime?: number
   endTime?: number
 }
@@ -109,7 +124,10 @@ export type EvidencePronunciationScores = {
 }
 
 export type EvidencePronunciation = {
-  source: 'AZURE'
+  source: PronunciationSource
+  accentMatched?: PronunciationAccent
+  gopMean?: number | null
+  npviVowel?: number | null
   scores: EvidencePronunciationScores
   words: EvidencePronunciationWord[]
 }

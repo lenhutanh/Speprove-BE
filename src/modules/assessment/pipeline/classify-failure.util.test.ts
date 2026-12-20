@@ -77,7 +77,7 @@ describe('classifyFailure', () => {
     expect(classifyFailure(new EvaluatorValidationError(), STAGE.JUDGE)).toBe(SCORING_FAILURE.OUTPUT_INVALID)
   })
 
-  it.each([STAGE.ASR, STAGE.AZURE, STAGE.FEATURES, FAILURE_STAGE.SUBMIT])(
+  it.each([STAGE.ASR, STAGE.PRONUNCIATION, STAGE.FEATURES, FAILURE_STAGE.SUBMIT])(
     '[AC16] a code that does not belong to %s falls back to INTERNAL',
     (stage) => {
       expect(classifyFailure(new EvaluatorValidationError(), stage)).toBe(SCORING_FAILURE.INTERNAL)

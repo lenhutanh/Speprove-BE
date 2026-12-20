@@ -2,12 +2,14 @@ export const ANALYZER_JWT = {
   ALGORITHM: 'ES256',
   TYPE: 'at+jwt',
   SCOPE_VAD: 'vad',
-  SCOPE_SPEECH_FEATURES: 'speech-features'
+  SCOPE_SPEECH_FEATURES: 'speech-features',
+  SCOPE_PRONUNCIATION: 'pronunciation'
 } as const
 
 export const ANALYZER_ROUTES = {
   VAD: '/v1/vad',
-  SPEECH_FEATURES: '/v1/speech-features'
+  SPEECH_FEATURES: '/v1/speech-features',
+  PRONUNCIATION: '/v1/pronunciation'
 } as const
 
 export const ANALYZER_HEADERS = {

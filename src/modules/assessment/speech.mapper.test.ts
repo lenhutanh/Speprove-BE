@@ -68,6 +68,47 @@ describe('SpeechMapper evidence', () => {
     })
     expect(JSON.stringify(evidence)).not.toContain('raw')
   })
+
+  it('preserves GOP source, accentMatched, npviVowel, gopMean, and per-phoneme gop', () => {
+    const evidence = mapper.toEvidencePronunciation(
+      result({
+        source: 'GOP',
+        accentMatched: 'EN_GB',
+        npviVowel: 59.3,
+        gopMean: -1.25,
+        words: [
+          {
+            ...word(0, 'car', 0.1, 0.4, 88),
+            phonemes: [
+              {
+                phoneme: 'k',
+                expectedIpa: 'k',
+                spokenIpa: 'k',
+                accuracyScore: 92,
+                gop: -0.35,
+                editOp: 'MATCH',
+                offset: 0.1,
+                duration: 0.15,
+                nBestPhonemes: []
+              }
+            ]
+          }
+        ]
+      })
+    )
+
+    expect(evidence).toMatchObject({
+      source: 'GOP',
+      accentMatched: 'EN_GB',
+      npviVowel: 59.3,
+      gopMean: -1.25
+    })
+    expect(evidence.words[0].phonemes[0]).toMatchObject({
+      symbol: 'k',
+      gop: -0.35,
+      editOp: 'MATCH'
+    })
+  })
 })
 
 describe('SpeechMapper transcripts', () => {

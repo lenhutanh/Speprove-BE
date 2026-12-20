@@ -1,3 +1,10 @@
+import type {
+  PronunciationAccent,
+  PronunciationEditOp,
+  PronunciationErrorType,
+  PronunciationSource
+} from '../../assessment.constants'
+
 export type Syllable = {
   syllable: string
   accuracyScore: number
@@ -18,6 +25,8 @@ export type PhonemeAssessment = {
   expectedIpa?: string
   spokenIpa?: string
   accuracyScore: number
+  gop?: number | null
+  editOp?: PronunciationEditOp
   offset: number
   duration?: number
   nBestPhonemes: NBestPhoneme[]
@@ -27,7 +36,7 @@ export type WordAssessment = {
   wordIndex: number
   word: string
   accuracyScore: number
-  errorType: string
+  errorType: PronunciationErrorType | string
   expectedIpa?: string
   spokenIpa?: string
   offset: number
@@ -39,19 +48,33 @@ export type WordAssessment = {
   prosodyFeedback?: Record<string, unknown>
 }
 
+export type PronunciationAssessmentContext = {
+  fileId?: string
+  requestId?: string
+}
+
 export type PronunciationAssessmentResult = {
+  source?: PronunciationSource
   transcript: string
   audioDuration: number
   speechDuration: number
   pronunciationScore: number
   accuracyScore: number
   completenessScore: number
-  fluencyScore: number
-  prosody: {
-    score: number
-    rhythm: number
-    stress: number
-    intonation: number
+  fluencyScore?: number
+  npviVowel?: number | null
+  accentMatched?: PronunciationAccent
+  gopMean?: number | null
+  version?: {
+    provider: string
+    model: string
+    config: string
+  }
+  prosody?: {
+    score?: number
+    rhythm?: number
+    stress?: number
+    intonation?: number
     feedback?: Record<string, unknown>
   }
   words: WordAssessment[]
@@ -59,5 +82,9 @@ export type PronunciationAssessmentResult = {
 }
 
 export interface IPronunciationAssessmentProvider {
-  assess(audioUrl: string, referenceText: string): Promise<PronunciationAssessmentResult>
+  assess(
+    audioUrl: string,
+    referenceText: string,
+    context?: PronunciationAssessmentContext
+  ): Promise<PronunciationAssessmentResult>
 }

@@ -23,7 +23,7 @@ import type {
 import { classifyFailure, failureMessage, StageRetryError } from './classify-failure.util'
 import { IStage, PipelineState } from './pipeline-state'
 import { AsrStage } from './stages/asr.stage'
-import { AzureStage } from './stages/azure.stage'
+import { PronunciationStage } from './stages/pronunciation.stage'
 import { FeaturesStage } from './stages/features.stage'
 import { JudgeStage } from './stages/judge.stage'
 
@@ -35,12 +35,12 @@ export class StageRunner {
 
   constructor(
     asrStage: AsrStage,
-    azureStage: AzureStage,
+    pronunciationStage: PronunciationStage,
     featuresStage: FeaturesStage,
     judgeStage: JudgeStage,
     private readonly store: AnalysisStore
   ) {
-    this.stages = [asrStage, azureStage, featuresStage, judgeStage]
+    this.stages = [asrStage, pronunciationStage, featuresStage, judgeStage]
   }
 
   public async run(input: AssessmentSubmitInput, listener: AssessmentListener): Promise<void> {

@@ -13,7 +13,7 @@ describe('Notifier', () => {
     const { socket, notifier } = build()
     const stages = [
       { name: 'ASR', status: 'DONE' },
-      { name: 'AZURE', status: 'RUNNING' },
+      { name: 'PRONUNCIATION', status: 'RUNNING' },
       { name: 'JUDGE', status: 'PENDING' }
     ]
 
