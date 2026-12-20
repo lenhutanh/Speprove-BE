@@ -7,6 +7,7 @@ DELETE /api/v1/permission/:id
 DELETE /api/v1/question/:id
 DELETE /api/v1/topic/:id
 DELETE /api/v1/vocabulary/:id
+DELETE /api/v1/vocabulary/:id/questions/:questionId
 DELETE /api/v1/voice-room/:id
 DELETE /api/v1/voice-room/:id/pin-question
 DELETE /api/v1/voice/:id
@@ -48,8 +49,11 @@ GET /api/v1/question/:id/audio
 GET /api/v1/topic
 GET /api/v1/topic/:id
 GET /api/v1/vocabulary
+GET /api/v1/vocabulary/:id
 GET /api/v1/vocabulary/:id/audio
+GET /api/v1/vocabulary/:id/questions
 GET /api/v1/vocabulary/all
+GET /api/v1/vocabulary/counts
 GET /api/v1/voice
 GET /api/v1/voice-room
 GET /api/v1/voice-room/:id
@@ -95,6 +99,8 @@ POST /api/v1/question/import
 POST /api/v1/topic
 POST /api/v1/topic/import
 POST /api/v1/vocabulary
+POST /api/v1/vocabulary/import
+POST /api/v1/vocabulary/links
 POST /api/v1/voice
 POST /api/v1/voice-room
 POST /api/v1/voice-room/:id/join

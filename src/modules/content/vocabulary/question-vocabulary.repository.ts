@@ -1,6 +1,7 @@
+import { Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { QuestionVocabulary, QuestionVocabularyType } from './question-vocabulary.model'
-import { IQuestionVocabularyRepository } from './question-vocabulary.repository.interface'
+import { IQuestionVocabularyRepository, QuestionVocabularyLink } from './question-vocabulary.repository.interface'
 
 export class QuestionVocabularyRepository
   extends BaseRepository<QuestionVocabularyType>
@@ -27,6 +28,34 @@ export class QuestionVocabularyRepository
       byWord.set(wordId, [...(byWord.get(wordId) ?? []), String(link.questionId)])
     }
     return byWord
+  }
+
+  public async countByQuestionIds(questionIds: string[]): Promise<Map<string, number>> {
+    const rows = await this.model.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { questionId: { $in: questionIds.map((id) => new Types.ObjectId(id)) } } },
+      { $group: { _id: '$questionId', count: { $sum: 1 } } }
+    ])
+    return new Map(rows.map((row) => [String(row._id), row.count]))
+  }
+
+  public async addLinks(links: QuestionVocabularyLink[]): Promise<number> {
+    const existing = await this.model
+      .find({
+        vocabularyId: { $in: links.map((link) => link.vocabularyId) },
+        questionId: { $in: links.map((link) => link.questionId) }
+      })
+      .select('vocabularyId questionId')
+      .lean()
+    const taken = new Set(existing.map((link) => `${link.vocabularyId}:${link.questionId}`))
+    const missing = links.filter((link) => !taken.has(`${link.vocabularyId}:${link.questionId}`))
+    if (missing.length) {
+      await this.bulkWrite(missing.map((link) => ({ insertOne: { document: link as never } })))
+    }
+    return missing.length
+  }
+
+  public async removeLink(link: QuestionVocabularyLink): Promise<boolean> {
+    return (await this.hardDeleteMany(link)) > 0
   }
 
   public async replace(vocabularyId: string, questionIds: string[]): Promise<void> {

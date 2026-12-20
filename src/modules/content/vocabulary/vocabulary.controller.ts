@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import { singleton } from 'tsyringe'
+import { AuthenticatedRequest } from '~/core/types/request.type'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { VocabularyService } from './vocabulary.service'
 
@@ -36,6 +37,36 @@ export class VocabularyController {
   public async remove(req: Request, res: Response) {
     await this.vocabularyService.remove(req.validated.params.id)
     return ResponseTransformer.successNoData(res, 'Delete vocabulary successfully')
+  }
+
+  public async getById(req: Request, res: Response) {
+    const word = await this.vocabularyService.getById(req.validated.params.id)
+    return ResponseTransformer.success(res, word, 'Get vocabulary successfully')
+  }
+
+  public async getCounts(req: Request, res: Response) {
+    const counts = await this.vocabularyService.getCounts(req.validated.query.questionIds)
+    return ResponseTransformer.success(res, counts, 'Get vocabulary counts successfully')
+  }
+
+  public async getQuestions(req: Request, res: Response) {
+    const result = await this.vocabularyService.getQuestions(req.validated.params.id, req.validated.query)
+    return ResponseTransformer.page(res, result, 'Get questions of vocabulary successfully')
+  }
+
+  public async link(req: Request, res: Response) {
+    const report = await this.vocabularyService.link(req.validated.body)
+    return ResponseTransformer.success(res, report, 'Link vocabulary successfully')
+  }
+
+  public async unlink(req: Request, res: Response) {
+    await this.vocabularyService.unlink(req.validated.params.id, req.validated.params.questionId)
+    return ResponseTransformer.successNoData(res, 'Unlink vocabulary successfully')
+  }
+
+  public async importWords(req: AuthenticatedRequest, res: Response) {
+    const report = await this.vocabularyService.importWords(req.user.id, req.validated.body)
+    return ResponseTransformer.success(res, report, 'Import vocabulary successfully', StatusCodes.CREATED)
   }
 
   public async getAudio(req: Request, res: Response) {

@@ -197,6 +197,11 @@ export class QuestionService {
     return { data: await this.withContext(this.questionMapper.toResponseList(data)), meta }
   }
 
+  public async listByIds(ids: string[], query: QuestionsQueryType): Promise<Page<QuestionResponseDto>> {
+    const { data, meta } = await this.questionRepository.listByQuery(query, ids)
+    return { data: await this.withContext(this.questionMapper.toResponseList(data)), meta }
+  }
+
   public async getSummary(id: string): Promise<QuestionSummaryDto> {
     const [summary] = await this.getSummaries([id])
     return summary

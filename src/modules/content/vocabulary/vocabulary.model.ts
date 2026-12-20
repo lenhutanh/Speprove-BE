@@ -1,6 +1,12 @@
 import { InferSchemaType, model, models, Types } from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
-import { VOCABULARY_LEVEL, VOCABULARY_LIMITS, VOCABULARY_STATUS, VOCABULARY_TYPE } from './vocabulary.constants'
+import {
+  VOCABULARY_CEFR,
+  VOCABULARY_LEVEL,
+  VOCABULARY_LIMITS,
+  VOCABULARY_STATUS,
+  VOCABULARY_TYPE
+} from './vocabulary.constants'
 
 const vocabularySchema = createBaseSchema({
   text: {
@@ -12,8 +18,10 @@ const vocabularySchema = createBaseSchema({
   },
   normalizedText: { type: String, required: true },
   type: { type: String, enum: Object.values(VOCABULARY_TYPE), required: true },
-  ipa: { type: String, trim: true, minlength: VOCABULARY_LIMITS.IPA_MIN, maxlength: VOCABULARY_LIMITS.IPA_MAX },
+  ipaUs: { type: String, trim: true, minlength: VOCABULARY_LIMITS.IPA_MIN, maxlength: VOCABULARY_LIMITS.IPA_MAX },
+  ipaUk: { type: String, trim: true, minlength: VOCABULARY_LIMITS.IPA_MIN, maxlength: VOCABULARY_LIMITS.IPA_MAX },
   level: { type: String, enum: Object.values(VOCABULARY_LEVEL), required: true },
+  cefr: { type: String, enum: Object.values(VOCABULARY_CEFR) },
   meaningVi: {
     type: String,
     required: true,

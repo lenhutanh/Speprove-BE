@@ -24,10 +24,12 @@ export class VocabularyMapper {
       id: entity.id,
       text: entity.text,
       type: entity.type,
-      ipa: entity.ipa ?? undefined,
+      ipaUs: entity.ipaUs ?? undefined,
+      ipaUk: entity.ipaUk ?? undefined,
       meaning: entity.meaningVi,
       example: entity.example,
-      level: entity.level
+      level: entity.level,
+      cefr: entity.cefr ?? undefined
     }
   }
 }

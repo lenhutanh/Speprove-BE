@@ -1,80 +1,78 @@
-# Admin Vocabulary: Requirements (Backend and Frontend), parked draft
+# Admin Vocabulary: Requirements (Backend)
 
-> Repositories: `speprove-be` and `speprove-fe`. Moved out of `admin-question-bank` on 2026-12-17 at the owner's request: topics and questions first, vocabulary in its own spec and branches later.
-> Status: **Draft, parked.** Not approved. Before step 1 is approved, renumber the criteria (AC), re-read the code, and add the performance and security criteria of `admin-question-bank` (AC40 to AC43) for the new routes.
+> Repository: `speprove-be`. Branch: `feat/admin-vocabulary`. This spec holds the API contract; the screens are in `speprove-fe/docs/specs/admin-vocabulary/`. AC numbers are shared by both, so this file skips the frontend ones.
+> Status: **Approved** (rewritten 2026-12-20 from the parked draft, against the code after `admin-question-bank`). Step 1 approved.
+> The design notes and tasks of the parked draft are in git history (commit `7595a5b`) and are reused in steps 2 and 3.
 
 ---
 
-## 1. Carried-over Contract and Stories
+## 1. Goal
 
-2.1.3. **Vocabulary** (`/vocabulary`): `GET /all` (`VOCABULARY:LIST`; `search`, `questionId`, `type`, `level`, `status`), create (`VOCABULARY:CREATE`; `text`, `type`, `level`, `meaningVi`, `example`, `ipa?`, `questionIds?`), `PUT /:id` (`questionIds` replaces all the links of the word), `PUT /:id/status`, `DELETE /:id` (`VOCABULARY:DELETE`). `text` 1 to 255, `meaningVi` and `example` 1 to 500, `ipa` 1 to 100. A word is unique by `normalizedText` and `type`. Links live in the `QuestionVocabulary` collection, so one word can belong to many questions (at most 200).
+Give authorized admins screens to maintain the shared word bank and the words of each question, so that learners see useful vocabulary on a question without anyone calling the API by hand.
 
-3.5. As an **admin**, I want to see, add, link and unlink the words of a question, and to maintain the shared word bank, so that a word is fixed once for every question.
+## 2. Context
 
-## 2. Carried-over Criteria
+2.1. The `vocabulary` module already has: admin list (`GET /vocabulary/all`: `search`, `questionId`, `type`, `level`, `status`), create, `PUT /:id` (`questionIds` replaces all links of the word), `PUT /:id/status`, `DELETE /:id`. Permissions `VOCABULARY:LIST/CREATE/UPDATE/DELETE` exist.
 
-### 4.4. Vocabulary of a Question **[FE]**
+2.2. A word is unique by normalized text and type. Its statuses are `ACTIVE` and `INACTIVE`. One word can belong to many questions (at most 200).
 
-- **AC16.** WHEN the admin opens "Từ vựng" on a question THEN a side panel lists every word linked to it (text, type, level, meaning, status), with loading, empty and error states.
-- **AC17.** WHEN the admin adds a new word from the panel THEN the word form opens and the saved word is linked to that question.
-- **AC18.** WHEN the admin picks existing words from the bank THEN a searchable, paginated picker opens. A word already linked to this question is shown locked with the label "Đã có" (so a search still finds it), the others can be ticked, and the button "Thêm (n)" links the ticked words in one request. The picker only adds; removing is done from the list (AC19).
-- **AC19.** WHEN the admin looks at the words of a question THEN every row of the list has a remove action; a confirm dialog says that only the link is removed and the word stays in the bank, and the request runs after the confirm.
+2.3. A draft question cannot be linked to a word.
 
-### 4.5. Vocabulary Bank **[FE]**
+2.4. Missing in the backend: linking and unlinking one pair without overwriting the other links, a bulk word import, word counts per question, and reading questions by a list of ids.
 
-- **AC19a. [FE]** Rule: every place that adds a link has a way to remove it, next to the list where the admin sees what is linked, and the confirm says that only the link goes. A picker only adds; the list it feeds has the remove action. A word and a question are linked from both sides: from the question panel (AC17, AC18, AC19) and from the word bank (AC21a). A topic, a cue card or a question created or imported by mistake has no link to remove (its parent is fixed) and no delete endpoint, so the admin turns it off (AC7, AC13), unless the owner chooses question 6.11; a word is deleted by AC23.
-- **AC20.** WHEN an admin opens `/admin/vocabularies` THEN a paginated list shows one row per word: row number and text, the Vietnamese meaning under it, small labels for type, level, number of questions that use it and status, and a row menu. Filters: search, type, level and status, in the URL.
-- **AC21.** WHEN the admin adds or edits a word THEN a dialog takes text (1 to 255), type, level, Vietnamese meaning (1 to 500), example (1 to 500) and an optional IPA (1 to 100). An edit sends only the changed fields and does not change the links. A word with the same text and type shows the backend message and keeps the dialog open.
-- **AC21a. [FE]** WHEN the admin opens "Câu hỏi" on a word THEN a panel lists the questions that use it (content, part, status), each with a remove action that asks for a confirm saying only the link goes, and an "Thêm câu hỏi" button opens a picker of the questions (searchable, with a part filter, paginated; a linked question is locked with "Đã có") that links the ticked ones in one request. It is the same picker component as in AC18.
-- **AC22.** WHEN the admin turns a word on or off THEN a confirm dialog says what it does before the request.
-- **AC23.** WHEN the admin deletes a word THEN a confirm dialog says that the word leaves every question; the request runs after the confirm.
+## 3. Acceptance Criteria
 
-- **AC27. [BE][FE] Words into a question.** The body is a list of words (`text`, `type`, `level`, `meaningVi`, `example`, `ipa?`, at most `VOCABULARY_IMPORT_MAX`). A word that is new is created and linked to the question; a word that already exists (same text and type) is only linked to the question, and its own fields are not overwritten; a word already linked is skipped.
-- **AC32.** A word can be linked to a question, and a link removed, without sending or overwriting the other links of the word. One operation links a list of words to a question or a list of questions to a word (a pair already linked is skipped) in one transaction, and one operation removes a single link (a missing link answers `404`). Two admins editing the links of one word at once do not lose each other's change.
+### 3.1. Words and Counts
 
-## 3. Carried-over Decisions
+- **AC6.** An empty `ipaUs` or `ipaUk` on an update removes that sound.
+- **AC14.** The word counts of a page of questions are read in one request.
 
-6.1. **Resolved: a side panel** (`Sheet`) for the words of a question (AC16), no detail route.
+### 3.2. Import
 
-6.3. **Resolved: explicit link operations** in the backend (AC32), not the overwrite of `PUT /vocabulary/:id`.
+- **AC18.** A new word is created and linked; an existing word (same text and type) is only linked and its fields are not overwritten; an already linked word is skipped. The answer reports `{ created, linked, skipped }`.
+- **AC19.** `questionId` is optional: without it the words only go to the bank, and `skipped` counts the words already there. One transaction, 1 to 100 words, no word repeated in the list (`422` with its index), `404` for a missing question, 10 requests a minute per account, one log line without word text.
 
-6.5. **Resolved:** `BankPickerDialog` moves to `components/shared/`. It adds only; a linked item stays locked with its existing label "Đã có", and the remove action lives in the list that opens it.
+### 3.3. Links
 
-6.6. **Resolved:** the word form edits the word only; the links go through the "Câu hỏi" panel (AC21a).
+- **AC20.** Linking takes several words for one question, or several questions for one word, in one transaction, skips existing pairs and leaves all other links untouched. A missing word or question answers `404`; more than 200 questions on a word is refused.
+- **AC21.** Removing one pair leaves all other links untouched; a missing link answers `404`.
 
-6.8. **Resolved: left out.** A filter "questions without words" would need the question module to read the vocabulary links, which breaks the dependency direction (design 1.2). The word count column shows the gap instead. A later ticket can add it with a different design.
+### 3.4. CEFR Level
 
-6.7. The import is a plain list of at most 100 words per request (a constant that can change).
+- **AC24.** A word stores `cefr` (`A1`, `A2`, `B1`, `B2`, `C1`, `C2`), required when a word is created or imported. The server derives `level` from it (A1 and A2 `BASIC`, B1 and B2 `INTERMEDIATE`, C1 and C2 `ADVANCED`); no request sets `level`.
+- **AC25.** The admin list filters by `cefr`; the learner list keeps filtering by `level`.
 
-## 4. Carried-over Design Notes (from `admin-question-bank/design.md`)
+### 3.5. Quality and Security
 
-2.3.3. **`vocabulary`:**
+- **AC22.** Every new route has an explicit permission, tested for `401` and `403`. Every input is validated with Zod with bounds. The number of queries of a list, a count or an import does not depend on the number of rows.
+- **AC23.** Each criterion has a test. `pnpm check`, `pnpm test`, `pnpm build` show no new failure compared with `main`. The endpoint index is updated.
 
-3.3.3. **Words of a question (`QuestionVocabularyPanel`; AC16 to AC19).** A `Sheet` with the question text as its title. The list is `GET /vocabulary/all?questionId=` (every status, paginated, a row per word with text, type, level, meaning, a status badge and a remove action). The header has "Tạo từ mới" (opens `VocabularyFormDialog`; after it saves, the page calls the link operation for the question) and "Thêm từ có sẵn" (opens `BankPickerDialog` over `GET /vocabulary/all`, linked words locked, "Thêm (n)" calls `POST /vocabulary/links`). Remove asks a `ConfirmDialog` and calls `DELETE /vocabulary/:id/questions/:questionId`.
+### 3.6. Sounds
 
-3.3.4. **Vocabulary bank (`/admin/vocabularies`; AC20 to AC23).** The same list view pattern with the filters of AC20; the "questions" label is the length of `questionIds` and a button on the row opens `WordQuestionsPanel` (AC21a): a `Sheet` listing the questions through `GET /question?ids=` (page of the word's ids), each with a remove action, and "Thêm câu hỏi" opening the same `BankPickerDialog` over `GET /question` with a part filter. Delete uses `ConfirmDialog` and `DELETE /vocabulary/:id`.
+- **AC29.** A word has two optional sounds, `ipaUs` and `ipaUk`, each stored between slashes; an empty one on an update removes it.
 
-## 5. Carried-over Tasks
+## 4. Out of Scope
 
-## 2. Group 2: Vocabulary
+4.1. A filter for questions without words (it would break the module dependency direction; the count of AC14 shows the gap).
 
-### 2.1. Backend (`feat/admin-vocabulary`)
+4.2. Generating words or meanings with AI, and audio in the admin screens.
 
-- [ ] 2.1.1. [BE] Create the branch from `main` (after group 1 is merged, or from group 1's branch if it is not). `VOCABULARY_LIMITS.IMPORT_MAX` and `LINKS_MAX` (100) in `vocabulary.constants.ts`.
-- [ ] 2.1.2. [BE] `IQuestionVocabularyRepository`: `countByQuestionIds`, `addLinks` (bulk upsert with `$setOnInsert`, returns the number added), `removeLink`; `IVocabularyRepository`: `findByKeys`; with repository integration tests (AC30, AC32).
-- [ ] 2.1.3. [BE] `GET /vocabulary/counts` (`VOCABULARY:LIST`, `questionIds` with `idListSchema`): service, controller, route before `/:id`; tests including `0` and the order (AC30, AC31).
-- [ ] 2.1.4. [BE] `POST /vocabulary/links` (`VOCABULARY:UPDATE`): schema (both lists, the product at most `LINKS_MAX`), `VocabularyService.linkMany` (existence of both sides, one transaction, `{ linked, skipped }`), route; tests (new links, a pair already linked is skipped, a missing word or question answers `404`, over the limit answers `422`, the other links of the word are untouched) (AC17, AC18, AC21a, AC32).
-- [ ] 2.1.5. [BE] `DELETE /vocabulary/:id/questions/:questionId` (`VOCABULARY:UPDATE`): `VocabularyService.unlink`, route; tests (one pair removed, others untouched, a missing link answers `404`) (AC19, AC32).
-- [ ] 2.1.6. [BE] `POST /vocabulary/import` (`VOCABULARY:CREATE`): `importWordsSchema` (a list of 1 to `IMPORT_MAX`, a repeated text and type refused with its index), `VocabularyService.importWords` (question checked, one `findByKeys`, one bulk insert, links of the words not yet linked, one transaction, `{ created, linked, skipped }`, an existing word is never overwritten), route; unit and integration tests (AC27, AC28).
-- [ ] 2.1.7. [BE] Update `03-endpoint-index.md` and `06-data-dictionary.md` if an answer changed. Run `pnpm check`, `pnpm test` and `pnpm build`, and compare with `main`.
+4.3. Word sets and themes.
 
-### 2.2. Frontend (`feat/admin-vocabulary`)
+4.4. Any change of what learners see other than AC26 and AC30 (frontend).
 
-- [ ] 2.2.1. [FE] Create the branch from `main`. Admin constants, types, schemas (`wordSchema`, `importWordsSchema`) in `features/vocabulary/` with `vocabulary.schema.test.ts` (AC21, AC27, AC37).
-- [ ] 2.2.2. [FE] `vocabularyAdminApi` and the admin query hooks (lists, counts, create, update, status, delete, link, unlink, import) with their invalidations (design 3.4.1) and `vocabulary.query.test.tsx` (AC35).
-- [ ] 2.2.3. [FE] Word bank: `use-vocabulary-filters.ts`, `word-row.tsx`, `vocabulary-form-dialog.tsx`, `vocabulary-list-view.tsx`, `app/[locale]/admin/vocabularies/page.tsx` with tests (AC20 to AC23).
-- [ ] 2.2.4. [FE] `question-vocabulary-panel.tsx` (list, create, add from the picker, remove with its confirm) with tests (AC16 to AC19).
-- [ ] 2.2.5. [FE] `word-questions-panel.tsx` (list by `ids`, remove, add from the same picker with a part filter) with tests (AC19a, AC21a).
-- [ ] 2.2.6. [FE] `vocabulary-import-dialog.tsx` with its test (AC27, AC29), and compose the panel and the dialog in the questions page (row menu "Từ vựng" and "Nhập từ vựng"), without a feature importing another feature's components (design 3.1.1); the word counts on the question rows (AC30).
-- [ ] 2.2.7. [FE] Enable "Từ vựng" in `admin-nav.ts`. Docs of this group. Run the frontend checks of 1.2.12.
-- [ ] 2.2.8. [FE] Manual and visual check against AC16 to AC23, AC27 and AC30.
+4.5. Filling `cefr` automatically, for new or existing words.
+
+## 5. Decisions (2026-12-20)
+
+5.1. Words have no draft status; they stay `ACTIVE` / `INACTIVE`.
+
+5.2. A draft question still cannot have words, so "Xem từ vựng" is hidden on a draft.
+
+5.3. The JSON import is part of this spec.
+
+5.4. No screen has a sort control; lists show the newest first.
+
+5.5. The level of a word is stored as its CEFR code. The admin takes it from a published word list (Cambridge English Vocabulary Profile or Oxford 3000/5000); for a phrase or an idiom with no label, it is the admin's judgement.
+
+5.6. A word has one spelling, written the American way (`organize`, `color`); there is no field for a British spelling, so the two spellings of a word are two different words to the system.

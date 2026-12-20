@@ -1,3 +1,4 @@
+import { Types } from 'mongoose'
 import request from 'supertest'
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -19,12 +20,13 @@ const asAdmin = {
     'VOCABULARY:DELETE'
   ])}`
 }
+const asReader = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST', 'QUESTION:LIST'])}` }
 const missing = 'a'.repeat(24)
 
 const word = (overrides: object = {}) => ({
   text: 'bustling',
   type: 'ADJECTIVE',
-  level: 'ADVANCED',
+  cefr: 'C1',
   meaningVi: 'nhộn nhịp',
   example: 'A bustling street.',
   ...overrides
@@ -65,19 +67,19 @@ describe('vocabulary', () => {
     )
 
   it('[AC1, AC12] creates an ACTIVE word with its ipa, and without one', async () => {
-    const full = await post(word({ ipa: '/ˈbʌslɪŋ/' }))
+    const full = await post(word({ ipaUs: '/ˈbʌslɪŋ/' }))
     const bare = await post(word({ text: 'break the ice', type: 'IDIOM' }))
 
     expect(full.status).toBe(201)
     expect(full.body.data).toMatchObject({
       text: 'bustling',
       type: 'ADJECTIVE',
-      ipa: '/ˈbʌslɪŋ/',
+      ipaUs: '/ˈbʌslɪŋ/',
       meaning: 'nhộn nhịp',
       status: 'ACTIVE',
       questionIds: []
     })
-    expect(bare.body.data.ipa).toBeUndefined()
+    expect(bare.body.data.ipaUs).toBeUndefined()
     expect((await post(word({ text: 'x', type: 'word' }))).status).toBe(422)
     expect(await Vocabulary.findOne().lean()).not.toHaveProperty('deletedAt')
   })
@@ -87,7 +89,7 @@ describe('vocabulary', () => {
       { text: 'a'.repeat(256) },
       { meaningVi: 'a'.repeat(501) },
       { example: 'a'.repeat(501) },
-      { ipa: 'a'.repeat(101) },
+      { ipaUs: 'a'.repeat(101) },
       { questionIds: Array(201).fill(missing) }
     ]) {
       expect((await post(word(overrides))).status).toBe(422)
@@ -155,7 +157,7 @@ describe('vocabulary', () => {
 
   it('[AC16] shows a learner the ACTIVE words of one question, paginated', async () => {
     const questionId = await newQuestion()
-    const shown = (await post(word({ questionIds: [questionId], ipa: '/x/' }))).body.data.id
+    const shown = (await post(word({ questionIds: [questionId], ipaUs: '/x/' }))).body.data.id
     const hidden = (await post(word({ text: 'calm', questionIds: [questionId] }))).body.data.id
     await post(word({ text: 'vivid' }))
     await put(`/vocabulary/${hidden}/status`, { status: 'INACTIVE' })
@@ -167,10 +169,11 @@ describe('vocabulary', () => {
         questionId,
         text: 'bustling',
         type: 'ADJECTIVE',
-        ipa: '/x/',
+        ipaUs: '/x/',
         meaning: 'nhộn nhịp',
         example: 'A bustling street.',
-        level: 'ADVANCED'
+        level: 'ADVANCED',
+        cefr: 'C1'
       }
     ])
     expect(res.body.meta.total).toBe(1)
@@ -187,7 +190,13 @@ describe('vocabulary', () => {
       ['post', '/vocabulary'],
       ['put', `/vocabulary/${missing}`],
       ['put', `/vocabulary/${missing}/status`],
-      ['delete', `/vocabulary/${missing}`]
+      ['delete', `/vocabulary/${missing}`],
+      ['get', `/vocabulary/counts?questionIds=${missing}`],
+      ['get', `/vocabulary/${missing}`],
+      ['get', `/vocabulary/${missing}/questions`],
+      ['post', '/vocabulary/links'],
+      ['delete', `/vocabulary/${missing}/questions/${missing}`],
+      ['post', '/vocabulary/import']
     ]
     const nobody = { Authorization: `Bearer ${accessTokenFor([])}` }
 
@@ -196,5 +205,180 @@ describe('vocabulary', () => {
       const refused = await request(app)[method](url(path)).set(nobody)
       expect([refused.status, refused.body.errorCode], path).toEqual([403, 'PERM_001'])
     }
+  })
+
+  const get = (path: string) => request(app).get(url(path)).set(asReader)
+  const link = (vocabularyIds: string[], questionIds: string[]) =>
+    request(app).post(url('/vocabulary/links')).set(asAdmin).send({ vocabularyIds, questionIds })
+  const unlink = (id: string, questionId: string) =>
+    request(app)
+      .delete(url(`/vocabulary/${id}/questions/${questionId}`))
+      .set(asAdmin)
+  const importWords = (questionId: string, words: object[]) =>
+    request(app).post(url('/vocabulary/import')).set(asAdmin).send({ questionId, words })
+  const idOf = async (overrides: object = {}) => (await post(word(overrides))).body.data.id as string
+
+  it('[AC24, AC25] derives the level from the CEFR code and filters by the code', async () => {
+    for (const [cefr, level] of [
+      ['A1', 'BASIC'],
+      ['A2', 'BASIC'],
+      ['B1', 'INTERMEDIATE'],
+      ['B2', 'INTERMEDIATE'],
+      ['C1', 'ADVANCED'],
+      ['C2', 'ADVANCED']
+    ]) {
+      const res = await post(word({ text: `word ${cefr}`, cefr, level: 'BASIC' }))
+      expect(res.body.data).toMatchObject({ cefr, level })
+    }
+    expect((await post(word({ cefr: undefined }))).status).toBe(422)
+
+    const onlyB2 = await all('cefr=B2')
+    expect(onlyB2.body.data.map((item: { text: string }) => item.text)).toEqual(['word B2'])
+
+    const moved = await put(`/vocabulary/${onlyB2.body.data[0].id}`, { cefr: 'A2' })
+    expect(moved.body.data).toMatchObject({ cefr: 'A2', level: 'BASIC' })
+  })
+
+  it('[AC6] removes the IPA when it is sent empty, and keeps it when it is not sent', async () => {
+    const id = await idOf({ ipaUs: '/x/' })
+
+    expect((await put(`/vocabulary/${id}`, { meaningVi: 'đông đúc' })).body.data.ipaUs).toBe('/x/')
+    expect((await put(`/vocabulary/${id}`, { ipaUs: '' })).body.data.ipaUs).toBeUndefined()
+    expect(await Vocabulary.findById(id).lean()).not.toHaveProperty('ipaUs')
+    expect((await post(word({ text: 'calm', ipaUs: '' }))).status).toBe(422)
+  })
+
+  it('[AC29] keeps the US and UK sounds apart, always between slashes', async () => {
+    const res = await post(word({ ipaUs: ' skedʒ.uːl ', ipaUk: '[ʃedʒ.uːl]' }))
+    expect(res.body.data).toMatchObject({ ipaUs: '/skedʒ.uːl/', ipaUk: '/ʃedʒ.uːl/' })
+
+    const cleared = await put(`/vocabulary/${res.body.data.id}`, { ipaUk: '' })
+    expect(cleared.body.data.ipaUs).toBe('/skedʒ.uːl/')
+    expect(cleared.body.data.ipaUk).toBeUndefined()
+    expect((await post(word({ text: 'calm', ipaUk: '//' }))).status).toBe(422)
+    expect((await post(word({ text: 'calm', ipaUk: 'a'.repeat(99) }))).status).toBe(422)
+  })
+
+  it('[AC20] links words and questions without touching the other links', async () => {
+    const [first, second] = [await newQuestion(), await newQuestion('Describe a person')]
+    const [busy, calm] = [await idOf({ questionIds: [first] }), await idOf({ text: 'calm' })]
+
+    expect((await link([busy, calm], [first])).body.data).toEqual({ linked: 1, skipped: 1 })
+    expect((await link([busy], [first, second])).body.data).toEqual({ linked: 1, skipped: 1 })
+    expect(await QuestionVocabulary.countDocuments()).toBe(3)
+
+    expect((await link([missing], [first])).status).toBe(404)
+    expect((await link([busy], [missing])).status).toBe(404)
+    await Part2Question.updateOne({ _id: second }, { status: 'DRAFT' })
+    expect((await link([calm], [second])).status).toBe(404)
+    expect((await link([busy, calm], [first, second])).status).toBe(422)
+    expect((await link([], [first])).status).toBe(422)
+    expect(await QuestionVocabulary.countDocuments()).toBe(3)
+  })
+
+  it('[AC20] refuses a word on more than 200 questions', async () => {
+    const id = await idOf()
+    await QuestionVocabulary.insertMany(
+      Array.from({ length: 200 }, () => ({ vocabularyId: id, questionId: new Types.ObjectId() }))
+    )
+
+    expect((await link([id], [await newQuestion()])).status).toBe(400)
+    expect(await QuestionVocabulary.countDocuments()).toBe(200)
+  })
+
+  it('[AC21] removes one link only', async () => {
+    const [first, second] = [await newQuestion(), await newQuestion('Describe a person')]
+    const id = await idOf({ questionIds: [first, second] })
+
+    expect((await unlink(id, first)).status).toBe(200)
+    expect((await get(`/vocabulary/${id}`)).body.data.questionIds).toEqual([second])
+    expect((await unlink(id, first)).status).toBe(404)
+    expect((await get(`/vocabulary/${missing}`)).status).toBe(404)
+  })
+
+  it('[AC14] counts the words of each asked question, zero included, in the asked order', async () => {
+    const [first, second] = [await newQuestion(), await newQuestion('Describe a person')]
+    await idOf({ questionIds: [first] })
+    await idOf({ text: 'calm', questionIds: [first] })
+
+    expect((await get(`/vocabulary/counts?questionIds=${second},${first}`)).body.data).toEqual([
+      { questionId: second, count: 0 },
+      { questionId: first, count: 2 }
+    ])
+    expect((await get('/vocabulary/counts?questionIds=abc')).status).toBe(422)
+    expect((await get(`/vocabulary/counts?questionIds=${Array(101).fill(missing)}`)).status).toBe(422)
+  })
+
+  it('[AC15] lists the questions of a word with search, part, status and pages', async () => {
+    const [place, person] = [await newQuestion(), await newQuestion('Describe a person')]
+    await newQuestion('Describe an unrelated thing')
+    const id = await idOf({ questionIds: [place, person] })
+    await Part2Question.updateOne({ _id: person }, { status: 'INACTIVE' })
+    const listed = async (query = '') =>
+      (await get(`/vocabulary/${id}/questions?${query}`)).body.data.map((item: { id: string }) => item.id)
+
+    expect((await listed()).sort()).toEqual([place, person].sort())
+    expect(await listed('search=person')).toEqual([person])
+    expect(await listed('status=ACTIVE')).toEqual([place])
+    expect(await listed('part=1')).toEqual([])
+    expect((await get(`/vocabulary/${id}/questions?limit=1`)).body.meta.total).toBe(2)
+    expect((await get(`/vocabulary/${await idOf({ text: 'calm' })}/questions`)).body.data).toEqual([])
+    expect((await get(`/vocabulary/${missing}/questions`)).status).toBe(404)
+
+    const wordsOnly = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST'])}` }
+    expect(
+      (
+        await request(app)
+          .get(url(`/vocabulary/${id}/questions`))
+          .set(wordsOnly)
+      ).status
+    ).toBe(403)
+  })
+
+  it('[AC18, AC19] imports words, reusing the existing ones without overwriting them', async () => {
+    const questionId = await newQuestion()
+    const linked = await idOf({ questionIds: [questionId] })
+    const unlinked = await idOf({ text: 'calm' })
+
+    const res = await importWords(questionId, [
+      word({ meaningVi: 'khác' }),
+      word({ text: ' CALM ', meaningVi: 'khác' }),
+      word({ text: 'vivid', cefr: 'B1' })
+    ])
+
+    expect(res.status).toBe(201)
+    expect(res.body.data).toEqual({ created: 1, linked: 2, skipped: 1 })
+    expect((await get(`/vocabulary/${linked}`)).body.data.meaning).toBe('nhộn nhịp')
+    expect((await get(`/vocabulary/${unlinked}`)).body.data).toMatchObject({
+      meaning: 'nhộn nhịp',
+      questionIds: [questionId]
+    })
+    const created = await Vocabulary.findOne({ text: 'vivid' }).lean<{ level: string; status: string }>()
+    expect(created).toMatchObject({ level: 'INTERMEDIATE', status: 'ACTIVE' })
+  })
+
+  it('[AC18] imports into the bank without a question and leaves existing words alone', async () => {
+    const existing = await idOf()
+
+    const res = await request(app)
+      .post(url('/vocabulary/import'))
+      .set(asAdmin)
+      .send({ words: [word({ meaningVi: 'khác' }), word({ text: 'vivid' })] })
+
+    expect(res.body.data).toEqual({ created: 1, linked: 0, skipped: 1 })
+    expect((await get(`/vocabulary/${existing}`)).body.data.meaning).toBe('nhộn nhịp')
+    expect(await QuestionVocabulary.countDocuments()).toBe(0)
+  })
+
+  it('[AC19] writes nothing on a refused import', async () => {
+    const questionId = await newQuestion()
+    const repeated = await importWords(questionId, [word(), word({ text: 'BUSTLING' })])
+
+    expect(repeated.status).toBe(422)
+    expect(JSON.stringify(repeated.body.errors)).toContain('words.1.text')
+    expect((await importWords(missing, [word()])).status).toBe(404)
+    expect((await importWords(questionId, [])).status).toBe(422)
+    expect((await importWords(questionId, Array(101).fill(word()))).status).toBe(422)
+    expect(await Vocabulary.countDocuments()).toBe(0)
   })
 })

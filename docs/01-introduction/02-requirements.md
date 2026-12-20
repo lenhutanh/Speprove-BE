@@ -182,6 +182,8 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | AC-15.2 | Every route that changes or lists other users' data is protected by a permission | none (nine routes have no check, see the [endpoint index](../08-integration-contracts/03-endpoint-index.md)) |
 | AC-15.3 | Forecasts, topics, questions, voices and credit packages can be created and updated by an administrator | none |
 | AC-15.4 | A change of a group's permissions applies to a user at the next token refresh | none |
+| AC-15.5 | An administrator can link and unlink words and questions one pair at a time without changing the other links | test: `tests/integration/content/vocabulary.test.ts` (links words and questions without touching the other links; removes one link only) |
+| AC-15.6 | An administrator can import up to 100 words, into the bank or into a question, without overwriting a word that exists | test: `tests/integration/content/vocabulary.test.ts` (imports into the bank without a question) |
 
 ### 4.7. Operation
 
@@ -197,4 +199,4 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 ## 5. Coverage Summary
 
-5.1. 16 user stories and 64 acceptance criteria. 12 criteria have an automated test and 52 have none. The gap is the input of the test plan.
+5.1. 16 user stories and 66 acceptance criteria. 14 criteria have an automated test and 52 have none. The gap is the input of the test plan.
