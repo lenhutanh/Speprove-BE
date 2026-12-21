@@ -49,7 +49,7 @@ erDiagram
 
 These are true on the branch this document ships with. A change that fixes one removes it from this list.
 
-4.1. Two routes change data without a `hasPermission` check: `POST /forecast-question/import` and `POST /forecast/:id/import-topics`. `PUT /voice/:id` now needs `VOICE:UPDATE`. `POST /credit-package` now needs `CREDIT_PACKAGE:CREATE`. Several checks are commented out in the route files (`GET /account/me`, `GET /forecast`, `GET /group`, `PUT /forecast/:id`). The full list is the Gap column of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) (finding F13).
+4.1. Two routes change data without a `hasPermission` check: `POST /forecast-question/import` and `POST /forecast/:id/import-topics`. `PUT /voice/:id` now needs `VOICE:UPDATE`. `POST /credit-package` now needs `CREDIT_PACKAGE:CREATE`. `PUT /pricing/:id` needs `PRICING:UPDATE`; `GET /pricing` is public and carries no admin id. Several checks are commented out in the route files (`GET /account/me`, `GET /forecast`, `GET /group`, `PUT /forecast/:id`). The full list is the Gap column of the [endpoint index](../08-integration-contracts/03-endpoint-index.md) (finding F13).
 4.2. Some services answer `403` for another user's resource instead of `404` (finding F6).
 4.3. A denied permission answers `403` with the generic code `SYS_001` ([error codes](../08-integration-contracts/02-error-codes.md), section 4).
 

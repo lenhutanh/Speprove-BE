@@ -21,7 +21,7 @@ import { RefundService } from '../refund.service'
 import {
   INSTRUCTION_KEYS,
   INSTRUCTION_SCRIPTS,
-  MOCK_TEST_PRICING_ACTION,
+  MOCK_TEST_PRICING_KEY,
   MOCK_TEST_QUESTIONS,
   MOCK_TEST_STATUS,
   MOCK_TEST_TYPE
@@ -85,7 +85,7 @@ export class MockTestService {
 
       await this.walletService.charge({
         userId,
-        action: MOCK_TEST_PRICING_ACTION[data.type],
+        pricing: MOCK_TEST_PRICING_KEY[data.type],
         refType: CREDIT_LOG_REF_TYPE.USAGE,
         refId: created.id,
         ...LEDGER_NOTE.mockCharge(data.type)

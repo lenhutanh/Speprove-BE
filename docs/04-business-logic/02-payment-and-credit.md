@@ -6,6 +6,7 @@
 
 | Collection | Role |
 | :--- | :--- |
+| `PricingRule` | The points charged for one action, unique by `(type, part)`: `PRACTICE` parts 1 to 3, `MOCK` parts 1 to 3 and `MOCK` with `part` `null` for a whole mock test. Changed by an admin with `PUT /pricing/:id` |
 | `CreditPackage` | A package for sale: `amount` (VND, 1,000 to 10,000,000), `points` (1 to 10,000), `isActive` |
 | `Payment` | One payment: `orderCode` (unique), `status`, `expiresAt`, QR details, `paidAt`, `bankReferences` (set when paid) |
 | `Account.balance` | The current credit balance. Changes only through `AccountService.adjustBalance`, called by `WalletService` |
@@ -76,12 +77,14 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 | When | Where | Cost |
 | :--- | :--- | :--- |
-| Creating a practice attempt | `AttemptService.submit` | `PRICES.PRACTICE_PART_n`: P1 5, P2 20, P3 10 |
-| Creating a mock test | `MockTestService.create` | `PRICES.MOCK_PART_n`: P1 40, P2 20, P3 50; `PRICES.FULL_TEST` 100 |
+| Creating a practice attempt | `AttemptService.submit` | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10) |
+| Creating a mock test | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100) |
 
 - The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
 - Attempts inside a mock test are **not** charged again, since the test was already charged.
-- `WalletService.charge` fails with `INSUFFICIENT_BALANCE` (400) when the balance is too low. `quote` throws for an unknown action instead of giving the service for free.
+- `WalletService.charge` reads the current price from `PricingService` and fails with `INSUFFICIENT_BALANCE` (400) when the balance is too low. A missing rule fails the charge with a server error (`SYS_001`): the service is never given for free and no price is kept in the code. The database must be seeded with the 7 rules.
+- Prices are read on every charge (no server cache), so a change by an admin is used by the next charge on every instance. The ledger row keeps the amount charged, and a refund returns that amount whatever the price is now.
+- `GET /pricing` publishes the 7 rules and the learner screens read their prices from it; no price is written in the frontend.
 
 ## Refunds
 
@@ -99,13 +102,12 @@ A refund happens automatically, in the same transaction that marks a practice at
 | Command | What it does |
 | :--- | :--- |
 | `pnpm billing:check` | Read only. Prints the duplicates that would stop each unique index, the accounts whose balance differs from the sum of their ledger, and the `success` payments without exactly one ledger row. Exit code 1 when anything is found. Run it before the indexes are built |
-| `pnpm billing:migrate` | Idempotent. Renames `expiredAt` to `expiresAt` in payments, turns the old `failed` status into `canceled`, adds the permission `CREDIT_PACKAGE:CREATE` and attaches it to the admin group |
 
 ## Related code
 
 - `src/modules/billing/payment/`: `payment.service.ts`, `adapters/payos.provider.ts` (the only place that knows PayOS statuses; its own timeout `PAYOS_TIMEOUT_MS`), `payment.constants.ts`.
 - `src/modules/billing/jobs/`: the producer that schedules the job and the consumer.
-- `src/modules/billing/package/`, `src/modules/billing/wallet/` (`wallet.service.ts`, `pricing.constants.ts`, `ledger-note.util.ts`); other modules import only `billing/public.ts`.
+- `src/modules/billing/package/`, `src/modules/billing/pricing/` (`pricing.service.ts`, `pricing.model.ts`), `src/modules/billing/wallet/` (`wallet.service.ts`, `ledger-note.util.ts`); other modules import only `billing/public.ts`.
 - `src/modules/account/account.service.ts`: `adjustBalance`.
 - Env: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_TIMEOUT_MS`, `APP_URL`.
 

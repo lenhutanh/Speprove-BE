@@ -12,6 +12,7 @@ import { WalletService } from '~/modules/billing/public'
 import { RefundService } from '~/modules/practice/refund.service'
 import { createAccount } from '../billing/billing.fixtures'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+import { seedPricing } from '../../support/pricing'
 import { bindListener, harness, oid, registerPracticeFakes, runLastJob } from '../../support/practice-harness'
 
 const MINUTE = 60_000
@@ -48,6 +49,7 @@ describe('failure and refund', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
+    await seedPricing()
     harness.reset()
   })
 

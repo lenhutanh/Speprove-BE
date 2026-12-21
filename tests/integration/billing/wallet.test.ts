@@ -4,12 +4,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { Account } from '~/modules/account/account.model'
-import { CREDIT_LOG_REF_TYPE, PRICING_ACTION, WalletService } from '~/modules/billing/public'
-import { PRICES } from '~/modules/billing/wallet/pricing.constants'
+import { CREDIT_LOG_REF_TYPE, PRICING_TYPE, WalletService } from '~/modules/billing/public'
+import { PricingService } from '~/modules/billing/pricing/pricing.service'
+import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { createAccount } from './billing.fixtures'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+import { seedPricing } from '../../support/pricing'
 import { setupTestContainer } from '../../support/test-container'
+
+const PRACTICE_1 = { type: PRICING_TYPE.PRACTICE, part: 1 }
+const PRACTICE_2 = { type: PRICING_TYPE.PRACTICE, part: 2 }
+const FULL_TEST = { type: PRICING_TYPE.MOCK, part: null }
 
 const oid = () => new mongoose.Types.ObjectId().toString()
 const usage = () => ({ refType: CREDIT_LOG_REF_TYPE.USAGE, refId: oid() })
@@ -17,32 +23,18 @@ const note = { description: 'Luyện tập Speaking Part 1', descriptionKey: 'cr
 
 describe('wallet', () => {
   let wallet: WalletService
+  let pricing: PricingService
 
   beforeAll(async () => {
     setupTestContainer()
     await startMongo()
     wallet = container.resolve(WalletService)
+    pricing = container.resolve(PricingService)
   })
   afterAll(stopMongo)
-  beforeEach(resetMongo)
-
-  describe('quote', () => {
-    it('[AC10] returns the price of every action', () => {
-      expect(Object.values(PRICING_ACTION).map((action) => [action, wallet.quote(action)])).toEqual([
-        ['PRACTICE_PART_1', 5],
-        ['PRACTICE_PART_2', 20],
-        ['PRACTICE_PART_3', 10],
-        ['MOCK_PART_1', 40],
-        ['MOCK_PART_2', 20],
-        ['MOCK_PART_3', 50],
-        ['FULL_TEST', 100]
-      ])
-      expect(Object.keys(PRICES)).toHaveLength(Object.keys(PRICING_ACTION).length)
-    })
-
-    it('[AC10] throws for an unknown action instead of giving the service for free', () => {
-      expect(() => wallet.quote('TYPO' as never)).toThrow('Unknown price action')
-    })
+  beforeEach(async () => {
+    await resetMongo()
+    await seedPricing()
   })
 
   describe('charge', () => {
@@ -52,7 +44,7 @@ describe('wallet', () => {
 
       await wallet.charge({
         userId: String(account._id),
-        action: PRICING_ACTION.PRACTICE_PART_2,
+        pricing: PRACTICE_2,
         ...reference,
         ...note
       })
@@ -71,11 +63,47 @@ describe('wallet', () => {
       expect(String(rows[0].refId)).toBe(String(reference.refId))
     })
 
+    it('[AC2] charges the current price of the rule', async () => {
+      const account = await createAccount(100)
+      await PricingRule.updateOne(PRACTICE_2, { points: 33 })
+
+      await wallet.charge({ userId: String(account._id), pricing: PRACTICE_2, ...usage(), ...note })
+
+      expect((await Account.findById(account._id))?.balance).toBe(67)
+      expect((await CreditLog.findOne({ userId: account._id }).lean())?.amount).toBe(33)
+    })
+
+    it('[AC3] a price change between two charges changes only the second one', async () => {
+      const account = await createAccount(100)
+      const userId = String(account._id)
+      const rule = (await pricing.getList()).find((item) => item.type === 'PRACTICE' && item.part === 2)!
+
+      await wallet.charge({ userId, pricing: PRACTICE_2, ...usage(), ...note })
+      await pricing.update(rule.id, 30)
+      await wallet.charge({ userId, pricing: PRACTICE_2, ...usage(), ...note })
+
+      const rows = await CreditLog.find({ userId }).sort({ createdAt: 1 }).lean()
+      expect(rows.map((row) => row.amount)).toEqual([20, 30])
+      expect((await Account.findById(account._id))?.balance).toBe(50)
+    })
+
+    it('[AC2] with no rule the charge fails with a server error, charges nothing and writes no ledger row', async () => {
+      const account = await createAccount(100)
+      await PricingRule.deleteMany(PRACTICE_2)
+
+      await expect(
+        wallet.charge({ userId: String(account._id), pricing: PRACTICE_2, ...usage(), ...note })
+      ).rejects.toMatchObject({ statusCode: 500 })
+
+      expect((await Account.findById(account._id))?.balance).toBe(100)
+      expect(await CreditLog.countDocuments({})).toBe(0)
+    })
+
     it('[AC8] answers 400 INSUFFICIENT_BALANCE, changes nothing and writes nothing when the balance is too low', async () => {
       const account = await createAccount(10)
 
       await expect(
-        wallet.charge({ userId: String(account._id), action: PRICING_ACTION.PRACTICE_PART_2, ...usage(), ...note })
+        wallet.charge({ userId: String(account._id), pricing: PRACTICE_2, ...usage(), ...note })
       ).rejects.toMatchObject({ statusCode: 400, code: 'BUS_003' })
 
       expect((await Account.findById(account._id))?.balance).toBe(10)
@@ -88,13 +116,11 @@ describe('wallet', () => {
       const userId = String(account._id)
 
       const results = await Promise.allSettled(
-        Array.from({ length: 100 }, () =>
-          wallet.charge({ userId, action: PRICING_ACTION.PRACTICE_PART_1, ...usage(), ...note })
-        )
+        Array.from({ length: 100 }, () => wallet.charge({ userId, pricing: PRACTICE_1, ...usage(), ...note }))
       )
 
       const charged = results.filter((r) => r.status === 'fulfilled').length
-      expect(charged).toBe(balance / PRICES.PRACTICE_PART_1)
+      expect(charged).toBe(balance / 5)
       expect(
         results.filter((r) => r.status === 'rejected' && (r.reason as { statusCode?: number }).statusCode === 400)
       ).toHaveLength(100 - charged)
@@ -110,7 +136,7 @@ describe('wallet', () => {
         transactionRunner.run(async () => {
           await wallet.charge({
             userId: String(account._id),
-            action: PRICING_ACTION.FULL_TEST,
+            pricing: FULL_TEST,
             ...usage(),
             ...note
           })
@@ -158,7 +184,8 @@ describe('wallet', () => {
       const account = await createAccount(100)
       const userId = String(account._id)
       const reference = usage()
-      await wallet.charge({ userId, action: PRICING_ACTION.PRACTICE_PART_2, ...reference, ...note })
+      await wallet.charge({ userId, pricing: PRACTICE_2, ...reference, ...note })
+      await PricingRule.updateOne(PRACTICE_2, { points: 45 })
 
       await wallet.refund({
         userId,
@@ -190,7 +217,7 @@ describe('wallet', () => {
       const account = await createAccount(100)
       const userId = String(account._id)
       const reference = usage()
-      await wallet.charge({ userId, action: PRICING_ACTION.PRACTICE_PART_2, ...reference, ...note })
+      await wallet.charge({ userId, pricing: PRACTICE_2, ...reference, ...note })
       await wallet.refund({ userId, refId: reference.refId, description: 'refund' })
 
       await expect(wallet.refund({ userId, refId: reference.refId, description: 'refund' })).rejects.toMatchObject({
@@ -205,11 +232,11 @@ describe('wallet', () => {
       const account = await createAccount(100)
       const userId = String(account._id)
       const reference = usage()
-      await wallet.charge({ userId, action: PRICING_ACTION.PRACTICE_PART_1, ...reference, ...note })
+      await wallet.charge({ userId, pricing: PRACTICE_1, ...reference, ...note })
 
-      await expect(
-        wallet.charge({ userId, action: PRICING_ACTION.PRACTICE_PART_1, ...reference, ...note })
-      ).rejects.toMatchObject({ code: 11000 })
+      await expect(wallet.charge({ userId, pricing: PRACTICE_1, ...reference, ...note })).rejects.toMatchObject({
+        code: 11000
+      })
 
       expect((await Account.findById(account._id))?.balance).toBe(95)
     })

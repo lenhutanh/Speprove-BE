@@ -49,7 +49,7 @@ Move the price in points of each paid action from constants in the code to the d
 ### 4.3. Admin Screen (admin)
 
 - **AC9.** [BE] `PUT /pricing/:id` changes the `points` of one rule; the body holds only `points`. It needs `PRICING:UPDATE`. Errors: `401` without a login, `403` without the permission, `404` for an unknown rule, `422` for a `points` that is not an integer from 1 to 1000 or a body with another field. The answer is the updated rule. One log line with the admin id, the rule (`type`, `part`), the old and the new price.
-- **AC10.** [FE] The page `/admin/pricing` (nav item "Bảng giá", group "Tài chính & Vận hành") lists the 7 rules in two groups, `PRACTICE` ("Luyện tập") with parts 1 to 3 and `MOCK` ("Mock test") with parts 1 to 3 and a last row "Cả bài", each with its price. Next to "Cả bài" a hint shows the sum of the three part prices (Q3). It needs `PRICING:UPDATE` (the page only edits; the list it shows is the public `GET /pricing`). There is no `PRICING:LIST`.
+- **AC10.** [FE] The page `/admin/pricing` (nav item "Bảng giá", group "Tài chính & Vận hành") lists the 7 rules in two tables side by side, `PRACTICE` ("Luyện tập") with parts 1 to 3 and `MOCK` ("Mock test") with parts 1 to 3 and a last row "Cả bài". Each table is the shared `DataTable` with the columns `#`, the part, the price (the logo icon and the number) and an icon button to edit. There is no hint about the sum of the parts (Q3). It needs `PRICING:UPDATE` (the page only edits; the list it shows is the public `GET /pricing`). There is no `PRICING:LIST`.
 - **AC11.** [FE] WHEN the admin edits a price, THEN the form validates an integer from 1 to 1000, sends only the changed rule, and on success the list shows the new price and the learner price queries refresh. A failed request keeps the form open with the error.
 
 ### 4.4. Data and Migration (system)
@@ -79,5 +79,5 @@ Each question has the recommended answer already applied in the criteria above. 
 
 - **Q1. A price of 0.** Applied: **minimum 1** (AC1, AC4, AC9, AC11). A free action would need a special case in `charge` (no ledger row) and in the attempt and mock test flows. The cost is that no action can be free.
 - **Q2. Where to cache.** Applied: **no backend cache** (AC5). The table has 7 rows and a charge happens once per answer; only the frontend caches the list (query `staleTime` 30 s). Redis is not used.
-- **Q3. Whole mock test and the sum of parts.** Applied: all 7 rules are editable and the admin page shows the sum of the three part prices (110) next to the whole-test price (100) as a hint; the backend enforces no relation (AC10).
+- **Q3. Whole mock test and the sum of parts.** Applied: all 7 rules are editable; the admin page shows no hint about the sum of the parts, and the backend enforces no relation between the parts and the whole test (AC10).
 - **Q4. Who may see the page.** Applied: new permissions `PRICING:UPDATE` only, attached to the admin group (AC10, AC12). `LIST` is dropped: it guards an admin list route in this codebase and pricing has none.

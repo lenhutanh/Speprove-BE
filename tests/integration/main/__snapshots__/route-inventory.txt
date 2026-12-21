@@ -43,6 +43,7 @@ GET /api/v1/permission
 GET /api/v1/permission-group
 GET /api/v1/permission-group/:id
 GET /api/v1/permission/:id
+GET /api/v1/pricing
 GET /api/v1/question
 GET /api/v1/question/:id
 GET /api/v1/question/:id/audio
@@ -120,6 +121,7 @@ PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
+PUT /api/v1/pricing/:id
 PUT /api/v1/question/:id
 PUT /api/v1/question/:id/status
 PUT /api/v1/question/activate-drafts

@@ -176,6 +176,10 @@ The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `min
 
 A purchasable bundle. Fields: `amount` (price), `points` (credit), `isActive`.
 
+### 6.2a. `PricingRule`
+
+The points charged for one action (module `billing`). Fields: `type` (`PRACTICE` or `MOCK`), `part` (1, 2, 3, or `null` for a whole mock test; `null` is valid only for `MOCK`), `points` (an integer from 1 to 1000). Unique index `(type, part)`. Seven rows exist, created by the seed; no route adds or deletes one. `createdBy`, `updatedBy` and the dates come from the base schema and show who changed a price last. A charge reads the row at the time it is made; the ledger keeps the amount charged.
+
 ### 6.3. `Payment`
 
 A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId`, `packageId`, `amount`, `points`, `method`, `provider`, `status` (`pending`, `success`, `failed`, `canceled`, `expired`), `expiredAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `webhookVerified`, `webhookReceivedAt`, `retryCount`, `paidAt`. Indexes: `(userId, createdAt)`, `(status, expiredAt)`. The `orderCode` index is declared twice (finding F15). `webhookVerified` and `retryCount` are written or defaulted but never read.

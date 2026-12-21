@@ -15,6 +15,8 @@ import { Voice } from '~/modules/content/voice/voice.model'
 import { File } from '~/modules/file/file.model'
 import { CREDIT_PACKAGE_PERMISSION } from '~/modules/billing/package/credit-package.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
+import { PRICING_PERMISSION, PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
+import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
@@ -48,6 +50,7 @@ export const seedData = async () => {
       Voice.deleteMany({}),
       File.deleteMany({}),
       CreditPackage.deleteMany({}),
+      PricingRule.deleteMany({}),
       ForecastTopic.deleteMany({}),
       ForecastQuestion.deleteMany({}),
       Attempt.deleteMany({}),
@@ -298,6 +301,11 @@ export const seedData = async () => {
       { ...CREDIT_PACKAGE_PERMISSION.CREATE, permissionGroupId: creditPackagePerGroup._id }
     ])
 
+    const pricingPerGroup = await PermissionGroup.create(PRICING_PERMISSION.GROUP)
+    const pricingPers = await Permission.insertMany([
+      { ...PRICING_PERMISSION.UPDATE, permissionGroupId: pricingPerGroup._id }
+    ])
+
     const permissionIds = [
       ...permissionGroupPers,
       ...permissionPers,
@@ -308,7 +316,8 @@ export const seedData = async () => {
       ...questionPers,
       ...vocabularyPers,
       ...forecastPers,
-      ...creditPackagePers
+      ...creditPackagePers,
+      ...pricingPers
     ].map((p) => p._id)
 
     const groups = await Group.insertMany([
@@ -347,6 +356,8 @@ export const seedData = async () => {
       { amount: 50000, points: 600, isActive: true },
       { amount: 100000, points: 1250, isActive: true }
     ])
+
+    await PricingRule.insertMany(PRICING_SEED.map((rule) => ({ ...rule })))
 
     const seededVoices = await Voice.insertMany([
       {

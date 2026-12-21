@@ -12,13 +12,13 @@ import {
   AUDIO_GATE_REJECT_REASON,
   AudioQualityGateService
 } from '../../assessment/public'
-import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
+import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~/modules/billing/public'
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
 import { MOCK_TEST_STATUS } from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
-import { ATTEMPT_STATUS, LEADERBOARD_SIZE, PRACTICE_PRICING_ACTION } from './attempt.constants'
+import { ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
 import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
 import { AttemptMapper } from './attempt.mapper'
 import type { AttemptType, QuestionSnapshot } from './attempt.model'
@@ -94,7 +94,7 @@ export class AttemptService {
         } else {
           await this.walletService.charge({
             userId,
-            action: PRACTICE_PRICING_ACTION[target.question.part],
+            pricing: { type: PRICING_TYPE.PRACTICE, part: target.question.part },
             refType: CREDIT_LOG_REF_TYPE.USAGE,
             refId: created.id,
             ...LEDGER_NOTE.practiceCharge(target.question.part, data.questionId)

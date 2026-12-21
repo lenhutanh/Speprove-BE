@@ -14,6 +14,7 @@ import { ReconcileService } from '~/modules/practice/reconcile.service'
 import { RefundService } from '~/modules/practice/refund.service'
 import { createAccount } from '../billing/billing.fixtures'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+import { seedPricing } from '../../support/pricing'
 import { bindListener, harness, oid, registerPracticeFakes, runJob } from '../../support/practice-harness'
 
 const mocks = () => container.resolve(MockTestService)
@@ -53,6 +54,7 @@ describe('mock test flow', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
+    await seedPricing()
     harness.reset()
   })
 
@@ -373,6 +375,7 @@ describe('mock test transitions', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
+    await seedPricing()
     harness.reset()
   })
 

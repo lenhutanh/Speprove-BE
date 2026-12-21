@@ -15,6 +15,7 @@ import {
   runLastJob
 } from '../../support/practice-harness'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+import { seedPricing } from '../../support/pricing'
 
 const submitPractice = async (userId: unknown, part = 1) => {
   const questionId = harness.addQuestion(part)
@@ -36,6 +37,7 @@ describe('scoring flow', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
+    await seedPricing()
     harness.reset()
   })
 
