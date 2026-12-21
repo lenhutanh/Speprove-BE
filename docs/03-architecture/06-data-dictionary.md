@@ -174,7 +174,7 @@ The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `min
 
 ### 6.2. `CreditPackage`
 
-A purchasable bundle. Fields: `amount` (price), `points` (credit), `isActive`.
+A purchasable bundle (module `billing`). Fields: `amount` (price in VND, 1,000 to 10,000,000, a multiple of 100), `bonusPercent` (a whole percentage of the base credit, 0 to 100), `points` (the credit it gives, derived: `floor(amount / 100 * (100 + bonusPercent) / 100)`, written by the service only, 1 to 200,000) and `status` (`CREDIT_PACKAGE_STATUS`: `DRAFT`, `ACTIVE` or `INACTIVE`; a new package starts as `DRAFT`, and only a draft can be deleted, for good). Unique index `amount` (every status counts). Index `(status, amount)` for the public list. No soft delete and no name or description.
 
 ### 6.2a. `PricingRule`
 

@@ -1,15 +1,34 @@
 import z from 'zod'
-import { createBodySchema } from '~/core/persistence/base.validation'
+import { updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
-import { CREDIT_PACKAGE_LIMITS } from './credit-package.constants'
+import { objectIdSchema } from '~/core/utils/validators.util'
+import { CREDIT_BASE_RATE, CREDIT_PACKAGE_LIMITS, CREDIT_PACKAGE_STATUS } from './credit-package.constants'
 
-export const createCreditPackageSchema = createBodySchema({
-  amount: z.number().int().min(CREDIT_PACKAGE_LIMITS.AMOUNT_MIN).max(CREDIT_PACKAGE_LIMITS.AMOUNT_MAX),
-  points: z.number().int().min(CREDIT_PACKAGE_LIMITS.POINTS_MIN).max(CREDIT_PACKAGE_LIMITS.POINTS_MAX)
+const packageFields = {
+  amount: z
+    .number()
+    .int()
+    .min(CREDIT_PACKAGE_LIMITS.AMOUNT_MIN)
+    .max(CREDIT_PACKAGE_LIMITS.AMOUNT_MAX)
+    .refine((value) => value % CREDIT_BASE_RATE === 0, {
+      message: `Amount must be a multiple of ${CREDIT_BASE_RATE}`
+    }),
+  bonusPercent: z.number().int().min(0).max(CREDIT_PACKAGE_LIMITS.BONUS_PERCENT_MAX)
+}
+
+export const createCreditPackageSchema = z.object({ body: z.object(packageFields).strict() })
+
+export const updateCreditPackageSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+  body: z.object(packageFields).strict()
+})
+
+export const updateCreditPackageStatusSchema = updateBodySchema({
+  status: z.enum([CREDIT_PACKAGE_STATUS.ACTIVE, CREDIT_PACKAGE_STATUS.INACTIVE])
 })
 
 export const CREDIT_PACKAGE_LIST = defineList({
   pagination: 'none',
-  cap: 50,
+  cap: 100,
   defaultSort: { field: 'amount', order: 'asc' }
 })

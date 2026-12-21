@@ -48,8 +48,8 @@ exports[`response shapes > credit package list 1`] = `
     "data": [
       {
         "amount": 50000,
+        "bonusPercent": 0,
         "id": "<id>",
-        "isActive": true,
         "points": 100,
       },
     ],

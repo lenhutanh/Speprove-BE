@@ -101,6 +101,7 @@ docs/
 | GOP pronunciation assessment (Stage 2, analyzer, BE, FE, infra) | [`specs/gop-pronunciation/design.md`](./specs/gop-pronunciation/design.md) |
 | Admin vocabulary (word bank, words of a question, API) | [`specs/admin-vocabulary/design.md`](./specs/admin-vocabulary/design.md) |
 | Prices of practice and mock tests, editable by an admin (BE and FE) | [`specs/pricing/design.md`](./specs/pricing/design.md) |
+| Credit packages managed by an admin: price, bonus percentage, status (BE and FE) | [`specs/admin-credit-package/design.md`](./specs/admin-credit-package/design.md) |
 | What is planned until the defense | [`plan/backlog.md`](./plan/backlog.md) |
 | Numbers measured before the refactor | [`plan/baseline-2026-11-22.md`](./plan/baseline-2026-11-22.md) |
 | How to write or change a document | [`docs-update-guidelines.md`](./docs-update-guidelines.md) |

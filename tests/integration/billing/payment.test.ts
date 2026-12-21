@@ -6,6 +6,7 @@ import { SocketService } from '~/core/realtime/socket.service'
 import { createApp } from '~/main/app'
 import { Account } from '~/modules/account/account.model'
 import { BILLING_TOKENS } from '~/modules/billing/billing.constants'
+import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
 import { PAYMENT_STATUS, PROVIDER_PAYMENT_STATUS } from '~/modules/billing/payment/payment.constants'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { createAccount, createPackage, createPayment, OTHER_ID, USER_ID } from './billing.fixtures'
@@ -102,7 +103,7 @@ describe('payment', () => {
 
     it('[AC5] answers 404 for an unknown package, 400 for an inactive one, 422 for a bad body, 401 without a token', async () => {
       await createAccount(0, USER_ID)
-      const inactive = await createPackage({ isActive: false })
+      const inactive = await createPackage({ status: CREDIT_PACKAGE_STATUS.INACTIVE })
 
       const unknown = await request(app)
         .post('/api/v1/payment')
@@ -121,9 +122,25 @@ describe('payment', () => {
       ])
     })
 
+    it.each([CREDIT_PACKAGE_STATUS.DRAFT, CREDIT_PACKAGE_STATUS.INACTIVE])(
+      '[AC11] refuses a %s package with 400 before it reuses an open payment, and creates no link',
+      async (status) => {
+        await createAccount(0, USER_ID)
+        const pkg = await createPackage()
+        await request(app).post('/api/v1/payment').set(auth()).send(createBody(pkg._id))
+        await pkg.updateOne({ status })
+
+        const res = await request(app).post('/api/v1/payment').set(auth()).send(createBody(pkg._id))
+
+        expect(res.status).toBe(400)
+        expect(provider.linkParams).toHaveLength(1)
+        expect(await Payment.countDocuments({})).toBe(1)
+      }
+    )
+
     it('[AC5] carries the error code of the case: RES_001 for a missing package, BUS_001 for an inactive one', async () => {
       await createAccount(0, USER_ID)
-      const inactive = await createPackage({ isActive: false })
+      const inactive = await createPackage({ status: CREDIT_PACKAGE_STATUS.INACTIVE })
 
       const unknown = await request(app)
         .post('/api/v1/payment')

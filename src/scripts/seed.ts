@@ -15,6 +15,8 @@ import { Voice } from '~/modules/content/voice/voice.model'
 import { File } from '~/modules/file/file.model'
 import { CREDIT_PACKAGE_PERMISSION } from '~/modules/billing/package/credit-package.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
+import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
+import { computePoints } from '~/modules/billing/package/credit-package.util'
 import { PRICING_PERMISSION, PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
@@ -298,7 +300,10 @@ export const seedData = async () => {
 
     const creditPackagePerGroup = await PermissionGroup.create(CREDIT_PACKAGE_PERMISSION.GROUP)
     const creditPackagePers = await Permission.insertMany([
-      { ...CREDIT_PACKAGE_PERMISSION.CREATE, permissionGroupId: creditPackagePerGroup._id }
+      { ...CREDIT_PACKAGE_PERMISSION.LIST, permissionGroupId: creditPackagePerGroup._id },
+      { ...CREDIT_PACKAGE_PERMISSION.CREATE, permissionGroupId: creditPackagePerGroup._id },
+      { ...CREDIT_PACKAGE_PERMISSION.UPDATE, permissionGroupId: creditPackagePerGroup._id },
+      { ...CREDIT_PACKAGE_PERMISSION.DELETE, permissionGroupId: creditPackagePerGroup._id }
     ])
 
     const pricingPerGroup = await PermissionGroup.create(PRICING_PERMISSION.GROUP)
@@ -350,12 +355,18 @@ export const seedData = async () => {
       status: ACCOUNT_STATUS.ACTIVE
     })
 
-    await CreditPackage.insertMany([
-      { amount: 10000, points: 100, isActive: true },
-      { amount: 30000, points: 350, isActive: true },
-      { amount: 50000, points: 600, isActive: true },
-      { amount: 100000, points: 1250, isActive: true }
-    ])
+    await CreditPackage.insertMany(
+      [
+        { amount: 10000, bonusPercent: 0 },
+        { amount: 30000, bonusPercent: 10 },
+        { amount: 50000, bonusPercent: 15 },
+        { amount: 100000, bonusPercent: 20 }
+      ].map((item) => ({
+        ...item,
+        points: computePoints(item.amount, item.bonusPercent),
+        status: CREDIT_PACKAGE_STATUS.ACTIVE
+      }))
+    )
 
     await PricingRule.insertMany(PRICING_SEED.map((rule) => ({ ...rule })))
 
