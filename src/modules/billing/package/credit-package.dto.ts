@@ -1,6 +1,13 @@
-export type CreditPackageResponseDto = {
+import type { CreditPackageStatus } from './credit-package.constants'
+
+export type PublicCreditPackageResponseDto = {
   id: string
   amount: number
+  bonusPercent: number
   points: number
-  isActive: boolean
+}
+
+export type AdminCreditPackageResponseDto = PublicCreditPackageResponseDto & {
+  status: CreditPackageStatus
+  updatedAt: Date
 }

@@ -154,7 +154,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
-| AC-13.1 | `GET /credit-package` lists the active packages without a token | none |
+| AC-13.1 | `GET /credit-package` lists the `ACTIVE` packages without a token, with the bonus and the credit | test: `tests/integration/billing/package.test.ts` |
 | AC-13.2 | `POST /payment` returns the QR and bank data and a payment valid for 15 minutes; a pending payment for the same package and method that stays valid for more than 3 minutes is returned instead of a new one | none |
 | AC-13.3 | A valid webhook for a pending payment with the right amount adds the points once and writes a `payment` credit log row | test: `tests/integration/billing/payment-settle.test.ts` (credits once when the same webhook arrives again) |
 | AC-13.4 | A webhook whose amount differs adds no credit | test: `tests/integration/billing/payment-settle.test.ts` (credits nothing while PayOS reports less money than the order) |

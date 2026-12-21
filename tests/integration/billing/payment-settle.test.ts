@@ -15,6 +15,7 @@ import {
   SETTLE_RESULT,
   SETTLE_SOURCE
 } from '~/modules/billing/payment/payment.constants'
+import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { PaymentService } from '~/modules/billing/payment/payment.service'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -48,6 +49,24 @@ describe('payment settle', () => {
 
   describe('POST /payment/webhook/payos', () => {
     const webhook = () => request(app).post(WEBHOOK_URL).send({})
+
+    it('[AC12] credits the points stored in the payment when its package was paused and repriced meanwhile', async () => {
+      const account = await createAccount(0)
+      const pkg = await createPackage({ amount: 50000, points: 100 })
+      const payment = await createPayment(account._id, 1700000000011, {
+        packageId: pkg._id,
+        points: 100,
+        amount: 50000
+      })
+      await pkg.updateOne({ status: CREDIT_PACKAGE_STATUS.INACTIVE, amount: 90000, bonusPercent: 50, points: 750 })
+      provider.webhookOrderCode = 1700000000011
+
+      const res = await webhook()
+
+      expect(res.status).toBe(200)
+      expect((await Account.findById(account._id))?.balance).toBe(100)
+      expect((await Payment.findById(payment._id))?.status).toBe(PAYMENT_STATUS.SUCCESS)
+    })
 
     it('[AC1, AC2] credits the points, marks the payment paid with its bank reference and writes one ledger row', async () => {
       const account = await createAccount(5)

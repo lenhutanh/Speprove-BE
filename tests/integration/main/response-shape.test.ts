@@ -120,7 +120,7 @@ async function seed() {
     hostId: LEARNER_ID,
     status: VOICE_ROOM_STATUS.ACTIVE
   })
-  await CreditPackage.create({ amount: 50000, points: 100, isActive: true })
+  await CreditPackage.create({ amount: 50000, bonusPercent: 0, points: 100, status: 'ACTIVE' })
   return { questionId: forecastQuestions[1]._id.toString(), groupId: group._id.toString() }
 }
 

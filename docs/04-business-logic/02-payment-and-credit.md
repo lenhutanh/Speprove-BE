@@ -7,7 +7,7 @@
 | Collection | Role |
 | :--- | :--- |
 | `PricingRule` | The points charged for one action, unique by `(type, part)`: `PRACTICE` parts 1 to 3, `MOCK` parts 1 to 3 and `MOCK` with `part` `null` for a whole mock test. Changed by an admin with `PUT /pricing/:id` |
-| `CreditPackage` | A package for sale: `amount` (VND, 1,000 to 10,000,000), `points` (1 to 10,000), `isActive` |
+| `CreditPackage` | A package for sale: `amount` (VND, 1,000 to 10,000,000, a multiple of 100), `bonusPercent` (0 to 100), `points` (the credit, derived from the two), `status` |
 | `Payment` | One payment: `orderCode` (unique), `status`, `expiresAt`, QR details, `paidAt`, `bankReferences` (set when paid) |
 | `Account.balance` | The current credit balance. Changes only through `AccountService.adjustBalance`, called by `WalletService` |
 | `CreditLog` | The ledger. Each change records `type` (`plus`/`minus`), `amount`, `balanceBefore`/`balanceAfter`, `refType` (`payment` / `usage` / `refund` / `manual`) and `refId` |
@@ -95,7 +95,18 @@ A refund happens automatically, in the same transaction that marks a practice at
 
 ## Packages
 
-`GET /credit-package` is public and lists active packages by ascending price as `{ id, amount, points, isActive }`. `POST /credit-package` needs the permission `CREDIT_PACKAGE:CREATE` and the bounds above.
+The rate is a constant, `CREDIT_BASE_RATE`: 100 VND for 1 credit. A package adds a bonus percentage on top, and the service stores the total as `points = floor(amount / 100 * (100 + bonusPercent) / 100)`. A payment copies `amount` and `points` when it is created, so a later change of a package never changes a payment that exists, and a pending payment of a package that was changed or paused still grants the credit it stored.
+
+A package has its own status, `CREDIT_PACKAGE_STATUS`: `DRAFT` (new, not for sale), `ACTIVE` (for sale) and `INACTIVE` (paused). `DRAFT` goes to `ACTIVE`; `ACTIVE` and `INACTIVE` go to each other; nothing goes back to `DRAFT`. `POST /payment` refuses a package that is not `ACTIVE` (`400`).
+
+| Route | Permission | Does |
+| :--- | :--- | :--- |
+| `GET /credit-package` | public | `ACTIVE` packages by ascending price, `{ id, amount, bonusPercent, points }` |
+| `GET /credit-package/all` | `CREDIT_PACKAGE:LIST` | every package with `status` and `updatedAt` |
+| `POST /credit-package` | `CREDIT_PACKAGE:CREATE` | creates a `DRAFT` from `{ amount, bonusPercent }`; `409` for a price that exists |
+| `PUT /credit-package/:id` | `CREDIT_PACKAGE:UPDATE` | changes `amount` and `bonusPercent` in any status |
+| `PUT /credit-package/:id/status` | `CREDIT_PACKAGE:UPDATE` | `{ status }`: `ACTIVE` or `INACTIVE` |
+| `DELETE /credit-package/:id` | `CREDIT_PACKAGE:DELETE` | deletes a `DRAFT` for good; `409` for another status |
 
 ## Scripts
 

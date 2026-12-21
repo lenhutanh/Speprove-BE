@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { Account } from '~/modules/account/account.model'
 import { Group } from '~/modules/account/group/group.model'
 import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
+import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { Payment } from '~/modules/billing/payment/payment.model'
 
@@ -22,7 +23,13 @@ export async function createAccount(balance = 0, id?: string) {
 }
 
 export const createPackage = (overrides: Record<string, unknown> = {}) =>
-  CreditPackage.create({ amount: 50000, points: 100, ...overrides })
+  CreditPackage.create({
+    amount: 50000,
+    bonusPercent: 0,
+    points: 100,
+    status: CREDIT_PACKAGE_STATUS.ACTIVE,
+    ...overrides
+  })
 
 export const paymentDocument = (
   userId: string | mongoose.Types.ObjectId,

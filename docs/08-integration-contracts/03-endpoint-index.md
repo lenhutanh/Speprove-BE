@@ -67,6 +67,10 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/credit-package` | required | CREDIT_PACKAGE:CREATE | - |  |
 | GET | `/credit-package` | public | - | - |  |
+| GET | `/credit-package/all` | required | CREDIT_PACKAGE:LIST | - |  |
+| PUT | `/credit-package/:id` | required | CREDIT_PACKAGE:UPDATE | - |  |
+| PUT | `/credit-package/:id/status` | required | CREDIT_PACKAGE:UPDATE | - |  |
+| DELETE | `/credit-package/:id` | required | CREDIT_PACKAGE:DELETE | - |  |
 
 ### 2.6. `/file`
 
@@ -269,4 +273,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-103 routes: 25 public, 6 optional, 72 require a token; 23 check a permission; 9 are marked as gaps.
+107 routes: 25 public, 6 optional, 76 require a token; 27 check a permission; 9 are marked as gaps.
