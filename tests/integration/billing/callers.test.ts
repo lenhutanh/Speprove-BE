@@ -14,6 +14,7 @@ import { RefundService } from '~/modules/practice/refund.service'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { createAccount } from './billing.fixtures'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
+import { seedPricing } from '../../support/pricing'
 import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
 
 const fileId = String(oid())
@@ -43,6 +44,7 @@ describe('ledger rows of the callers', () => {
   afterAll(stopMongo)
   beforeEach(async () => {
     await resetMongo()
+    await seedPricing()
     harness.reset()
   })
 

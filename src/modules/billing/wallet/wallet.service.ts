@@ -1,13 +1,12 @@
 import { delay, inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
-import { ERROR_CODES } from '~/core/errors/error.constants'
-import { AppError } from '~/core/errors/app.error'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { AccountService } from '~/modules/account/public'
+import { PricingService } from '../pricing/pricing.service'
+import type { PricingKey } from '../pricing/pricing.type'
 import { CREDIT_LOG_REF_TYPE, CREDIT_LOG_TYPE, CreditLogKind } from './credit-log.constants'
 import { CreditLogService } from './credit-log.service'
 import { LedgerNote, LedgerRef } from './credit-log.type'
-import { PRICES, PricingAction } from './pricing.constants'
 
 type WalletCall = { userId: string }
 
@@ -17,19 +16,12 @@ export class WalletService {
     // account and billing import each other until the signup gift moves to auth, so both ends are delayed
     @inject(delay(() => AccountService)) private readonly accountService: AccountService,
     private readonly creditLogService: CreditLogService,
+    private readonly pricingService: PricingService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
-  public quote(action: PricingAction): number {
-    const price = PRICES[action]
-    if (price === undefined) {
-      throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, `Unknown price action: ${action}`)
-    }
-    return price
-  }
-
-  public async charge(input: WalletCall & LedgerRef & LedgerNote & { action: PricingAction }): Promise<void> {
-    await this.apply(input, CREDIT_LOG_TYPE.MINUS, this.quote(input.action))
+  public async charge(input: WalletCall & LedgerRef & LedgerNote & { pricing: PricingKey }): Promise<void> {
+    await this.apply(input, CREDIT_LOG_TYPE.MINUS, await this.pricingService.quote(input.pricing))
   }
 
   public async grant(input: WalletCall & Partial<LedgerRef> & LedgerNote & { points: number }): Promise<void> {

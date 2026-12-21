@@ -1,5 +1,5 @@
 export { WalletService } from './wallet/wallet.service'
-export { PRICING_ACTION } from './wallet/pricing.constants'
-export type { PricingAction } from './wallet/pricing.constants'
+export { PRICING_TYPE } from './pricing/pricing.constants'
+export type { PricingKey } from './pricing/pricing.type'
 export { CREDIT_LOG_REF_TYPE } from './wallet/credit-log.constants'
 export { LEDGER_NOTE } from './wallet/ledger-note.util'

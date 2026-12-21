@@ -23,8 +23,8 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | ID | Rule | Source |
 | :--- | :--- | :--- |
 | BR-01 | A new account has 50 free credits (`FREE_SIGNUP_BALANCE`) recorded in the credit log | `account.constants.ts` |
-| BR-02 | Practice costs 5 credits for Part 1, 20 for Part 2, 10 for Part 3 | `PRICES.PRACTICE_PART_n` |
-| BR-03 | A mock test is charged once at creation: 40 (Part 1), 20 (Part 2), 50 (Part 3) or 100 (full test); its attempts are not charged again | `PRICES.MOCK_PART_n`, `FULL_TEST` |
+| BR-02 | Practice costs 5 credits for Part 1, 20 for Part 2, 10 for Part 3 (the seed values; an admin can change them) | `PricingRule` (`PRACTICE`), [pricing](../specs/pricing/requirements.md) |
+| BR-03 | A mock test is charged once at creation: 40 (Part 1), 20 (Part 2), 50 (Part 3) or 100 (full test); its attempts are not charged again | `PricingRule` (`MOCK`), [pricing](../specs/pricing/requirements.md) |
 | BR-04 | The balance never goes below zero; a charge with too little balance fails with `INSUFFICIENT_BALANCE` and creates nothing | `AccountRepository.adjustBalance` |
 | BR-05 | Every balance change writes a credit log row in the same transaction, with the balance before and after | [payment and credit](../04-business-logic/02-payment-and-credit.md) |
 | BR-06 | A payment link expires 15 minutes after creation; an unpaid payment becomes `EXPIRED` when it is next read | payment flow |

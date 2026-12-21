@@ -9,7 +9,7 @@
 1.1. **Practice:** the learner answers one question. Credits are deducted when the attempt is created (`POST /api/v1/attempt`). Practice history lists attempts with `mockTestId: null` only.
 1.2. **Mock test:** the learner creates a mock test (`POST /api/v1/mock-test`). The questions are picked from the active forecast by eligibility in the database (offered content only, enough Part 1 questions per topic, enough Part 3 questions per cue card) and stored on the test as snapshots (`items`). Credits for the whole test are deducted once, in the same transaction as the creation. Each answer is an attempt with a `mockTestId` and the `order` of its item.
 1.3. Every attempt stores a **snapshot of its question** (`Attempt.question`), so editing or hiding a question never changes history.
-1.4. Prices are in `PRICES` (`src/modules/billing/wallet/pricing.constants.ts`), read through `WalletService.quote()`.
+1.4. Prices are `PricingRule` rows in the database, read by `PricingService.quote()` when `WalletService.charge` runs ([payment and credit](./02-payment-and-credit.md)).
 
 ## 2. Flow
 

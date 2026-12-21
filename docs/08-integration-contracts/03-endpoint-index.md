@@ -249,6 +249,15 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 2.20.1. The public routes list active voices only, as `{ id, name, voiceCode, gender, locale, isDefault }`; `gender` is `'FEMALE'` or `'MALE'` (it was `0` or `1`). `GET /voice/all` adds `status` (`'ACTIVE'` or `'INACTIVE'`), `speed`, `pitch`, `createdAt` and `updatedAt`, for every voice; it takes the optional query `search` (the text in `name` or `voiceCode`, ignoring case), `locale` (an accent such as `en-US`) and `gender` (`FEMALE` or `MALE`), combined with AND, and answers `422` for a `gender` or a `locale` out of bounds. `GET /voice/engine-voices` answers the engine's English voices as `{ voiceCode, name, gender, locale, localeName, inCatalog }`. `POST /voice` takes `{ voiceCode, name?, speed?, pitch? }` (`gender` and `locale` come from the engine) and creates the voice off; `PUT /voice/:id` takes `name`, `speed` and `pitch`; `PUT /voice/:id/status` takes `{ status }`. Audio requested with a voice that is off or unknown is generated in the default voice. `GET /voice/:id/sample-audio` answers `{ audioUrl }` for any voice, on or off, and is how a voice is heard. No route deletes a voice.
 
+### 2.21. `/pricing`
+
+| Method | Path | Auth | Permission | Limit | Gap |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| GET | `/pricing` | public | - | - |  |
+| PUT | `/pricing/:id` | required | PRICING:UPDATE | - |  |
+
+2.21.1. `GET /pricing` answers the 7 price rules as `{ id, type, part, points }` in a fixed order: `PRACTICE` parts 1 to 3, `MOCK` parts 1 to 3, then `MOCK` with `part` `null` (a whole mock test). It has no audit field. `PUT /pricing/:id` takes `{ points }` only (an integer from 1 to 1000; any other field answers `422`) and answers the rule; an unknown id answers `404`. No route creates or deletes a rule.
+
 ## 3. Outside `/api/v1`
 
 | Method | Path | Purpose |
@@ -260,4 +269,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-101 routes: 24 public, 6 optional, 71 require a token; 22 check a permission; 9 are marked as gaps.
+103 routes: 25 public, 6 optional, 72 require a token; 23 check a permission; 9 are marked as gaps.

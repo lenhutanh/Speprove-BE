@@ -1,5 +1,5 @@
 // type only: loading billing here would create an import cycle
-import type { PricingAction } from '~/modules/billing/public'
+import type { PricingKey } from '~/modules/billing/public'
 
 export const MOCK_TEST_STATUS = {
   NOT_STARTED: 'NOT_STARTED',
@@ -26,11 +26,11 @@ export const MOCK_TEST_TYPE = {
   FULL_TEST: 'full_test'
 } as const
 
-export const MOCK_TEST_PRICING_ACTION: Record<string, PricingAction> = {
-  [MOCK_TEST_TYPE.MOCK_PART_1]: 'MOCK_PART_1',
-  [MOCK_TEST_TYPE.MOCK_PART_2]: 'MOCK_PART_2',
-  [MOCK_TEST_TYPE.MOCK_PART_3]: 'MOCK_PART_3',
-  [MOCK_TEST_TYPE.FULL_TEST]: 'FULL_TEST'
+export const MOCK_TEST_PRICING_KEY: Record<string, PricingKey> = {
+  [MOCK_TEST_TYPE.MOCK_PART_1]: { type: 'MOCK', part: 1 },
+  [MOCK_TEST_TYPE.MOCK_PART_2]: { type: 'MOCK', part: 2 },
+  [MOCK_TEST_TYPE.MOCK_PART_3]: { type: 'MOCK', part: 3 },
+  [MOCK_TEST_TYPE.FULL_TEST]: { type: 'MOCK', part: null }
 }
 
 export const MOCK_TEST_QUESTIONS = { part1Topics: 3, part1PerTopic: 3, part3: 4 }
