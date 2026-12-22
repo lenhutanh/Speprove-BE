@@ -7,6 +7,7 @@ import { Group } from '~/modules/account/group/group.model'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
 
 const groupNamed = (name: string) => ({ name, permissionIds: [] })
 
@@ -23,7 +24,7 @@ describe('transaction runner', () => {
   beforeAll(async () => {
     setupTestContainer()
     transactionRunner = container.resolve<ITransactionRunner>(TOKENS.ITransactionRunner)
-    groups = container.resolve<IGroupRepository>(TOKENS.IGroupRepository)
+    groups = container.resolve<IGroupRepository>(GROUP_TOKENS.IGroupRepository)
     await startMongo()
   })
   afterAll(stopMongo)

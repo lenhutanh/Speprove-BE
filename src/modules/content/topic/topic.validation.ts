@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
-import { generateSlug } from '~/core/utils/slugify.util'
+import { generateSlug } from '~/modules/content/slugify.util'
 import { duplicateIndexes } from '~/core/utils/validators.util'
 import { TOPIC_LIMITS, TOPIC_MESSAGES, TOPIC_STATUS } from './topic.constants'
 

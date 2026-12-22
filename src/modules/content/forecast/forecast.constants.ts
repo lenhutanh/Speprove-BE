@@ -1,5 +1,9 @@
 import { PART_KIND } from '../question/question.constants'
 
+export const FORECAST_TOKENS = {
+  IForecastRepository: Symbol('IForecastRepository')
+} as const
+
 export const FORECAST_STATUS = {
   DRAFT: 'DRAFT',
   PUBLISHED: 'PUBLISHED',

@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { AccountProviderRepository } from './account-provider.repository'
+import { ACCOUNT_PROVIDER_TOKENS } from '~/modules/auth/social-identity/account-provider.constants'
 
 export const registerAccountProviderModule = () => {
-  container.registerSingleton(TOKENS.IAccountProviderRepository, AccountProviderRepository)
+  container.registerSingleton(ACCOUNT_PROVIDER_TOKENS.IAccountProviderRepository, AccountProviderRepository)
 }

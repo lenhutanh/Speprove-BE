@@ -1,5 +1,7 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
+import { PERMISSION_TOKENS } from '~/modules/account/permission/permission.constants'
+import { PERMISSION_GROUP_TOKENS } from '~/modules/account/permission-group/permission-group.constants'
 import { IPermissionRepository } from './permission.repository.interface'
 import { CreatePermissionBodyType, UpdatePermissionBodyType } from './permission.type'
 import { AppError } from '~/core/errors/app.error'
@@ -11,9 +13,10 @@ import { IGroupRepository } from '../group/group.repository.interface'
 @singleton()
 export class PermissionService {
   constructor(
-    @inject(TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository,
-    @inject(TOKENS.IPermissionGroupRepository) private readonly permissionGroupRepository: IPermissionGroupRepository,
-    @inject(TOKENS.IGroupRepository) private readonly groupRepository: IGroupRepository
+    @inject(PERMISSION_TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository,
+    @inject(PERMISSION_GROUP_TOKENS.IPermissionGroupRepository)
+    private readonly permissionGroupRepository: IPermissionGroupRepository,
+    @inject(GROUP_TOKENS.IGroupRepository) private readonly groupRepository: IGroupRepository
   ) {}
 
   public async create(data: CreatePermissionBodyType) {

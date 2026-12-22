@@ -1,5 +1,6 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { PERMISSION_TOKENS } from '~/modules/account/permission/permission.constants'
+import { PERMISSION_GROUP_TOKENS } from '~/modules/account/permission-group/permission-group.constants'
 import { IPermissionGroupRepository } from './permission-group.repository.interface'
 import { CreatePermissionGroupBodyType, UpdatePermissionGroupBodyType } from './permission-group.type'
 import { AppError } from '~/core/errors/app.error'
@@ -10,8 +11,9 @@ import { MAX_READ } from '~/core/persistence/base.repository.interface'
 @singleton()
 export class PermissionGroupService {
   constructor(
-    @inject(TOKENS.IPermissionGroupRepository) private readonly permissionGroupRepository: IPermissionGroupRepository,
-    @inject(TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository
+    @inject(PERMISSION_GROUP_TOKENS.IPermissionGroupRepository)
+    private readonly permissionGroupRepository: IPermissionGroupRepository,
+    @inject(PERMISSION_TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository
   ) {}
 
   public async getList() {

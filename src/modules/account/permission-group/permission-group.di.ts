@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { PermissionGroupRepository } from './permission-group.repository'
+import { PERMISSION_GROUP_TOKENS } from '~/modules/account/permission-group/permission-group.constants'
 
 export const registerPermissionGroupModule = () => {
-  container.registerSingleton(TOKENS.IPermissionGroupRepository, PermissionGroupRepository)
+  container.registerSingleton(PERMISSION_GROUP_TOKENS.IPermissionGroupRepository, PermissionGroupRepository)
 }

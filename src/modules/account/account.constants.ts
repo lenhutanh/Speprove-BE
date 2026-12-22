@@ -1,3 +1,7 @@
+export const ACCOUNT_TOKENS = {
+  IAccountRepository: Symbol('IAccountRepository')
+} as const
+
 export const ACCOUNT_STATUS = {
   ACTIVE: 'ACTIVE',
   LOCKED: 'LOCKED'

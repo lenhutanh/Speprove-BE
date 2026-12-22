@@ -1,5 +1,4 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { logger } from '~/core/logging/logger'
 import type { AssessmentListener, AttemptResultSummary, ScoringFailure, StageView } from '../assessment/public'
 import { ATTEMPT_STATUS } from './attempt/attempt.constants'
@@ -7,11 +6,12 @@ import type { IAttemptRepository } from './attempt/attempt.repository.interface'
 import { MockTestService } from './mock-test/mock-test.service'
 import { Notifier } from './notifier.service'
 import { RefundService } from './refund.service'
+import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 
 @singleton()
 export class PracticeListener implements AssessmentListener {
   constructor(
-    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
     private readonly mockTestService: MockTestService,
     private readonly refundService: RefundService,
     private readonly notifier: Notifier

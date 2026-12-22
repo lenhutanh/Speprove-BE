@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { ForecastRepository } from './forecast.repository'
+import { FORECAST_TOKENS } from '~/modules/content/forecast/forecast.constants'
 
 export const registerForecastModule = () => {
-  container.registerSingleton(TOKENS.IForecastRepository, ForecastRepository)
+  container.registerSingleton(FORECAST_TOKENS.IForecastRepository, ForecastRepository)
 }

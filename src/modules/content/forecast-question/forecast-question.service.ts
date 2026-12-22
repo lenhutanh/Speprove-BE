@@ -13,11 +13,12 @@ import { ForecastService } from '../forecast/forecast.service'
 import { ForecastTopicService } from '../forecast-topic/forecast-topic.service'
 import { FORECAST_MESSAGES, FORECAST_QUESTIONS_PER_SCOPE_MAX } from '../forecast/forecast.constants'
 import { TOPIC_STATUS } from '../topic/topic.constants'
+import { FORECAST_QUESTION_TOKENS } from '~/modules/content/forecast-question/forecast-question.constants'
 
 @singleton()
 export class ForecastQuestionService {
   constructor(
-    @inject(TOKENS.IForecastQuestionRepository)
+    @inject(FORECAST_QUESTION_TOKENS.IForecastQuestionRepository)
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     private readonly forecastQuestionMapper: ForecastQuestionMapper,
     @inject(QUESTION_TOKENS.IQuestionRepository)

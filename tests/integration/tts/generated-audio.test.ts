@@ -1,7 +1,6 @@
 import request from 'supertest'
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TOKENS } from '~/core/di/di.constants'
 import { createApp } from '~/main/app'
 import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { Voice } from '~/modules/content/voice/voice.model'
@@ -26,7 +25,7 @@ describe('generated audio', () => {
   const newService = () =>
     new TTSService(
       provider,
-      container.resolve<IGeneratedAudioRepository>(TOKENS.IGeneratedAudioRepository),
+      container.resolve<IGeneratedAudioRepository>(TTS_TOKENS.IGeneratedAudioRepository),
       container.resolve(FileService)
     )
 

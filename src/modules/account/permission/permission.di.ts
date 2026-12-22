@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { PermissionRepository } from './permission.repository'
+import { PERMISSION_TOKENS } from '~/modules/account/permission/permission.constants'
 
 export const registerPermissionModule = () => {
-  container.registerSingleton(TOKENS.IPermissionRepository, PermissionRepository)
+  container.registerSingleton(PERMISSION_TOKENS.IPermissionRepository, PermissionRepository)
 }

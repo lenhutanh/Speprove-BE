@@ -7,7 +7,7 @@ import { ITransactionRunner } from '~/core/persistence/transaction-runner.servic
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
-import { generateSlug } from '~/core/utils/slugify.util'
+import { generateSlug } from '~/modules/content/slugify.util'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
 import { assertCanChangeStatus } from '../content-status.util'
 import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'

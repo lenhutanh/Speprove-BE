@@ -3,7 +3,6 @@ import request from 'supertest'
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runWithRequestId, setActorId } from '~/core/context/request-context'
-import { TOKENS } from '~/core/di/di.constants'
 import { createApp } from '~/main/app'
 import { Group } from '~/modules/account/group/group.model'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
@@ -11,6 +10,7 @@ import { Topic } from '~/modules/content/topic/topic.model'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
 
 const BASE_PATHS = ['createdAt', 'updatedAt', 'createdBy', 'updatedBy']
 const TOKEN_ACCOUNT_ID = '64b000000000000000000001'
@@ -41,7 +41,7 @@ describe('base schema', () => {
     beforeAll(async () => {
       setupTestContainer()
       app = createApp()
-      groups = container.resolve<IGroupRepository>(TOKENS.IGroupRepository)
+      groups = container.resolve<IGroupRepository>(GROUP_TOKENS.IGroupRepository)
       await startMongo()
     })
     afterAll(stopMongo)
@@ -124,7 +124,7 @@ describe('base schema', () => {
 
     beforeAll(async () => {
       setupTestContainer()
-      groups = container.resolve<IGroupRepository>(TOKENS.IGroupRepository)
+      groups = container.resolve<IGroupRepository>(GROUP_TOKENS.IGroupRepository)
       await startMongo()
     })
     afterAll(stopMongo)

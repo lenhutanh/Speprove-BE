@@ -1,5 +1,7 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
+import { ACCOUNT_TOKENS } from '~/modules/account/account.constants'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
+import { PERMISSION_TOKENS } from '~/modules/account/permission/permission.constants'
 import { IGroupRepository } from './group.repository.interface'
 import { CreateGroupBodyType, UpdateGroupBodyType } from './group.type'
 import { AppError } from '~/core/errors/app.error'
@@ -12,9 +14,9 @@ import { GroupMapper } from './group.mapper'
 @singleton()
 export class GroupService {
   constructor(
-    @inject(TOKENS.IGroupRepository) private readonly groupRepository: IGroupRepository,
-    @inject(TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository,
-    @inject(TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
+    @inject(GROUP_TOKENS.IGroupRepository) private readonly groupRepository: IGroupRepository,
+    @inject(PERMISSION_TOKENS.IPermissionRepository) private readonly permissionRepository: IPermissionRepository,
+    @inject(ACCOUNT_TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
     private readonly groupMapper: GroupMapper
   ) {}
 

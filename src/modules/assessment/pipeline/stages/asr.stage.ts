@@ -1,19 +1,19 @@
 import { StatusCodes } from 'http-status-codes'
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { ISTTProvider } from '../../adapters/stt/stt.provider.interface'
 import { STAGE } from '../../assessment.constants'
 import { SPEECH_FEATURE_LIMITS } from '../../features/speech-features.constants'
 import { IAudioUrlProvider } from '../../ports/audio-url.provider.interface'
 import { IStage, PipelineState } from '../pipeline-state'
+import { ASSESSMENT_TOKENS } from '~/modules/assessment/assessment.constants'
 
 @singleton()
 export class AsrStage implements IStage {
   readonly name = STAGE.ASR
 
   constructor(
-    @inject(TOKENS.ISTTProvider) private readonly sttProvider: ISTTProvider,
-    @inject(TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
+    @inject(ASSESSMENT_TOKENS.ISTTProvider) private readonly sttProvider: ISTTProvider,
+    @inject(ASSESSMENT_TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
   ) {}
 
   public async run(state: PipelineState): Promise<void> {

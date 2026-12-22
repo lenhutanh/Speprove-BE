@@ -9,6 +9,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { SocketService } from '~/core/realtime/socket.service'
 import { DeviceTokenService } from '~/modules/notification/public'
 import { SOCKET_AUTH_EVENTS } from '../auth.constants'
+import { SESSION_TOKENS } from '~/modules/auth/session/session.constants'
 type RefreshSessionIdentifier = {
   sid: string
   refreshTokenId: string
@@ -23,7 +24,7 @@ type RefreshSessionMetadata = {
 export class SessionService {
   constructor(
     @inject(TOKENS.ITokenService) private readonly tokenService: ITokenService,
-    @inject(TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository,
+    @inject(SESSION_TOKENS.ISessionRepository) private readonly sessionRepository: ISessionRepository,
     private readonly socketService: SocketService,
     private readonly deviceTokenService: DeviceTokenService
   ) {}

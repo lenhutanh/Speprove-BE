@@ -23,6 +23,7 @@ import type { VoiceType } from './voice.model'
 import { IVoiceRepository } from './voice.repository.interface'
 import { CreateVoiceBodyType, UpdateVoiceBodyType, VoiceListQueryType } from './voice.type'
 import { VOICE_ADMIN_LIST, VOICE_LIST, voiceNameSchema } from './voice.validation'
+import { VOICE_TOKENS } from '~/modules/content/voice/voice.constants'
 
 type VoiceSound = Pick<TTSAudioRequest, 'voiceCode' | 'speed' | 'pitch'>
 
@@ -42,7 +43,7 @@ const byLocaleThenName = (a: ProviderVoice, b: ProviderVoice) =>
 @singleton()
 export class VoiceService {
   constructor(
-    @inject(TOKENS.IVoiceRepository) private readonly voiceRepository: IVoiceRepository,
+    @inject(VOICE_TOKENS.IVoiceRepository) private readonly voiceRepository: IVoiceRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     private readonly voiceMapper: VoiceMapper,
     private readonly ttsService: TTSService

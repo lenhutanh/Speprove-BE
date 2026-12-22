@@ -1,12 +1,12 @@
 import { inject, singleton } from 'tsyringe'
 import { IAccountProviderRepository } from './account-provider.repository.interface'
-import { TOKENS } from '~/core/di/di.constants'
 import { LoginProviderType } from '~/modules/auth/auth.constants'
+import { ACCOUNT_PROVIDER_TOKENS } from '~/modules/auth/social-identity/account-provider.constants'
 
 @singleton()
 export class AccountProviderService {
   constructor(
-    @inject(TOKENS.IAccountProviderRepository)
+    @inject(ACCOUNT_PROVIDER_TOKENS.IAccountProviderRepository)
     private readonly accountProviderRepository: IAccountProviderRepository
   ) {}
 

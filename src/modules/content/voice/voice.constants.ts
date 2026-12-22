@@ -1,5 +1,9 @@
 import { CONTENT_STATUS, ContentStatus } from '../content-status.constants'
 
+export const VOICE_TOKENS = {
+  IVoiceRepository: Symbol('IVoiceRepository')
+} as const
+
 export const VOICE_STATUS = CONTENT_STATUS
 
 export type VoiceStatus = ContentStatus

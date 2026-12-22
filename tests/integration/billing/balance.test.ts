@@ -7,6 +7,7 @@ import { IAccountRepository } from '~/modules/account/account.repository.interfa
 import { createAccount } from './billing.fixtures'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
+import { ACCOUNT_TOKENS } from '~/modules/account/account.constants'
 
 describe('account balance', () => {
   beforeAll(async () => {
@@ -18,7 +19,7 @@ describe('account balance', () => {
 
   it('[AC8] never lets parallel deductions drive the balance below zero', async () => {
     const account = await createAccount(10)
-    const repository = container.resolve<IAccountRepository>(TOKENS.IAccountRepository)
+    const repository = container.resolve<IAccountRepository>(ACCOUNT_TOKENS.IAccountRepository)
     const transactionRunner = container.resolve<ITransactionRunner>(TOKENS.ITransactionRunner)
 
     const results = await Promise.all(

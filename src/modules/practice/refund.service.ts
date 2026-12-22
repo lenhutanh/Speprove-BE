@@ -12,6 +12,8 @@ import { MOCK_TEST_STATUS } from './mock-test/mock-test.constants'
 import type { MockTestType } from './mock-test/mock-test.model'
 import type { IMockTestRepository } from './mock-test/mock-test.repository.interface'
 import { Notifier } from './notifier.service'
+import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
+import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
 const STOPPED_FAILURE = (): ScoringFailure => ({
   stage: FAILURE_STAGE.SUBMIT,
@@ -23,8 +25,8 @@ const STOPPED_FAILURE = (): ScoringFailure => ({
 @singleton()
 export class RefundService {
   constructor(
-    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
-    @inject(TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(MOCK_TEST_TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
     private readonly walletService: WalletService,
     private readonly notifier: Notifier,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner

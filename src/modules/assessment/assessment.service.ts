@@ -1,5 +1,4 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { logger } from '~/core/logging/logger'
 import { AnalysisStore } from './analysis/analysis.store'
 import type { Judgement, JudgementCriterion } from './analysis/attempt-analysis.model'
@@ -13,6 +12,7 @@ import { ScoringJobData } from './jobs/scoring-job.type'
 import { ScoringProducer } from './jobs/scoring.producer'
 import { classifyFailure, failureMessage, StageRetryError } from './pipeline/classify-failure.util'
 import { StageRunner } from './pipeline/stage-runner'
+import { ASSESSMENT_TOKENS } from '~/modules/assessment/assessment.constants'
 
 const severityOf = (value: unknown): 'minor' | 'major' => (value === 'minor' || value === 'low' ? 'minor' : 'major')
 
@@ -55,8 +55,10 @@ export class AssessmentService {
     private readonly store: AnalysisStore,
     private readonly runner: StageRunner,
     private readonly producer: ScoringProducer,
-    @inject(TOKENS.IAttemptAnalysisRepository) private readonly analysisRepository: IAttemptAnalysisRepository,
-    @inject(TOKENS.IAttemptEvidenceRepository) private readonly evidenceRepository: IAttemptEvidenceRepository
+    @inject(ASSESSMENT_TOKENS.IAttemptAnalysisRepository)
+    private readonly analysisRepository: IAttemptAnalysisRepository,
+    @inject(ASSESSMENT_TOKENS.IAttemptEvidenceRepository)
+    private readonly evidenceRepository: IAttemptEvidenceRepository
   ) {}
 
   public setListener(listener: AssessmentListener): void {

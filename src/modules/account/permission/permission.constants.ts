@@ -1,3 +1,7 @@
+export const PERMISSION_TOKENS = {
+  IPermissionRepository: Symbol('IPermissionRepository')
+} as const
+
 export const PERMISSION_LIMITS = {
   NAME_MIN: 3,
   NAME_MAX: 50,

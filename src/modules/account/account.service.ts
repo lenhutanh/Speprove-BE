@@ -4,7 +4,7 @@ import { ACCOUNT_LIMITS, ACCOUNT_STATUS, FREE_SIGNUP_BALANCE } from './account.c
 import { GROUP_NAME } from './group/group.constants'
 import { delay, inject, singleton } from 'tsyringe'
 import { GroupService } from './group/group.service'
-import { TOKENS } from '~/core/di/di.constants'
+import { ACCOUNT_TOKENS } from '~/modules/account/account.constants'
 import { IAccountRepository } from './account.repository.interface'
 import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
@@ -26,7 +26,7 @@ import { FILE_PURPOSE, FileService } from '~/modules/file/public'
 export class AccountService {
   constructor(
     private readonly groupService: GroupService,
-    @inject(TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
+    @inject(ACCOUNT_TOKENS.IAccountRepository) private readonly accountRepository: IAccountRepository,
     private readonly voiceService: VoiceService,
     private readonly accountMapper: AccountMapper,
     @inject(delay(() => WalletService)) private readonly walletService: WalletService,

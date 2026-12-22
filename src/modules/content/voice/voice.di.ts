@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { VoiceRepository } from './voice.repository'
+import { VOICE_TOKENS } from '~/modules/content/voice/voice.constants'
 
 export const registerVoiceModule = () => {
-  container.registerSingleton(TOKENS.IVoiceRepository, VoiceRepository)
+  container.registerSingleton(VOICE_TOKENS.IVoiceRepository, VoiceRepository)
 }

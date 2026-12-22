@@ -1,3 +1,7 @@
+export const VOICE_ROOM_TOKENS = {
+  IVoiceRoomRepository: Symbol('IVoiceRoomRepository')
+} as const
+
 export const VOICE_ROOM_STATUS = {
   ACTIVE: 'ACTIVE',
   CLOSED: 'CLOSED'
@@ -74,4 +78,3 @@ export const SYSTEM_CHAT_SENDER = {
 } as const
 
 export const getVoiceRoomSocketRoom = (roomId: string) => `voice-room:${roomId}`
-

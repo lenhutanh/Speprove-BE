@@ -1,7 +1,6 @@
 import { Job } from 'bullmq'
 import { inject, singleton } from 'tsyringe'
 import { env } from '~/config/env.config'
-import { TOKENS } from '~/core/di/di.constants'
 import { logger } from '~/core/logging/logger'
 import { BaseConsumer } from '~/core/queue/base.consumer'
 import { QUEUE_NAME } from '~/core/queue/queue.constants'
@@ -16,7 +15,7 @@ export class FileCleanupConsumer extends BaseConsumer {
 
   constructor(
     workerRegistry: WorkerRegistry,
-    @inject(TOKENS.IFileRepository)
+    @inject(FILE_TOKENS.IFileRepository)
     private readonly fileRepository: IFileRepository,
     @inject(FILE_TOKENS.IStorageProvider)
     private readonly storageProvider: IStorageProvider

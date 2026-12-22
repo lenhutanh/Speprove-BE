@@ -32,6 +32,8 @@ import type { IMockTestRepository } from './mock-test.repository.interface'
 import type { CreateMockTestBodyType, MockTestQueryType } from './mock-test.type'
 import { aggregateResult } from './mock-test.util'
 import { MOCK_TEST_LIST } from './mock-test.validation'
+import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
+import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 
 const RECENT_MOCK_TESTS = 3
 
@@ -42,8 +44,8 @@ type ScriptKey = keyof typeof INSTRUCTION_SCRIPTS
 @singleton()
 export class MockTestService {
   constructor(
-    @inject(TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
-    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(MOCK_TEST_TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
     private readonly mockTestMapper: MockTestMapper,
     private readonly forecastService: ForecastService,
     private readonly voiceService: VoiceService,

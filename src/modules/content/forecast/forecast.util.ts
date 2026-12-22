@@ -1,4 +1,4 @@
-import { generateSlug } from '~/core/utils/slugify.util'
+import { generateSlug } from '~/modules/content/slugify.util'
 import type { TokenPayload } from '~/core/security/token-payload.type'
 import { FORECAST_LIST_PERMISSION } from './forecast.constants'
 
