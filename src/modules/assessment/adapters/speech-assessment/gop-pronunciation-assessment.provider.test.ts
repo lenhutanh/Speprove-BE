@@ -12,9 +12,9 @@ import { GopPronunciationAssessmentProvider, gopToScore100 } from './gop-pronunc
 
 describe('gopToScore100', () => {
   it('maps raw GOP monotonically into [0, 100] and handles non-finite inputs', () => {
-    expect(gopToScore100(0)).toBeGreaterThan(gopToScore100(-4.6))
-    expect(gopToScore100(-4.6)).toBe(50)
-    expect(gopToScore100(-4.6)).toBeGreaterThan(gopToScore100(-10))
+    expect(gopToScore100(0)).toBeGreaterThan(gopToScore100(-3.9))
+    expect(gopToScore100(-3.9)).toBe(50)
+    expect(gopToScore100(-3.9)).toBeGreaterThan(gopToScore100(-10))
     expect(gopToScore100(0)).toBeLessThanOrEqual(100)
     expect(gopToScore100(-20)).toBeGreaterThanOrEqual(0)
     expect(gopToScore100(Number.NaN)).toBe(0)
@@ -156,7 +156,8 @@ describe('GopPronunciationAssessmentProvider', () => {
       gop: -8.6,
       editOp: PRONUNCIATION_EDIT_OP.SUBSTITUTION
     })
-    expect(result.completenessScore).toBe(80)
+    expect(result.pronunciationScore).toBe(result.accuracyScore)
+    expect(result.completenessScore).toBeUndefined()
   })
 
   it('does not drag down RuleBasedScorer band when prosody score is omitted by GOP', async () => {

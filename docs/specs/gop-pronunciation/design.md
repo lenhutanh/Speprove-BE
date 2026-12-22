@@ -112,8 +112,9 @@ speprove-analyzer/
 ### 3.5. Dual-Accent G2P (`pronunciation/g2p.py`)
 
 - Word tokenization splits `referenceText` into clean spoken words preserving `wordIndex` order.
-- Invokes `espeak-ng` strictly **twice per request** (once for `en-us`, once for `en-gb`) via `asyncio.create_subprocess_exec` (`env={}`, bounded timeout, no shell), passing all words newline-separated on `stdin` (`espeak-ng -v <voice> -q --ipa=3 --stdin`) so 300-word Part 2 transcripts phonemize in ~15 ms with exact 1-to-1 line/word boundaries and minimal PID usage (`pids_limit: 128`).
-- **Vocab normalization:** strips stress/boundary markers (`ˈ`, `ˌ`, `‖`, `|`, tie bars) not in `vocab.json`, applies longest-match greedy tokenization against `vocab.json` (preserving multi-character IPA tokens such as diphthongs/affricates that exist in `vocab.json`), and skips unknown residual glyphs while logging a debug count.
+- Invokes `espeak-ng` strictly **twice per request** (once for `en-us`, once for `en-gb`) via `asyncio.create_subprocess_exec` (`env={}`, bounded timeout, no shell), passing all words newline-separated on `stdin` (`espeak-ng -v <voice> -q --ipa --sep=_ --stdin`) so 300-word Part 2 transcripts phonemize in ~15 ms with exact 1-to-1 line/word boundaries and minimal PID usage (`pids_limit: 128`).
+- **Phone boundaries:** come from `espeak-ng` itself (`--sep=_`), so neighbouring phones are never merged into another vocab token (e.g. "you" stays `j` + `uː`, never `ju`; "cats" ends in `t` + `s`, never `ts`).
+- **Vocab normalization:** strips stress/boundary markers (`ˈ`, `ˌ`, `‖`, `|`, tie bars) not in `vocab.json`, maps each separated phone to `vocab.json` (longest-match only within that one phone), and skips unknown residual glyphs while logging a debug count.
 - **Vowel classification:** marks each canonical phone as `is_vowel` using an explicit IPA vowel inventory set (`PRONUNCIATION_LIMITS.ipa_vowels`) for `npviVowel`.
 
 ### 3.6. CTC-GOP, Alignment, Timestamps & nPVI (`pronunciation/ctc_gop.py`)
@@ -174,8 +175,10 @@ speprove-analyzer/
    - Create `gop-pronunciation-assessment.provider.ts` (`GopPronunciationAssessmentProvider implements IPronunciationAssessmentProvider`):
      - Calls `IAudioAnalysisProvider.assessPronunciation`.
      - Maps raw `gop` -> `0..100` using a deterministic monotone logistic function controlled solely by `GOP_PRONUNCIATION_LIMITS` (`score = clamp(round(100 / (1 + exp(-slope * (gop - midpoint)))), 0, 100)`).
+     - This logistic mapping is an interim project calibration fitted on the `speechocean762` train split. It does not come from Cao et al.; a scorer trained on expert ratings may replace it later.
+     - `pronunciationScore` equals `accuracyScore`. No `completenessScore` is returned: completeness compares speech with a given script, and free speaking has none.
      - Derives `errorType` per word (`Omission` when all phones deleted, `Insertion` when inserted, `Mispronunciation` when substitution present or word score `< MISPRONUNCIATION_THRESHOLD`, else `None`).
-     - Populates `PronunciationAssessmentResult` (`pronunciationScore`, `accuracyScore`, `completenessScore`, `fluencyScore`, `words[]`, `source: 'GOP'`, `npviVowel`, `accentMatched`, `gopMean`, `version: GOP_PRONUNCIATION_INFO`).
+     - Populates `PronunciationAssessmentResult` (`pronunciationScore`, `accuracyScore`, `words[]`, `source: 'GOP'`, `npviVowel`, `accentMatched`, `gopMean`, `version: GOP_PRONUNCIATION_INFO`).
 5. **`src/modules/assessment/pipeline/stages/pronunciation.stage.ts` & `stage-runner.ts` (AC10, AC14, AC15):**
    - Rename `azure.stage.ts` -> `pronunciation.stage.ts` (`PronunciationStage`, `readonly name = STAGE.PRONUNCIATION`), injecting `@inject(ASSESSMENT_TOKENS.IPronunciationAssessmentProvider)` instead of concrete `AzurePronunciationAssessmentProvider`.
    - Register `ASSESSMENT_TOKENS.IPronunciationAssessmentProvider` in `assessment.di.ts` resolving `GopPronunciationAssessmentProvider` when `env.SCORING.PRONUNCIATION_PROVIDER === 'gop'`, else `AzurePronunciationAssessmentProvider`.
@@ -219,11 +222,18 @@ speprove-analyzer/
 ## 8. Verified Export, Benchmark & Calibration Record
 
 - **Selected model:** `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (Apache-2.0) exported to dynamic int8 ONNX (`wav2vec2-xlsr53-espeak-int8-v1.onnx`, **304 MB**, SHA-256 `3ed7a875fa3587e9a68d399c276df782c8eb2dc9b0d4ace3c6f795524cff49d1`), stored in private Cloudflare R2 bucket `speprove-models` at key `pronunciation/wav2vec2-xlsr53-espeak-int8-v1.onnx`.
+- **Current benchmark (after the phone-boundary fix, `xlsr-53` + `GOP-SF-SD-Norm`, full `mispeech/speechocean762` test split, 2,500 clips, 125 speakers):**
+  - App path (`espeak-ng` phones): `utterancePcc = 0.6549`, `utteranceSrcc = 0.6343`, `wordPcc = 0.4097`, `wordMinPcc = 0.4204`, `phonePcc = 0.4875`, `phoneMispronunciationAuc = 0.7623`, `phoneClearErrorAuc = 0.9250`, `phoneCoverage = 0.9235`.
+  - Dataset phones (all 47,369 phones): `utterancePcc = 0.6375`, `wordPcc = 0.4334`, `phonePcc = 0.4711`, `phoneMispronunciationAuc = 0.7568`.
+  - Calibration fitted on the full train split (2,500 clips): `SCORE_MIDPOINT = -3.9`, `SCORE_SLOPE = 0.6` (`MAE = 8.43 / 100` on train, `8.57 / 100` on test).
+  - `MISPRONUNCIATION_THRESHOLD = 60` is a project convention, kept from before and equal to the web app's red limit (below 60 red, 60–79 yellow). It does not come from a paper. On train its MCC is 0.370; the maximum is 0.378 at a score of about 67, and the best value moves between 49 and 68 when speakers are resampled. On test it flags 54% of mispronounced words (expert score below 7) with precision 0.27, and 12.3% of correct words (score 9 or more). The threshold does not affect the band.
+  - Limits: read speech by Mandarin speakers, so the numbers do not prove accuracy on spontaneous IELTS answers. About 570 test clips had been inspected in earlier experiments.
+- **Superseded numbers:** the ablation, the 500-sample evaluation and the calibration below were measured before the phone-boundary fix (§3.5) and are kept for history only.
 - **Ablation on 200-sample `mispeech/speechocean762` test split:**
   - Frame soft-occupation approximation (`xlsr-53`): `uttPcc=0.4946`, `uttSrcc=0.4032`, `wordPcc=0.2078`, `phonePcc=0.3545`, `phoneAuc=0.7466`.
-  - Exact Cao et al. (2026 IEEE/ACM TASLP) `GOP-AF-SD-Norm` (`lv-60`): `uttPcc=0.4544`, `uttSrcc=0.4002`, `wordPcc=0.2162`, `phonePcc=0.3496`, `phoneAuc=0.7470`.
-  - Exact Cao et al. (2026 IEEE/ACM TASLP) `GOP-AF-SD-Norm` (`xlsr-53`): `uttPcc=0.5096`, `uttSrcc=0.4387`, `wordPcc=0.2505`, `phonePcc=0.3915`, `phoneAuc=0.7571`.
-- **500-sample `mispeech/speechocean762` evaluation & calibration (`xlsr-53` + `GOP-AF-SD-Norm`, 2,759 words, 7,525 phones, 2 CPU threads):**
+  - Exact Cao et al. (2026 IEEE/ACM TASLP) `GOP-SF-SD-Norm` (`lv-60`): `uttPcc=0.4544`, `uttSrcc=0.4002`, `wordPcc=0.2162`, `phonePcc=0.3496`, `phoneAuc=0.7470`.
+  - Exact Cao et al. (2026 IEEE/ACM TASLP) `GOP-SF-SD-Norm` (`xlsr-53`): `uttPcc=0.5096`, `uttSrcc=0.4387`, `wordPcc=0.2505`, `phonePcc=0.3915`, `phoneAuc=0.7571`.
+- **500-sample `mispeech/speechocean762` evaluation & calibration (`xlsr-53` + `GOP-SF-SD-Norm`, 2,759 words, 7,525 phones, 2 CPU threads):**
   - `utterancePcc = 0.5421`, `utteranceSrcc = 0.5470`, `wordPcc = 0.2294`, `wordMinPcc = 0.2951`, `phonePcc = 0.3820`, `phoneMispronunciationAuc = 0.7471`, `meanLatencyMs = 1784.1`, `p95LatencyMs = 2876.5`.
   - Train-split sigmoid calibration applied to `GOP_PRONUNCIATION_LIMITS`: `SCORE_MIDPOINT = -4.6`, `SCORE_SLOPE = 0.5` (`MAE = 7.67 / 100`).
 - **Live local end-to-end verification:** Hardened Docker container (`read_only: true`, `mem_limit: 2g`, `cpus: 1.5`, `ONNX_INTRA_OP_THREADS=1`) booted `/ready` `200 OK` in `~2.0 s`, stayed at `1.02 GiB / 2 GiB` RSS after a 30 s / 62-word IELTS Part 1 recording (`11.16 s` vs Azure `14.17 s`; `pronScore 85` vs Azure `86.6`, both Band `7.0`; `npviVowel = 42.8`; `accentMatched = EN_US`).

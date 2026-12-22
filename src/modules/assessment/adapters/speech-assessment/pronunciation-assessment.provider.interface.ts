@@ -60,7 +60,7 @@ export type PronunciationAssessmentResult = {
   speechDuration: number
   pronunciationScore: number
   accuracyScore: number
-  completenessScore: number
+  completenessScore?: number
   fluencyScore?: number
   npviVowel?: number | null
   accentMatched?: PronunciationAccent

@@ -84,23 +84,14 @@ export class GopPronunciationAssessmentProvider implements IPronunciationAssessm
     })
 
     const accuracyScore = gopToScore100(measured.gopMean)
-    const nonOmittedCount = words.filter((item) => item.errorType !== PRONUNCIATION_ERROR_TYPE.OMISSION).length
-    const completenessScore = words.length
-      ? Math.round((nonOmittedCount / words.length) * GOP_PRONUNCIATION_LIMITS.MAX_SCORE)
-      : GOP_PRONUNCIATION_LIMITS.MIN_SCORE
-    const pronunciationScore = Math.round(
-      accuracyScore * GOP_PRONUNCIATION_LIMITS.ACCURACY_WEIGHT +
-        completenessScore * GOP_PRONUNCIATION_LIMITS.COMPLETENESS_WEIGHT
-    )
 
     return {
       source: PRONUNCIATION_SOURCE.GOP,
       transcript: words.map((item) => item.word).join(' '),
       audioDuration: measured.audioDuration,
       speechDuration: measured.speechDuration,
-      pronunciationScore,
+      pronunciationScore: accuracyScore,
       accuracyScore,
-      completenessScore,
       npviVowel: measured.npviVowel,
       accentMatched: measured.accentMatched,
       gopMean: measured.gopMean,
