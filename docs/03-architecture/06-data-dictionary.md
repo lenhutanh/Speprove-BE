@@ -70,11 +70,11 @@ One refresh session per user. Fields: `userId` (unique), `sid` (unique), `token`
 
 | Collection | Key fields | Unique |
 | :--- | :--- | :--- |
-| `Group` | `name`, `description`, `kind` (`ADMIN 1`, `USER 2`), `permissionIds` | `name` |
-| `Permission` | `name`, `description`, `pCode`, `permissionGroupId` | `name`, `pCode` |
+| `Group` | `name`, `description`, `permissionIds` | `name` |
+| `Permission` | `name`, `description`, `code`, `permissionGroupId` | `name`, `code` |
 | `PermissionGroup` | `name` | `name` |
 
-3.4.1. The meaning of `pCode` is in [security and RBAC](./01-security-and-rbac.md).
+3.4.1. The meaning of `code` is in [security and RBAC](./01-security-and-rbac.md).
 
 ## 4. Content
 

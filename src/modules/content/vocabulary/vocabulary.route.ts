@@ -4,8 +4,7 @@ import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { rateLimitMiddleware } from '~/core/middlewares/rate-limiter.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
-import { QUESTION_PERMISSION } from '../question/question.constants'
-import { VOCABULARY_IMPORT_RATE, VOCABULARY_MESSAGES, VOCABULARY_PERMISSION } from './vocabulary.constants'
+import { VOCABULARY_IMPORT_RATE, VOCABULARY_MESSAGES } from './vocabulary.constants'
 import { VocabularyController } from './vocabulary.controller'
 import {
   createVocabularySchema,
@@ -29,7 +28,7 @@ router
   .get(validateMiddleware(getVocabularySchema), bindHandler(VocabularyController, 'getList'))
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('VOCABULARY:CREATE'),
     validateMiddleware(createVocabularySchema),
     bindHandler(VocabularyController, 'createNew')
   )
@@ -38,7 +37,7 @@ router
   .route('/all')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('VOCABULARY:LIST'),
     validateMiddleware(getAllVocabularySchema),
     bindHandler(VocabularyController, 'getAll')
   )
@@ -47,7 +46,7 @@ router
   .route('/counts')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('VOCABULARY:LIST'),
     validateMiddleware(getVocabularyCountsSchema),
     bindHandler(VocabularyController, 'getCounts')
   )
@@ -56,7 +55,7 @@ router
   .route('/links')
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOCABULARY:UPDATE'),
     validateMiddleware(linkVocabularySchema),
     bindHandler(VocabularyController, 'link')
   )
@@ -72,7 +71,7 @@ router
       false,
       VOCABULARY_MESSAGES.IMPORT_RATE
     ),
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('VOCABULARY:CREATE'),
     validateMiddleware(importVocabularySchema),
     bindHandler(VocabularyController, 'importWords')
   )
@@ -81,7 +80,7 @@ router
   .route('/:id/questions')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission([VOCABULARY_PERMISSION.LIST.code, QUESTION_PERMISSION.LIST.code]),
+    authMiddleware.hasPermission(['VOCABULARY:VIEW', 'QUESTION:LIST']),
     validateMiddleware(getVocabularyQuestionsSchema),
     bindHandler(VocabularyController, 'getQuestions')
   )
@@ -90,7 +89,7 @@ router
   .route('/:id/questions/:questionId')
   .delete(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOCABULARY:UPDATE'),
     validateMiddleware(unlinkVocabularySchema),
     bindHandler(VocabularyController, 'unlink')
   )
@@ -103,19 +102,19 @@ router
   .route('/:id')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('VOCABULARY:VIEW'),
     validateMiddleware(idParamSchema),
     bindHandler(VocabularyController, 'getById')
   )
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOCABULARY:UPDATE'),
     validateMiddleware(updateVocabularySchema),
     bindHandler(VocabularyController, 'update')
   )
   .delete(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.DELETE.code),
+    authMiddleware.hasPermission('VOCABULARY:DELETE'),
     validateMiddleware(idParamSchema),
     bindHandler(VocabularyController, 'remove')
   )
@@ -124,7 +123,7 @@ router
   .route('/:id/status')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOCABULARY_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOCABULARY:UPDATE'),
     validateMiddleware(updateVocabularyStatusSchema),
     bindHandler(VocabularyController, 'setStatus')
   )

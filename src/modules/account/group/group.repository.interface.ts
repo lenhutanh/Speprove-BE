@@ -8,6 +8,6 @@ export interface IGroupRepository extends IBaseRepository<GroupType> {
   findByIdWithPermissions(id: string): Promise<Entity<GroupType> | null>
   createWithPermissions(data: CreateInput<GroupType>): Promise<Entity<GroupType>>
   updateWithPermissions(id: string, data: UpdateGroupBodyType): Promise<Entity<GroupType> | null>
+  countByPermission(): Promise<Map<string, number>>
   findByName(name: string, excludeId?: string): Promise<Entity<GroupType> | null>
-  pullPermission(permissionId: string): Promise<void>
 }

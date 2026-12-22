@@ -13,11 +13,10 @@ import { Session } from '~/modules/auth/session/session.model'
 import { Topic } from '~/modules/content/topic/topic.model'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { File } from '~/modules/file/file.model'
-import { CREDIT_PACKAGE_PERMISSION } from '~/modules/billing/package/credit-package.constants'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
 import { computePoints } from '~/modules/billing/package/credit-package.util'
-import { PRICING_PERMISSION, PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
+import { PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
@@ -27,14 +26,134 @@ import { AttemptEvidence } from '~/modules/assessment/analysis/attempt-evidence.
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { QuestionVocabulary } from '~/modules/content/vocabulary/question-vocabulary.model'
 import { Vocabulary } from '~/modules/content/vocabulary/vocabulary.model'
-import { VOCABULARY_PERMISSION } from '~/modules/content/vocabulary/vocabulary.constants'
-import { TOPIC_PERMISSION } from '~/modules/content/topic/topic.constants'
-import { QUESTION_PERMISSION } from '~/modules/content/question/question.constants'
 import { GeneratedAudio } from '~/modules/tts/generated-audio.model'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { AccountProvider } from '~/modules/auth/social-identity/account-provider.model'
-import { VOICE_GENDER, VOICE_PERMISSION, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
+import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
+
+type PermissionSeed = { code: string; name: string; description: string }
+type PermissionCatalogEntry = { group: string; permissions: PermissionSeed[] }
+
+const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
+  {
+    group: 'Quản lý quyền',
+    permissions: [
+      { code: 'PERMISSION:LIST', name: 'Danh sách quyền', description: 'List all permissions' },
+      { code: 'PERMISSION:CREATE', name: 'Thêm mới quyền', description: 'Create a permission' },
+      { code: 'PERMISSION:UPDATE', name: 'Cập nhật quyền', description: 'Update a permission' },
+      { code: 'PERMISSION:DELETE', name: 'Xóa quyền', description: 'Delete a permission that is not in use' }
+    ]
+  },
+  {
+    group: 'Quản lý nhóm quyền',
+    permissions: [
+      { code: 'PERMISSION_GROUP:LIST', name: 'Danh sách nhóm quyền', description: 'List all permission groups' },
+      { code: 'PERMISSION_GROUP:CREATE', name: 'Thêm mới nhóm quyền', description: 'Create a permission group' },
+      { code: 'PERMISSION_GROUP:UPDATE', name: 'Cập nhật nhóm quyền', description: 'Rename a permission group' },
+      {
+        code: 'PERMISSION_GROUP:DELETE',
+        name: 'Xóa nhóm quyền',
+        description: 'Delete an empty permission group'
+      }
+    ]
+  },
+  {
+    group: 'Quản lý nhóm vai trò',
+    permissions: [
+      { code: 'GROUP:LIST', name: 'Danh sách nhóm vai trò', description: 'List all groups' },
+      { code: 'GROUP:VIEW', name: 'Chi tiết nhóm vai trò', description: 'Get a specific group' },
+      { code: 'GROUP:CREATE', name: 'Thêm mới nhóm vai trò', description: 'Create new group' },
+      { code: 'GROUP:UPDATE', name: 'Cập nhật nhóm vai trò', description: 'Update group' },
+      { code: 'GROUP:DELETE', name: 'Xóa nhóm vai trò', description: 'Delete group' }
+    ]
+  },
+  {
+    group: 'Quản lý tài khoản',
+    permissions: [
+      { code: 'ACCOUNT:LIST', name: 'Danh sách tài khoản', description: 'List all accounts' },
+      { code: 'ACCOUNT:VIEW', name: 'Chi tiết tài khoản', description: 'Get a specific account' },
+      { code: 'ACCOUNT:UPDATE_STATUS', name: 'Khóa / mở khóa tài khoản', description: 'Lock or unlock an account' },
+      { code: 'ACCOUNT:ASSIGN_GROUP', name: 'Phân quyền nhóm tài khoản', description: 'Assign group to an account' },
+      { code: 'ACCOUNT:DELETE', name: 'Xóa tài khoản', description: 'Delete account' }
+    ]
+  },
+  {
+    group: 'Quản lý giọng đọc',
+    permissions: [
+      { code: 'VOICE:LIST', name: 'Danh sách giọng đọc', description: 'List every voice and the engine voices' },
+      { code: 'VOICE:CREATE', name: 'Thêm mới giọng đọc', description: 'Create new voice' },
+      {
+        code: 'VOICE:UPDATE',
+        name: 'Cập nhật giọng đọc',
+        description: 'Update a voice, activate or pause it and choose the default voice'
+      },
+      { code: 'VOICE:DELETE', name: 'Xóa giọng đọc', description: 'Delete a draft voice' }
+    ]
+  },
+  {
+    group: 'Quản lý chủ đề',
+    permissions: [
+      { code: 'TOPIC:LIST', name: 'Danh sách chủ đề', description: 'List all topics' },
+      { code: 'TOPIC:VIEW', name: 'Chi tiết chủ đề', description: 'Get a specific topic' },
+      { code: 'TOPIC:CREATE', name: 'Thêm mới chủ đề', description: 'Create new topic' },
+      { code: 'TOPIC:UPDATE', name: 'Cập nhật chủ đề', description: 'Update a topic, activate or pause it' },
+      { code: 'TOPIC:DELETE', name: 'Xóa chủ đề', description: 'Delete a draft topic' }
+    ]
+  },
+  {
+    group: 'Quản lý câu hỏi',
+    permissions: [
+      { code: 'QUESTION:LIST', name: 'Danh sách câu hỏi', description: 'List all questions' },
+      { code: 'QUESTION:VIEW', name: 'Chi tiết câu hỏi', description: 'Get a specific question' },
+      { code: 'QUESTION:CREATE', name: 'Thêm mới câu hỏi', description: 'Create new question' },
+      { code: 'QUESTION:UPDATE', name: 'Cập nhật câu hỏi', description: 'Update a question, activate or pause it' },
+      { code: 'QUESTION:DELETE', name: 'Xóa câu hỏi', description: 'Delete a draft question' }
+    ]
+  },
+  {
+    group: 'Quản lý từ vựng',
+    permissions: [
+      { code: 'VOCABULARY:LIST', name: 'Danh sách từ vựng', description: 'List every word' },
+      {
+        code: 'VOCABULARY:VIEW',
+        name: 'Chi tiết từ vựng',
+        description: 'Get a specific word and the questions it is linked to'
+      },
+      { code: 'VOCABULARY:CREATE', name: 'Thêm mới từ vựng', description: 'Create new word' },
+      { code: 'VOCABULARY:UPDATE', name: 'Cập nhật từ vựng', description: 'Update a word and turn it on or off' },
+      { code: 'VOCABULARY:DELETE', name: 'Xóa từ vựng', description: 'Delete a word and its question links' }
+    ]
+  },
+  {
+    group: 'Quản lý Forecast',
+    permissions: [
+      {
+        code: 'FORECAST:LIST',
+        name: 'Danh sách Forecast (admin)',
+        description: 'List forecasts of every status and read drafts'
+      },
+      { code: 'FORECAST:CREATE', name: 'Thêm mới Forecast', description: 'Create new forecast' },
+      { code: 'FORECAST:UPDATE', name: 'Cập nhật Forecast', description: 'Update forecast' },
+      { code: 'FORECAST:DELETE', name: 'Xóa Forecast', description: 'Delete forecast' }
+    ]
+  },
+  {
+    group: 'Quản lý Gói điểm',
+    permissions: [
+      { code: 'CREDIT_PACKAGE:LIST', name: 'Xem tất cả Gói điểm', description: 'List every credit package' },
+      { code: 'CREDIT_PACKAGE:CREATE', name: 'Thêm mới Gói điểm', description: 'Create new credit package' },
+      { code: 'CREDIT_PACKAGE:UPDATE', name: 'Cập nhật Gói điểm', description: 'Update a credit package' },
+      { code: 'CREDIT_PACKAGE:DELETE', name: 'Xóa Gói điểm', description: 'Delete a draft credit package' }
+    ]
+  },
+  {
+    group: 'Quản lý Bảng giá',
+    permissions: [
+      { code: 'PRICING:UPDATE', name: 'Cập nhật Bảng giá', description: 'Change the points charged for an action' }
+    ]
+  }
+]
 
 export const seedData = async () => {
   try {
@@ -69,261 +188,14 @@ export const seedData = async () => {
 
     console.log('✅ Đã xóa sạch các collection trong Database.')
 
-    const permissionGroupPerGroup = await PermissionGroup.create({
-      name: 'Quản lý nhóm quyền',
-      description: 'Nhóm quyền cho phép quản lý nhóm quyền chứa các quyền'
-    })
-
-    const permissionGroupPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới nhóm quyền',
-        code: 'PERMISSION_GROUP:CREATE',
-        description: 'Create new permission group',
-        permissionGroupId: permissionGroupPerGroup._id
-      },
-      {
-        name: 'Cập nhật nhóm quyền',
-        code: 'PERMISSION_GROUP:UPDATE',
-        description: 'Update permission group',
-        permissionGroupId: permissionGroupPerGroup._id
-      },
-      {
-        name: 'Xóa nhóm quyền',
-        code: 'PERMISSION_GROUP:DELETE',
-        description: 'Delete permission group',
-        permissionGroupId: permissionGroupPerGroup._id
-      },
-      {
-        name: 'Danh sách nhóm quyền',
-        code: 'PERMISSION_GROUP:LIST',
-        description: 'List all permission groups',
-        permissionGroupId: permissionGroupPerGroup._id
-      },
-      {
-        name: 'Chi tiết nhóm quyền',
-        code: 'PERMISSION_GROUP:VIEW',
-        description: 'Get a specific permission group',
-        permissionGroupId: permissionGroupPerGroup._id
-      }
-    ])
-
-    const permissionPerGroup = await PermissionGroup.create({
-      name: 'Quản lý quyền',
-      description: 'Nhóm quyền cho phép quản lý quyền'
-    })
-
-    const permissionPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới quyền',
-        code: 'PERMISSION:CREATE',
-        description: 'Create new permission',
-        permissionGroupId: permissionPerGroup._id
-      },
-      {
-        name: 'Cập nhật quyền',
-        code: 'PERMISSION:UPDATE',
-        description: 'Update permission',
-        permissionGroupId: permissionPerGroup._id
-      },
-      {
-        name: 'Xóa quyền',
-        code: 'PERMISSION:DELETE',
-        description: 'Delete permission',
-        permissionGroupId: permissionPerGroup._id
-      },
-      {
-        name: 'Danh sách quyền',
-        code: 'PERMISSION:LIST',
-        description: 'List all permissions',
-        permissionGroupId: permissionPerGroup._id
-      },
-      {
-        name: 'Chi tiết quyền',
-        code: 'PERMISSION:VIEW',
-        description: 'Get a specific permission',
-        permissionGroupId: permissionPerGroup._id
-      }
-    ])
-
-    const groupPerGroup = await PermissionGroup.create({
-      name: 'Quản lý nhóm vai trò',
-      description: 'Nhóm quyền cho phép quản lý nhóm vai trò (admin, user,...)'
-    })
-
-    const groupPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới nhóm vai trò',
-        code: 'GROUP:CREATE',
-        description: 'Create new group',
-        permissionGroupId: groupPerGroup._id
-      },
-      {
-        name: 'Cập nhật nhóm vai trò',
-        code: 'GROUP:UPDATE',
-        description: 'Update group',
-        permissionGroupId: groupPerGroup._id
-      },
-      {
-        name: 'Xóa nhóm vai trò',
-        code: 'GROUP:DELETE',
-        description: 'Delete group',
-        permissionGroupId: groupPerGroup._id
-      },
-      {
-        name: 'Danh sách nhóm vai trò',
-        code: 'GROUP:LIST',
-        description: 'List all groups',
-        permissionGroupId: groupPerGroup._id
-      },
-      {
-        name: 'Chi tiết nhóm vai trò',
-        code: 'GROUP:VIEW',
-        description: 'Get a specific group',
-        permissionGroupId: groupPerGroup._id
-      }
-    ])
-
-    const accountPerGroup = await PermissionGroup.create({
-      name: 'Quản lý tài khoản',
-      description: 'Nhóm quyền cho phép quản lý tài khoản người dùng'
-    })
-
-    const accountPers = await Permission.insertMany([
-      {
-        name: 'Danh sách tài khoản',
-        code: 'ACCOUNT:LIST',
-        description: 'List all accounts',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Chi tiết tài khoản',
-        code: 'ACCOUNT:VIEW',
-        description: 'Get a specific account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Khóa / mở khóa tài khoản',
-        code: 'ACCOUNT:UPDATE_STATUS',
-        description: 'Lock or unlock an account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Phân quyền nhóm tài khoản',
-        code: 'ACCOUNT:ASSIGN_GROUP',
-        description: 'Assign group to an account',
-        permissionGroupId: accountPerGroup._id
-      },
-      {
-        name: 'Xóa tài khoản',
-        code: 'ACCOUNT:DELETE',
-        description: 'Delete account',
-        permissionGroupId: accountPerGroup._id
-      }
-    ])
-
-    const voicePerGroup = await PermissionGroup.create(VOICE_PERMISSION.GROUP)
-
-    const voicePers = await Permission.insertMany([
-      { ...VOICE_PERMISSION.LIST, permissionGroupId: voicePerGroup._id },
-      { ...VOICE_PERMISSION.CREATE, permissionGroupId: voicePerGroup._id },
-      { ...VOICE_PERMISSION.UPDATE, permissionGroupId: voicePerGroup._id }
-    ])
-
-    const topicPerGroup = await PermissionGroup.create({
-      name: 'Quản lý chủ đề',
-      description: 'Nhóm quyền cho phép quản lý các chủ đề'
-    })
-
-    const topicPers = await Permission.insertMany(
-      Object.values(TOPIC_PERMISSION).map((permission) => ({ ...permission, permissionGroupId: topicPerGroup._id }))
-    )
-
-    const questionPerGroup = await PermissionGroup.create({
-      name: 'Quản lý câu hỏi',
-      description: 'Nhóm quyền cho phép quản lý các câu hỏi'
-    })
-
-    const questionPers = await Permission.insertMany(
-      Object.values(QUESTION_PERMISSION).map((permission) => ({
-        ...permission,
-        permissionGroupId: questionPerGroup._id
-      }))
-    )
-
-    const { GROUP: vocabularyGroup, ...vocabularyPermissions } = VOCABULARY_PERMISSION
-    const vocabularyPerGroup = await PermissionGroup.create(vocabularyGroup)
-
-    const vocabularyPers = await Permission.insertMany(
-      Object.values(vocabularyPermissions).map((permission) => ({
-        ...permission,
-        permissionGroupId: vocabularyPerGroup._id
-      }))
-    )
-
-    const forecastPerGroup = await PermissionGroup.create({
-      name: 'Quản lý Forecast',
-      description: 'Nhóm quyền cho phép quản lý các Forecast'
-    })
-
-    const forecastPers = await Permission.insertMany([
-      {
-        name: 'Thêm mới Forecast',
-        code: 'FORECAST:CREATE',
-        description: 'Create new forecast',
-        permissionGroupId: forecastPerGroup._id
-      },
-      {
-        name: 'Cập nhật Forecast',
-        code: 'FORECAST:UPDATE',
-        description: 'Update forecast',
-        permissionGroupId: forecastPerGroup._id
-      },
-      {
-        name: 'Xóa Forecast',
-        code: 'FORECAST:DELETE',
-        description: 'Delete forecast',
-        permissionGroupId: forecastPerGroup._id
-      },
-      {
-        name: 'Danh sách Forecast (admin)',
-        code: 'FORECAST:LIST',
-        description: 'List forecasts of every status and read drafts',
-        permissionGroupId: forecastPerGroup._id
-      },
-      {
-        name: 'Chi tiết Forecast',
-        code: 'FORECAST:VIEW',
-        description: 'Get a specific forecast',
-        permissionGroupId: forecastPerGroup._id
-      }
-    ])
-
-    const creditPackagePerGroup = await PermissionGroup.create(CREDIT_PACKAGE_PERMISSION.GROUP)
-    const creditPackagePers = await Permission.insertMany([
-      { ...CREDIT_PACKAGE_PERMISSION.LIST, permissionGroupId: creditPackagePerGroup._id },
-      { ...CREDIT_PACKAGE_PERMISSION.CREATE, permissionGroupId: creditPackagePerGroup._id },
-      { ...CREDIT_PACKAGE_PERMISSION.UPDATE, permissionGroupId: creditPackagePerGroup._id },
-      { ...CREDIT_PACKAGE_PERMISSION.DELETE, permissionGroupId: creditPackagePerGroup._id }
-    ])
-
-    const pricingPerGroup = await PermissionGroup.create(PRICING_PERMISSION.GROUP)
-    const pricingPers = await Permission.insertMany([
-      { ...PRICING_PERMISSION.UPDATE, permissionGroupId: pricingPerGroup._id }
-    ])
-
-    const permissionIds = [
-      ...permissionGroupPers,
-      ...permissionPers,
-      ...groupPers,
-      ...accountPers,
-      ...voicePers,
-      ...topicPers,
-      ...questionPers,
-      ...vocabularyPers,
-      ...forecastPers,
-      ...creditPackagePers,
-      ...pricingPers
-    ].map((p) => p._id)
+    const permissionIds = []
+    for (const { group, permissions } of PERMISSION_CATALOG) {
+      const permissionGroup = await PermissionGroup.create({ name: group })
+      const created = await Permission.insertMany(
+        permissions.map((permission) => ({ ...permission, permissionGroupId: permissionGroup._id }))
+      )
+      permissionIds.push(...created.map((permission) => permission._id))
+    }
 
     const groups = await Group.insertMany([
       {

@@ -4,12 +4,12 @@ import { ACCOUNT_LIMITS, ACCOUNT_STATUS, FREE_SIGNUP_BALANCE } from './account.c
 import { GROUP_NAME } from './group/group.constants'
 import { delay, inject, singleton } from 'tsyringe'
 import { GroupService } from './group/group.service'
-import { ACCOUNT_TOKENS } from '~/modules/account/account.constants'
 import { IAccountRepository } from './account.repository.interface'
 import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
+import { AccountResponseDto } from './account.dto'
 import {
   AccountListQuery,
   CreateAccountInput,
@@ -20,7 +20,9 @@ import {
 } from './account.type'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { SESSION_REVOKE_REASON, SessionService } from '~/modules/auth/public'
+import { Actor } from '~/core/security/token-payload.type'
 import { FILE_PURPOSE, FileService } from '~/modules/file/public'
+import { ACCOUNT_TOKENS } from '~/modules/account/account.constants'
 
 @singleton()
 export class AccountService {
@@ -149,8 +151,12 @@ export class AccountService {
     if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
   }
 
-  public async updateStatus(actorId: string, targetId: string, data: UpdateAccountStatusBodyType) {
-    if (actorId === targetId) {
+  public async updateStatus(
+    actor: Actor,
+    targetId: string,
+    data: UpdateAccountStatusBodyType
+  ): Promise<AccountResponseDto> {
+    if (actor.id === targetId) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot change status of your own account')
     }
 
@@ -158,6 +164,7 @@ export class AccountService {
     if (target.isSuperAdmin) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot change status of a super admin account')
     }
+    await this.ensureCanManage(actor, target)
 
     await this.accountRepository.updateById(targetId, { status: data.status })
     if (data.status === ACCOUNT_STATUS.LOCKED) {
@@ -166,20 +173,29 @@ export class AccountService {
     return this.getById(targetId)
   }
 
-  public async updateGroup(targetId: string, data: UpdateAccountGroupBodyType) {
+  public async updateGroup(
+    actor: Actor,
+    targetId: string,
+    data: UpdateAccountGroupBodyType
+  ): Promise<AccountResponseDto> {
+    if (actor.id === targetId) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot change group of your own account')
+    }
+
     const target = await this.findTargetAccountOrThrow(targetId)
     if (target.isSuperAdmin) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot change group of a super admin account')
     }
+    await this.ensureCanManage(actor, target)
 
-    await this.groupService.getById(data.groupId)
+    await this.groupService.ensureCanAssign(actor, data.groupId)
     await this.accountRepository.updateById(targetId, { groupId: data.groupId })
     await this.sessionService.revokeAndDisconnect(targetId, SESSION_REVOKE_REASON.GROUP_CHANGED)
     return this.getById(targetId)
   }
 
-  public async remove(actorId: string, targetId: string) {
-    if (actorId === targetId) {
+  public async remove(actor: Actor, targetId: string): Promise<void> {
+    if (actor.id === targetId) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Cannot delete your own account')
     }
 
@@ -187,8 +203,15 @@ export class AccountService {
     if (target.isSuperAdmin) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Cannot delete a super admin account')
     }
+    await this.ensureCanManage(actor, target)
 
     await this.accountRepository.softDelete(targetId)
+  }
+
+  private async ensureCanManage(actor: Actor, target: Entity<AccountType>): Promise<void> {
+    if (!actor.isSuperAdmin && (await this.groupService.isAdminGroup(String(target.groupId)))) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only a super admin can manage a member of the Admin group')
+    }
   }
 
   private async findTargetAccountOrThrow(id: string): Promise<Entity<AccountType>> {

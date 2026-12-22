@@ -16,16 +16,6 @@ export const TOPIC_IMPORT_RATE = {
   ACTION: 'topic-import'
 } as const
 
-export const TOPIC_PERMISSION = {
-  LIST: { name: 'Danh sách chủ đề', code: 'TOPIC:LIST', description: 'List all topics' },
-  CREATE: { name: 'Thêm mới chủ đề', code: 'TOPIC:CREATE', description: 'Create new topic' },
-  UPDATE: {
-    name: 'Cập nhật chủ đề',
-    code: 'TOPIC:UPDATE',
-    description: 'Update a topic, activate or pause it, delete a draft'
-  }
-} as const
-
 export const TOPIC_MESSAGES = {
   NOT_FOUND: 'Topic not found',
   TAKEN: 'Topic already exists',

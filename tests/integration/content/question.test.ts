@@ -19,7 +19,9 @@ const asAdmin = {
     'TOPIC:UPDATE',
     'QUESTION:CREATE',
     'QUESTION:UPDATE',
-    'QUESTION:LIST'
+    'QUESTION:LIST',
+    'QUESTION:VIEW',
+    'QUESTION:DELETE'
   ])}`
 }
 const tooLong = (max: number) => 'a'.repeat(max + 1)
@@ -590,5 +592,25 @@ describe('question', () => {
       const refused = await request(app)[method](`/api/v1${path}`).set(nobody)
       expect([refused.status, refused.body.errorCode], path).toEqual([403, 'PERM_001'])
     }
+  })
+
+  it('the detail needs QUESTION:VIEW and the delete needs QUESTION:DELETE, not the list or the update', async () => {
+    const id = idOf(await newPart1(await newTopic()))
+    const all = [
+      'TOPIC:CREATE',
+      'TOPIC:UPDATE',
+      'QUESTION:CREATE',
+      'QUESTION:UPDATE',
+      'QUESTION:LIST',
+      'QUESTION:VIEW',
+      'QUESTION:DELETE'
+    ]
+    const without = (code: string) => ({
+      Authorization: `Bearer ${accessTokenFor(all.filter((c) => c !== code))}`
+    })
+
+    expect((await request(app).get(`/api/v1/question/${id}`).set(without('QUESTION:VIEW'))).status).toBe(403)
+    expect((await request(app).delete(`/api/v1/question/${id}`).set(without('QUESTION:DELETE'))).status).toBe(403)
+    expect(await Question.countDocuments()).toBe(1)
   })
 })

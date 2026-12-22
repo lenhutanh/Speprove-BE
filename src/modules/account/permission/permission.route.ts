@@ -1,9 +1,9 @@
 import express from 'express'
+import { bindHandler } from '~/core/http/bind-handler'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
-import { createPermissionSchema, updatePermissionSchema } from './permission.validation'
-import { bindHandler } from '~/core/http/bind-handler'
 import { PermissionController } from './permission.controller'
+import { createPermissionSchema, updatePermissionSchema } from './permission.validation'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 
 const router = express.Router()
@@ -24,12 +24,6 @@ router
 
 router
   .route('/:id')
-  .get(
-    authMiddleware.isAuthorized,
-    authMiddleware.hasPermission('PERMISSION:VIEW'),
-    validateMiddleware(idParamSchema),
-    bindHandler(PermissionController, 'getById')
-  )
   .put(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION:UPDATE'),

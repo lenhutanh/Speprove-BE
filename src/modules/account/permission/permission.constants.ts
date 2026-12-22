@@ -9,3 +9,5 @@ export const PERMISSION_LIMITS = {
   CODE_MAX: 50,
   DESCRIPTION_MAX: 255
 } as const
+
+export const PERMISSION_CODE_PATTERN = /^[A-Z][A-Z0-9_]*:[A-Z][A-Z0-9_]*$/

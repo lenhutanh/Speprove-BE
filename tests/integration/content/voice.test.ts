@@ -7,7 +7,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { createApp } from '~/main/app'
 import { PART_KIND } from '~/modules/content/question/question.constants'
 import { Part2Question } from '~/modules/content/question/question.model'
-import { VOICE_GENDER, VOICE_LIMITS, VOICE_PERMISSION, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
+import { VOICE_GENDER, VOICE_LIMITS, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { VoiceService } from '~/modules/content/voice/voice.service'
 import { FakeTTSProvider } from '~/modules/tts/adapters/fake-tts.provider'
@@ -19,7 +19,7 @@ import { accessTokenFor } from '../../support/tokens'
 const bearer = (permissions: string[], isSuperAdmin = false) => ({
   Authorization: `Bearer ${accessTokenFor(permissions, isSuperAdmin)}`
 })
-const asAdmin = bearer([VOICE_PERMISSION.LIST.code, VOICE_PERMISSION.CREATE.code, VOICE_PERMISSION.UPDATE.code])
+const asAdmin = bearer(['VOICE:LIST', 'VOICE:CREATE', 'VOICE:UPDATE', 'VOICE:DELETE'])
 
 const seedVoice = (overrides: Record<string, unknown> = {}) =>
   Voice.create({
@@ -260,18 +260,16 @@ describe('voice catalog', () => {
   describe('permissions', () => {
     const id = '64b0000000000000000000aa'
     const routes = [
-      { method: 'get', path: '/api/v1/voice/all', permission: VOICE_PERMISSION.LIST.code },
-      { method: 'get', path: '/api/v1/voice/engine-voices', permission: VOICE_PERMISSION.LIST.code },
-      { method: 'post', path: '/api/v1/voice', permission: VOICE_PERMISSION.CREATE.code },
-      { method: 'put', path: `/api/v1/voice/${id}`, permission: VOICE_PERMISSION.UPDATE.code },
-      { method: 'delete', path: `/api/v1/voice/${id}`, permission: VOICE_PERMISSION.UPDATE.code },
-      { method: 'put', path: `/api/v1/voice/${id}/status`, permission: VOICE_PERMISSION.UPDATE.code },
-      { method: 'put', path: `/api/v1/voice/${id}/default`, permission: VOICE_PERMISSION.UPDATE.code }
+      { method: 'get', path: '/api/v1/voice/all', permission: 'VOICE:LIST' },
+      { method: 'get', path: '/api/v1/voice/engine-voices', permission: 'VOICE:LIST' },
+      { method: 'post', path: '/api/v1/voice', permission: 'VOICE:CREATE' },
+      { method: 'put', path: `/api/v1/voice/${id}`, permission: 'VOICE:UPDATE' },
+      { method: 'delete', path: `/api/v1/voice/${id}`, permission: 'VOICE:DELETE' },
+      { method: 'put', path: `/api/v1/voice/${id}/status`, permission: 'VOICE:UPDATE' },
+      { method: 'put', path: `/api/v1/voice/${id}/default`, permission: 'VOICE:UPDATE' }
     ] as const
-    const others = (own: string) =>
-      Object.values(VOICE_PERMISSION)
-        .flatMap((entry) => ('code' in entry ? [entry.code] : []))
-        .filter((code) => code !== own)
+    const voicePermissions = ['VOICE:LIST', 'VOICE:CREATE', 'VOICE:UPDATE', 'VOICE:DELETE']
+    const others = (own: string) => voicePermissions.filter((code) => code !== own)
 
     it.each(routes)('[AC3] $method $path needs a login, then $permission', async ({ method, path, permission }) => {
       const call = () => request(app)[method](path).send({})

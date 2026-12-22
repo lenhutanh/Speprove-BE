@@ -34,17 +34,17 @@ export class AccountController {
   }
 
   public async updateStatus(req: AuthenticatedRequest, res: Response) {
-    const result = await this.accountService.updateStatus(req.user.id, req.validated.params.id, req.validated.body)
+    const result = await this.accountService.updateStatus(req.user, req.validated.params.id, req.validated.body)
     return ResponseTransformer.success(res, result, 'Update account status successfully')
   }
 
-  public async updateGroup(req: Request, res: Response) {
-    const result = await this.accountService.updateGroup(req.validated.params.id, req.validated.body)
+  public async updateGroup(req: AuthenticatedRequest, res: Response) {
+    const result = await this.accountService.updateGroup(req.user, req.validated.params.id, req.validated.body)
     return ResponseTransformer.success(res, result, 'Update account group successfully')
   }
 
   public async remove(req: AuthenticatedRequest, res: Response) {
-    await this.accountService.remove(req.user.id, req.validated.params.id)
+    await this.accountService.remove(req.user, req.validated.params.id)
     return ResponseTransformer.successNoData(res, 'Delete account successfully')
   }
 }

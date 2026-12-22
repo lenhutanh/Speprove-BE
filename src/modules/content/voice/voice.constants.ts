@@ -44,17 +44,6 @@ export const VOICE_CODE_RULE_MESSAGE = 'Voice code must be a Microsoft neural vo
 export const VOICE_SAMPLE_TEXT =
   "Hi there! I'm really looking forward to practicing with you. Let's dive into some topics and get you ready for your speaking test."
 
-export const VOICE_PERMISSION = {
-  GROUP: { name: 'Quản lý giọng đọc', description: 'Nhóm quyền cho phép quản lý các giọng đọc' },
-  LIST: { name: 'Danh sách giọng đọc', code: 'VOICE:LIST', description: 'List every voice and the engine voices' },
-  CREATE: { name: 'Thêm mới giọng đọc', code: 'VOICE:CREATE', description: 'Create new voice' },
-  UPDATE: {
-    name: 'Cập nhật giọng đọc',
-    code: 'VOICE:UPDATE',
-    description: 'Update a voice, activate or pause it, delete a draft and choose the default voice'
-  }
-} as const
-
 export const VOICE_MESSAGES = {
   NOT_FOUND: 'Voice not found',
   ACTIVE_NOT_FOUND: 'Active voice not found',

@@ -3,7 +3,7 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { rateLimitMiddleware } from '~/core/middlewares/rate-limiter.middleware'
-import { TOPIC_IMPORT_RATE, TOPIC_MESSAGES, TOPIC_PERMISSION } from './topic.constants'
+import { TOPIC_IMPORT_RATE, TOPIC_MESSAGES } from './topic.constants'
 import { TopicController } from './topic.controller'
 import { idParamSchema } from '~/core/persistence/base.validation'
 import {
@@ -20,13 +20,13 @@ router
   .route('/')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('TOPIC:LIST'),
     validateMiddleware(getTopicsSchema),
     bindHandler(TopicController, 'getList')
   )
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('TOPIC:CREATE'),
     validateMiddleware(createTopicSchema),
     bindHandler(TopicController, 'createNew')
   )
@@ -42,7 +42,7 @@ router
       false,
       TOPIC_MESSAGES.IMPORT_RATE
     ),
-    authMiddleware.hasPermission(TOPIC_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('TOPIC:CREATE'),
     validateMiddleware(importTopicsSchema),
     bindHandler(TopicController, 'importNames')
   )
@@ -51,19 +51,19 @@ router
   .route('/:id')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('TOPIC:VIEW'),
     validateMiddleware(idParamSchema),
     bindHandler(TopicController, 'getById')
   )
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('TOPIC:UPDATE'),
     validateMiddleware(updateTopicSchema),
     bindHandler(TopicController, 'update')
   )
   .delete(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('TOPIC:DELETE'),
     validateMiddleware(idParamSchema),
     bindHandler(TopicController, 'deleteDraft')
   )
@@ -72,7 +72,7 @@ router
   .route('/:id/status')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(TOPIC_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('TOPIC:UPDATE'),
     validateMiddleware(updateTopicStatusSchema),
     bindHandler(TopicController, 'setStatus')
   )

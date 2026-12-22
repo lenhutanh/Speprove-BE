@@ -131,7 +131,9 @@ exports[`response shapes > own account 1`] = `
       "group": {
         "description": "",
         "id": "<id>",
+        "isSystem": false,
         "name": "learner",
+        "permissionIds": [],
         "permissions": [],
       },
       "hasPassword": false,

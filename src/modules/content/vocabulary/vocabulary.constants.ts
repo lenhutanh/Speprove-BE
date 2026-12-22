@@ -68,14 +68,6 @@ export const VOCABULARY_LIMITS = {
   COUNTS_MAX: 100
 } as const
 
-export const VOCABULARY_PERMISSION = {
-  GROUP: { name: 'Quản lý từ vựng', description: 'Nhóm quyền cho phép quản lý kho từ vựng' },
-  LIST: { name: 'Danh sách từ vựng', code: 'VOCABULARY:LIST', description: 'List every word' },
-  CREATE: { name: 'Thêm mới từ vựng', code: 'VOCABULARY:CREATE', description: 'Create new word' },
-  UPDATE: { name: 'Cập nhật từ vựng', code: 'VOCABULARY:UPDATE', description: 'Update a word and turn it on or off' },
-  DELETE: { name: 'Xóa từ vựng', code: 'VOCABULARY:DELETE', description: 'Delete a word and its question links' }
-} as const
-
 export const VOCABULARY_MESSAGES = {
   NOT_FOUND: 'Vocabulary not found',
   TAKEN: 'This word already exists with this type',

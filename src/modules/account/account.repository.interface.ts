@@ -13,4 +13,5 @@ export interface IAccountRepository extends IBaseRepository<AccountType> {
   findAuthById(id: string): Promise<Entity<AccountType> | null>
   adjustBalance(userId: string, delta: number): Promise<Entity<AccountType> | null>
   getBalance(userId: string): Promise<number | null>
+  countByGroupIds(groupIds: string[]): Promise<Map<string, number>>
 }

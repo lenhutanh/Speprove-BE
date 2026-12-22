@@ -9,10 +9,10 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Auth | `public`: no token needed. `optional`: a token is read when present and the answer may differ for a signed-in user. `required`: a valid access token |
 | Permission | The permission code that `hasPermission` checks ([security and RBAC](../03-architecture/01-security-and-rbac.md)). `-` means the route checks no permission |
 | Limit | The rate limit as `limit, windowMs, action, strict` |
-| Gap | `yes` marks a route that changes or lists data and has no permission check (section 4.1 of the security document) |
+| Gap | `yes` marks a route that changes or lists data and has no permission check (security document 3.2) |
 
 1.1. A route with Auth `required` and Permission `-` is available to every signed-in user; the service then restricts it to the user's own resources where that applies.
-1.2. A permission check that exists in the code but is commented out is not shown, because it does not run. `GET /group` is in that state and are not routes today.
+1.2. A permission check that exists in the code but is commented out is not shown, because it does not run.
 1.3. This index is updated in the same change that adds, removes or protects a route.
 
 ## 2. Routes
@@ -25,6 +25,10 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/account/me` | required | - | - |  |
 | PUT | `/account/update-profile` | required | - | - |  |
 | PUT | `/account/select-voice` | required | - | - |  |
+| GET | `/account/:id` | required | ACCOUNT:VIEW | - |  |
+| DELETE | `/account/:id` | required | ACCOUNT:DELETE | - |  |
+| PATCH | `/account/:id/status` | required | ACCOUNT:UPDATE_STATUS | - |  |
+| PATCH | `/account/:id/group` | required | ACCOUNT:ASSIGN_GROUP | - |  |
 
 ### 2.2. `/attempt`
 
@@ -113,6 +117,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| GET | `/group` | required | GROUP:LIST | - |  |
 | POST | `/group` | required | GROUP:CREATE | - |  |
 | GET | `/group/:id` | required | GROUP:VIEW | - |  |
 | PUT | `/group/:id` | required | GROUP:UPDATE | - |  |
@@ -141,8 +146,8 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| GET | `/permission-group` | required | PERMISSION_GROUP:LIST | - |  |
 | POST | `/permission-group` | required | PERMISSION_GROUP:CREATE | - |  |
-| GET | `/permission-group/:id` | required | PERMISSION_GROUP:VIEW | - |  |
 | PUT | `/permission-group/:id` | required | PERMISSION_GROUP:UPDATE | - |  |
 | DELETE | `/permission-group/:id` | required | PERMISSION_GROUP:DELETE | - |  |
 
@@ -152,7 +157,6 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | GET | `/permission` | required | PERMISSION:LIST | - |  |
 | POST | `/permission` | required | PERMISSION:CREATE | - |  |
-| GET | `/permission/:id` | required | PERMISSION:VIEW | - |  |
 | PUT | `/permission/:id` | required | PERMISSION:UPDATE | - |  |
 | DELETE | `/permission/:id` | required | PERMISSION:DELETE | - |  |
 
@@ -164,11 +168,11 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/question` | required | QUESTION:LIST | - |  |
 | POST | `/question/import` | required | QUESTION:CREATE | 10, 60000, 'question-import', false |  |
 | PUT | `/question/activate-drafts` | required | QUESTION:UPDATE | - |  |
-| GET | `/question/:id` | required | QUESTION:LIST | - |  |
+| GET | `/question/:id` | required | QUESTION:VIEW | - |  |
 | GET | `/question/:id/audio` | public | - | - |  |
 | PUT | `/question/:id` | required | QUESTION:UPDATE | - |  |
 | PUT | `/question/:id/status` | required | QUESTION:UPDATE | - |  |
-| DELETE | `/question/:id` | required | QUESTION:UPDATE | - |  |
+| DELETE | `/question/:id` | required | QUESTION:DELETE | - |  |
 
 2.15.1. `GET /question/:id` answers one question in the same shape as a list item (`404` for a missing id). `GET /question` answers each Part 1 question with `topicName` and each Part 3 question with `parentContent`, read for the whole page in a fixed number of queries. `POST /question/import` takes `{ part: 1, topicId, contents }`, `{ part: 3, parentId, contents }` (`contents`: 1 to 100 texts of 1 to 1000 characters, none repeated after normalisation) or `{ part: 2, cueCards: [{ content, category, bulletPoints? }] }` and answers `201` with `{ created, reused }`. A text that already exists in the topic or cue card (or a cue card that exists) is reused and keeps its status and fields; the others are created as `DRAFT`; the list is written in one transaction. A missing topic or cue card answers `404`, a draft topic, a Part 3 parent that is not a Part 2 question and a repeated text answer `422`, and more than 10 imports a minute per account answer `429`.
 
@@ -193,10 +197,10 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/topic` | required | TOPIC:CREATE | - |  |
 | GET | `/topic` | required | TOPIC:LIST | - |  |
 | POST | `/topic/import` | required | TOPIC:CREATE | 10, 60000, 'topic-import', false |  |
-| GET | `/topic/:id` | required | TOPIC:LIST | - |  |
+| GET | `/topic/:id` | required | TOPIC:VIEW | - |  |
 | PUT | `/topic/:id` | required | TOPIC:UPDATE | - |  |
 | PUT | `/topic/:id/status` | required | TOPIC:UPDATE | - |  |
-| DELETE | `/topic/:id` | required | TOPIC:UPDATE | - |  |
+| DELETE | `/topic/:id` | required | TOPIC:DELETE | - |  |
 
 2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `POST /topic/import` takes `{ names }` (1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
 
@@ -211,8 +215,8 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT | `/vocabulary/:id` | required | VOCABULARY:UPDATE | - |  |
 | DELETE | `/vocabulary/:id` | required | VOCABULARY:DELETE | - |  |
 | PUT | `/vocabulary/:id/status` | required | VOCABULARY:UPDATE | - |  |
-| GET | `/vocabulary/:id` | required | VOCABULARY:LIST | - |  |
-| GET | `/vocabulary/:id/questions` | required | VOCABULARY:LIST, QUESTION:LIST | - |  |
+| GET | `/vocabulary/:id` | required | VOCABULARY:VIEW | - |  |
+| GET | `/vocabulary/:id/questions` | required | VOCABULARY:VIEW, QUESTION:LIST | - |  |
 | DELETE | `/vocabulary/:id/questions/:questionId` | required | VOCABULARY:UPDATE | - |  |
 | GET | `/vocabulary/counts` | required | VOCABULARY:LIST | - |  |
 | POST | `/vocabulary/links` | required | VOCABULARY:UPDATE | - |  |
@@ -247,11 +251,12 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/voice/all` | required | VOICE:LIST | - |  |
 | GET | `/voice/engine-voices` | required | VOICE:LIST | - |  |
 | PUT | `/voice/:id` | required | VOICE:UPDATE | - |  |
+| DELETE | `/voice/:id` | required | VOICE:DELETE | - |  |
 | PUT | `/voice/:id/status` | required | VOICE:UPDATE | - |  |
 | PUT | `/voice/:id/default` | required | VOICE:UPDATE | - |  |
 | GET | `/voice/:id/sample-audio` | public | - | - |  |
 
-2.20.1. The public routes list active voices only, as `{ id, name, voiceCode, gender, locale, isDefault }`; `gender` is `'FEMALE'` or `'MALE'` (it was `0` or `1`). `GET /voice/all` adds `status` (`'ACTIVE'` or `'INACTIVE'`), `speed`, `pitch`, `createdAt` and `updatedAt`, for every voice; it takes the optional query `search` (the text in `name` or `voiceCode`, ignoring case), `locale` (an accent such as `en-US`) and `gender` (`FEMALE` or `MALE`), combined with AND, and answers `422` for a `gender` or a `locale` out of bounds. `GET /voice/engine-voices` answers the engine's English voices as `{ voiceCode, name, gender, locale, localeName, inCatalog }`. `POST /voice` takes `{ voiceCode, name?, speed?, pitch? }` (`gender` and `locale` come from the engine) and creates the voice off; `PUT /voice/:id` takes `name`, `speed` and `pitch`; `PUT /voice/:id/status` takes `{ status }`. Audio requested with a voice that is off or unknown is generated in the default voice. `GET /voice/:id/sample-audio` answers `{ audioUrl }` for any voice, on or off, and is how a voice is heard. No route deletes a voice.
+2.20.1. The public routes list active voices only, as `{ id, name, voiceCode, gender, locale, isDefault }`; `gender` is `'FEMALE'` or `'MALE'`. `GET /voice/all` adds `status` (`'ACTIVE'` or `'INACTIVE'`), `speed`, `pitch`, `createdAt` and `updatedAt`, for every voice; it takes the optional query `search` (the text in `name` or `voiceCode`, ignoring case), `locale` (an accent such as `en-US`) and `gender` (`FEMALE` or `MALE`), combined with AND, and answers `422` for a `gender` or a `locale` out of bounds. `GET /voice/engine-voices` answers the engine's English voices as `{ voiceCode, name, gender, locale, localeName, inCatalog }`. `POST /voice` takes `{ voiceCode, name?, speed?, pitch? }` (`gender` and `locale` come from the engine) and creates the voice off; `PUT /voice/:id` takes `name`, `speed` and `pitch`; `PUT /voice/:id/status` takes `{ status }`. Audio requested with a voice that is off or unknown is generated in the default voice. `GET /voice/:id/sample-audio` answers `{ audioUrl }` for any voice, on or off, and is how a voice is heard. `DELETE /voice/:id` deletes a draft voice only.
 
 ### 2.21. `/pricing`
 
@@ -273,4 +278,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-107 routes: 25 public, 6 optional, 76 require a token; 27 check a permission; 9 are marked as gaps.
+133 routes: 21 public, 8 optional, 104 require a token; 70 check a permission; none is marked as a gap.

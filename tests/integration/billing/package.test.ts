@@ -3,11 +3,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import {
-  CREDIT_PACKAGE_LIMITS,
-  CREDIT_PACKAGE_PERMISSION,
-  CREDIT_PACKAGE_STATUS
-} from '~/modules/billing/package/credit-package.constants'
+import { CREDIT_PACKAGE_LIMITS, CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
 import { Payment } from '~/modules/billing/payment/payment.model'
 import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -70,7 +66,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('GET /credit-package/all', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.LIST.code])
+    const admin = () => auth(USER_ID, ['CREDIT_PACKAGE:LIST'])
 
     it('[AC2] lists every status by ascending price with the admin fields', async () => {
       await createPackage({ amount: 50000 })
@@ -99,7 +95,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('POST /credit-package', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.CREATE.code])
+    const admin = () => auth(USER_ID, ['CREDIT_PACKAGE:CREATE'])
     const create = (body: object) => request(app).post('/api/v1/credit-package').set(admin()).send(body)
 
     it('[AC4] creates a DRAFT with the credit computed from the price and the bonus', async () => {
@@ -179,7 +175,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('PUT /credit-package/:id', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.UPDATE.code])
+    const admin = () => auth(USER_ID, ['CREDIT_PACKAGE:UPDATE'])
     const update = (id: unknown, body: object) =>
       request(app).put(`/api/v1/credit-package/${id}`).set(admin()).send(body)
 
@@ -232,7 +228,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('PUT /credit-package/:id/status', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.UPDATE.code])
+    const admin = () => auth(USER_ID, ['CREDIT_PACKAGE:UPDATE'])
     const setStatus = (id: unknown, status: string) =>
       request(app).put(`/api/v1/credit-package/${id}/status`).set(admin()).send({ status })
 
@@ -286,7 +282,7 @@ describe('billing packages and credit history', () => {
   })
 
   describe('DELETE /credit-package/:id', () => {
-    const admin = () => auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.DELETE.code])
+    const admin = () => auth(USER_ID, ['CREDIT_PACKAGE:DELETE'])
     const remove = (id: unknown) => request(app).delete(`/api/v1/credit-package/${id}`).set(admin())
 
     it('[AC7] deletes a draft for good and frees its price', async () => {
@@ -295,7 +291,7 @@ describe('billing packages and credit history', () => {
       const res = await remove(pkg._id)
       const again = await request(app)
         .post('/api/v1/credit-package')
-        .set(auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.CREATE.code]))
+        .set(auth(USER_ID, ['CREDIT_PACKAGE:CREATE']))
         .send({ amount: 50000, bonusPercent: 0 })
 
       expect(res.status).toBe(200)
@@ -330,7 +326,7 @@ describe('billing packages and credit history', () => {
         remove(pkg._id),
         request(app)
           .put(`/api/v1/credit-package/${pkg._id}/status`)
-          .set(auth(USER_ID, [CREDIT_PACKAGE_PERMISSION.UPDATE.code]))
+          .set(auth(USER_ID, ['CREDIT_PACKAGE:UPDATE']))
           .send({ status: ACTIVE })
       ])
 

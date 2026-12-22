@@ -25,8 +25,11 @@ export const updateAccountGroupSchema = updateBodySchema({
 
 export const ACCOUNT_LIST = defineList({
   pagination: 'offset',
-  search: ['email', 'fullName'],
-  filter: { status: { type: 'string' }, groupId: { type: 'objectId' } },
+  searchable: ['email', 'fullName'],
+  filters: {
+    status: z.enum([ACCOUNT_STATUS.ACTIVE, ACCOUNT_STATUS.LOCKED]).optional(),
+    groupId: objectIdSchema.optional()
+  },
   defaultSort: { field: 'createdAt', order: 'desc' }
 })
 

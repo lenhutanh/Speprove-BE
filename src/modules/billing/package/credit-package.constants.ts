@@ -30,11 +30,3 @@ export const CREDIT_PACKAGE_LIMITS = {
   POINTS_MIN: 1,
   POINTS_MAX: 200_000
 } as const
-
-export const CREDIT_PACKAGE_PERMISSION = {
-  GROUP: { name: 'Quản lý Gói điểm', description: 'Nhóm quyền cho phép quản lý các gói điểm' },
-  LIST: { name: 'Xem tất cả Gói điểm', code: 'CREDIT_PACKAGE:LIST', description: 'List every credit package' },
-  CREATE: { name: 'Thêm mới Gói điểm', code: 'CREDIT_PACKAGE:CREATE', description: 'Create new credit package' },
-  UPDATE: { name: 'Cập nhật Gói điểm', code: 'CREDIT_PACKAGE:UPDATE', description: 'Update a credit package' },
-  DELETE: { name: 'Xóa Gói điểm', code: 'CREDIT_PACKAGE:DELETE', description: 'Delete a draft credit package' }
-} as const
