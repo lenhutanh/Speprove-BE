@@ -7,12 +7,14 @@ import {
 } from '~/core/persistence/base.validation'
 import { objectIdSchema } from '~/core/utils/validators.util'
 import { defineList } from '~/core/persistence/list'
+import { PART_KIND } from '../../content/public'
 import { IDEMPOTENCY_KEY_MAX } from './attempt.constants'
 
 export const createAttemptSchema = createBodySchema({
   questionId: objectIdSchema,
   audioFileId: objectIdSchema,
-  mockTestId: objectIdSchema.optional()
+  mockTestId: objectIdSchema.optional(),
+  forecastId: objectIdSchema.optional()
 })
 
 export const idempotencyKeySchema = z.string().trim().min(1).max(IDEMPOTENCY_KEY_MAX)
@@ -38,3 +40,8 @@ export const getWordAudioSchema = queryParamsSchema({
   wordIndex: z.coerce.number().int().min(0),
   voiceId: objectIdSchema
 }).merge(idParamSchema)
+
+export const contentStatsSchema = queryParamsSchema({
+  forecastId: objectIdSchema.optional(),
+  part: z.coerce.number().pipe(z.literal(Object.values(PART_KIND)))
+})

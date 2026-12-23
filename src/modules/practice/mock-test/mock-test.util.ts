@@ -1,11 +1,8 @@
 import { PART_KIND } from '../../content/public'
+import { CRITERIA, Criterion } from '../practice.constants'
 import type { MockTestResult } from './mock-test.model'
 
 export const roundToHalf = (value: number): number => Math.round(value * 2) / 2
-
-const CRITERIA = ['fluency', 'pronunciation', 'lexical', 'grammar'] as const
-
-type Criterion = (typeof CRITERIA)[number]
 
 export type ScoredAttempt = {
   part: number

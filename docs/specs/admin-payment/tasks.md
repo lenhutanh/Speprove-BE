@@ -28,6 +28,7 @@
 - [x] 2.6. Credit ledger table with search and the filter by kind (AC24)
 - [x] 2.7. Learner page with the credit history and "Xem giao dịch", and "Xem chi tiết" in the accounts screen (AC23, AC25)
 - [x] 2.8. Component tests of design section 6 (AC19)
+- [x] 2.9. After the owner's review (2026-12-23): the two dates are one control (AC13); the learner page, its credit history and the links to it are removed (D11), which undoes 2.6, 2.7 and the link of 2.5
 
 ## 3. Verification
 

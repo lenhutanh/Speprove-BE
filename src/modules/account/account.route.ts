@@ -3,7 +3,7 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { AccountController } from './account.controller'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
-import { idParamSchema } from '~/core/persistence/base.validation'
+import { idParamSchema, statsQuerySchema } from '~/core/persistence/base.validation'
 import {
   accountListSchema,
   updateAccountGroupSchema,
@@ -21,6 +21,15 @@ router
     authMiddleware.hasPermission('ACCOUNT:LIST'),
     validateMiddleware(accountListSchema),
     bindHandler(AccountController, 'getList')
+  )
+
+router
+  .route('/stats')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ACCOUNT:LIST'),
+    validateMiddleware(statsQuerySchema),
+    bindHandler(AccountController, 'getStats')
   )
 
 router.route('/me').get(authMiddleware.isAuthorized, bindHandler(AccountController, 'getMe'))

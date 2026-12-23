@@ -4,7 +4,7 @@ import { createMockTestSchema, mockTestQuerySchema } from './mock-test.validatio
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { bindHandler } from '~/core/http/bind-handler'
 import { MockTestController } from './mock-test.controller'
-import { idParamSchema } from '~/core/persistence/base.validation'
+import { forecastStatsQuerySchema, idParamSchema } from '~/core/persistence/base.validation'
 
 const router = express.Router()
 
@@ -16,6 +16,15 @@ router
     bindHandler(MockTestController, 'createNew')
   )
   .get(authMiddleware.isAuthorized, validateMiddleware(mockTestQuerySchema), bindHandler(MockTestController, 'getList'))
+
+router
+  .route('/stats')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ATTEMPT:LIST'),
+    validateMiddleware(forecastStatsQuerySchema),
+    bindHandler(MockTestController, 'getStats')
+  )
 
 router.route('/active-session').get(authMiddleware.isAuthorized, bindHandler(MockTestController, 'getActiveSession'))
 

@@ -15,8 +15,8 @@ import { IPaymentRepository } from './payment.repository.interface'
 import { PaymentService } from './payment.service'
 import { PaymentListQuery, PaymentMatch, PaymentSummaryQuery } from './payment.type'
 
-const ORDER_CODE_ONLY = /^(\d+)$/
-const ORDER_CODE_IN_NOTE = /SP(\d+)/i
+const ORDER_DIGITS_ONLY = /^(\d+)$/
+const ORDER_DIGITS_IN_NOTE = /SP(\d+)/i
 
 @singleton()
 export class PaymentAdminService {
@@ -70,7 +70,7 @@ export class PaymentAdminService {
   private async toMatch({ search, from, to }: PaymentSummaryQuery): Promise<PaymentMatch> {
     if (!search) return { from, to }
     const userIds = await this.accountService.findIdsBySearch(search)
-    const orderCode = Number((ORDER_CODE_ONLY.exec(search) ?? ORDER_CODE_IN_NOTE.exec(search))?.[1])
-    return { from, to, found: { userIds, orderCode: Number.isSafeInteger(orderCode) ? orderCode : null } }
+    const orderDigits = (ORDER_DIGITS_ONLY.exec(search) ?? ORDER_DIGITS_IN_NOTE.exec(search))?.[1]
+    return { from, to, found: { userIds, orderDigits } }
   }
 }

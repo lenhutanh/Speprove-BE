@@ -40,6 +40,14 @@ router
   )
 
 router
+  .route('/period-status')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('FORECAST:LIST'),
+    bindHandler(ForecastController, 'getPeriodStatus')
+  )
+
+router
   .route('/import')
   .post(
     authMiddleware.isAuthorized,

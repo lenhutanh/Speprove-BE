@@ -34,6 +34,7 @@ export class AttemptMapper extends BaseMapper<Entity<AttemptType>, AttemptRespon
     return {
       id: entity.id,
       mockTestId: optional(entity.mockTestId),
+      forecastId: optional(entity.forecastId),
       questionId: entity.questionId,
       audioFileId: entity.audioFileId,
       audioUrl,

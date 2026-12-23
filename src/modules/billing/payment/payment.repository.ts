@@ -1,13 +1,19 @@
 import { QueryFilter, Types } from 'mongoose'
+import { vietnamDay } from '~/core/persistence/aggregation.util'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { Payment, PaymentType } from './payment.model'
 import { singleton } from 'tsyringe'
-import { PAYMENT_STATUS, PaymentStatusType } from './payment.constants'
+import { ORDER_CODE_LENGTH, PAYMENT_STATUS, PaymentStatusType } from './payment.constants'
 import { IPaymentRepository } from './payment.repository.interface'
-import { PaymentListQuery, PaymentMatch } from './payment.type'
+import { DayRevenue, PaymentListQuery, PaymentMatch } from './payment.type'
 import { PAYMENT_LIST } from './payment.validation'
+
+const orderCodeHolds = (digits: string): QueryFilter<PaymentType> =>
+  digits.length >= ORDER_CODE_LENGTH
+    ? { orderCode: Number(digits) }
+    : { $expr: { $regexMatch: { input: { $toString: { $toLong: '$orderCode' } }, regex: digits } } }
 
 @singleton()
 export class PaymentRepository extends BaseRepository<PaymentType> implements IPaymentRepository {
@@ -38,14 +44,26 @@ export class PaymentRepository extends BaseRepository<PaymentType> implements IP
     }
   }
 
+  public async sumRevenueByDay(from: Date): Promise<DayRevenue[]> {
+    return await this.aggregate<DayRevenue>([
+      { $match: { status: PAYMENT_STATUS.SUCCESS, paidAt: { $gte: from } } },
+      { $group: { _id: vietnamDay('$paidAt'), amount: { $sum: '$amount' } } },
+      { $project: { _id: 0, date: '$_id', amount: 1 } }
+    ])
+  }
+
+  public async countOverdue(expiredBefore: Date): Promise<number> {
+    return await this.count({ status: PAYMENT_STATUS.PENDING, expiresAt: { $lt: expiredBefore } })
+  }
+
   private matchFilter({ from, to, found }: PaymentMatch): QueryFilter<PaymentType> {
     const filter: QueryFilter<PaymentType> = {}
     if (from || to) filter.createdAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }
     if (found) {
-      const { userIds, orderCode } = found
+      const { userIds, orderDigits } = found
       filter.$or = [
         { userId: { $in: userIds.map((id) => new Types.ObjectId(id)) } },
-        ...(orderCode === null ? [] : [{ orderCode }])
+        ...(orderDigits ? [orderCodeHolds(orderDigits)] : [])
       ]
     }
     return filter

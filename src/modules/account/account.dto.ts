@@ -1,3 +1,4 @@
+import { Compared } from '~/core/utils/period.util'
 import { AccountStatusType } from './account.constants'
 import { GroupResponseDto } from './group/group.dto'
 
@@ -20,3 +21,5 @@ export type AccountResponseDto = {
   balance: number
   hasPassword: boolean
 }
+
+export type AccountStatsDto = { created: Compared }

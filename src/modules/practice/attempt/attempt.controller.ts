@@ -1,19 +1,38 @@
 import { Request, Response } from 'express'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 import { AttemptService } from './attempt.service'
+import { AttemptStatsService } from './attempt-stats.service'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { singleton } from 'tsyringe'
 import { idempotencyKeySchema } from './attempt.validation'
 
 @singleton()
 export class AttemptController {
-  constructor(private readonly attemptService: AttemptService) {}
+  constructor(
+    private readonly attemptService: AttemptService,
+    private readonly attemptStatsService: AttemptStatsService
+  ) {}
 
   public async createNew(req: AuthenticatedRequest, res: Response) {
     const header = req.header('Idempotency-Key')
     const key = header === undefined ? undefined : idempotencyKeySchema.parse(header)
     const { attempt } = await this.attemptService.submit(req.user.id, req.validated.body, key)
     return ResponseTransformer.success(res, attempt, 'Create attempt successfully')
+  }
+
+  public async getStats(req: AuthenticatedRequest, res: Response) {
+    const stats = await this.attemptStatsService.getStats(req.validated.query.days)
+    return ResponseTransformer.success(res, stats, 'Get attempt stats successfully')
+  }
+
+  public async getOverview(req: AuthenticatedRequest, res: Response) {
+    const overview = await this.attemptStatsService.getOverview(req.validated.query.forecastId)
+    return ResponseTransformer.success(res, overview, 'Get learner overview successfully')
+  }
+
+  public async getContentStats(req: AuthenticatedRequest, res: Response) {
+    const stats = await this.attemptStatsService.getContentStats(req.validated.query)
+    return ResponseTransformer.success(res, stats, 'Get content stats successfully')
   }
 
   public async getDetails(req: AuthenticatedRequest, res: Response) {

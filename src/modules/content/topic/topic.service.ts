@@ -147,13 +147,24 @@ export class TopicService {
   }
 
   public async getNames(ids: string[]): Promise<Map<string, string>> {
-    if (ids.length === 0) return new Map()
-    const topics = await this.topicRepository.findMany({ _id: { $in: ids } }, { limit: ids.length, select: 'name' })
-    return new Map(topics.map((topic) => [topic.id, topic.name]))
+    return await this.readNames(ids)
+  }
+
+  public async getActiveNames(ids: string[]): Promise<Map<string, string>> {
+    return await this.readNames(ids, { status: TOPIC_STATUS.ACTIVE })
   }
 
   public async exists(id: string): Promise<boolean> {
     return (await this.topicRepository.count({ _id: id })) > 0
+  }
+
+  private async readNames(ids: string[], where: { status?: TopicStatus } = {}): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map()
+    const topics = await this.topicRepository.findMany(
+      { ...where, _id: { $in: ids } },
+      { limit: ids.length, select: 'name' }
+    )
+    return new Map(topics.map((topic) => [topic.id, topic.name]))
   }
 
   private async findExisting(id: string): Promise<Entity<TopicType>> {

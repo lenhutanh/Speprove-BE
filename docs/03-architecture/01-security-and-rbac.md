@@ -19,12 +19,12 @@ erDiagram
 ## 2. Permission Codes
 
 2.1. Format: `RESOURCE:ACTION`, upper case, for example `ACCOUNT:VIEW`, `FORECAST:CREATE`, `TOPIC:DELETE`.
-2.2. `RESOURCE` is the model the route works on (`ACCOUNT`, `GROUP`, `PERMISSION`, `FORECAST`, `TOPIC`, `PAYMENT`, `CREDIT_LOG`, ...), and each resource has its own permission group in the seed. The basic actions are:
+2.2. `RESOURCE` is the model the route works on (`ACCOUNT`, `GROUP`, `PERMISSION`, `FORECAST`, `TOPIC`, `PAYMENT`, `CREDIT_LOG`, `ATTEMPT`, ...), and each resource has its own permission group in the seed. The basic actions are:
 
 | Action | Meaning |
 | :--- | :--- |
 | `VIEW` | Read one record by id (where an admin detail page exists) |
-| `LIST` | The admin list (`GET /<resource>/all`), every status included |
+| `LIST` | The admin list (`GET /<resource>/all`), every status included, and the numbers over it (`GET /<resource>/stats`) |
 | `CREATE` | Create a record, one or many (an import is a create) |
 | `UPDATE` | Change a record, including its status, its links and the default choice |
 | `DELETE` | Delete a record |
