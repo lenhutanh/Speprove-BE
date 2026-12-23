@@ -1,7 +1,7 @@
-import { Types } from 'mongoose'
+import { QueryFilter, Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Entity } from '~/core/persistence/entity.util'
-import { Page } from '~/core/persistence/list'
+import { Page, searchCondition } from '~/core/persistence/list'
 import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { Account, AccountType } from './account.model'
 import { IAccountRepository } from './account.repository.interface'
@@ -68,6 +68,21 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
   public async getBalance(userId: string): Promise<number | null> {
     const account = await this.findById(userId, { select: 'balance' })
     return account ? account.balance : null
+  }
+
+  public async findSummaries(ids: string[]): Promise<Entity<AccountType>[]> {
+    if (ids.length === 0) return []
+    return await this.findMany(
+      { _id: { $in: ids } },
+      { select: 'email fullName', limit: ids.length, includeSoftDeleted: true }
+    )
+  }
+
+  public async findIdsBySearch(search: string, limit: number): Promise<string[]> {
+    const filter = searchCondition(ACCOUNT_LIST, search) as QueryFilter<AccountType> | null
+    if (!filter) return []
+    const accounts = await this.findMany(filter, { select: '_id', limit, includeSoftDeleted: true })
+    return accounts.map((account) => account.id)
   }
 
   public async countByGroupIds(groupIds: string[]): Promise<Map<string, number>> {

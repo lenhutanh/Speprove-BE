@@ -55,7 +55,7 @@ sequenceDiagram
 
 ## Settle
 
-`PaymentService.settle(orderCode, source)`, with `source` `webhook`, `job` or `create` (only logged):
+`PaymentService.settle(orderCode, source)`, with `source` `webhook`, `job` or `create` (only logged). A check by an admin (`source` `admin`) runs steps 2 to 5 on a payment it has already read:
 
 1. Read the payment; unknown order returns `unknown`, a `success` payment returns `unchanged`.
 2. Ask PayOS (`getPayment`) **before and outside** the transaction, so a transaction retry never calls the network.
@@ -72,6 +72,19 @@ The amount of the webhook is not used: it is the amount of one bank transfer.
 ## The job
 
 Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 seconds by `upsertJobScheduler`. Each run reads at most 20 pending payments, oldest first, created more than 30 seconds ago and expired less than 24 hours ago, and settles them one after the other until 45 seconds have passed. Pending payments expired more than 24 hours ago are closed as `expired` without calling PayOS. With no pending payment there is no PayOS call. One log line per run: `scanned`, `settled`, `closed`, `errors`, `durationMs`.
+
+## Admin: payments and credit history
+
+| Route | Permission | Does |
+| :--- | :--- | :--- |
+| `GET /payment/all` | `PAYMENT:LIST` | Payments of every learner, newest first. `search` (order code, a pasted transfer note with `SP…`, or part of an email or name), `status`, `from`, `to` (creation date) |
+| `GET /payment/summary` | `PAYMENT:LIST` | The number of payments in each status, for the same search and dates |
+| `POST /payment/:id/recheck` | `PAYMENT:UPDATE` | Asks PayOS about a payment again |
+| `GET /credit-log/all` | `CREDIT_LOG:LIST` | The ledger of one learner (`userId` is required), with who caused each row and the order code of a top-up |
+
+- The check is for a payment that the webhook missed and the job no longer reads: closed, or more than 24 hours past its expiry. It grants credit only when PayOS reports the full amount, through the same update as the webhook, so it cannot grant twice. A `success` payment is answered without a call to PayOS.
+- The answer holds the payment, `result` (`settled`, `closed`, `unchanged`) and what PayOS reports (`status`, `amountPaid`), so an underpaid transfer can be explained.
+- **Audit:** the ledger row of a grant has `createdBy`: the admin after a check, `null` after the webhook or the job. A check that grants nothing is only in the server log.
 
 ## Deducting credits
 

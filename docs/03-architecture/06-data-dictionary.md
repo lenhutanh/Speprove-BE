@@ -182,7 +182,7 @@ The points charged for one action (module `billing`). Fields: `type` (`PRACTICE`
 
 ### 6.3. `Payment`
 
-A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId`, `packageId`, `amount`, `points`, `method`, `provider`, `status` (`pending`, `success`, `failed`, `canceled`, `expired`), `expiredAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `webhookVerified`, `webhookReceivedAt`, `retryCount`, `paidAt`. Indexes: `(userId, createdAt)`, `(status, expiredAt)`. The `orderCode` index is declared twice (finding F15). `webhookVerified` and `retryCount` are written or defaulted but never read.
+A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS link id), `packageId`, `amount`, `points`, `method`, `status` (`pending`, `success`, `canceled`, `expired`), `expiresAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `paidAt` (when the backend granted the credit), `bankReferences`. Indexes: `(userId, createdAt)`, `(createdAt, _id)` for the admin list, `(status, expiresAt)`, one pending payment per `(userId, packageId, method)`, and `bankReferences` (unique when set).
 
 ## 7. Files and Audio
 

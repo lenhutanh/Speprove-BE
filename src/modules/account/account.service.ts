@@ -1,4 +1,5 @@
 import type { AccountType } from '~/modules/account/account.model'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { Entity } from '~/core/persistence/entity.util'
 import { ACCOUNT_LIMITS, ACCOUNT_STATUS, FREE_SIGNUP_BALANCE } from './account.constants'
 import { GROUP_NAME } from './group/group.constants'
@@ -9,7 +10,7 @@ import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
-import { AccountResponseDto } from './account.dto'
+import { AccountResponseDto, AccountSummaryDto } from './account.dto'
 import {
   AccountListQuery,
   CreateAccountInput,
@@ -87,6 +88,19 @@ export class AccountService {
     }
 
     return user
+  }
+
+  public async findSummaries(ids: string[]): Promise<Map<string, AccountSummaryDto>> {
+    const accounts = await this.accountRepository.findSummaries([...new Set(ids)])
+    return new Map(accounts.map(({ id, email, fullName }) => [id, { id, email, fullName }]))
+  }
+
+  public async findIdsBySearch(search: string): Promise<string[]> {
+    const ids = await this.accountRepository.findIdsBySearch(search, MAX_READ)
+    if (ids.length >= MAX_READ) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Too many accounts match, use a longer search')
+    }
+    return ids
   }
 
   public async findByEmail(email: string): Promise<Entity<AccountType> | null> {

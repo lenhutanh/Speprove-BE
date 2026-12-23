@@ -37,7 +37,7 @@ import { PaymentResponseDto } from './payment.dto'
 import { PaymentMapper } from './payment.mapper'
 import type { PaymentType } from './payment.model'
 import { IPaymentRepository } from './payment.repository.interface'
-import { CreatePaymentBodyType } from './payment.type'
+import { CreatePaymentBodyType, ProviderPayment } from './payment.type'
 
 type CreatedPayment = { payment: PaymentResponseDto; reused: boolean }
 type ReconcileSummary = { scanned: number; settled: number; closed: number; errors: number; durationMs: number }
@@ -114,12 +114,25 @@ export class PaymentService {
     if (!payment || payment.status === PAYMENT_STATUS.SUCCESS) return SETTLE_RESULT.UNCHANGED
 
     const remote = await this.paymentProvider.getPayment(orderCode)
+    return await this.applyRemote(payment, remote, source)
+  }
 
+  public async recheck(payment: Entity<PaymentType>): Promise<{ result: SettleResult; remote: ProviderPayment }> {
+    const remote = await this.paymentProvider.getPayment(payment.orderCode)
+    const result = await this.applyRemote(payment, remote, SETTLE_SOURCE.ADMIN)
+    return { result, remote }
+  }
+
+  private async applyRemote(
+    payment: Entity<PaymentType>,
+    remote: ProviderPayment,
+    source: SettleSource
+  ): Promise<SettleResult> {
     switch (remote.status) {
       case PROVIDER_PAYMENT_STATUS.PAID:
         if (remote.amountPaid < payment.amount) {
           logger.warn('[Payment] amount not covered', {
-            orderCode,
+            orderCode: payment.orderCode,
             amount: payment.amount,
             amountPaid: remote.amountPaid
           })

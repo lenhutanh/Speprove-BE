@@ -148,6 +148,23 @@ const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     ]
   },
   {
+    group: 'Quản lý Giao dịch',
+    permissions: [
+      { code: 'PAYMENT:LIST', name: 'Danh sách Giao dịch', description: 'List the payments of every learner' },
+      {
+        code: 'PAYMENT:UPDATE',
+        name: 'Kiểm tra lại Giao dịch',
+        description: 'Ask the payment provider about a payment again'
+      }
+    ]
+  },
+  {
+    group: 'Quản lý Lịch sử credit',
+    permissions: [
+      { code: 'CREDIT_LOG:LIST', name: 'Danh sách Lịch sử credit', description: 'List the credit history of a learner' }
+    ]
+  },
+  {
     group: 'Quản lý Bảng giá',
     permissions: [
       { code: 'PRICING:UPDATE', name: 'Cập nhật Bảng giá', description: 'Change the points charged for an action' }

@@ -1,6 +1,7 @@
 import z from 'zod'
 import { ProviderPaymentStatus } from './payment.constants'
-import { createPaymentSchema } from './payment.validation'
+import { ListQuery } from '~/core/persistence/list'
+import { createPaymentSchema, PAYMENT_LIST, paymentSummarySchema } from './payment.validation'
 
 export type CreatePaymentLinkParams = {
   orderCode: number
@@ -28,3 +29,13 @@ export type ProviderPayment = {
 }
 
 export type CreatePaymentBodyType = z.infer<typeof createPaymentSchema>['body']
+
+export type PaymentListQuery = ListQuery<typeof PAYMENT_LIST>
+
+export type PaymentSummaryQuery = z.infer<typeof paymentSummarySchema>['query']
+
+export type PaymentMatch = {
+  from?: Date
+  to?: Date
+  found?: { userIds: string[]; orderCode: number | null }
+}
