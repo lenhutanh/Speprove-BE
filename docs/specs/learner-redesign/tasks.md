@@ -18,7 +18,7 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 3. `feat/practice-redesign` (BE, FE)
 
-- [ ] 3.1. [BE] Practice summary of the caller on topics and questions (AC11)
+- [x] 3.1. [BE] Practice summary of the caller on topics and questions (AC11). `test`: `tests/integration/practice/practice-summary.test.ts`
 - [ ] 3.2. [FE] Question sets, set page, search and filter (AC10, AC12)
 - [ ] 3.3. [FE] Player, recorder, practice screen, vocabulary, my answers, leaderboard (AC8, AC12 to AC14)
 - [ ] 3.4. [FE] Answer detail (AC13)

@@ -4,13 +4,15 @@ import { AttemptService } from './attempt.service'
 import { AttemptStatsService } from './attempt-stats.service'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { singleton } from 'tsyringe'
+import { PracticeSummaryService } from './practice-summary.service'
 import { idempotencyKeySchema } from './attempt.validation'
 
 @singleton()
 export class AttemptController {
   constructor(
     private readonly attemptService: AttemptService,
-    private readonly attemptStatsService: AttemptStatsService
+    private readonly attemptStatsService: AttemptStatsService,
+    private readonly practiceSummaryService: PracticeSummaryService
   ) {}
 
   public async createNew(req: AuthenticatedRequest, res: Response) {
@@ -18,6 +20,11 @@ export class AttemptController {
     const key = header === undefined ? undefined : idempotencyKeySchema.parse(header)
     const { attempt } = await this.attemptService.submit(req.user.id, req.validated.body, key)
     return ResponseTransformer.success(res, attempt, 'Create attempt successfully')
+  }
+
+  public async getPracticeSummary(req: AuthenticatedRequest, res: Response) {
+    const summary = await this.practiceSummaryService.getSummary(req.user.id, req.validated.query)
+    return ResponseTransformer.success(res, summary, 'Get practice summary successfully')
   }
 
   public async getStats(req: AuthenticatedRequest, res: Response) {

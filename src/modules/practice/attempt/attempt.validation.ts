@@ -41,6 +41,8 @@ export const getWordAudioSchema = queryParamsSchema({
   voiceId: objectIdSchema
 }).merge(idParamSchema)
 
+export const practiceSummarySchema = queryParamsSchema({ forecastId: objectIdSchema })
+
 export const contentStatsSchema = queryParamsSchema({
   forecastId: objectIdSchema.optional(),
   part: z.coerce.number().pipe(z.literal(Object.values(PART_KIND)))

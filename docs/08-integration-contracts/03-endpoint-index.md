@@ -33,17 +33,18 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.2. `/attempt`
 
-| Method | Path                      | Auth     | Permission   | Limit | Gap |
-| :----- | :------------------------ | :------- | :----------- | :---- | :-- |
-| POST   | `/attempt`                | required | -            | -     |     |
-| GET    | `/attempt`                | required | -            | -     |     |
-| GET    | `/attempt/stats`          | required | ATTEMPT:LIST | -     |     |
-| GET    | `/attempt/stats/content`  | required | ATTEMPT:LIST | -     |     |
-| GET    | `/attempt/stats/overview` | required | ATTEMPT:LIST | -     |     |
-| GET    | `/attempt/leaderboard`    | public   | -            | -     |     |
-| PUT    | `/attempt/:id/share`      | required | -            | -     |     |
-| GET    | `/attempt/:id/word-audio` | required | -            | -     |     |
-| GET    | `/attempt/:id`            | required | -            | -     |     |
+| Method | Path                        | Auth     | Permission   | Limit | Gap |
+| :----- | :-------------------------- | :------- | :----------- | :---- | :-- |
+| POST   | `/attempt`                  | required | -            | -     |     |
+| GET    | `/attempt`                  | required | -            | -     |     |
+| GET    | `/attempt/stats`            | required | ATTEMPT:LIST | -     |     |
+| GET    | `/attempt/stats/content`    | required | ATTEMPT:LIST | -     |     |
+| GET    | `/attempt/stats/overview`   | required | ATTEMPT:LIST | -     |     |
+| GET    | `/attempt/leaderboard`      | public   | -            | -     |     |
+| GET    | `/attempt/practice-summary` | required | -            | -     |     |
+| PUT    | `/attempt/:id/share`        | required | -            | -     |     |
+| GET    | `/attempt/:id/word-audio`   | required | -            | -     |     |
+| GET    | `/attempt/:id`              | required | -            | -     |     |
 
 ### 2.3. `/auth`
 
@@ -201,7 +202,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET    | `/mock-test/:id`                  | required | -            | -     |     |
 | GET    | `/mock-test/stats`                | required | ATTEMPT:LIST | -     |     |
 
-2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
+2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `GET /attempt/practice-summary?forecastId` answers `{ total, practiced, units: [{ unitId, total, practiced }], questions: [{ questionId, attempts, best }] }` for the set: only scored practice answers of the caller count, and `questions` holds only the practiced ones. `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
 ### 2.17. `/topic`
 

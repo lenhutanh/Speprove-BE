@@ -9,7 +9,15 @@ import { CRITERIA } from '../practice.constants'
 import { ATTEMPT_ALLOWED_FROM, ATTEMPT_KIND, ATTEMPT_STATUS, AttemptStatus } from './attempt.constants'
 import { Attempt, AttemptType } from './attempt.model'
 import { IAttemptRepository } from './attempt.repository.interface'
-import { DayAnswers, ForecastSummary, LearnerCounts, PracticedUnit, ScoreField, UnitTotals } from './attempt.type'
+import {
+  DayAnswers,
+  ForecastSummary,
+  LearnerCounts,
+  PracticedQuestion,
+  PracticedUnit,
+  ScoreField,
+  UnitTotals
+} from './attempt.type'
 
 const IS_PRACTICE = { $eq: [{ $ifNull: ['$mockTestId', null] }, null] }
 
@@ -135,6 +143,21 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
     ])
 
     return row ?? { levels: [], scores: [] }
+  }
+
+  public async summarizeQuestions(userId: string, questionIds: string[]): Promise<PracticedQuestion[]> {
+    return await this.aggregate<PracticedQuestion>([
+      {
+        $match: {
+          userId: new Types.ObjectId(userId),
+          questionId: { $in: questionIds.map((id) => new Types.ObjectId(id)) },
+          mockTestId: null,
+          status: ATTEMPT_STATUS.DONE
+        }
+      },
+      { $group: { _id: '$questionId', attempts: { $sum: 1 }, best: { $max: '$summary.overall' } } },
+      { $project: { _id: 0, questionId: { $toString: '$_id' }, attempts: 1, best: 1 } }
+    ])
   }
 
   public async listPracticedUnits(userId: string): Promise<PracticedUnit[]> {
