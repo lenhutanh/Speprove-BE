@@ -57,6 +57,7 @@ const failureSchema = new mongoose.Schema(
 const attemptSchema = createBaseSchema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true },
   mockTestId: { type: mongoose.Schema.Types.ObjectId, ref: 'MockTest', default: null },
+  forecastId: { type: mongoose.Schema.Types.ObjectId, ref: 'Forecast', default: null },
   questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true },
   order: { type: Number, required: true },
   part: { type: Number, enum: [1, 2, 3], required: true },
@@ -83,6 +84,8 @@ attemptSchema.index(
   { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
 )
 attemptSchema.index({ status: 1, updatedAt: 1 })
+attemptSchema.index({ createdAt: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
+attemptSchema.index({ forecastId: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
 attemptSchema.index(
   { userId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
@@ -122,6 +125,7 @@ export type AttemptType = {
   _id: mongoose.Types.ObjectId
   userId: mongoose.Types.ObjectId
   mockTestId?: mongoose.Types.ObjectId | null
+  forecastId?: mongoose.Types.ObjectId | null
   questionId: mongoose.Types.ObjectId
   order: number
   part: number

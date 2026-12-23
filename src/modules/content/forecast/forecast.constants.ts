@@ -18,6 +18,16 @@ export const FORECAST_STATUS_FLOW: Record<ForecastStatusType, readonly ForecastS
   [FORECAST_STATUS.ARCHIVED]: [FORECAST_STATUS.PUBLISHED]
 }
 
+export const MONTHS_PER_QUARTER = 4
+
+export const FORECAST_PERIOD_STATUS = {
+  CURRENT: 'CURRENT',
+  OUTDATED: 'OUTDATED',
+  MISSING: 'MISSING'
+} as const
+
+export type ForecastPeriodStatus = (typeof FORECAST_PERIOD_STATUS)[keyof typeof FORECAST_PERIOD_STATUS]
+
 export const FORECAST_LIMITS = {
   NAME_MIN: 1,
   NAME_MAX: 150,

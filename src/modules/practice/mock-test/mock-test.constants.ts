@@ -23,12 +23,21 @@ export const MOCK_TEST_ALLOWED_FROM: Record<MockTestStatus, readonly MockTestSta
   [MOCK_TEST_STATUS.FAILED]: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS, MOCK_TEST_STATUS.PROCESSING]
 }
 
+export const OPEN_MOCK_TEST_STATUSES: readonly MockTestStatus[] = [
+  MOCK_TEST_STATUS.NOT_STARTED,
+  MOCK_TEST_STATUS.IN_PROGRESS
+]
+
+export const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000
+
 export const MOCK_TEST_TYPE = {
   MOCK_PART_1: 'mock_p1',
   MOCK_PART_2: 'mock_p2',
   MOCK_PART_3: 'mock_p3',
   FULL_TEST: 'full_test'
 } as const
+
+export type MockTestKind = (typeof MOCK_TEST_TYPE)[keyof typeof MOCK_TEST_TYPE]
 
 export const MOCK_TEST_PRICING_KEY: Record<string, PricingKey> = {
   [MOCK_TEST_TYPE.MOCK_PART_1]: { type: 'MOCK', part: 1 },

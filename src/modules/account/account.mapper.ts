@@ -28,7 +28,10 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
       createdAt: entity.createdAt?.toISOString() || '',
       selectedVoiceId: entity.selectedVoiceId ? String(entity.selectedVoiceId) : undefined,
       balance: entity.balance,
-      hasPassword: Boolean(entity.password)
+      hasPassword: Boolean(entity.password),
+      phone: entity.phone ?? null,
+      targetBand: entity.targetBand ?? null,
+      examDate: entity.examDate ? entity.examDate.toISOString().slice(0, 10) : null
     }
   }
 }

@@ -2,6 +2,7 @@ import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
 import { Entity } from '~/core/persistence/entity.util'
 import type { ForecastType } from './forecast.model'
+import { MONTHS_PER_QUARTER } from './forecast.constants'
 import { ForecastResponseDto } from './forecast.dto'
 
 @singleton()
@@ -26,8 +27,8 @@ export class ForecastMapper extends BaseMapper<Entity<ForecastType>, ForecastRes
 }
 
 function getQuarterRange(quarter: number, year: number) {
-  const startMonth = (quarter - 1) * 4
+  const startMonth = (quarter - 1) * MONTHS_PER_QUARTER
   const validFrom = new Date(year, startMonth, 1)
-  const validTo = new Date(year, startMonth + 4, 0)
+  const validTo = new Date(year, startMonth + MONTHS_PER_QUARTER, 0)
   return { validFrom, validTo }
 }

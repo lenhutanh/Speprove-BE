@@ -1,14 +1,14 @@
 # Admin Payment: Requirements
 
-> Repositories: `speprove-be` (module `billing`, and a read method of `account`) and `speprove-fe` (`features/billing`, `features/account`, routes `/admin/payments` and `/admin/accounts/[id]`). One spec for both; each criterion is marked [BE] or [FE].
-> Status: **Approved** (2026-12-23), after a check against real use. AC22 was removed (D8) and its number is not used again.
+> Repositories: `speprove-be` (module `billing`, and a read method of `account`) and `speprove-fe` (`features/billing`, route `/admin/payments`). One spec for both; each criterion is marked [BE] or [FE].
+> Status: **Approved** (2026-12-23), after a check against real use. AC22 was removed (D8), and AC23 to AC25 with the learner page (D11); their numbers are not used again.
 > The payment flow itself is described in [payment and credit](../../04-business-logic/02-payment-and-credit.md) and the [billing spec](../billing/requirements.md).
 
 ---
 
 ## 1. Goal
 
-Let an authorized admin see every payment and find the one a learner asks about, and ask PayOS again about a payment that was not credited, so that "I paid but got no credit" is answered without the database. From a payment the admin can open the learner and read the credit history: what was added, what was spent and what was refunded.
+Let an authorized admin see every payment and find the one a learner asks about, and ask PayOS again about a payment that was not credited, so that "I paid but got no credit" is answered without the database.
 
 ## 2. Context
 
@@ -38,7 +38,7 @@ Let an authorized admin see every payment and find the one a learner asks about,
 
 - **AC1.** [BE] An admin with `PAYMENT:LIST` gets the payments of every learner, paginated, newest first. Each row has `id`, `orderCode`, `user` (`id`, `email`, `fullName`), `amount`, `points`, `method`, `status`, `createdAt`, `expiresAt`, `paidAt`, `bankReferences`, `description` and the PayOS link id. It has no QR code and no receiving account.
 - **AC2.** [BE] The list is filtered by `status` and by a range of the creation date (both ends included, each optional). A range whose start is after its end answers `422`.
-- **AC3.** [BE] WHEN `search` is given THEN it matches the exact order code (the number alone, or a pasted transfer note that holds `SP` and the number), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
+- **AC3.** [BE] WHEN `search` is given THEN it matches any part of the order code (the digits alone, or a pasted transfer note that holds `SP` and the digits), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
 - **AC4.** [BE] WHEN the account of a payment is deleted THEN the payment is still listed. The row carries what is known of the account, and `user` is `null` when nothing is.
 - **AC5.** [BE] `GET /payment/:id` does not change: it answers the owner only, and `404` to anyone else, admins included.
 
@@ -57,23 +57,20 @@ Let an authorized admin see every payment and find the one a learner asks about,
 ### 4.4. Screen
 
 - **AC12.** [FE] "Giao dịch" in the menu is enabled for `PAYMENT:LIST` and opens `/admin/payments`. Without the permission the item is hidden and the page is refused, as for the other admin screens.
-- **AC13.** [FE] The table shows order code, learner (name and email), amount in VND, credit, status, creation date and the time the credit was granted, labelled "Ghi nhận lúc". Search, filters and page are held in the address. Loading, empty, empty after a filter, and error with a retry each have their own state.
+- **AC13.** [FE] The table shows order code, learner (name and email), amount in VND, credit, status, creation date and the time the credit was granted, labelled "Ghi nhận lúc". The creation dates are one control: its placeholder is "Từ ngày – đến ngày", it opens a calendar to choose the first and the last day, and it shows the chosen range. Search, filters and page are held in the address. Loading, empty, empty after a filter, and error with a retry each have their own state.
 - **AC14.** [FE] The status filter is a row of tabs above the table, each with its number of AC6: Tất cả, Thành công, Đang chờ, Đã hủy, Hết hạn. The numbers follow the search and the dates.
-- **AC15.** [FE] A row opens a detail dialog with every field of AC1; the order code, the bank references and the PayOS link id can be copied. It links to the learner page (with `ACCOUNT:VIEW`).
-- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`. It is disabled while it runs. The result is told in words: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
+- **AC15.** [FE] A row opens a detail dialog with every field of AC1; the order code, the bank references and the PayOS link id can be copied. The learner is plain text: there is no page to open (D11).
+- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`. It is disabled while it runs. The result is told in words, in a coloured alert with an icon: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
 
-### 4.5. Learner page
+### 4.5. Ledger of a learner
 
 - **AC21.** [BE] An admin with `CREDIT_LOG:LIST` gets the ledger of one learner, paginated, newest first, with the same search and filters as the learner's own list. Each row also says who caused it (`actor`: the account, or `null` for the system) and, for a top-up, the order code of its payment. The learner must be named: there is no list of every learner's ledger. `GET /credit-log` does not change.
-- **AC23.** [FE] `/admin/accounts/[id]` needs `ACCOUNT:VIEW` and shows the name, email, group, status, balance and join date, then the credit history (`CREDIT_LOG:LIST`; hidden without it). "Xem giao dịch" (`PAYMENT:LIST`) opens the payment screen with the email of the learner in the search. An unknown account shows a not found state.
-- **AC24.** [FE] The credit history shows date, description, kind, the change with its sign, the balance after it, who caused it ("Hệ thống", or the name, which opens that account) and the order code of a top-up, which opens the payment screen with that code in the search (`PAYMENT:LIST`), with search and a filter by kind.
-- **AC25.** [FE] The page opens from the learner in the payment table and dialog, and from the accounts screen (the name, or "Xem chi tiết"). It only reads: lock and move stay on the accounts screen.
 
 ### 4.6. Permissions and quality
 
 - **AC17.** [BE] The resource of a code is the name of its model: `PAYMENT` for `Payment`, `CREDIT_LOG` for `CreditLog`. As for the other resources, each has its own permission group in the seed: "Quản lý Giao dịch" with `PAYMENT:LIST` and `PAYMENT:UPDATE`, and "Quản lý Lịch sử credit" with `CREDIT_LOG:LIST`. A database that already has data gets them from the "Quyền hạn" screen, not from `db:seed`, which wipes the database. [FE] The codes are in `src/constants/permission.ts`.
 - **AC18.** [BE] Each new route answers `401` without a token and `403` without its permission.
-- **AC19.** [BE] Integration tests cover AC1 to AC10, AC18 and AC21 with the fake payment provider. [FE] Component tests cover AC12 to AC16 and AC23 to AC25.
+- **AC19.** [BE] Integration tests cover AC1 to AC10, AC18 and AC21 with the fake payment provider. [FE] Component tests cover AC12 to AC16.
 - **AC20.** [BE] The endpoint index, the security doc, the data dictionary (if an index is added), the payment document and `layout-and-index.md` describe the result.
 
 ## 5. Out of Scope
@@ -94,9 +91,10 @@ Let an authorized admin see every payment and find the one a learner asks about,
 - **D2 (Q2).** The screen shows counts by status, as tabs, and no money total. Revenue needs a clear period and a comparison, and here it would change with every search, so it belongs to the dashboard, a later feature.
 - **D3 (Q3).** The date filter uses the creation date, because every payment has one. Cost: a payment created before midnight and paid after it counts for the day before. `paidAt` would not be better: it is the time the backend granted the credit, so a payment checked days later would count for the wrong day. The statement of PayOS stays the source for accounting.
 - **D4 (Q4).** No export to CSV now.
-- **D5.** The credit history is on a page of the learner, not inside a payment. A balance is the result of every top-up, charge and refund, so the ledger belongs to the person; a payment explains one row of it. The payment stays one level (a table and a dialog), because it has no children to list.
+- **D5.** Replaced by D11.
 - **D6.** No manual change of credit in this feature. Real shops have one, for a goodwill gift or a mistake, but it creates credit from nothing, so it needs its own permission, a required reason and a record of who did it. It is a separate spec. Until then an underpaid transfer is returned by bank transfer, outside the system.
-- **D7.** The learner page is an admin page, not a profile. `GET /account/:id` answers the email, the balance, the status and the group, so it stays behind `ACCOUNT:VIEW` and is never opened to learners. A public profile (friends, community) would be a separate feature with its own route, its own DTO that lists only public fields (name, avatar and what the learner agrees to show), and its own page outside `/admin`.
+- **D7.** `GET /account/:id` answers the email, the balance, the status and the group, so it stays behind `ACCOUNT:VIEW` and is never opened to learners. A public profile (friends, community) would be a separate feature with its own route, its own DTO that lists only public fields (name, avatar and what the learner agrees to show), and its own page outside `/admin`.
 - **D8.** The amount received is not stored, and there is no filter for underpaid payments. The QR code fixes the amount (2.4), so the case is rare; the check with PayOS (AC9) shows the amount received when a learner asks.
 - **D9.** The screen does not name PayOS: the button is "Kiểm tra lại", the messages say "cổng thanh toán", and the link id is labelled "Mã cổng thanh toán". Another provider can be added without a change of the texts. The code and the logs keep the name.
 - **D10.** Every credit can be traced: how much and when (the ledger row, never changed or deleted by the code), for what (the payment, its order code and bank references) and by whom (`createdBy` of the ledger row, which the repository already fills: the admin for a check, `null` for the webhook and the job). A check asks for no reason, because the proof is the answer of the payment provider, not the word of the admin.
+- **D11.** The learner page (`/admin/accounts/[id]`) was removed on 2026-12-23. The owner found it nearly empty, and the payment screen answers what is needed. `GET /credit-log/all` (AC21) stays in the backend without a screen; every change of a balance is still written to the ledger (D10).

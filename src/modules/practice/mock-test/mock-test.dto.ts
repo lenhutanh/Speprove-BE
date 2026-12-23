@@ -1,5 +1,6 @@
 import type { AttemptResponseDto, QuestionSnapshotDto } from '../attempt/attempt.dto'
 import type { MockTestStatus } from './mock-test.constants'
+import type { MockTestResults } from './mock-test.type'
 
 export type MockTestResultDto = {
   overall: number | null
@@ -38,3 +39,5 @@ export type MockTestResponseDto = {
   refundedAt?: Date
   attempts?: AttemptResponseDto[]
 }
+
+export type MockTestStatsDto = MockTestResults

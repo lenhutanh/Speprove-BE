@@ -5,12 +5,13 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { AttemptController } from './attempt.controller'
 import {
   attemptQuerySchema,
+  contentStatsSchema,
   createAttemptSchema,
   getLeaderboardSchema,
   getWordAudioSchema,
   shareAttemptSchema
 } from './attempt.validation'
-import { idParamSchema } from '~/core/persistence/base.validation'
+import { forecastStatsQuerySchema, idParamSchema, statsQuerySchema } from '~/core/persistence/base.validation'
 
 const router = express.Router()
 
@@ -22,6 +23,33 @@ router
     bindHandler(AttemptController, 'createNew')
   )
   .get(authMiddleware.isAuthorized, validateMiddleware(attemptQuerySchema), bindHandler(AttemptController, 'getList'))
+
+router
+  .route('/stats')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ATTEMPT:LIST'),
+    validateMiddleware(statsQuerySchema),
+    bindHandler(AttemptController, 'getStats')
+  )
+
+router
+  .route('/stats/overview')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ATTEMPT:LIST'),
+    validateMiddleware(forecastStatsQuerySchema),
+    bindHandler(AttemptController, 'getOverview')
+  )
+
+router
+  .route('/stats/content')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ATTEMPT:LIST'),
+    validateMiddleware(contentStatsSchema),
+    bindHandler(AttemptController, 'getContentStats')
+  )
 
 router
   .route('/leaderboard')

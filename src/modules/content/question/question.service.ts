@@ -252,6 +252,14 @@ export class QuestionService {
     return await this.questionRepository.count({ _id: { $in: ids }, status: { $ne: QUESTION_STATUS.DRAFT } })
   }
 
+  public async getCueCardContents(ids: string[]): Promise<Map<string, string>> {
+    return await this.readCueCards(ids)
+  }
+
+  public async getActiveCueCardContents(ids: string[]): Promise<Map<string, string>> {
+    return await this.readCueCards(ids, { status: QUESTION_STATUS.ACTIVE })
+  }
+
   private async withContext(questions: QuestionResponseDto[]): Promise<QuestionResponseDto[]> {
     const distinct = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))]
 
@@ -267,10 +275,10 @@ export class QuestionService {
     }))
   }
 
-  private async getCueCardContents(ids: string[]): Promise<Map<string, string>> {
+  private async readCueCards(ids: string[], where: { status?: QuestionStatus } = {}): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map()
     const cueCards = await this.questionRepository.findMany(
-      { _id: { $in: ids }, part: PART_KIND.TWO },
+      { ...where, _id: { $in: ids }, part: PART_KIND.TWO },
       { limit: ids.length, select: 'content' }
     )
     return new Map(cueCards.map((cueCard) => [cueCard.id, cueCard.content]))

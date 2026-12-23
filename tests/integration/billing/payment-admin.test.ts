@@ -146,7 +146,10 @@ describe('admin payments', () => {
       expect(orderCodes(await list({ search: 'CK den SP176600000000002 tu MB' }))).toEqual([176600000000002])
       expect(orderCodes(await list({ search: 'AN.NGUYEN@' }))).toEqual([176600000000001])
       expect(orderCodes(await list({ search: 'tran b' }))).toEqual([176600000000002])
-      expect(orderCodes(await list({ search: '17660000000000' }))).toEqual([])
+      expect(orderCodes(await list({ search: '000002' }))).toEqual([176600000000002])
+      expect(orderCodes(await list({ search: 'SP17660' })).sort()).toEqual([176600000000001, 176600000000002])
+      expect((await summary({ search: '000002' })).body.data.total).toBe(1)
+      expect(orderCodes(await list({ search: '99999' }))).toEqual([])
       expect(orderCodes(await list({ search: 'nobody' }))).toEqual([])
     })
 

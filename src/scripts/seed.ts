@@ -139,6 +139,16 @@ const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     ]
   },
   {
+    group: 'Quản lý Lượt trả lời',
+    permissions: [
+      {
+        code: 'ATTEMPT:LIST',
+        name: 'Thống kê Lượt trả lời',
+        description: 'Read the learning stats of attempts and mock tests'
+      }
+    ]
+  },
+  {
     group: 'Quản lý Gói điểm',
     permissions: [
       { code: 'CREDIT_PACKAGE:LIST', name: 'Xem tất cả Gói điểm', description: 'List every credit package' },

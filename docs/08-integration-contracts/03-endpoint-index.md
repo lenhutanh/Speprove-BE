@@ -22,6 +22,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | GET | `/account` | required | ACCOUNT:LIST | - |  |
+| GET | `/account/stats` | required | ACCOUNT:LIST | - |  |
 | GET | `/account/me` | required | - | - |  |
 | PUT | `/account/update-profile` | required | - | - |  |
 | PUT | `/account/select-voice` | required | - | - |  |
@@ -36,6 +37,9 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/attempt` | required | - | - |  |
 | GET | `/attempt` | required | - | - |  |
+| GET | `/attempt/stats` | required | ATTEMPT:LIST | - |  |
+| GET | `/attempt/stats/content` | required | ATTEMPT:LIST | - |  |
+| GET | `/attempt/stats/overview` | required | ATTEMPT:LIST | - |  |
 | GET | `/attempt/leaderboard` | public | - | - |  |
 | PUT | `/attempt/:id/share` | required | - | - |  |
 | GET | `/attempt/:id/word-audio` | required | - | - |  |
@@ -47,6 +51,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/auth/login` | public | - | 3, 10000, 'auth:login', true |  |
 | POST | `/auth/register` | public | - | - |  |
+| POST | `/auth/resend-otp` | public | - | `RESEND_OTP_IP`, `RESEND_OTP_EMAIL` |  |
 | POST | `/auth/verify-register` | public | - | - |  |
 | POST | `/auth/refresh` | public | - | 10, 10000, 'auth:refresh' |  |
 | POST | `/auth/logout` | optional | - | - |  |
@@ -55,6 +60,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/auth/reset-password` | public | - | - |  |
 | GET | `/auth/google` | public | - | - |  |
 | GET | `/auth/google/callback` | public | - | - |  |
+| POST | `/auth/google/mobile` | public | - | `GOOGLE_MOBILE` |  |
 | PUT | `/auth/change-password` | required | - | - |  |
 | PUT | `/auth/set-password` | required | - | - |  |
 | POST | `/auth/socket-ticket` | required | - | - |  |
@@ -107,6 +113,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/forecast` | required | FORECAST:CREATE | - |  |
 | GET | `/forecast` | optional | - | - |  |
 | GET | `/forecast/all` | required | FORECAST:LIST | - |  |
+| GET | `/forecast/period-status` | required | FORECAST:LIST | - |  |
 | POST | `/forecast/import` | required | FORECAST:CREATE | - |  |
 | GET | `/forecast/:id` | optional | - (a `DRAFT` needs FORECAST:LIST) | - |  |
 | PUT | `/forecast/:id` | required | FORECAST:UPDATE | - |  |
@@ -143,6 +150,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/payment` | required | - | - |  |
 | GET | `/payment/all` | required | PAYMENT:LIST | - |  |
 | GET | `/payment/summary` | required | PAYMENT:LIST | - |  |
+| GET | `/payment/stats` | required | PAYMENT:LIST | - |  |
 | POST | `/payment/:id/recheck` | required | PAYMENT:UPDATE | - |  |
 | GET | `/payment/:id` | required | - | - |  |
 
@@ -191,6 +199,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/mock-test/active-session` | required | - | - |  |
 | GET | `/mock-test/:id/current-question` | required | - | - |  |
 | GET | `/mock-test/:id` | required | - | - |  |
+| GET | `/mock-test/stats` | required | ATTEMPT:LIST | - |  |
 
 2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
@@ -282,4 +291,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-133 routes: 21 public, 8 optional, 104 require a token; 70 check a permission; none is marked as a gap.
+146 routes: 23 public, 8 optional, 115 require a token; 76 check a permission; none is marked as a gap.

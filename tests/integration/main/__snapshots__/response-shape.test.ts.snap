@@ -127,6 +127,7 @@ exports[`response shapes > own account 1`] = `
       "balance": 40,
       "createdAt": "<date>",
       "email": "learner@example.com",
+      "examDate": null,
       "fullName": "Learner",
       "group": {
         "description": "",
@@ -139,7 +140,9 @@ exports[`response shapes > own account 1`] = `
       "hasPassword": false,
       "id": "<id>",
       "isSuperAdmin": false,
+      "phone": null,
       "status": "ACTIVE",
+      "targetBand": null,
     },
     "message": "Get me successfully",
     "requestId": "<uuid>",

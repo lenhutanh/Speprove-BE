@@ -61,11 +61,13 @@ export const RECONCILE = {
 } as const
 
 export const ORDER_CODE_COUNTER_MODULUS = 100
+export const ORDER_CODE_LENGTH = 15
 export const PAYOS_MAX_RETRIES = 0
 
 export const MS_PER_SECOND = 1000
 export const REUSE_MIN_REMAINING_MS = 3 * 60 * 1000
 export const PAYMENT_LIFETIME_SECONDS = 15 * 60
+export const OVERDUE_AFTER_MS = 60 * 60 * 1000
 
 export const PAYMENT_RETURN_PATH = '/payment/result'
 export const PAYMENT_CANCEL_PATH = '/payment/cancel'

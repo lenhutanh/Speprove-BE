@@ -1,3 +1,4 @@
+import { Compared } from '~/core/utils/period.util'
 import { AccountStatusType } from './account.constants'
 import { GroupResponseDto } from './group/group.dto'
 
@@ -19,4 +20,9 @@ export type AccountResponseDto = {
   selectedVoiceId?: string
   balance: number
   hasPassword: boolean
+  phone: string | null
+  targetBand: number | null
+  examDate: string | null
 }
+
+export type AccountStatsDto = { created: Compared }

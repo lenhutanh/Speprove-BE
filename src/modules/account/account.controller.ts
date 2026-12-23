@@ -2,15 +2,24 @@ import { Request, Response } from 'express'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { singleton } from 'tsyringe'
 import { AccountService } from './account.service'
+import { AccountStatsService } from './account-stats.service'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 
 @singleton()
 export class AccountController {
-  constructor(private readonly accountService: AccountService) {}
+  constructor(
+    private readonly accountService: AccountService,
+    private readonly accountStatsService: AccountStatsService
+  ) {}
 
   public async getList(req: Request, res: Response) {
     const accounts = await this.accountService.getList(req.validated.query)
     return ResponseTransformer.page(res, accounts, 'Get account list successfully')
+  }
+
+  public async getStats(req: Request, res: Response) {
+    const stats = await this.accountStatsService.getStats(req.validated.query.days)
+    return ResponseTransformer.success(res, stats, 'Get account stats successfully')
   }
 
   public async getById(req: Request, res: Response) {

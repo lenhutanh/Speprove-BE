@@ -29,6 +29,11 @@ export class ForecastController {
     return ResponseTransformer.page(res, result, 'Get forecast list successfully')
   }
 
+  public async getPeriodStatus(_req: Request, res: Response) {
+    const status = await this.forecastService.getPeriodStatus()
+    return ResponseTransformer.success(res, status, 'Get forecast period status successfully')
+  }
+
   public async importTopics(req: Request, res: Response) {
     await this.forecastTopicService.importTopics(req.validated.params.id, req.validated.body.topics)
     return ResponseTransformer.successNoData(res, 'Topics added successfully')

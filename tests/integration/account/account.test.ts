@@ -410,4 +410,58 @@ describe('Account & Admin API', () => {
     expect(removed.body.data.avatarUrl).toBe('')
     expect((await File.findById(secondAvatarId).lean())?.status).toBe(FILE_STATUS.DELETED)
   })
+
+  it('[AC1][AC2][AC3][AC4][AC5] GET /me and PUT /update-profile save, preserve, clear and validate phone, targetBand and examDate', async () => {
+    const user = await Account.create({
+      fullName: 'Profile Learner',
+      email: 'profile@example.com',
+      groupId: defaultGroupId,
+      status: ACCOUNT_STATUS.ACTIVE
+    })
+    const auth = { Authorization: `Bearer ${accessTokenForUser(user.id)}` }
+
+    const initial = await request(app).get('/api/v1/account/me').set(auth)
+    expect(initial.status).toBe(200)
+    expect(initial.body.data).toMatchObject({ phone: null, targetBand: null, examDate: null })
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+    const saved = await request(app)
+      .put('/api/v1/account/update-profile')
+      .set(auth)
+      .send({ phone: ' +84 912 345 678 ', targetBand: 7.5, examDate: today })
+    expect(saved.status).toBe(200)
+    expect(saved.body.data).toMatchObject({ phone: '+84912345678', targetBand: 7.5, examDate: today })
+
+    const kept = await request(app).put('/api/v1/account/update-profile').set(auth).send({ fullName: 'Updated Name' })
+    expect(kept.status).toBe(200)
+    expect(kept.body.data).toMatchObject({
+      fullName: 'Updated Name',
+      phone: '+84912345678',
+      targetBand: 7.5,
+      examDate: today
+    })
+
+    const cleared = await request(app)
+      .put('/api/v1/account/update-profile')
+      .set(auth)
+      .send({ phone: null, targetBand: null, examDate: null })
+    expect(cleared.status).toBe(200)
+    expect(cleared.body.data).toMatchObject({ phone: null, targetBand: null, examDate: null })
+
+    for (const invalid of [
+      { phone: '1234567' },
+      { phone: '1234567890123456' },
+      { phone: '+84-912-345-678' },
+      { phone: '' },
+      { targetBand: 3.5 },
+      { targetBand: 9.5 },
+      { targetBand: 6.2 },
+      { examDate: '2020-01-01' },
+      { examDate: '2028-02-30' },
+      { examDate: 'not-a-date' }
+    ]) {
+      const res = await request(app).put('/api/v1/account/update-profile').set(auth).send(invalid)
+      expect(res.status).toBe(422)
+    }
+  })
 })

@@ -103,7 +103,8 @@ docs/
 | Prices of practice and mock tests, editable by an admin (BE and FE) | [`specs/pricing/design.md`](./specs/pricing/design.md) |
 | Credit packages managed by an admin: price, bonus percentage, status (BE and FE) | [`specs/admin-credit-package/design.md`](./specs/admin-credit-package/design.md) |
 | Admin accounts, groups and permissions, and the permission catalog in the seed (BE and FE) | [`specs/admin-access/design.md`](./specs/admin-access/design.md) |
-| Admin payments: list, check again with the provider, and the credit history of a learner (BE and FE) | [`specs/admin-payment/design.md`](./specs/admin-payment/design.md) |
+| Admin payments: list and check again with the provider (BE and FE), and the ledger of a learner (BE only) | [`specs/admin-payment/design.md`](./specs/admin-payment/design.md) |
+| Admin dashboard and learning analytics: numbers by period, the chart, what needs attention (BE and FE) | [`specs/admin-dashboard/design.md`](./specs/admin-dashboard/design.md) |
 | What is planned until the defense | [`plan/backlog.md`](./plan/backlog.md) |
 | Numbers measured before the refactor | [`plan/baseline-2026-11-22.md`](./plan/baseline-2026-11-22.md) |
 | How to write or change a document | [`docs-update-guidelines.md`](./docs-update-guidelines.md) |
