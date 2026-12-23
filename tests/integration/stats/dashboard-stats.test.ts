@@ -1,4 +1,3 @@
-import mongoose from 'mongoose'
 import request from 'supertest'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '~/main/app'
@@ -9,26 +8,14 @@ import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
 import { paymentDocument } from '../billing/billing.fixtures'
+import { attempt, countReads, id, NOW, vn } from './stats.fixtures'
 
-const NOW = new Date('2026-12-23T12:00:00+07:00')
 const ROUTES = [
   ['/api/v1/payment/stats', 'PAYMENT:LIST'],
   ['/api/v1/account/stats', 'ACCOUNT:LIST'],
   ['/api/v1/attempt/stats', 'ATTEMPT:LIST']
 ] as const
 
-const vn = (value: string) => new Date(`${value}+07:00`)
-const id = (n: number) => new mongoose.Types.ObjectId(n.toString(16).padStart(24, '0'))
-
-const attempt = (user: number, at: string, overrides: Record<string, unknown> = {}) => ({
-  userId: id(user),
-  mockTestId: null,
-  part: 1,
-  status: 'DONE',
-  createdAt: vn(at),
-  updatedAt: vn(at),
-  ...overrides
-})
 const payment = (orderCode: number, overrides: Record<string, unknown>) => paymentDocument(id(1), orderCode, overrides)
 const account = (n: number, at: string, overrides: Record<string, unknown> = {}) => ({
   email: `user${n}@example.com`,
@@ -194,19 +181,9 @@ describe('dashboard stats', () => {
       await Account.collection.insertMany(numbers.map((n) => account(n, at(n))))
       await Attempt.collection.insertMany(numbers.map((n) => attempt(n, at(n))))
     }
-    const countReads = async (path: string, days: number) => {
-      let reads = 0
-      mongoose.set('debug', () => (reads += 1))
-      try {
-        await read(path, days)
-      } finally {
-        mongoose.set('debug', false)
-      }
-      return reads
-    }
     const countAll = async () => {
       const counts: number[] = []
-      for (const days of [7, 90]) for (const [path] of ROUTES) counts.push(await countReads(path, days))
+      for (const days of [7, 90]) for (const [path] of ROUTES) counts.push(await countReads(() => read(path, days)))
       return counts
     }
 

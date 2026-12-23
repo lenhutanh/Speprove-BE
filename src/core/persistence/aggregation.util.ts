@@ -5,3 +5,5 @@ export const vietnamDay = (path: `$${string}`) => ({
 })
 
 export const countIf = (condition: unknown) => ({ $sum: { $cond: [condition, 1, 0] } })
+
+export const hasValue = (path: `$${string}`) => ({ $gt: [path, null] })

@@ -221,10 +221,17 @@ export class ForecastService {
     return response
   }
 
-  private async findLatestPublished(): Promise<Entity<ForecastType> | null> {
+  public async findLatestPublished(): Promise<Entity<ForecastType> | null> {
     return await this.forecastRepository.findOne(
       { status: FORECAST_STATUS.PUBLISHED },
       { sort: { year: -1, quarter: -1 } }
+    )
+  }
+
+  public async listAnalyzable(): Promise<Entity<ForecastType>[]> {
+    return await this.forecastRepository.findMany(
+      { status: { $in: [FORECAST_STATUS.PUBLISHED, FORECAST_STATUS.ARCHIVED] } },
+      { sort: { year: -1, quarter: -1 }, limit: 100 }
     )
   }
 

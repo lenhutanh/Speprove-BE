@@ -16,7 +16,7 @@ import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
-import { MOCK_TEST_STATUS } from '../mock-test/mock-test.constants'
+import { MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
 import { ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
 import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
@@ -35,7 +35,6 @@ import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
 const WORD_AUDIO_ACCURACY_LIMIT = 80
-const OPEN_MOCK_TEST_STATUSES: string[] = [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS]
 
 @singleton()
 export class AttemptService {
@@ -62,7 +61,7 @@ export class AttemptService {
 
     const target = data.mockTestId
       ? await this.resolveMockTarget(userId, data.mockTestId, data.questionId)
-      : await this.resolvePracticeTarget(data.questionId)
+      : await this.resolvePracticeTarget(data.questionId, data.forecastId)
 
     const gate = await this.audioQualityGateService.check({
       audioUrl: audio.url,
@@ -82,6 +81,7 @@ export class AttemptService {
         const created = await this.attemptRepository.create({
           userId,
           mockTestId: data.mockTestId ?? null,
+          forecastId: target.forecastId,
           questionId: data.questionId,
           order: target.order,
           part: target.question.part,
@@ -130,9 +130,15 @@ export class AttemptService {
     }
   }
 
-  private async resolvePracticeTarget(questionId: string) {
+  private async resolvePracticeTarget(questionId: string, forecastId?: string) {
     const [summary] = await this.questionService.getSummaries([questionId])
-    return { order: 0, question: toSnapshot(summary), isLast: false, wasNotStarted: false }
+    return {
+      order: 0,
+      forecastId: forecastId ?? null,
+      question: toSnapshot(summary),
+      isLast: false,
+      wasNotStarted: false
+    }
   }
 
   private async resolveMockTarget(userId: string, mockTestId: string, questionId: string) {
@@ -151,6 +157,7 @@ export class AttemptService {
 
     return {
       order,
+      forecastId: String(mockTest.forecastId),
       question: item.question as unknown as QuestionSnapshot,
       isLast: order === mockTest.items.length - 1,
       wasNotStarted: mockTest.status === MOCK_TEST_STATUS.NOT_STARTED

@@ -32,25 +32,25 @@
 
 ## 4. Backend: analytics
 
-- [ ] 4.1. `content/unit/content-unit.service.ts` and its export (AC11, AC12)
-- [ ] 4.2. `GET /attempt/stats/overview` (AC10, AC14)
-- [ ] 4.3. `GET /attempt/stats/content` (AC11, AC12, AC13)
-- [ ] 4.4. `GET /mock-test/stats` (AC15)
-- [ ] 4.5. Integration tests of 4.1 to 4.4, with the count of commands; `route-inventory.txt` with the new routes (AC17, AC21, AC23)
+- [x] 4.1. `Attempt.forecastId` (with index) and `content/unit/content-unit.service.ts` (`resolveForecastScope`, `listUnits`, `findNames`) (AC9, AC10, AC11, AC12)
+- [x] 4.2. `GET /attempt/stats/overview?forecastId` (6 band levels + overall and 4 criteria vs previous forecast) (AC10, AC13, AC14)
+- [x] 4.3. `GET /attempt/stats/content?forecastId&part` (lowest with weakest criterion, most used, least used with forecast coverage) (AC11, AC12)
+- [x] 4.4. `GET /mock-test/stats?forecastId` with `(forecastId, deletedAt)` index (AC15)
+- [x] 4.5. Integration tests of 4.1 to 4.4, with the count of commands; `route-inventory.txt` with the new routes (AC17, AC21, AC23)
 
 ## 5. Frontend: analytics
 
-- [ ] 5.1. Types, requests and hooks of the three routes; the menu item and the page (AC9, AC22)
-- [ ] 5.2. `part-chart.tsx`, `level-list.tsx`, `criteria-card.tsx` (AC10, AC13, AC14)
-- [ ] 5.3. `unit-ranking.tsx` for the three lists, with the links (AC11, AC12, AC16)
-- [ ] 5.4. `mock-result-table.tsx`, `analytics-view.tsx` (AC9, AC15)
-- [ ] 5.5. `analytics-view.test.tsx` (AC23)
+- [x] 5.1. Types, requests, hooks, and practice `forecastId` submission; the menu item and the page (AC9, AC22)
+- [x] 5.2. `level-chart.tsx`, `criteria-strip.tsx`, `content-section.tsx` (AC10, AC13, AC14)
+- [x] 5.3. `unit-ranking.tsx` for the three separate lists, with delta, weakest criterion, and links (AC11, AC12, AC16)
+- [x] 5.4. `mock-result-table.tsx` (test counts with colored shares), `analytics-view.tsx` (3-tier Forecast layout) (AC9, AC15)
+- [x] 5.5. `analytics-view.test.tsx` (AC23)
 
 ## 6. Verification
 
-- [ ] 6.1. Lint, type-check, format, tests, `pnpm deps` and build of both repositories, with no new error or warning
-- [ ] 6.2. The benchmark on about a million generated attempts, on a database of its own that is deleted after it: AC19 with the final code, alone and beside submits and reads of learners
-- [ ] 6.3. Documents of the analytics page: endpoint index, security doc, data dictionary (indexes), `layout-and-index.md` of both repositories
-- [ ] 6.4. The code `ATTEMPT:LIST` matches in the seed, the routes and the frontend
+- [x] 6.1. Lint, type-check, format, tests, `pnpm deps` and build of both repositories, with no new error or warning
+- [x] 6.2. The benchmark on about a million generated attempts, on a database of its own that is deleted after it: AC19 with the final code, alone and beside submits and reads of learners
+- [x] 6.3. Documents of the analytics page: endpoint index, security doc, data dictionary (indexes), `layout-and-index.md` of both repositories
+- [x] 6.4. The code `ATTEMPT:LIST` matches in the seed, the routes and the frontend
 - [ ] 6.5. Owner: create `ATTEMPT:LIST` on the "Quyền hạn" screen, then check both pages in the browser, light and dark, narrow and wide, with and without the permissions
 - [ ] 6.6. Final summary mapped to the acceptance criteria

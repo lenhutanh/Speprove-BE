@@ -1,4 +1,8 @@
 export { PART2_CATEGORY, PART_KIND, QUESTION_LIMITS } from './question/question.constants'
+export type { PartKind } from './question/question.constants'
+export type { ForecastStatusType } from './forecast/forecast.constants'
+export type { ForecastOptionDto } from './unit/content-unit.dto'
 export { TOPIC_LIMITS } from './topic/topic.constants'
 export type { QuestionSummaryDto } from './question/question.dto'
 export { QuestionService } from './question/question.service'
+export { ContentUnitService } from './unit/content-unit.service'

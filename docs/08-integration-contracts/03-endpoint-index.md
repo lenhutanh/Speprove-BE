@@ -38,6 +38,8 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | POST | `/attempt` | required | - | - |  |
 | GET | `/attempt` | required | - | - |  |
 | GET | `/attempt/stats` | required | ATTEMPT:LIST | - |  |
+| GET | `/attempt/stats/content` | required | ATTEMPT:LIST | - |  |
+| GET | `/attempt/stats/overview` | required | ATTEMPT:LIST | - |  |
 | GET | `/attempt/leaderboard` | public | - | - |  |
 | PUT | `/attempt/:id/share` | required | - | - |  |
 | GET | `/attempt/:id/word-audio` | required | - | - |  |
@@ -197,6 +199,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET | `/mock-test/active-session` | required | - | - |  |
 | GET | `/mock-test/:id/current-question` | required | - | - |  |
 | GET | `/mock-test/:id` | required | - | - |  |
+| GET | `/mock-test/stats` | required | ATTEMPT:LIST | - |  |
 
 2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
 
@@ -288,4 +291,4 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 ## 4. Counts
 
 
-143 routes: 23 public, 8 optional, 112 require a token; 73 check a permission; none is marked as a gap.
+146 routes: 23 public, 8 optional, 115 require a token; 76 check a permission; none is marked as a gap.

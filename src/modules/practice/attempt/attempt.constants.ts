@@ -20,3 +20,16 @@ export const ATTEMPT_ALLOWED_FROM: Record<AttemptStatus, readonly AttemptStatus[
 
 export const LEADERBOARD_SIZE = 10
 export const IDEMPOTENCY_KEY_MAX = 128
+
+export const CONTENT_STATS = { ROWS: 5, MIN_SCORED: 10 } as const
+
+export const LEARNER_LEVELS = [
+  { level: 'below_4', below: 4 },
+  { level: '4_to_4_5', below: 5 },
+  { level: '5_to_5_5', below: 6 },
+  { level: '6_to_6_5', below: 7 },
+  { level: '7_to_7_5', below: 8 },
+  { level: 'from_8', below: Infinity }
+] as const
+
+export type LearnerLevel = (typeof LEARNER_LEVELS)[number]['level']

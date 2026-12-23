@@ -25,6 +25,16 @@ export class AttemptController {
     return ResponseTransformer.success(res, stats, 'Get attempt stats successfully')
   }
 
+  public async getOverview(req: AuthenticatedRequest, res: Response) {
+    const overview = await this.attemptStatsService.getOverview(req.validated.query.forecastId)
+    return ResponseTransformer.success(res, overview, 'Get learner overview successfully')
+  }
+
+  public async getContentStats(req: AuthenticatedRequest, res: Response) {
+    const stats = await this.attemptStatsService.getContentStats(req.validated.query)
+    return ResponseTransformer.success(res, stats, 'Get content stats successfully')
+  }
+
   public async getDetails(req: AuthenticatedRequest, res: Response) {
     const attempt = await this.attemptService.getDetails(req.user.id, req.validated.params.id)
     return ResponseTransformer.success(res, attempt, 'Get attempt details successfully')

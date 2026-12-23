@@ -36,21 +36,21 @@ flowchart LR
 
 ### 2.1. Endpoints
 
-| Method and path               | Permission      | Answers                                                                | Reads                |
-| :---------------------------- | :-------------- | :--------------------------------------------------------------------- | :------------------- |
-| `GET /payment/stats`          | `PAYMENT:LIST`  | Revenue, by day, overdue payments (AC6, AC7, AC8)                      | 2                    |
-| `GET /account/stats`          | `ACCOUNT:LIST`  | New accounts (AC6)                                                     | 1                    |
-| `GET /forecast/period-status` | `FORECAST:LIST` | Whether the published forecast is up to date (AC26)                    | 1                    |
-| `GET /attempt/stats`          | `ATTEMPT:LIST`  | Learners, return rate, answers by day, failed attempts (AC6, AC7, AC8) | 3                    |
-| `GET /attempt/stats/overview` | `ATTEMPT:LIST`  | Practice learners by part and by level (AC10, AC14)                    | 1                    |
-| `GET /attempt/stats/content`  | `ATTEMPT:LIST`  | Units and criteria of one part (AC11, AC12, AC13)                      | 2, or 5 for practice |
-| `GET /mock-test/stats`        | `ATTEMPT:LIST`  | Results by type (AC15)                                                 | 1                    |
+| Method and path               | Permission      | Answers                                                                                         | Reads |
+| :---------------------------- | :-------------- | :---------------------------------------------------------------------------------------------- | :---- |
+| `GET /payment/stats`          | `PAYMENT:LIST`  | Revenue, by day, overdue payments (AC6, AC7, AC8)                                               | 2     |
+| `GET /account/stats`          | `ACCOUNT:LIST`  | New accounts (AC6)                                                                              | 1     |
+| `GET /forecast/period-status` | `FORECAST:LIST` | Whether the published forecast is up to date (AC26)                                             | 1     |
+| `GET /attempt/stats`          | `ATTEMPT:LIST`  | Learners, return rate, answers by day, failed attempts (AC6, AC7, AC8)                          | 3     |
+| `GET /attempt/stats/overview` | `ATTEMPT:LIST`  | Forecast list, learner levels, and overall + 4 criteria vs previous forecast (AC10, AC13, AC14) | 2     |
+| `GET /attempt/stats/content`  | `ATTEMPT:LIST`  | Units and coverage of one part in the chosen forecast (AC11, AC12)                              | 5     |
+| `GET /mock-test/stats`        | `ATTEMPT:LIST`  | Mock test results by type in the chosen forecast (AC15)                                         | 2     |
 
 "Reads" is the fixed number of database commands of the request, without the sign-in check (AC17). Each route is declared before `/:id` of its router.
 
 ### 2.2. Requests
 
-All but `GET /forecast/period-status` take `days`: `7`, `30` or `90`, default `30`; another value is refused by the validation. `GET /attempt/stats/content` also takes `source` (`practice` or `mock`) and `part` (`1`, `2`, `3`), both required.
+Dashboard routes (`GET /payment/stats`, `GET /account/stats`, `GET /attempt/stats`) take `days`: `7`, `30` or `90`, default `30`; another value is refused by the validation. Analytics routes (`GET /attempt/stats/overview`, `GET /mock-test/stats`, `GET /attempt/stats/content`) take optional `forecastId` (defaulting to the latest `PUBLISHED` forecast), and `GET /attempt/stats/content` also requires `part` (`1`, `2`, `3`).
 
 ### 2.3. Answers
 
@@ -68,19 +68,40 @@ type AttemptStatsDto = {
   failed: number
 }
 
+type ForecastOptionDto = { id: string; quarter: number; year: number; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' }
+
+type ForecastRefDto = { id: string; quarter: number; year: number }
+
+type ComparedBandDto = { current: number | null; previous: number | null }
+
 type LearnerOverviewDto = {
-  parts: { part: 1 | 2 | 3; learners: number }[]
-  levels: { level: 'below_4' | '4_to_5' | '5_5_to_6' | 'from_6_5'; learners: number }[]
+  forecasts: ForecastOptionDto[]
+  forecast: ForecastRefDto | null
+  previous: ForecastRefDto | null
+  levels: { level: 'below_4' | '4_to_4_5' | '5_to_5_5' | '6_to_6_5' | '7_to_7_5' | 'from_8'; learners: number }[]
+  average: ComparedBandDto
+  criteria: Record<'fluency' | 'pronunciation' | 'lexical' | 'grammar', ComparedBandDto>
 }
 
-type ContentUnitDto = { id: string; name: string | null; learners: number; scored: number; band: number | null }
+type WeakestCriterionDto = { criterion: 'fluency' | 'pronunciation' | 'lexical' | 'grammar'; band: number }
+
+type ContentUnitDto = {
+  id: string
+  name: string | null
+  attempts: number
+  scored: number
+  band: number | null
+  weakest: WeakestCriterionDto | null
+}
+
+type PartCoverageDto = { total: number; practiced: number }
 
 type ContentStatsDto = {
+  coverage: PartCoverageDto | null
   mostUsed: ContentUnitDto[]
   leastUsed: ContentUnitDto[]
   lowest: ContentUnitDto[]
   average: number | null
-  criteria: { fluency: number; pronunciation: number; lexical: number; grammar: number } | null
 }
 
 type ForecastPeriodStatusDto = {
@@ -89,10 +110,10 @@ type ForecastPeriodStatusDto = {
   published: { quarter: number; year: number } | null
 }
 
-type MockTestStatsDto = { type: string; learners: number; completed: number; abandoned: number; failed: number }[]
+type MockTestStatsDto = { type: string; tests: number; completed: number; abandoned: number; failed: number }[]
 ```
 
-`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. For `source=mock`, `mostUsed` and `leastUsed` are empty: the questions are drawn at random.
+`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. `mostUsed`, `leastUsed`, and `coverage` reflect practice attempts (where learners choose the unit), while `lowest`, `average`, `levels`, and `criteria` include both practice and mock attempts of the chosen forecast. A criterion is `null` when no answer has it, as `average` is: an answer can be scored without a pronunciation band. `GET /mock-test/stats` always answers the four types, with zeros.
 
 ### 2.4. Period
 
@@ -112,15 +133,15 @@ type MockTestStatsDto = { type: string; learners: number; completed: number; aba
 
 2.5.4. **Answers by day**: one aggregate by day and by `mockTestId` being set. **Failed attempts**: one count on `status` and `updatedAt`, which has an index.
 
-2.5.5. **Overview.** One aggregate on practice attempts: by `userId`, with a flag for each part and the average band, then by the band rounded to 0.5.
+2.5.5. **Overview.** `ContentUnitService.resolveForecastScope` lists `PUBLISHED` and `ARCHIVED` forecasts (sorted by `year DESC, quarter DESC`) to resolve `current` and `previous`. One `$facet` aggregate on attempts matching `{ forecastId: { $in: [current, previous] } }` computes both the learner level distribution of `current` (averaged per learner and rounded to the nearest 0.5) and the overall + 4 criteria averages of `current` and `previous`.
 
-2.5.6. **Content of a part.** One aggregate, by unit and learner, then by unit. It answers for each unit the learners, the scored attempts, and the sums of the band and the four criteria. There are as many rows as units, some hundreds at most, so the service sorts them, takes the averages and picks five of each list. No second read is needed for the average of the part.
+2.5.6. **Content of a part.** One single-group aggregate on `{ forecastId, part }`, grouped by unit. It answers for each unit the practice attempts, the scored attempts, and the sums of the band and the four criteria. There are as many rows as units, some hundreds at most, so the service sorts them, takes the averages, picks the weakest criterion per unit when distinct, and picks five of each list. No second read is needed for the average of the part.
 
 2.5.7. **Names.** The ids of the chosen units are read once, together, through `ContentUnitService` (2.6). `name` is `null` when the unit is gone.
 
-2.5.8. **Least used.** For practice, the units of the published forecast come from `ContentUnitService.listPublished(part)`; a unit without attempts counts 0. No published forecast gives an empty list, not an error.
+2.5.8. **Least used and forecast coverage.** The active units of the chosen forecast come from `ContentUnitService.listUnits(forecastId, part)`; a unit without practice attempts counts 0, and `coverage.practiced` counts forecast units with at least one practice attempt. No analyzable forecast gives `coverage: null` and empty lists, not an error.
 
-2.5.9. **Mock tests.** One aggregate by type and learner, then by type. Abandoned is `NOT_STARTED` or `IN_PROGRESS` and created more than 24 hours ago. `PROCESSING` and younger open tests are in `learners` only.
+2.5.9. **Mock tests.** One aggregate on `{ forecastId }` grouped by `type`. Abandoned is `NOT_STARTED` or `IN_PROGRESS` and created more than 24 hours ago. `PROCESSING` and younger open tests are in `tests` only.
 
 2.5.10. **Forecast.** `ForecastService.getPeriodStatus` uses the same read as `getCurrentActiveForecast`, which mock tests use, so the two cannot disagree. The current quarter comes from the date in Vietnam and `MONTHS_PER_QUARTER`, which also gives `validFrom` and `validTo`.
 
@@ -130,21 +151,24 @@ type MockTestStatsDto = { type: string; learners: number; completed: number; aba
 
 `content/unit/content-unit.service.ts`, exported by `content/public.ts`:
 
+- `resolveForecastScope(forecastId?)`: lists `PUBLISHED` and `ARCHIVED` forecasts (1 read) and returns `{ forecasts, current, previous }`.
 - `findNames(part, ids)`: a map of id to name, one read. Topics for Part 1, cue cards for Parts 2 and 3.
-- `listPublished(part)`: `{ id, name }` of the active units of the published forecast, three reads. For Part 3 it lists the cue cards that have a Part 3 question.
+- `listUnits(forecastId, part)`: `{ id, name }` of the active units linked to `forecastId`, two reads. For Part 3 it lists the cue cards that have a Part 3 question.
 
 ### 2.7. Indexes
 
-| Collection | Index                                                                                  | Why                                                |
-| :--------- | :------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| `attempts` | `{ createdAt: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 }` | Learners and days are counted from the index alone |
-| `payments` | `{ status: 1, paidAt: 1, amount: 1 }`                                                  | Revenue from the index alone: 0.42 s to 0.11 s     |
+| Collection  | Index                                                                                   | Why                                                |
+| :---------- | :-------------------------------------------------------------------------------------- | :------------------------------------------------- |
+| `attempts`  | `{ createdAt: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 }`  | Dashboard learners and days from the index alone   |
+| `attempts`  | `{ forecastId: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 }` | Forecast overview and content reads scoped cleanly |
+| `mocktests` | `{ forecastId: 1, deletedAt: 1 }`                                                       | Mock test results scoped by forecast               |
+| `payments`  | `{ status: 1, paidAt: 1, amount: 1 }`                                                   | Revenue from the index alone: 0.42 s to 0.11 s     |
 
 `accounts` and `mocktests` get none: with 100,000 documents each, an index on `createdAt` made no read faster. The index of `attempts` takes about 40 MB for a million attempts and is written with each answer; the submits in the trial were measured with it.
 
 ### 2.8. Slow reads
 
-`core/utils/slow-read.util.ts`: `watchSlow(name, days, read)` runs the read and writes a warning when it takes more than 1 second (7 and 30 days) or 2 seconds (90 days), with the name, the days and the time (AC20). Each service method wraps its reads in it once.
+`core/utils/slow-read.util.ts`: `watchSlow(name, scope, read)` runs the read and writes a warning when it takes more than 1 second (7 and 30 days) or 2 seconds (90 days and `'forecast'`), with the name, scope and time (AC20). Each service method wraps its reads in it once.
 
 ### 2.9. Permission
 
@@ -190,35 +214,30 @@ type MockTestStatsDto = { type: string; learners: number; completed: number; aba
 
 The chart starts on revenue, or on answers without `PAYMENT:LIST`; the switch is hidden when only one is allowed.
 
-3.1.2. **Phân tích học tập.** The tabs "Luyện tập" and "Thi thử", the period, and the choice of the part, all held in the address.
+3.1.2. **Phân tích học tập.** Single-screen 3-tier layout scoped by a Forecast selector in the header (`forecast` and `part` held in the address).
 
-| Block                                          | Luyện tập | Thi thử |
-| :--------------------------------------------- | :-------- | :------ |
-| Part được chọn (bar chart)                     | Yes       | -       |
-| Trình độ người học                             | Yes       | -       |
-| Kết quả làm bài (table by type)                | -         | Yes     |
-| Được luyện nhiều nhất / ít nhất                | Yes       | -       |
-| Điểm thấp nhất, beside the average of the part | Yes       | Yes     |
-| Điểm trung bình 4 tiêu chí                     | Yes       | Yes     |
+- **Tier 1 (2 columns):** `Trình độ người học` (6-bucket `BarChart` with overall band average and delta vs previous quarter) beside `Kết quả thi thử` (4-type table by test count with colored completion/abandon/failure shares).
+- **Tier 2 (Full width):** `4 tiêu chí chấm điểm` rendered as a 4-axis `RadarChart` (current forecast overlaid against the previous quarter) beside a 4-row numeric breakdown with deltas and the weakest criterion highlighted.
+- **Tier 3 (Per-part content):** Compact `Part 1 | Part 2 | Part 3` toggle beside the heading, followed by 3 side-by-side ranking cards (`Điểm thấp nhất` with delta and weakest criterion, `Luyện nhiều nhất`, and `Luyện ít nhất` with forecast coverage).
 
 3.1.3. **Colors and motion.** Practice and mock test use two chart tokens of the theme, with a legend and a tooltip, so color is never the only sign. Practice takes another token in dark mode, because the blue one has too little contrast there (2.6 to 1). The chart is the smooth area of `dashboard-01`, with its animation, and two changes: the areas are not stacked, because the top line of a stack is the total and lay on the practice line on a day without mock tests; and the curve is `monotone`, because `natural` dips below 0 between days with few answers. An increase is green and a decrease red, always with an arrow and a sign.
 
 ### 3.2. Files
 
-| File                                                                                                                                                     | Change                                                                                                          |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| `app/[locale]/admin/page.tsx`, `app/[locale]/admin/analytics/page.tsx`                                                                                   | The two pages                                                                                                   |
-| `admin/_components/admin-nav.ts`, `routes/index.ts`, `constants/permission.ts`                                                                           | The menu item, `adminAnalytics`, `ATTEMPT.LIST`                                                                 |
-| `features/analytics/analytics.{type,api,query,constants}.ts`                                                                                             | Types, requests, hooks, labels                                                                                  |
-| `features/analytics/hooks/use-analytics-params.ts`                                                                                                       | `days`, tab and part in the address (AC1, AC9)                                                                  |
-| `features/analytics/analytics.util.ts`                                                                                                                   | The change of AC3                                                                                               |
-| `features/analytics/components/dashboard-view.tsx`, `stat-card.tsx`, `trend-card.tsx`, `daily-chart.tsx`, `attention-card.tsx`, `recent-payments.tsx`    | Dashboard                                                                                                       |
-| `features/forecast/forecast.{api,queries,types,constants}.ts`                                                                                            | The period status and its hook                                                                                  |
-| `utils/number.util.ts`                                                                                                                                   | `formatNumber` and `formatVnd`, used by the billing and account screens too                                     |
-| `features/analytics/components/analytics-view.tsx`, `part-chart.tsx`, `level-list.tsx`, `unit-ranking.tsx`, `criteria-card.tsx`, `mock-result-table.tsx` | Phân tích học tập                                                                                               |
-| `features/analytics/components/stats-toolbar.tsx`, `stats-block.tsx`                                                                                     | Shared by both pages: the period, the time and "Làm mới"; a card with its loading, empty and error states (AC4) |
+| File                                                                                                                                                            | Change                                                                                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| `app/[locale]/admin/page.tsx`, `app/[locale]/admin/analytics/page.tsx`                                                                                          | The two pages                                                                                                   |
+| `admin/_components/admin-nav.ts`, `routes/index.ts`, `constants/permission.ts`                                                                                  | The menu item, `adminAnalytics`, `ATTEMPT.LIST`                                                                 |
+| `features/analytics/analytics.{type,api,query,constants}.ts`                                                                                                    | Types, requests, hooks, labels                                                                                  |
+| `features/analytics/hooks/use-analytics-params.ts`                                                                                                              | `days` (Dashboard), `forecast` and `part` (Analytics) in the address (AC1, AC9)                                 |
+| `features/analytics/analytics.util.ts`                                                                                                                          | The change of AC3                                                                                               |
+| `features/analytics/components/dashboard-view.tsx`, `stat-card.tsx`, `trend-card.tsx`, `daily-chart.tsx`, `attention-card.tsx`, `recent-payments.tsx`           | Dashboard                                                                                                       |
+| `features/forecast/forecast.{api,queries,types,constants}.ts`                                                                                                   | The period status and its hook                                                                                  |
+| `utils/number.util.ts`                                                                                                                                          | `formatNumber` and `formatVnd`, used by the billing and account screens too                                     |
+| `features/analytics/components/analytics-view.tsx`, `level-chart.tsx`, `mock-result-table.tsx`, `content-section.tsx`, `criteria-strip.tsx`, `unit-ranking.tsx` | Phân tích học tập                                                                                               |
+| `features/analytics/components/stats-toolbar.tsx`, `stats-block.tsx`                                                                                            | Shared by both pages: the period, the time and "Làm mới"; a card with its loading, empty and error states (AC4) |
 
-Reused: `Card`, `Badge`, `ChartContainer`, `Tabs`, `ToggleGroup`, `Skeleton`, `PageHeader`, `ErrorState`, `EmptyState`, `DataTable`, `HasPermission`, `PermissionGuard`. `unit-ranking.tsx` serves the three lists. The feature is a folder of its own because the pages join billing, accounts and practice.
+Reused: `Card`, `Badge`, `ChartContainer`, `Select`, `ToggleGroup`, `Skeleton`, `PageHeader`, `ErrorState`, `EmptyState`, `DataTable`, `HasPermission`, `PermissionGuard`. `unit-ranking.tsx` serves the three lists, where a whole row opens its unit; `level-chart.tsx` renders the 6-bucket learner distribution; and `criteria-strip.tsx` renders the 4 criteria compared against the previous forecast. The feature is a folder of its own because the pages join billing, accounts and practice.
 
 ### 3.3. Data
 

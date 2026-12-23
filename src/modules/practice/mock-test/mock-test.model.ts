@@ -75,6 +75,7 @@ const mockTestSchema = createBaseSchema({
 
 mockTestSchema.index({ userId: 1, status: 1, createdAt: -1 })
 mockTestSchema.index({ status: 1, updatedAt: 1 })
+mockTestSchema.index({ forecastId: 1, deletedAt: 1 })
 
 export type MockTestItem = {
   order: number

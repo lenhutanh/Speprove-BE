@@ -14,7 +14,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 
 2.1. `/admin` is a placeholder with one card. Every other menu item has a real screen.
 
-2.2. An `Attempt` is one answer. `mockTestId` is `null` for practice and set for a mock test. It holds the learner, `part`, a snapshot of the question (topic, cue card, parent), `status` and, when scored, the overall band and the four criteria.
+2.2. An `Attempt` is one answer. `mockTestId` is `null` for practice and set for a mock test. `forecastId` links the attempt to the forecast it was practiced or tested in (copied from `MockTest.forecastId` for mock tests, sent by the practice screen for practice). It holds the learner, `part`, a snapshot of the question (topic, cue card, parent), `status` and, when scored, the overall band and the four criteria.
 
 2.3. In practice the learner chooses the question. In a mock test the learner chooses the type (Part 1, 2, 3 or full test) and the questions are drawn at random. So popularity of content can be read from practice only, and popularity of a part from both.
 
@@ -48,7 +48,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 
 ### 5.1. Both pages
 
-- **AC1.** [FE] The period is 7, 30 or 90 days, 30 by default, and is held in the address. Any other value falls back to 30.
+- **AC1.** [FE] On Dashboard, the period is 7, 30 or 90 days, 30 by default, and is held in the address; any other value falls back to 30. On Phân tích học tập, the scope is a published or archived forecast (defaulting to the latest published forecast) and is held in the address.
 - **AC2.** [BE] A day starts and ends at midnight in Vietnam time, for the edges of a period and for the days of the chart.
 - **AC3.** [BE][FE] The backend answers the value of the period and of the previous one, and the page shows the change: in percent for amounts and counts, in points for the return rate. WHEN the previous value is 0 THEN there is no change, not an infinite one.
 - **AC4.** [FE] Each block has its own loading, empty and error state with a retry. A block that fails does not hide the others.
@@ -66,14 +66,14 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 
 ### 5.3. Phân tích học tập
 
-- **AC9.** [FE] The page has two tabs, "Luyện tập" and "Thi thử", held in the address. A tab counts only its own attempts.
-- **AC10.** [BE][FE] "Luyện tập" shows the number of learners who practiced each part. Learners are counted, not attempts, because Part 1 has many short questions.
-- **AC11.** [BE][FE] "Luyện tập" shows the 5 most used content units of the chosen part, by number of learners, with a switch to the 5 least used. The least used come only from the published forecast, and include units nobody practiced.
-- **AC12.** [BE][FE] Both tabs show the 5 units of the chosen part with the lowest average band, each beside the average of that part. A unit needs at least 10 scored attempts; WHEN no unit has them THEN the block says there is not enough data.
-- **AC13.** [BE][FE] Both tabs show the average of the four criteria for the chosen part.
-- **AC14.** [BE][FE] "Luyện tập" shows the number of learners at each level: below 4.0, 4.0 to 5.0, 5.5 to 6.0, 6.5 and above. A learner is counted once, by the average band of the period rounded to the nearest 0.5.
-- **AC15.** [BE][FE] "Thi thử" shows for each type the number of learners and the shares of completed, abandoned and failed. A test that is still open within 24 hours, or is being scored, is not in the shares.
-- **AC16.** [FE] A content unit opens its page: the topic, or the cue card. Without the permission of that page it is plain text.
+- **AC9.** [FE] The page analyzes one forecast at a time (defaulting to the latest `PUBLISHED` forecast, selectable among `PUBLISHED` and `ARCHIVED` forecasts) with `forecast` and `part` (`1`, `2`, `3`) held in the address.
+- **AC10.** [BE][FE] Every block on the page scopes its data to the chosen forecast, and average scores (overall band and the four criteria) are compared against the previous published/archived forecast quarter when one exists.
+- **AC11.** [BE][FE] For the chosen part (`Part 1`, `Part 2`, `Part 3`), two separate cards show the 5 most used content units (by practice attempts) and the 5 least used content units linked to the chosen forecast (including units with 0 attempts, with forecast coverage `practiced/total`).
+- **AC12.** [BE][FE] A separate card shows the 5 units of the chosen part with the lowest average band in the chosen forecast, each beside its delta against the part average and its weakest criterion when distinct. A unit needs at least 10 scored attempts; WHEN no unit has them THEN the block says there is not enough data.
+- **AC13.** [BE][FE] A horizontal strip shows the average of the four criteria across the chosen forecast, each with its change against the previous forecast quarter and highlighting the weakest criterion.
+- **AC14.** [BE][FE] A bar chart shows the number of learners in the chosen forecast at each level across both practice and mock tests: `< 4.0`, `4.0 – 4.5`, `5.0 – 5.5`, `6.0 – 6.5`, `7.0 – 7.5`, and `Từ 8.0`, with the forecast average band and its change against the previous quarter in the description. A learner is counted once, by their average band rounded to the nearest 0.5.
+- **AC15.** [BE][FE] A table beside the level chart shows for each mock test type in the chosen forecast the number of tests and the colored shares of completed, abandoned and failed. A test that is still open within 24 hours, or is being scored, is not in the shares.
+- **AC16.** [FE] A content unit opens its page: the topic, or the cue card, with a chevron cue. Without the permission of that page it is plain text.
 
 ### 5.4. Speed and safety
 
@@ -100,7 +100,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 - **D1.** Two pages, not one with tabs: they have different readers and permissions. A content editor sees the analytics without the revenue.
 - **D2.** Revenue is counted on `paidAt`, the day the money was recorded, while the payment list filters by creation date. The two can differ for a payment made around midnight or settled late. The statement of the bank stays the source for accounting.
 - **D3.** At most two charts, the days and the parts. The rest are numbers and short tables, which are read faster.
-- **D4.** Popularity counts people, so that one learner with 50 attempts does not lift a topic.
+- **D4.** Content rankings count practice attempts directly, reflecting actual practice frequency and simplifying the aggregation to a single group stage.
 - **D5.** Lowest score means the lowest average band. It is not the same as least used.
 - **D6.** No extra table or view now. A trial on 2026-12-23 with generated data (981,271 attempts, 100,000 mock tests, 200,000 payments, MongoDB 8.2, 1 GB cache, development machine) gave, for a page:
 
@@ -110,7 +110,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 | `createdAt` only                   | 0.6 to 2.6 s | 2.0 to 4.7 s |
 | `createdAt` and the counted fields | 0.3 to 0.5 s | 0.6 to 1.4 s |
 
-An index on the date alone made the dashboard slower than no index, so the design must use one that holds the counted fields. With all three pages running without a pause, 95% of the submits of learners took up to 26 ms and of their reads up to 30 ms. A summary table (one row for each learner, day and content unit) is the next step when the warning of AC20 repeats; it can be filled from the existing data, so waiting loses nothing.
+An index on the date alone made the dashboard slower than no index, so the design must use one that holds the counted fields. With the final code and 1,000,000 generated attempts (2026-12-23, same machine), the dashboard takes 0.2 s for 30 days and 0.65 s for 90, "Luyện tập" 0.5 s and 1.4 s, "Thi thử" 0.3 s and 1.0 s. While both tabs of the analytics run for 90 days without a pause, 95% of submits take up to 6 ms and of reads of the history up to 13 ms. In the trial, with all three pages running without a pause, 95% of the submits of learners took up to 26 ms and of their reads up to 30 ms. A summary table (one row for each learner, day and content unit) is the next step when the warning of AC20 repeats; it can be filled from the existing data, so waiting loses nothing.
 
 - **D7.** No Redis cache in this feature. Redis holds only short-lived sign-in data and the job queues today; there is no cache of data read from the database, with its rules for keys, expiry, clearing and a Redis failure. The trial shows that the pages are fast enough without one. A shared cache is a feature of its own, and data that every learner reads (prices, credit packages, the published forecast) would gain more from it than two admin pages.
 

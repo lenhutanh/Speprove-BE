@@ -1,15 +1,29 @@
-import { QueryFilter, UpdateQuery } from 'mongoose'
+import { AccumulatorOperator, QueryFilter, Types, UpdateQuery } from 'mongoose'
 import { singleton } from 'tsyringe'
-import { countIf, vietnamDay } from '~/core/persistence/aggregation.util'
+import { countIf, hasValue, vietnamDay } from '~/core/persistence/aggregation.util'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import type { Entity } from '~/core/persistence/entity.util'
 import { Period } from '~/core/utils/period.util'
+import { PART_KIND, PartKind } from '../../content/public'
+import { CRITERIA } from '../practice.constants'
 import { ATTEMPT_ALLOWED_FROM, ATTEMPT_STATUS, AttemptStatus } from './attempt.constants'
 import { Attempt, AttemptType } from './attempt.model'
 import { IAttemptRepository } from './attempt.repository.interface'
-import { DayAnswers, LearnerCounts } from './attempt.type'
+import { DayAnswers, ForecastSummary, LearnerCounts, ScoreField, UnitTotals } from './attempt.type'
 
 const IS_PRACTICE = { $eq: [{ $ifNull: ['$mockTestId', null] }, null] }
+
+const UNIT_PATH: Record<PartKind, `$${string}`> = {
+  [PART_KIND.ONE]: '$question.topicId',
+  [PART_KIND.TWO]: '$questionId',
+  [PART_KIND.THREE]: '$question.parentId'
+}
+
+const SCORE_FIELDS: readonly ScoreField[] = ['overall', ...CRITERIA]
+const forEachScore = <T>(toEntries: (field: ScoreField) => [string, T][]): Record<string, T> =>
+  Object.fromEntries(SCORE_FIELDS.flatMap(toEntries))
+
+const TO_NEAREST_HALF_BAND = { $divide: [{ $floor: { $add: [{ $multiply: ['$band', 2] }, 0.5] } }, 2] }
 
 @singleton()
 export class AttemptRepository extends BaseRepository<AttemptType> implements IAttemptRepository {
@@ -72,5 +86,78 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
 
   public async countFailed(from: Date): Promise<number> {
     return await this.count({ status: ATTEMPT_STATUS.FAILED, updatedAt: { $gte: from } })
+  }
+
+  public async summarizeForecast(currentId: string, previousId: string | null): Promise<ForecastSummary> {
+    const currentOid = new Types.ObjectId(currentId)
+    const ids = previousId ? [currentOid, new Types.ObjectId(previousId)] : [currentOid]
+
+    const [row] = await this.aggregate<ForecastSummary>([
+      { $match: { forecastId: { $in: ids } } },
+      {
+        $facet: {
+          levels: [
+            { $match: { forecastId: currentOid } },
+            {
+              $group: {
+                _id: '$userId',
+                band: { $avg: '$summary.overall' }
+              }
+            },
+            {
+              $group: {
+                _id: TO_NEAREST_HALF_BAND,
+                learners: { $sum: 1 }
+              }
+            },
+            { $project: { _id: 0, band: '$_id', learners: 1 } }
+          ],
+          scores: [
+            {
+              $group: {
+                _id: '$forecastId',
+                ...forEachScore<AccumulatorOperator>((field) => [
+                  [`${field}Sum`, { $sum: `$summary.${field}` }],
+                  [`${field}Count`, countIf(hasValue(`$summary.${field}`))]
+                ])
+              }
+            },
+            {
+              $project: {
+                _id: 0,
+                forecastId: { $toString: '$_id' },
+                ...forEachScore((field) => [[field, { sum: `$${field}Sum`, count: `$${field}Count` }]])
+              }
+            }
+          ]
+        }
+      }
+    ])
+
+    return row ?? { levels: [], scores: [] }
+  }
+
+  public async sumByUnit(forecastId: string, part: PartKind): Promise<UnitTotals[]> {
+    return await this.aggregate<UnitTotals>([
+      { $match: { forecastId: new Types.ObjectId(forecastId), part } },
+      {
+        $group: {
+          _id: UNIT_PATH[part],
+          attempts: countIf(IS_PRACTICE),
+          ...forEachScore<AccumulatorOperator>((field) => [
+            [`${field}Sum`, { $sum: `$summary.${field}` }],
+            [`${field}Count`, countIf(hasValue(`$summary.${field}`))]
+          ])
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          unitId: { $toString: '$_id' },
+          attempts: 1,
+          ...forEachScore((field) => [[field, { sum: `$${field}Sum`, count: `$${field}Count` }]])
+        }
+      }
+    ])
   }
 }

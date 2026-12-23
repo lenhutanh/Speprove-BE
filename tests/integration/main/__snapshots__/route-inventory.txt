@@ -21,6 +21,8 @@ GET /api/v1/attempt/:id
 GET /api/v1/attempt/:id/word-audio
 GET /api/v1/attempt/leaderboard
 GET /api/v1/attempt/stats
+GET /api/v1/attempt/stats/content
+GET /api/v1/attempt/stats/overview
 GET /api/v1/auth/google
 GET /api/v1/auth/google/callback
 GET /api/v1/credit-log
@@ -42,6 +44,7 @@ GET /api/v1/mock-test
 GET /api/v1/mock-test/:id
 GET /api/v1/mock-test/:id/current-question
 GET /api/v1/mock-test/active-session
+GET /api/v1/mock-test/stats
 GET /api/v1/notification
 GET /api/v1/notification/unread-count
 GET /api/v1/payment/:id

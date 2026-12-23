@@ -34,3 +34,7 @@ export const idParamSchema = z.object({
 export const statsQuerySchema = queryParamsSchema({
   days: z.coerce.number().pipe(z.literal(STATS_DAYS)).default(DEFAULT_STATS_DAYS)
 })
+
+export const forecastStatsQuerySchema = queryParamsSchema({
+  forecastId: objectIdSchema.optional()
+})
