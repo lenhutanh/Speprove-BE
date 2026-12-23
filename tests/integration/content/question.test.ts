@@ -172,6 +172,69 @@ describe('question', () => {
     expect((await get('/question')).body.meta.total).toBe(3)
   })
 
+  describe('[learning-path AC27, AC28] difficulty of a cue card', () => {
+    const card = { part: 2, content: 'Describe a place', category: 'PLACE' }
+
+    it('is MEDIUM unless it is sent, can be changed, and only a cue card has it', async () => {
+      const created = await post('/question', { ...card, difficulty: 'HARD' })
+      expect(created.body.data.difficulty).toBe('HARD')
+      expect((await post('/question', { ...card, content: 'Describe a person' })).body.data.difficulty).toBe('MEDIUM')
+      expect((await post('/question', { ...card, difficulty: 'NOPE' })).status).toBe(422)
+
+      const path = `/question/${idOf(created)}`
+      expect((await put(path, { category: 'EVENT' })).body.data.difficulty).toBe('HARD')
+      expect((await put(path, { difficulty: 'EASY' })).body.data.difficulty).toBe('EASY')
+      expect((await get(path)).body.data.difficulty).toBe('EASY')
+
+      const part1 = await newPart1(await newTopic())
+      expect(part1.body.data).not.toHaveProperty('difficulty')
+      expect((await put(`/question/${idOf(part1)}`, { difficulty: 'EASY' })).status).toBe(400)
+    })
+
+    it('goes to each new cue card of an import and not to the ones it reuses', async () => {
+      await post('/question', { ...card, difficulty: 'EASY' })
+
+      const res = await post('/question/import', {
+        part: 2,
+        cueCards: [
+          { content: 'Describe a place', category: 'PLACE', difficulty: 'HARD' },
+          { content: 'Describe a person', category: 'PERSON', difficulty: 'HARD' },
+          { content: 'Describe an event', category: 'EVENT' }
+        ]
+      })
+
+      expect(res.body.data).toEqual({ created: 2, reused: 1 })
+      const stored = await Question.find().sort({ content: 1 }).lean<{ content: string; difficulty: string }[]>()
+      expect(stored.map((question) => [question.content, question.difficulty])).toEqual([
+        ['Describe a person', 'HARD'],
+        ['Describe a place', 'EASY'],
+        ['Describe an event', 'MEDIUM']
+      ])
+    })
+
+    it('filters the list by cue card, and one stored without it counts as MEDIUM', async () => {
+      await newPart1(await newTopic())
+      const hard = idOf(await post('/question', { ...card, difficulty: 'HARD' }))
+      const old = await newCueCard('Describe an old thing')
+      await Question.collection.updateOne({ _id: new mongoose.Types.ObjectId(old) }, { $unset: { difficulty: '' } })
+      const ids = async (query: string) =>
+        (await get(`/question?${query}`)).body.data.map((question: { id: string }) => question.id)
+
+      expect(await ids('difficulty=HARD')).toEqual([hard])
+      expect(await ids('difficulty=MEDIUM')).toEqual([old])
+      expect(await ids('difficulty=EASY')).toEqual([])
+      expect((await get(`/question/${old}`)).body.data.difficulty).toBe('MEDIUM')
+      expect((await get('/question?difficulty=NOPE')).status).toBe(422)
+    })
+
+    it('[AC29] is not in the summary other modules show to a learner', async () => {
+      const id = idOf(await post('/question', { ...card, difficulty: 'HARD' }))
+      await activate(id)
+
+      expect(await container.resolve(QuestionService).getSummary(id)).not.toHaveProperty('difficulty')
+    })
+  })
+
   it('[AC2, AC3] offers a question only when it and its topic or cue card are ACTIVE', async () => {
     const questions = container.resolve(QuestionService)
     const topicId = await newTopic()

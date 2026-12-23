@@ -1,5 +1,6 @@
 import { InferSchemaType, model, models, Types } from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
+import { CONTENT_DIFFICULTY } from '../content-difficulty.constants'
 import { TOPIC_LIMITS, TOPIC_STATUS } from './topic.constants'
 
 const topicSchema = createBaseSchema({
@@ -21,6 +22,11 @@ const topicSchema = createBaseSchema({
     enum: Object.values(TOPIC_STATUS),
     required: true,
     default: TOPIC_STATUS.ACTIVE
+  },
+  difficulty: {
+    type: String,
+    enum: Object.values(CONTENT_DIFFICULTY),
+    default: CONTENT_DIFFICULTY.MEDIUM
   }
 })
 

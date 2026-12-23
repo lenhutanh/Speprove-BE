@@ -124,7 +124,7 @@ export class QuestionService {
 
   public async update(id: string, data: UpdateQuestionBodyType): Promise<QuestionResponseDto> {
     const question = (await this.findExisting(id)) as Entity<Part3QuestionType>
-    const changesCard = data.category !== undefined || data.bulletPoints !== undefined
+    const changesCard = [data.category, data.difficulty, data.bulletPoints].some((field) => field !== undefined)
     if (changesCard && question.part !== PART_KIND.TWO) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART2_ONLY)
     }
@@ -135,7 +135,7 @@ export class QuestionService {
       await this.assertContentFree(scope, content, question.id)
     }
 
-    // The part in the filter makes Mongoose cast with the discriminator, which owns category and bulletPoints
+    // The part in the filter makes Mongoose cast with the discriminator, which owns the fields of a cue card
     let updated: Entity<QuestionType> | null
     try {
       updated = await this.questionRepository.updateOne(

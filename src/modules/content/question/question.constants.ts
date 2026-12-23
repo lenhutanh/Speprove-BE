@@ -45,7 +45,7 @@ export const QUESTION_MESSAGES = {
   HAS_CHILDREN: 'This cue card still has Part 3 questions, delete them first',
   DRAFT_IN_IMPORT: 'A question of the import is still a draft, activate it first',
   IS_DRAFT: 'A draft question cannot be linked, activate it first',
-  PART2_ONLY: 'Only a Part 2 question has a category and bullet points',
+  PART2_ONLY: 'Only a Part 2 question has a category, a difficulty and bullet points',
   PARENT_NOT_CUE_CARD: 'The parent must be a Part 2 question',
   IMPORT_DUPLICATE: 'The same question appears twice in the list',
   IMPORT_RATE: 'Too many imports, please try again later'

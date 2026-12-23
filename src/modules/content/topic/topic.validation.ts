@@ -3,12 +3,14 @@ import { createBodySchema, updateBodySchema } from '~/core/persistence/base.vali
 import { defineList } from '~/core/persistence/list'
 import { generateSlug } from '~/modules/content/slugify.util'
 import { duplicateIndexes } from '~/core/utils/validators.util'
+import { CONTENT_DIFFICULTY } from '../content-difficulty.constants'
 import { TOPIC_LIMITS, TOPIC_MESSAGES, TOPIC_STATUS } from './topic.constants'
 
 export const topicNameSchema = z.string().trim().min(TOPIC_LIMITS.NAME_MIN).max(TOPIC_LIMITS.NAME_MAX)
 
 export const createTopicSchema = createBodySchema({
-  name: topicNameSchema
+  name: topicNameSchema,
+  difficulty: z.enum(CONTENT_DIFFICULTY).optional()
 })
 
 export const importTopicsSchema = createBodySchema({
@@ -20,11 +22,13 @@ export const importTopicsSchema = createBodySchema({
       for (const index of duplicateIndexes(names, generateSlug)) {
         ctx.addIssue({ code: 'custom', path: [index], message: TOPIC_MESSAGES.IMPORT_DUPLICATE })
       }
-    })
+    }),
+  difficulty: z.enum(CONTENT_DIFFICULTY).optional()
 })
 
 export const updateTopicSchema = updateBodySchema({
-  name: topicNameSchema
+  name: topicNameSchema,
+  difficulty: z.enum(CONTENT_DIFFICULTY).optional()
 })
 
 export const updateTopicStatusSchema = updateBodySchema({
@@ -33,7 +37,7 @@ export const updateTopicStatusSchema = updateBodySchema({
 
 export const TOPIC_LIST = defineList({
   pagination: 'offset',
-  filters: { status: z.enum(TOPIC_STATUS).optional() },
+  filters: { status: z.enum(TOPIC_STATUS).optional(), difficulty: z.enum(CONTENT_DIFFICULTY).optional() },
   searchable: ['name'],
   sortable: ['createdAt', 'name'],
   defaultSort: { field: 'createdAt', order: 'desc' }
