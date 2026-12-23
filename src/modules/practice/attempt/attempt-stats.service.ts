@@ -37,7 +37,7 @@ const weakestOf = (row: UnitTotals): WeakestCriterionDto | null => {
     return band === null ? [] : [{ criterion, band }]
   })
   if (scored.length === 0) return null
-  const lowest = scored.reduce((min, item) => (item.band < min.band ? item : min))
+  const lowest = scored.reduce((min, item) => (item.band < min.band ? item : min), scored[0])
   return scored.some((item) => item.band > lowest.band) ? lowest : null
 }
 
