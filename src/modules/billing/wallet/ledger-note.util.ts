@@ -50,13 +50,13 @@ export const LEDGER_NOTE = {
   }),
 
   stepReward: (step: number): LedgerNote => ({
-    description: `Hoàn thành đoạn ${step} của lộ trình`,
+    description: `Hoàn thành chặng ${step} của lộ trình`,
     descriptionKey: KEY.stepReward,
     descriptionMetadata: { step }
   }),
 
   milestoneReward: (band: number): LedgerNote => ({
-    description: `Đạt band ${band.toFixed(1)}`,
+    description: `Chạm mốc ${band.toFixed(1)}`,
     descriptionKey: KEY.milestoneReward,
     descriptionMetadata: { band }
   })

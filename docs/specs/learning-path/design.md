@@ -257,7 +257,7 @@ type LearningPathDto = {
 
 A finished stop of the road carries its `session`, so a press on it shows the results of that day. `TaskDto.scoring` is true while an answer to the question of the task waits for its score: the page then does not offer to answer (and pay) again.
 
-`TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
+`TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`: the session card shows both. The full comparison of AC31 is in the history tab of the practice page and reads the two newest scored answers to the question, so it also works for the last task of a step and for free practice.
 
 Speech rate and pauses come from a new `AssessmentService.getFluencyMetrics(attemptIds)`, which reads `features.fluency` of the stored analysis (`speechRateWpm`, `pauseRatePerMin`). Answers without them are left out.
 
@@ -296,7 +296,7 @@ The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey
 | `auth/callback`, `login`         | Without `returnUrl` and without admin permission: `/learning-path` instead of home (AC21). The gate handles the survey                                                               |
 | Mock test room                   | Labels for the two new types; the text "free, about 7 minutes" before the start. The room itself is reused                                                                           |
 | Mock test result                 | For a level test: `level-test-result` on top, no refund text, a free retry when it failed (AC9, AC11)                                                                                |
-| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab does not change: it already lists every practice answer to the question |
+| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab shows the two newest scored answers side by side (AC31), above the list |
 | Profile                          | Target band and exam date leave the form (AC26); done with the redesign of the account page                                                                                          |
 | Ledger                           | Texts of the two reward keys                                                                                                                                                         |
 | Admin topics, questions, imports | Difficulty field, column and filter (AC28)                                                                                                                                           |
