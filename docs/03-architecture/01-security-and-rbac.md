@@ -19,7 +19,7 @@ erDiagram
 ## 2. Permission Codes
 
 2.1. Format: `RESOURCE:ACTION`, upper case, for example `ACCOUNT:VIEW`, `FORECAST:CREATE`, `TOPIC:DELETE`.
-2.2. `RESOURCE` is the module's entity (`ACCOUNT`, `GROUP`, `PERMISSION`, `FORECAST`, `TOPIC`, ...). The basic actions are:
+2.2. `RESOURCE` is the model the route works on (`ACCOUNT`, `GROUP`, `PERMISSION`, `FORECAST`, `TOPIC`, `PAYMENT`, `CREDIT_LOG`, ...), and each resource has its own permission group in the seed. The basic actions are:
 
 | Action | Meaning |
 | :--- | :--- |

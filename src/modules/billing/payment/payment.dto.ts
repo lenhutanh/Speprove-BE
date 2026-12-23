@@ -1,3 +1,6 @@
+import type { AccountSummaryDto } from '~/modules/account/public'
+import { PaymentStatusType, ProviderPaymentStatus, SettleResult } from './payment.constants'
+
 export type PaymentResponseDto = {
   id: string
   orderCode: number
@@ -12,4 +15,28 @@ export type PaymentResponseDto = {
   accountNumber: string
   bin: string
   description: string
+}
+
+export type AdminPaymentResponseDto = {
+  id: string
+  orderCode: number
+  user: AccountSummaryDto | null
+  amount: number
+  points: number
+  method: string
+  status: string
+  description: string
+  externalId: string
+  bankReferences: string[]
+  createdAt: Date
+  expiresAt: Date
+  paidAt: Date | null
+}
+
+export type PaymentSummaryDto = Record<PaymentStatusType, number> & { total: number }
+
+export type PaymentRecheckDto = {
+  payment: AdminPaymentResponseDto
+  result: SettleResult
+  provider: { status: ProviderPaymentStatus; amountPaid: number } | null
 }

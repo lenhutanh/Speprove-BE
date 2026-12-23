@@ -1,6 +1,12 @@
 import { AccountStatusType } from './account.constants'
 import { GroupResponseDto } from './group/group.dto'
 
+export type AccountSummaryDto = {
+  id: string
+  email: string
+  fullName: string
+}
+
 export type AccountResponseDto = {
   id: string
   email: string

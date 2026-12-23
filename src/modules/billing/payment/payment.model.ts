@@ -28,6 +28,7 @@ const paymentSchema = createBaseSchema({
 
 
 paymentSchema.index({ userId: 1, createdAt: -1 })
+paymentSchema.index({ createdAt: -1, _id: -1 })
 paymentSchema.index({ status: 1, expiresAt: 1 })
 paymentSchema.index(
   { userId: 1, packageId: 1, method: 1 },

@@ -1,4 +1,11 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
+import { Entity } from '~/core/persistence/entity.util'
+import { Page } from '~/core/persistence/list'
+import { PaymentStatusType } from './payment.constants'
 import type { PaymentType } from './payment.model'
+import { PaymentListQuery, PaymentMatch } from './payment.type'
 
-export type IPaymentRepository = IBaseRepository<PaymentType>
+export interface IPaymentRepository extends IBaseRepository<PaymentType> {
+  listMatching(query: PaymentListQuery, match: PaymentMatch): Promise<Page<Entity<PaymentType>>>
+  countByStatus(match: PaymentMatch): Promise<Record<PaymentStatusType, number>>
+}

@@ -11,3 +11,8 @@ export interface CreditLogResponseDto {
   balanceAfter: number
   createdAt: Date
 }
+
+export interface AdminCreditLogResponseDto extends CreditLogResponseDto {
+  actor: { id: string; fullName: string | null } | null
+  orderCode: number | null
+}

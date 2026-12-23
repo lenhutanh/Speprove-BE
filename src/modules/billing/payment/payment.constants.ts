@@ -32,7 +32,8 @@ export type ProviderPaymentStatus = (typeof PROVIDER_PAYMENT_STATUS)[keyof typeo
 export const SETTLE_SOURCE = {
   WEBHOOK: 'webhook',
   JOB: 'job',
-  CREATE: 'create'
+  CREATE: 'create',
+  ADMIN: 'admin'
 } as const
 
 export type SettleSource = (typeof SETTLE_SOURCE)[keyof typeof SETTLE_SOURCE]

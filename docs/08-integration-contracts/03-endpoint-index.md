@@ -64,6 +64,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Method | Path | Auth | Permission | Limit | Gap |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | GET | `/credit-log` | required | - | - |  |
+| GET | `/credit-log/all` | required | CREDIT_LOG:LIST | - |  |
 
 ### 2.5. `/credit-package`
 
@@ -140,6 +141,9 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | POST | `/payment/webhook/payos` | public | - | - |  |
 | POST | `/payment` | required | - | - |  |
+| GET | `/payment/all` | required | PAYMENT:LIST | - |  |
+| GET | `/payment/summary` | required | PAYMENT:LIST | - |  |
+| POST | `/payment/:id/recheck` | required | PAYMENT:UPDATE | - |  |
 | GET | `/payment/:id` | required | - | - |  |
 
 ### 2.13. `/permission-group`
