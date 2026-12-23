@@ -55,6 +55,9 @@ export type PathWeekDto = {
   days: { date: string; state: DayState }[]
 }
 
+/** `session` is known for a finished stop, so its results can be looked at again. */
+export type PathStopDto = RoadStop & { session: PathSessionDto | null }
+
 export type LearningPathDto = {
   stage: PathStage
   goal: (Goal & Schedule) | null
@@ -64,7 +67,7 @@ export type LearningPathDto = {
   test: { kind: LevelTestKind; state: TestState; mockTestId: string | null } | null
   session: PathSessionDto | null
   week: PathWeekDto | null
-  step: { number: number; sessionsDone: number; sessionsPlanned: number; reward: number; stops: RoadStop[] } | null
+  step: { number: number; sessionsDone: number; sessionsPlanned: number; reward: number; stops: PathStopDto[] } | null
   journey: { milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[] } | null
   tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }[]

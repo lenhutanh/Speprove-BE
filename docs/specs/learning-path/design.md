@@ -227,7 +227,7 @@ type LearningPathDto = {
     state: 'AVAILABLE' | 'IN_PROGRESS' | 'SCORING' | 'FAILED' | 'SILENT'
     mockTestId: string | null
   } | null
-  session: { order: number; date: string; minutes: number; points: number; tasks: TaskDto[] } | null
+  session: SessionDto | null // { order, date, minutes, points, tasks: TaskDto[] }
   week: {
     startDate: string
     endDate: string
@@ -241,7 +241,7 @@ type LearningPathDto = {
     sessionsDone: number
     sessionsPlanned: number
     reward: number
-    stops: { number: number; state: 'DONE' | 'NEXT' | 'LATER'; date: string | null }[]
+    stops: { number: number; state: 'DONE' | 'NEXT' | 'LATER'; date: string | null; session: SessionDto | null }[]
   } | null
   journey: {
     milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[]
@@ -254,6 +254,8 @@ type LearningPathDto = {
 ```
 
 `journey.milestones` holds the passed ones and those that fit before the exam, at least the current one (AC14). `tight.reachableBand` is `null` when not even the first one fits. The reward is 0 for a band that was already paid. The strongest and the weakest criterion are read from `criteria` by the web app.
+
+A finished stop of the road carries its `session`, so a press on it shows the results of that day.
 
 `TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
 

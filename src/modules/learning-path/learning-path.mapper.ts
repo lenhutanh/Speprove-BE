@@ -44,7 +44,7 @@ export class LearningPathMapper {
     }
   }
 
-  public toResponse(synced: SyncedPath, prices: PathPrices): LearningPathDto {
+  public toResponse(synced: SyncedPath, doneInStep: PathSession[], prices: PathPrices): LearningPathDto {
     const { path, week, today, balance, recentAnswers } = synced
     const { studyDays, pace, step } = path
     const isPaused = path.builtFor.examDate !== null && path.builtFor.examDate < today
@@ -65,7 +65,10 @@ export class LearningPathMapper {
         sessionsDone: step.sessionsDone,
         sessionsPlanned: step.sessionsPlanned,
         reward: REWARD_POINTS.STEP,
-        stops: roadStops({ step, week, studyDays, today })
+        stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
+          ...stop,
+          session: doneInStep[index] ? this.toSession(doneInStep[index], prices) : null
+        }))
       },
       ...this.toJourney(synced),
       news: path.news,

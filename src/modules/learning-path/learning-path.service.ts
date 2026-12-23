@@ -18,6 +18,7 @@ import type { LearningPathDto, PaceOptionDto, StartedTestDto } from './learning-
 import { LearningPathMapper } from './learning-path.mapper'
 import type { ILearningPathRepository } from './learning-path.repository.interface'
 import type { PaceOptionsQueryType, SaveGoalBodyType, Schedule } from './learning-path.type'
+import type { ILearningWeekRepository } from './learning-week.repository.interface'
 import { PathSyncService, SyncedPath, SyncRequest } from './path-sync.service'
 import { testToOffer } from './rules/level-test.util'
 import { listMilestones, minutesPerSession, weeksToGainHalfBand } from './rules/milestone.util'
@@ -33,6 +34,7 @@ const STUDY_DAY_COUNTS = Array.from(
 export class LearningPathService {
   constructor(
     @inject(LEARNING_PATH_TOKENS.ILearningPathRepository) private readonly pathRepository: ILearningPathRepository,
+    @inject(LEARNING_PATH_TOKENS.ILearningWeekRepository) private readonly weekRepository: ILearningWeekRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     private readonly pathSyncService: PathSyncService,
     private readonly learningPathMapper: LearningPathMapper,
@@ -117,8 +119,11 @@ export class LearningPathService {
       this.pathSyncService.sync(userId, request),
       this.pricingService.getList()
     ])
-    if (synced) return this.learningPathMapper.toResponse(synced, toPathPrices(rules))
-    const { balance } = await this.accountService.getGoal(userId)
-    return this.learningPathMapper.toSurveyResponse(balance)
+    if (!synced) {
+      const { balance } = await this.accountService.getGoal(userId)
+      return this.learningPathMapper.toSurveyResponse(balance)
+    }
+    const doneInStep = await this.weekRepository.findDoneSessions(userId, synced.path.step.sessionsDone)
+    return this.learningPathMapper.toResponse(synced, doneInStep, toPathPrices(rules))
   }
 }

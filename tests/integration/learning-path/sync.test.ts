@@ -138,6 +138,14 @@ describe('sync of the learning path', () => {
       expect(path).toMatchObject({ stage: 'ACTIVE', starter: null, level: { source: 'SAMPLE' } })
       expect(path.week).toMatchObject({ startDate: '2026-12-25', focus: { criterion: 'fluency' } })
       expect(path.step).toMatchObject({ sessionsDone: 3, sessionsPlanned: 6 })
+      expect(path.step!.stops.map((stop) => stop.session?.date ?? null)).toEqual([
+        '2026-12-21',
+        '2026-12-23',
+        '2026-12-25',
+        null,
+        null,
+        null
+      ])
       expect(await LearningWeek.countDocuments({ userId })).toBe(2)
     })
 
