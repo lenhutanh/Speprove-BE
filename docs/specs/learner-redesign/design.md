@@ -1,0 +1,53 @@
+# Learner Redesign: Design (Backend and Frontend)
+
+> Implements [requirements.md](./requirements.md). Status: **Approved** (2026-12-24). Tasks: [tasks.md](./tasks.md).
+
+---
+
+## 1. Frontend Base
+
+### 1.1. Routes
+
+The learner routes move into two route groups, so the frame is mounted once and stays while the learner moves between pages. The URLs do not change.
+
+| Group                    | Layout                               | Pages                                                                               |
+| :----------------------- | :----------------------------------- | :---------------------------------------------------------------------------------- |
+| `src/app/[locale]/(app)` | `AppShell`: sidebar or public header | question sets, mock test list and result, room list, top up, account, learning path |
+| `(workspace)`            | full screen, own top bar             | practice, mock test room, voice room                                                |
+| `(home)`, `(auth)`       | public header                        | landing, sign-in and the other account pages                                        |
+
+The `(app)` layout reads the session cookie on the server (AC3). These pages are therefore rendered per request; the landing page stays static.
+
+### 1.2. Tokens
+
+`src/app/globals.css` holds the palette of the designs: `primary` (emerald), `mint`, `sun`, `rose`, `band-high/mid/low`, `coin`, `pin` and the colours of the road. `text-primary` and `border-primary` use a lighter green in the dark theme, because the button green is too dark for text there.
+
+### 1.3. Shared Components
+
+| Component                                                           | Use                                                                  |
+| :------------------------------------------------------------------ | :------------------------------------------------------------------- |
+| `layout/app-shell`, `learner-sidebar`, `bottom-nav`, `account-menu` | The frame (AC1, AC2). The pages are listed once, in `learner-nav.ts` |
+| `shared/credit`                                                     | AC6                                                                  |
+| `shared/band-score`                                                 | AC5                                                                  |
+| `ui/tabs`, variant `segmented`                                      | AC7                                                                  |
+| `shared/user-avatar`                                                | Picture or initials, was repeated in seven files                     |
+| `shared/result-message`                                             | Centred message of a result, an error or an empty page (AC7)         |
+| `shared/audio-player`, `shared/recorder`, `shared/sound-check`      | AC8, AC16                                                            |
+| `shared/workspace-bar`                                              | Top bar of the full screens (AC4)                                    |
+
+Texts of the new screens are written in the component, as in the admin and account screens; the product has one locale.
+
+## 2. Backend
+
+| Area         | Change                                                                                                                                                                                           |
+| :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `practice`   | Practice summary per question for the caller (AC11): count of scored practice answers and best band, read in one aggregation for the questions of the page. Notes of a mock test question (AC15) |
+| `voice-room` | `inviteCode` replaces the PIN (AC17): random, 128 bits, visible to the host only, compared by hash; a new code ends the old one. `removedUserIds` stops a return (AC18)                          |
+| `account`    | `bio`, `occupation`, `interests` (AC23)                                                                                                                                                          |
+| `auth`       | Change of email (AC24). `refresh` finds the account by the id of the token instead of its email, because the token still holds the old address                                                   |
+
+The details of each area are added here with its delivery.
+
+## 3. Deliveries
+
+Stacked branches, each usable alone: `feat/learner-shell`, then (after the two branches of the learning path) `feat/practice-redesign`, `feat/mock-test-redesign`, `feat/voice-room-redesign`, `feat/account-redesign`, `feat/public-pages-redesign`.
