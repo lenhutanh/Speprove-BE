@@ -25,12 +25,14 @@ sequenceDiagram
     A->>Q: send OTP email
     U->>A: POST /auth/verify-register (email, otp)
     A->>R: read register:email and verify:email
-    A->>A: create the account, delete both keys
+    A->>A: create the account, delete both keys, create the session
+    A-->>U: session cookies (web) or tokens (mobile)
 ```
 
 2.1. Nothing is written to MongoDB until the OTP is verified; the pending registration lives only in Redis.
 2.2. An OTP expires after 180 seconds and the pending registration after 300 seconds (`CACHE_CONFIG` in `auth.constants.ts`).
-2.3. The new account is `ACTIVE`, belongs to the `USER` group, gets the default voice, a `username` taken from the part of the email before `@`, and a free credit balance of `FREE_SIGNUP_BALANCE` (50) with a matching credit log entry.
+2.3. The new account is `ACTIVE`, belongs to the `USER` group, gets the default voice, a `username` taken from the part of the email before `@`, and a free credit balance of `FREE_SIGNUP_BALANCE` (100) with a matching credit log entry.
+2.4. `POST /auth/verify-register` answers like `POST /auth/login`: the learner is signed in with the same cookies and session rules. When the account is created but the session cannot be, the error is returned and the learner signs in normally.
 
 ## 3. Sign-In
 

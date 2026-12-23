@@ -22,7 +22,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 | ID | Rule | Source |
 | :--- | :--- | :--- |
-| BR-01 | A new account has 50 free credits (`FREE_SIGNUP_BALANCE`) recorded in the credit log | `account.constants.ts` |
+| BR-01 | A new account has 100 free credits (`FREE_SIGNUP_BALANCE`) recorded in the credit log | `account.constants.ts` |
 | BR-02 | Practice costs 5 credits for Part 1, 20 for Part 2, 10 for Part 3 (the seed values; an admin can change them) | `PricingRule` (`PRACTICE`), [pricing](../specs/pricing/requirements.md) |
 | BR-03 | A mock test is charged once at creation: 40 (Part 1), 20 (Part 2), 50 (Part 3) or 100 (full test); its attempts are not charged again | `PricingRule` (`MOCK`), [pricing](../specs/pricing/requirements.md) |
 | BR-04 | The balance never goes below zero; a charge with too little balance fails with `INSUFFICIENT_BALANCE` and creates nothing | `AccountRepository.adjustBalance` |
@@ -45,7 +45,7 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | :--- | :--- | :--- |
 | AC-01.1 | `POST /auth/register` with a valid email and matching passwords sends an OTP email and creates no account yet | none |
 | AC-01.2 | Registering an email that already has an account is refused with `409` | none |
-| AC-01.3 | `POST /auth/verify-register` with the right OTP within 180 seconds creates an active account with 50 credits and a credit log row (BR-01) | none |
+| AC-01.3 | `POST /auth/verify-register` with the right OTP within 180 seconds creates an active account with 100 credits and a credit log row (BR-01), and signs the learner in | test: `tests/integration/auth/security.test.ts` |
 | AC-01.4 | A wrong or expired OTP, or an expired registration, creates no account | none |
 | AC-01.5 | A body that fails validation answers `422` with `REQ_001` and the field messages | none |
 
