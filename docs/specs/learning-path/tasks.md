@@ -2,7 +2,7 @@
 
 > Requirements: [requirements.md](./requirements.md). Design: [design.md](./design.md).
 > Status: **Step 4: Implementation**, approved 2026-12-23.
-> One branch `feat/learning-path` in each repository. Do not commit unless the owner asks. Three deliveries, each checked and usable before the next.
+> Three deliveries, one branch each, in both repositories, stacked in this order: `feat/learning-path` (delivery 1), `feat/learner-shell` (web frame, see [learner-redesign](../learner-redesign/tasks.md)), `feat/learning-path-core` (delivery 2), `feat/learning-path-milestones` (delivery 3). On 2026-12-24 the owner approved the screens, one run without stops, and local commits; the owner pushes.
 > Evidence: `test` (file named), `code` (read only), `manual` (checked on screen). In each task the failing test comes first.
 
 ---
@@ -44,7 +44,7 @@
 - [ ] 5.1. Constants, the two models with their indexes, repositories with `saveIfCurrent`, DI (AC12). `test`: `tests/integration/learning-path/persistence.test.ts`
 - [ ] 5.2. `rules/milestone.util.ts`: hours, weeks, wait, tight exam (AC13, AC14). `test`: next to the file
 - [ ] 5.3. `rules/focus.util.ts`: focus, unknown focus, suggestion after 10 answers (AC16, AC48, AC49). `test`: next to the file
-- [ ] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace (AC15 to AC20, AC37, AC47). `test`: next to the file
+- [ ] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace, stops of the road (AC15 to AC21, AC37, AC47). `test`: next to the file
 - [ ] 5.5. `rules/progress.util.ts`: tasks, sessions, steps (AC22, AC23, AC46). `test`: next to the file
 - [ ] 5.6. `rules/goal.util.ts`: every row of design 2.4.7 (AC26). `test`: next to the file
 - [ ] 5.7. `path-sync.service.ts`: load, steps of design 2.3 without the milestone test, save, reward of the step (AC10, AC12, AC24, AC37, AC44, AC46). `test`: `tests/integration/learning-path/sync.test.ts`, with two parallel requests
@@ -52,10 +52,10 @@
 
 ### 6. Frontend
 
-- [ ] 6.1. `features/learning-path/`: api, query, types, schema, constants; routes, `proxy.ts`, navigation entries; refresh on the two socket events (AC21). `test`: query test
+- [ ] 6.1. `features/learning-path/`: api, query, types, schema, constants; routes, `proxy.ts`, sidebar and bottom bar entries; refresh on the two socket events (AC21). `test`: query test
 - [ ] 6.2. Survey wizard with the defaults of AC3, credits per week, test offer (AC3, AC5, AC47). `test`: `survey-wizard.test.tsx`: "Continue" five times sends the defaults
 - [ ] 6.3. `onboarding-gate`; `login`, `auth/callback` and `verify-otp` redirects (AC2, AC21). `test`: `onboarding-gate.test.tsx`
-- [ ] 6.4. Main page: today's session, week, step, starter banner, tight exam, suggestion, collapsed details, goal dialog, news (AC14, AC21, AC26, AC38, AC45, AC49). `test`: `learning-path-view.test.tsx`, one case per stage
+- [ ] 6.4. Main page: road, whole journey, today's session, week, goal and its dialog, notices, starter week, news; phone layout (AC14, AC21, AC26, AC38, AC45, AC49). `test`: `learning-path-view.test.tsx`, one case per stage
 - [ ] 6.5. Mock test room labels and notice; `level-test-result` (AC8, AC9, AC11). `test`: `level-test-result.test.tsx`
 - [ ] 6.6. Practice page: way back and word tab; result of a `REDO` beside the first one; ledger texts (AC22, AC31, AC44). `test`: `redo-comparison.test.tsx`
 
@@ -75,7 +75,7 @@
 
 ### 9. Frontend
 
-- [ ] 9.1. Open test card, milestones in the details, congratulation screen (AC40, AC41, AC45). `test`: `open-test-card.test.tsx`
+- [ ] 9.1. Open test notice, milestones on the journey, congratulation screen (AC40, AC41, AC45). `test`: `open-test-card.test.tsx`
 - [ ] 9.2. Progress tab (AC30). `test`: `progress-view.test.tsx`, with too little data
 - [ ] 9.3. History tab, with the link to the detail of an answer (AC50). `test`: `history-view.test.tsx`
 

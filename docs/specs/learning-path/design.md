@@ -1,7 +1,7 @@
 # Learning Path: Design (Backend and Frontend)
 
 > Implements [requirements.md](./requirements.md). Repositories: `speprove-be` (**[BE]**) and `speprove-fe` (**[FE]**).
-> Status: **Approved** (step 2, 2026-12-23). Tasks: [tasks.md](./tasks.md).
+> Status: **Approved** (step 2, 2026-12-23). Amended on 2026-12-24 for the approved screen designs: 2.4.8, 2.9, 3. Tasks: [tasks.md](./tasks.md).
 
 ---
 
@@ -60,15 +60,15 @@ The files in `rules/` are pure: they receive the date and a random function, and
 | `userId`                                                   | Unique index                                                                                                                                                                                          |
 | `studyDays`, `pace`                                        | Weekdays 1 to 7 (3 to 7 values), `LIGHT` / `NORMAL` / `FAST`                                                                                                                                          |
 | `phase`                                                    | `STARTER` (level unknown), `ACTIVE`, `COMPLETED` (target reached)                                                                                                                                     |
-| `builtFor`                                                 | `{ targetBand, examDate }` of the last build. A difference with the account means that the learner changed them on the profile page (AC26)                                                            |
+| `builtFor`                                                 | `{ targetBand, examDate }` of the last build. A difference with the account means that they were changed through `PUT /account/me` (AC26)                                                             |
 | `level`                                                    | `{ overall, average, fluency, pronunciation, lexical, grammar, source, at }`, `source` = `ENTERED` / `PLACEMENT` / `SAMPLE` / `MILESTONE`. For `ENTERED` only `overall` is known. `null` in `STARTER` |
 | `startDate`                                                | First day of the path, `YYYY-MM-DD` in Vietnam time. Weeks are counted from it                                                                                                                        |
 | `milestones[]`                                             | `{ band, weeks, state, fitsBeforeExam }`, one per 0.5 band                                                                                                                                            |
-| `current`                                                  | `{ band, isMaintenance, startedAt, waitFrom, minutesDone }`. `waitFrom` is the day of the last lower result, else `null`                                                                              |
+| `current`                                                  | `{ band, isMaintenance, startedAt, waitFrom, minutesDone, sessionsDone }`. `waitFrom` is the day of the last lower result, else `null`                                                                |
 | `step`                                                     | `{ _id, number, sessionsPlanned, sessionsDone }`                                                                                                                                                      |
 | `activeTestId`, `lastTest`, `placementDone`, `silentTests` | The open level test; `{ id, kind, outcome: COUNTED / FAILED / SILENT, at }` of the last one; the limits of AC7                                                                                        |
 | `rewardedBands[]`                                          | Band values already paid (AC43)                                                                                                                                                                       |
-| `news[]`                                                   | Last 10 of `{ key, type: STEP_DONE / MILESTONE_PASSED, points, at }` for the messages of AC45                                                                                                         |
+| `news[]`                                                   | Last 10 of `{ key, type: STEP_DONE / MILESTONE_PASSED, points, at, passed }` for the messages of AC45. `passed` = `{ from, to, weeks, sessions, criterion }`, only for a milestone                    |
 | `revision`                                                 | Number, raised by every save (section 6)                                                                                                                                                              |
 
 **`LearningWeek`**: one per learner and week. Old weeks are never deleted: they are the history of AC50.
@@ -145,6 +145,11 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 | Sessions of this week         | With a finished task → stay as they are. The others are built again: study days minus the sessions that stay                               |
 | Weeks before, scores, rewards | Never changed                                                                                                                              |
 
+2.4.8. **Road and options (AC21, AC47).**
+
+- A stop of the road is `{ number, state, date }` for each session of the step: `DONE` for the finished ones, `NEXT` for today's session, `LATER` for the others. The date of a `LATER` stop is the next free study day: first the open sessions of this week, then the study days of the weeks after.
+- `pace-options` answers, for each pace and each number of study days, the credits of a normal week (the recipe of 2.4.2 at the current prices), the weeks of the first milestone and the weeks to the target. `from` and `target` are optional; without `from` the first band of the table (5.0 and below) is used.
+
 ### 2.5. `practice`
 
 2.5.1. **Level test type.** `LEVEL_TEST_TYPE = { PLACEMENT: 'placement', MILESTONE: 'milestone' }`, next to `MOCK_TEST_TYPE` and not inside it. The model accepts both. `POST /mock-test` and the mock test statistics read only `MOCK_TEST_TYPE`, so a free test cannot be created there and is not counted there (AC35).
@@ -192,7 +197,7 @@ All routes need a signed-in learner; none needs a permission.
 | :------------------------------------- | :------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /learning-path/me`                |                                                                                                    | `LearningPathDto`, after a sync                                                                                                                      |
 | `PUT /learning-path/goal`              | `{ targetBand, examDate: 'YYYY-MM-DD' \| null, studyDays: number[], pace, speakingBand?: number }` | `LearningPathDto`. Without `speakingBand` the level does not change                                                                                  |
-| `GET /learning-path/pace-options`      |                                                                                                    | `[{ pace, minutes, creditsPerWeek: { '3': 100, ... '7': 230 } }]`                                                                                    |
+| `GET /learning-path/pace-options`      | `?from&target` (bands, optional)                                                                   | `[{ pace, minutes, byDays: { '3': { credits, weeks, totalWeeks }, ... '7': {} } }]`; `totalWeeks` is `null` without `target`                         |
 | `POST /learning-path/test`             |                                                                                                    | `{ mockTestId }`. The server decides the kind: an open milestone test first, else the placement test                                                 |
 | `PUT /learning-path/task/:id/complete` |                                                                                                    | `LearningPathDto`. `409` when the task is not `VOCAB`                                                                                                |
 | `GET /learning-path/progress`          |                                                                                                    | `{ tests[], last10, weeks: [{ startDate, criteria, speechRateWpm, pausesPerMinute }] }`, last 12 weeks                                               |
@@ -225,16 +230,26 @@ type LearningPathDto = {
     sessionsDone: number
     sessionsPlanned: number
     focus: Focus | null
+    days: { date: string; state: 'DONE' | 'NEXT' | 'WAITING' }[]
   } | null
-  step: { number: number; sessionsDone: number; sessionsPlanned: number; reward: number } | null
-  details: { milestones: MilestoneDto[]; sessionsUntilTest: number | null } | null
+  step: {
+    number: number
+    sessionsDone: number
+    sessionsPlanned: number
+    reward: number
+    stops: { number: number; state: 'DONE' | 'NEXT' | 'LATER'; date: string | null }[]
+  } | null
+  journey: {
+    milestones: { band: number; weeks: number; state: MilestoneState; reward: number; fitsBeforeExam: boolean }[]
+    sessionsUntilTest: number | null
+  } | null
   tight: { reachableBand: number } | null
-  news: { key: string; type: NewsType; points: number; at: string }[]
+  news: { key: string; type: NewsType; points: number; at: string; passed: PassedDto | null }[]
   balance: number
 }
 ```
 
-`TaskDto` has the type, part, current price, `done`, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
+`TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
 
 Speech rate and pauses come from a new `AssessmentService.getFluencyMetrics(attemptIds)`, which reads `features.fluency` of the stored analysis (`speechRateWpm`, `pauseRatePerMin`). Answers without them are left out.
 
@@ -245,19 +260,21 @@ Speech rate and pauses come from a new `AssessmentService.getFluencyMetrics(atte
 | Route                     | Screen                                                                            |
 | :------------------------ | :-------------------------------------------------------------------------------- |
 | `/onboarding`             | Survey in 5 screens, then the offer of the placement test with "Later" (AC3, AC5) |
-| `/learning-path`          | Main page (AC21)                                                                  |
+| `/learning-path`          | Main page (AC21), and the starter week (AC38)                                     |
 | `/learning-path/progress` | Two tabs: figures of AC30, history of AC50                                        |
 
-All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. `/learning-path` gets an entry in the navigation bar and the mobile menu.
+All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. "Learning path" and "Progress" are the first two entries of the sidebar and of the bottom bar on phones; the frame itself belongs to [learner-redesign](../learner-redesign/design.md), which is built before delivery 2.
 
 ### 3.2. New Feature Folder
 
 `src/features/learning-path/`: `learning-path.api.ts`, `.query.ts`, `.type.ts`, `.schema.ts`, `.constants.ts` and `components/`:
 
 - `onboarding/`: `survey-wizard` (progress bar, back, defaults of AC3, one request at the end), one component per screen, `test-offer`.
-- `home/`: `today-session`, `week-progress`, `step-card`, `open-test-card`, `tight-exam-alert`, `level-hint`, `starter-banner`, `path-details` (collapsed).
-- `goal-dialog` (reuses the screens of the survey as fields), `level-test-result`, `redo-comparison`, `progress/`, `history/`.
-- `news-toast`: shows the news not seen on this device (keys kept in `localStorage`) and the congratulation screen for a passed milestone.
+- `home/`: `road` (stops of the step) and `journey-road` (milestones), which share `road-stop`; `today-session`, `week-card`, `goal-card`, `path-notices` (tight exam, open test, suggested level), `starter-view`.
+- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `milestone-passed`, `progress/`, `history/`.
+- `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, `milestone-passed` for a milestone.
+
+The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey and the goal dialog.
 
 ### 3.3. Onboarding Gate
 
@@ -272,7 +289,7 @@ All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. `/l
 | Mock test room                   | Labels for the two new types; the text "free, about 7 minutes" before the start. The room itself is reused                                                                           |
 | Mock test result                 | For a level test: `level-test-result` on top, no refund text, a free retry when it failed (AC9, AC11)                                                                                |
 | Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab does not change: it already lists every practice answer to the question |
-| Profile                          | A changed target or exam date invalidates the learning path query                                                                                                                    |
+| Profile                          | Target band and exam date leave the form (AC26); done with the redesign of the account page                                                                                          |
 | Ledger                           | Texts of the two reward keys                                                                                                                                                         |
 | Admin topics, questions, imports | Difficulty field, column and filter (AC28)                                                                                                                                           |
 

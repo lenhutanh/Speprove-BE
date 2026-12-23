@@ -2,6 +2,7 @@
 
 > Repositories: `speprove-be` (**[BE]**) and `speprove-fe` (**[FE]**). This file holds the API contract and the screen rules; AC numbers are shared by both repos.
 > Status: **Approved** (steps 1 and 2, 2026-12-23), with the decisions of section 7. This version replaces the earlier ones of the same day.
+> Amended on 2026-12-24, after the owner approved the screen designs (Q14): 2.1.3, 2.2.6, AC3, AC14, AC21, AC26, AC45, AC47, Q9.
 
 ---
 
@@ -15,7 +16,7 @@ A learner answers a short survey after creating an account and says where they s
 
 2.1.1. After `POST /auth/verify-register` the learner is sent to `/login`, signs in again and lands on the marketing home page. Nothing tells them what to do first.
 2.1.2. A new account has 50 credits today (`FREE_SIGNUP_BALANCE`); this spec raises it to 100 (AC42). A full mock test has 14 questions and costs 100 (seed price), so a new learner cannot measure their level with it and still practice.
-2.1.3. `Account.targetBand` and `Account.examDate` exist ([profile-fields](../profile-fields/requirements.md)) and are only shown on the profile page. That spec left their use in exam picking out of scope; this spec adds it.
+2.1.3. `Account.targetBand` and `Account.examDate` exist ([profile-fields](../profile-fields/requirements.md)) and are only shown on the profile page. That spec left their use in exam picking out of scope; this spec adds it and moves their editing to the learning path page (AC26).
 2.1.4. A completed mock test result offers no next exercise. The endpoints under `/attempt/stats` and `/mock-test/stats` need `ATTEMPT:LIST`, so a learner has no view of their own progress.
 2.1.5. `MockTestService` already picks random questions from the active forecast, stores snapshots, resumes an open session, scores and aggregates by criterion and by part.
 2.1.6. `Question` and `Topic` have no difficulty.
@@ -34,7 +35,7 @@ A learner answers a short survey after creating an account and says where they s
 
 2.2.5. The content model stays as it is. A forecast holds two kinds of unit: a **topic** with its Part 1 questions, and a **cue card** (the Part 2 question) with its Part 3 questions. A cue card remains a `Question` of part 2, because a learner answers it: attempts, vocabulary, audio and forecast links all point to a `questionId`. A separate `CueCard` model was rejected for this reason in [question-bank](../question-bank/design.md), clause 1.2. The difficulty belongs to the unit (AC27), and the learning path reads units only through `ContentUnitService`, so it does not depend on how they are stored.
 
-2.2.6. Long plans discourage learners. The hours and the number of weeks stay inside the system: the screen shows today's session and a step of 2 weeks, and the full plan only on request (AC21, AC46).
+2.2.6. Long plans discourage learners. The main page shows today's session and a road of 2 weeks. The road of the whole plan, with its weeks, is one press away (AC21, AC46), and the weeks of the first half band also stand beside each pace, because they help to choose one (AC3).
 
 ### 2.3. Terms
 
@@ -104,7 +105,7 @@ flowchart TD
   | Study days                      | 3 to 7 weekdays                          | Monday, Wednesday, Friday                                                          |
   | Pace                            | `LIGHT`, `NORMAL`, `FAST`                | `NORMAL`                                                                           |
 
-  The target screen says that it can be changed at any time. The pace screen shows the hours and the expected credits per week of the choice (AC47).
+  The target screen says that it can be changed at any time. The pace screen shows, for each pace, the minutes of a session, the weeks for the first half band and the expected credits per week (AC47).
 
 - **AC4.** [BE] The survey is saved on the server in one request, at the end. Target band and exam date are the existing account fields with their existing rules. WHEN a value is invalid, THEN `422` and nothing is saved.
 - **AC5.** [FE] WHEN the level is known after the survey (entered, or from recent answers by AC37), THEN the learning path opens. WHEN not, THEN one screen offers the free placement test as the main button and "Later" as the second one. "Later" opens the starter week.
@@ -135,7 +136,7 @@ flowchart TD
 
   The wait before a new test after a lower result is half of the planned length, rounded up, and at least 4 weeks. A learner who reaches the band earlier moves on earlier (AC39). WHEN the target is not above the current level, THEN the path has one maintenance milestone without a test and suggests a higher target.
 
-- **AC14.** [BE] WHEN the exam date leaves less time than the milestones need, THEN the path keeps only the milestones that fit (at least one), is marked as tight, and names the milestone that fits before the exam. [FE] The screen says so plainly and offers to change the target, the date, the study days or the pace.
+- **AC14.** [BE] WHEN the exam date leaves less time than the milestones need, THEN the path keeps only the milestones that fit (at least one), is marked as tight, and names the milestone that fits before the exam. [FE] The page says so plainly and links to the change of the goal (AC26).
 - **AC15.** [BE] Only the current week has detailed sessions. Later weeks show their milestone only, because their content depends on future scores.
 - **AC16.** [BE] Each week has one session per study day, a focus criterion and a focus part. Each session has as many blocks as the pace (2.3) and at least one scored task (`ANSWER`, `REDO` or `MOCK`). The focus is the lowest average of the learner's last 10 scored answers, the placement test included. The same focus criterion is not used more than 2 weeks in a row while another criterion is also below the target.
 - **AC17.** [BE] The focus criterion decides the tasks:
@@ -155,7 +156,14 @@ flowchart TD
 
 ### 4.4. Following the Path
 
-- **AC21.** [FE] The learning path page shows only three things: today's session (its tasks, minutes, price in credits, one start button, and the reason for the focus in one sentence), the progress of the week, and the current step with its reward ("3 sessions left, +20 credits"). The milestones, their planned length, the sessions left until the next test and the way to change the band, target, exam date, study days or pace are behind "See details". Three exceptions are always visible: the warning of a tight exam date (AC14), an open milestone test (AC40) and the suggestion of AC49. WHEN a learner signs in and has no `returnUrl`, THEN this page opens.
+- **AC21.** [FE] The learning path page shows four things: the **road** of the current step, today's session, the week and the goal.
+  - The road has one stop per session of the step (done, next, later with its day) and ends at the reward ("+20"). A red pin marks where the learner stands. A second tab, "Whole journey", shows the milestones from the current level to the target with their planned weeks and rewards.
+  - Today's session shows its tasks, minutes and price in credits, one start button, and the reason for the focus in one sentence.
+  - The week shows the study days with their state, and says that a missed session waits until Sunday.
+  - The goal shows the target, the current level and the exam date, with one button to change them (AC26).
+  - Three notices are always visible when they apply: a tight exam date (AC14), an open milestone test (AC40) and the suggestion of AC49.
+  - On a phone the road fills the page and today's session is a bar at the bottom that opens its tasks.
+  - WHEN a learner signs in and has no `returnUrl`, THEN this page opens.
 - **AC22.** [BE] WHEN an answer to the question of an `ANSWER` or `REDO` task, or a mock test of the type of a `MOCK` task, is submitted after the task became available and is scored, THEN the task is done without any action of the learner. A failed scoring does not complete a task. A `VOCAB` task is marked by the learner.
 - **AC23.** [BE] WHEN a study day is missed, THEN its session stays next in line for the rest of that week. Only one session is shown at a time, and sessions left at the end of the week are dropped, not added to the next week.
 - **AC24.** [BE] WHEN a week ends, THEN the next one is built from the latest scores (AC16 to AC19). A learner who comes back after several weeks gets one new week, not the weeks they missed.
@@ -163,9 +171,9 @@ flowchart TD
 - **AC39.** [BE] The milestone test opens early WHEN the average of the last 10 scored answers of the milestone reaches its band and at least 4 weeks have passed since the last test, or since the path started when there was no test.
 - **AC40.** [BE] An open milestone test has no deadline: not taking it is never a failed test, the weekly sessions go on, and a test that was interrupted can be resumed. [FE] The page shows the open test above today's session, and the learner takes it when they want.
 - **AC41.** [BE] WHEN the result is at or above the milestone, THEN the path moves to the first milestone above the result. WHEN it is lower, THEN the learner stays in the milestone and never goes down; a new test opens after the wait of AC13, counted from the day the test was taken, when half of the study time planned for that wait is done, or early by AC39. WHEN the target is reached, THEN the path is completed and a higher target is suggested.
-- **AC26.** [BE] WHEN the learner changes the band, the target or the exam date (the last two also on the profile page), the study days or the pace, THEN the path is computed again **from the current level**, which is the last one entered or measured. Practice inside an unfinished milestone does not count as a reached band. What stays: passed milestones, scores, finished weeks, credits, the step, and the study time already done in the current milestone when that milestone is still in the path. What is built again: the remaining milestones, their length, the opening of the test, and the sessions of this week that have no finished task. WHEN the exam date has passed, THEN the path pauses and asks for a new date.
+- **AC26.** [BE] WHEN the learner changes the band, the target, the exam date, the study days or the pace, THEN the path is computed again **from the current level**, which is the last one entered or measured. Practice inside an unfinished milestone does not count as a reached band. What stays: passed milestones, scores, finished weeks, credits, the step, and the study time already done in the current milestone when that milestone is still in the path. What is built again: the remaining milestones, their length, the opening of the test, and the sessions of this week that have no finished task. WHEN the exam date has passed, THEN the path pauses and asks for a new date. [FE] All of them are changed in one place, on the learning path page, and no longer on the profile page. The form shows the weeks to the target and to the next milestone and the expected credits per week before the learner saves.
 - **AC46.** [BE] WHEN the sessions of a step are done (2.3), THEN the learner gets 20 credits, once for that step, and the next step starts. A step has no test and no deadline. The sessions of the starter week count.
-- **AC47.** [BE] The expected credits per week of each pace and number of study days come from the server, from the current prices and the same recipe that builds a week, so the survey never shows a figure the path does not follow.
+- **AC47.** [BE] The expected credits per week and the planned weeks of each pace and number of study days come from the server, from the current prices and the same rules that build the path, so a screen never shows a figure the path does not follow.
 
 ### 4.5. Difficulty of Content
 
@@ -184,7 +192,7 @@ flowchart TD
 - **AC42.** [BE] WHEN an account is created, by OTP or by Google, THEN it gets 100 credits instead of 50, recorded in the ledger as today. Existing accounts get nothing more.
 - **AC43.** [BE] WHEN a milestone test moves the path forward, THEN the learner gets 50 credits: once per test, also when the result passes several milestones, and once per band value for the whole life of the account, also when the path is built again.
 - **AC44.** [BE] A reward is a ledger row with its own reason, written in the same transaction as the balance. Two events at the same time give one reward. Every reward needs scored answers; there is none for signing in or for a full calendar week.
-- **AC45.** [FE] The page shows the next reward before it is earned, a message when one is given, and a congratulation screen when a milestone is passed or the target is reached.
+- **AC45.** [FE] The page shows the next reward before it is earned and a message when one is given. WHEN a milestone is passed, THEN a congratulation screen shows the old and the new band, the weeks and sessions it took, the criterion that grew most and the reward. WHEN it is the target, THEN the screen suggests a higher one.
 
 ### 4.8. Quality
 
@@ -203,7 +211,7 @@ Request and response shapes are fixed in `design.md`.
 | `POST /auth/verify-register`           | Changed: also signs in (AC1)                                              | as today            |
 | `GET /learning-path/me`                | State, path, current week, today's session                                | `401`               |
 | `PUT /learning-path/goal`              | Save the survey or change the band, target, exam date, study days or pace | `401`, `422`        |
-| `GET /learning-path/pace-options`      | Minutes and expected credits per week of each pace (AC47)                 | `401`               |
+| `GET /learning-path/pace-options`      | Minutes, planned weeks and expected credits of each pace (AC47)           | `401`               |
 | `POST /learning-path/test`             | Start or resume the placement or milestone test                           | `401`, `409`        |
 | `PUT /learning-path/task/:id/complete` | Mark a `VOCAB` task as done                                               | `401`, `404`, `409` |
 | `GET /learning-path/progress`          | Figures of AC30                                                           | `401`               |
@@ -235,8 +243,9 @@ Request and response shapes are fixed in `design.md`.
 - **Q6. When to test:** once per milestone, not every 4 weeks. Open from the last week without a deadline, early for a fast learner (AC25, AC39 to AC41). Needed by everyone, also by a learner who entered a band.
 - **Q7. Credits given:** 100 for a new account, 20 for each step of 2 weeks, 50 for a passed milestone (AC42, AC43, AC46). No reward for the first session or per calendar week.
 - **Q8. Study time:** the learner chooses study days and one pace for all of them (15, 30 or 45 minutes), not hours per week. Default `NORMAL` (AC3).
-- **Q9. Not discouraging:** the page shows today, the week and a 2-week step. The long plan is shown on request (AC21, AC46).
+- **Q9. Not discouraging:** the page shows today, the week and a 2-week road. The long plan is shown on request (AC21, AC46).
 - **Q10. Level:** a learner who knows their band enters it and takes no placement test; the others take the test or let 5 scored answers show it (AC5, AC37, AC48). The learner can change it at any time.
 - **Q11. Changing the goal:** the path is computed again from the current level, not from daily scores; finished work stays (AC26).
 - **Q12. Answers:** one `Attempt` collection for practice inside and outside the path, with an enum for the kind of answer instead of a flag (AC35). Free practice stays as it is.
 - **Q13. History:** the finished weeks of the path can be read again (AC50).
+- **Q14. Screens (2026-12-24):** the screens follow the approved designs: light and dark, desktop and phone, with a sidebar for a signed-in learner. The sidebar and the redesign of the existing screens are a separate spec, [learner-redesign](../learner-redesign/requirements.md).
