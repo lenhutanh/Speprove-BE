@@ -1,39 +1,49 @@
 import 'reflect-metadata'
-import { PermissionGroup } from '../modules/account/permission-group/permission-group.model'
-import { Permission } from '../modules/account/permission/permission.model'
-import { Group } from '../modules/account/group/group.model'
-import { connectDB } from '~/config/mongodb.config'
-import bcrypt from 'bcrypt'
+import mongoose from 'mongoose'
+import { closeDB, connectDB } from '~/config/mongodb.config'
 import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
-import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { Account } from '~/modules/account/account.model'
-import { Forecast } from '~/modules/content/forecast/forecast.model'
-import { Question } from '~/modules/content/question/question.model'
-import { Session } from '~/modules/auth/session/session.model'
-import { Topic } from '~/modules/content/topic/topic.model'
-import { Voice } from '~/modules/content/voice/voice.model'
-import { File } from '~/modules/file/file.model'
-import { CreditPackage } from '~/modules/billing/package/credit-package.model'
+import { GROUP_NAME } from '~/modules/account/group/group.constants'
+import { Group } from '~/modules/account/group/group.model'
+import { PermissionGroup } from '~/modules/account/permission-group/permission-group.model'
+import { Permission } from '~/modules/account/permission/permission.model'
 import { CREDIT_PACKAGE_STATUS } from '~/modules/billing/package/credit-package.constants'
+import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { computePoints } from '~/modules/billing/package/credit-package.util'
 import { PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
-import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
-import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
-import { Attempt } from '~/modules/practice/attempt/attempt.model'
-import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
-import { AttemptEvidence } from '~/modules/assessment/analysis/attempt-evidence.model'
-import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
-import { QuestionVocabulary } from '~/modules/content/vocabulary/question-vocabulary.model'
-import { Vocabulary } from '~/modules/content/vocabulary/vocabulary.model'
-import { GeneratedAudio } from '~/modules/tts/generated-audio.model'
-import { Payment } from '~/modules/billing/payment/payment.model'
-import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
-import { AccountProvider } from '~/modules/auth/social-identity/account-provider.model'
 import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
+import { Voice } from '~/modules/content/voice/voice.model'
+
+import '~/modules/assessment/analysis/attempt-analysis.model'
+import '~/modules/assessment/analysis/attempt-evidence.model'
+import '~/modules/auth/session/session.model'
+import '~/modules/auth/social-identity/account-provider.model'
+import '~/modules/billing/payment/payment.model'
+import '~/modules/billing/wallet/credit-log.model'
+import '~/modules/content/forecast/forecast.model'
+import '~/modules/content/forecast-question/forecast-question.model'
+import '~/modules/content/forecast-topic/forecast-topic.model'
+import '~/modules/content/question/question.model'
+import '~/modules/content/topic/topic.model'
+import '~/modules/content/vocabulary/question-vocabulary.model'
+import '~/modules/content/vocabulary/vocabulary.model'
+import '~/modules/file/file.model'
+import '~/modules/notification/device-token/device-token.model'
+import '~/modules/notification/notification.model'
+import '~/modules/practice/attempt/attempt.model'
+import '~/modules/practice/mock-test/mock-test.model'
+import '~/modules/tts/generated-audio.model'
+import '~/modules/voice-room/voice-room.model'
 
 type PermissionSeed = { code: string; name: string; description: string }
 type PermissionCatalogEntry = { group: string; permissions: PermissionSeed[] }
+
+export const SEED_ADMIN_EMAIL = 'admin@speprove.com'
+export const SEED_ADMIN_NAME = 'Speprove Admin'
+export const DEFAULT_ADMIN_PASSWORD_HASH = '$2b$10$YFFSZZVA7SU/xfB/fAWW8.7cOv3VccXK6DnZkcY3clrKU/Z69KyHC'
+
+const BCRYPT_HASH_PREFIX = /^\$2[aby]\$\d{2}\$/
 
 const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   {
@@ -182,123 +192,212 @@ const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   }
 ]
 
-export const seedData = async () => {
-  try {
-    await connectDB()
+const CREDIT_PACKAGES_SEED = [
+  { amount: 10000, bonusPercent: 0 },
+  { amount: 30000, bonusPercent: 10 },
+  { amount: 50000, bonusPercent: 15 },
+  { amount: 100000, bonusPercent: 20 }
+] as const
 
-    await Promise.all([
-      PermissionGroup.deleteMany({}),
-      Permission.deleteMany({}),
-      Group.deleteMany({}),
-      Account.deleteMany({}),
-      Forecast.deleteMany({}),
-      Question.deleteMany({}),
-      Session.deleteMany({}),
-      Topic.deleteMany({}),
-      Voice.deleteMany({}),
-      File.deleteMany({}),
-      CreditPackage.deleteMany({}),
-      PricingRule.deleteMany({}),
-      ForecastTopic.deleteMany({}),
-      ForecastQuestion.deleteMany({}),
-      Attempt.deleteMany({}),
-      AttemptAnalysis.deleteMany({}),
-      AttemptEvidence.deleteMany({}),
-      MockTest.deleteMany({}),
-      Vocabulary.deleteMany({}),
-      QuestionVocabulary.deleteMany({}),
-      GeneratedAudio.deleteMany({}),
-      Payment.deleteMany({}),
-      CreditLog.deleteMany({}),
-      AccountProvider.deleteMany({})
-    ])
+const VOICES_SEED = [
+  {
+    name: 'Aria',
+    voiceCode: 'en-US-AriaNeural',
+    gender: VOICE_GENDER.FEMALE,
+    locale: 'en-US',
+    speed: 1.0,
+    pitch: 0,
+    status: VOICE_STATUS.ACTIVE,
+    isDefault: true
+  },
+  {
+    name: 'Guy',
+    voiceCode: 'en-US-GuyNeural',
+    gender: VOICE_GENDER.MALE,
+    locale: 'en-US',
+    speed: 0.95,
+    pitch: 0,
+    status: VOICE_STATUS.ACTIVE,
+    isDefault: false
+  }
+] as const
 
-    console.log('✅ Đã xóa sạch các collection trong Database.')
+const resolveAdminPasswordHash = (): string => {
+  const fromEnv = process.env.SEED_ADMIN_PASSWORD_HASH?.trim()
+  if (!fromEnv) return DEFAULT_ADMIN_PASSWORD_HASH
+  if (!BCRYPT_HASH_PREFIX.test(fromEnv)) {
+    throw new Error('SEED_ADMIN_PASSWORD_HASH must be a valid bcrypt hash')
+  }
+  return fromEnv
+}
 
-    const permissionIds = []
-    for (const { group, permissions } of PERMISSION_CATALOG) {
-      const permissionGroup = await PermissionGroup.create({ name: group })
-      const created = await Permission.insertMany(
-        permissions.map((permission) => ({ ...permission, permissionGroupId: permissionGroup._id }))
-      )
-      permissionIds.push(...created.map((permission) => permission._id))
+export const syncAllIndexes = async (): Promise<number> => {
+  const models = Object.values(mongoose.models)
+  let failed = 0
+
+  for (const model of models) {
+    try {
+      const dropped = await model.syncIndexes()
+      const note = dropped.length > 0 ? `dropped: ${dropped.join(', ')}` : 'in sync'
+      console.log(`[db:seed] index ${model.modelName}: ${note}`)
+    } catch (error) {
+      failed += 1
+      console.error(`[db:seed] index ${model.modelName}: failed`, error)
     }
+  }
 
-    const groups = await Group.insertMany([
-      {
-        name: GROUP_NAME.ADMIN,
-        description: 'Quản trị viên hệ thống',
-        permissionIds: permissionIds
-      },
-      {
-        name: GROUP_NAME.USER,
-        description: 'Người dùng',
-        permissionIds: []
-      }
-    ])
+  return failed
+}
 
-    await Account.create({
-      email: 'admin@example.com',
-      password: await bcrypt.hash('admin123654', 10),
-      fullName: 'Super Admin',
-      groupId: groups[0]._id,
-      isSuperAdmin: true,
-      status: ACCOUNT_STATUS.ACTIVE
-    })
+const seedPermissions = async () => {
+  const permissionIds: mongoose.Types.ObjectId[] = []
 
-    await Account.create({
-      email: 'user01@example.com',
-      password: await bcrypt.hash('user123654', 10),
-      fullName: 'Normal User',
-      groupId: groups[1]._id,
-      status: ACCOUNT_STATUS.ACTIVE
-    })
-
-    await CreditPackage.insertMany(
-      [
-        { amount: 10000, bonusPercent: 0 },
-        { amount: 30000, bonusPercent: 10 },
-        { amount: 50000, bonusPercent: 15 },
-        { amount: 100000, bonusPercent: 20 }
-      ].map((item) => ({
-        ...item,
-        points: computePoints(item.amount, item.bonusPercent),
-        status: CREDIT_PACKAGE_STATUS.ACTIVE
-      }))
+  for (const { group, permissions } of PERMISSION_CATALOG) {
+    const permissionGroup = await PermissionGroup.findOneAndUpdate(
+      { name: group },
+      { $setOnInsert: { name: group } },
+      { upsert: true, returnDocument: 'after' }
     )
 
-    await PricingRule.insertMany(PRICING_SEED.map((rule) => ({ ...rule })))
+    for (const permission of permissions) {
+      const doc = await Permission.findOneAndUpdate(
+        { code: permission.code },
+        {
+          $set: {
+            name: permission.name,
+            description: permission.description,
+            permissionGroupId: permissionGroup._id
+          }
+        },
+        { upsert: true, returnDocument: 'after' }
+      )
+      permissionIds.push(doc._id)
+    }
+  }
 
-    const seededVoices = await Voice.insertMany([
+  return permissionIds
+}
+
+const seedGroups = async (permissionIds: mongoose.Types.ObjectId[]) => {
+  const adminGroup = await Group.findOneAndUpdate(
+    { name: GROUP_NAME.ADMIN },
+    {
+      $set: { description: 'Quản trị viên hệ thống' },
+      $addToSet: { permissionIds: { $each: permissionIds } }
+    },
+    { upsert: true, returnDocument: 'after' }
+  )
+
+  await Group.findOneAndUpdate(
+    { name: GROUP_NAME.USER },
+    {
+      $set: { description: 'Người dùng' },
+      $setOnInsert: { permissionIds: [] }
+    },
+    { upsert: true, returnDocument: 'after' }
+  )
+
+  return adminGroup
+}
+
+const seedVoices = async () => {
+  let defaultVoice = await Voice.findOne({ isDefault: true })
+
+  for (const voice of VOICES_SEED) {
+    const makeDefault = voice.isDefault && !defaultVoice
+    const saved = await Voice.findOneAndUpdate(
+      { voiceCode: voice.voiceCode },
       {
-        name: 'Aria',
-        voiceCode: 'en-US-AriaNeural',
-        gender: VOICE_GENDER.FEMALE,
-        locale: 'en-US',
-        speed: 1.0,
-        pitch: 0,
-        status: VOICE_STATUS.ACTIVE,
-        isDefault: true
+        $set: {
+          name: voice.name,
+          gender: voice.gender,
+          locale: voice.locale,
+          speed: voice.speed,
+          pitch: voice.pitch,
+          status: voice.status
+        },
+        $setOnInsert: { isDefault: makeDefault }
       },
-      {
-        name: 'Guy',
-        voiceCode: 'en-US-GuyNeural',
-        gender: VOICE_GENDER.MALE,
-        locale: 'en-US',
-        speed: 0.95,
-        pitch: 0,
-        status: VOICE_STATUS.ACTIVE,
-        isDefault: false
-      }
-    ])
-    console.log(`✅ Khởi tạo các Voice thành công: ${seededVoices.map((v) => v.name).join(', ')}`)
+      { upsert: true, returnDocument: 'after' }
+    )
+    if (saved.isDefault) defaultVoice = saved
+  }
 
-    console.log('🎉 Quá trình seeding dữ liệu cơ bản đã hoàn tất thành công!')
-    process.exit(0)
-  } catch (error: any) {
-    console.error('❌ Lỗi script seedData:', error)
-    process.exit(1)
+  return defaultVoice
+}
+
+const seedSuperAdmin = async (
+  adminGroupId: mongoose.Types.ObjectId,
+  defaultVoiceId: mongoose.Types.ObjectId | undefined
+) => {
+  await Account.findOneAndUpdate(
+    { email: SEED_ADMIN_EMAIL },
+    {
+      $set: {
+        email: SEED_ADMIN_EMAIL,
+        password: resolveAdminPasswordHash(),
+        fullName: SEED_ADMIN_NAME,
+        groupId: adminGroupId,
+        isSuperAdmin: true,
+        status: ACCOUNT_STATUS.ACTIVE,
+        deletedAt: null,
+        ...(defaultVoiceId ? { selectedVoiceId: defaultVoiceId } : {})
+      },
+      $setOnInsert: { balance: 0 }
+    },
+    { upsert: true, returnDocument: 'after' }
+  )
+}
+
+const seedBilling = async () => {
+  for (const item of CREDIT_PACKAGES_SEED) {
+    await CreditPackage.findOneAndUpdate(
+      { amount: item.amount },
+      {
+        $set: {
+          bonusPercent: item.bonusPercent,
+          points: computePoints(item.amount, item.bonusPercent),
+          status: CREDIT_PACKAGE_STATUS.ACTIVE
+        }
+      },
+      { upsert: true, returnDocument: 'after' }
+    )
+  }
+
+  for (const rule of PRICING_SEED) {
+    await PricingRule.findOneAndUpdate(
+      { type: rule.type, part: rule.part },
+      { $set: { points: rule.points } },
+      { upsert: true, returnDocument: 'after' }
+    )
   }
 }
 
-seedData()
+export const seedDatabase = async (options: { syncIndexes?: boolean } = {}): Promise<{ failedIndexes: number }> => {
+  const failedIndexes = options.syncIndexes === false ? 0 : await syncAllIndexes()
+  const permissionIds = await seedPermissions()
+  const adminGroup = await seedGroups(permissionIds)
+  const defaultVoice = await seedVoices()
+  await seedSuperAdmin(adminGroup._id, defaultVoice?._id)
+  await seedBilling()
+
+  return { failedIndexes }
+}
+
+const runCli = async (): Promise<void> => {
+  await connectDB()
+  try {
+    const { failedIndexes } = await seedDatabase()
+    console.log('[db:seed] Bootstrap data seeded successfully')
+    if (failedIndexes > 0) process.exitCode = 1
+  } finally {
+    await closeDB()
+  }
+}
+
+if (require.main === module) {
+  runCli().catch((error: unknown) => {
+    console.error('[db:seed] Failed:', error)
+    process.exit(1)
+  })
+}
