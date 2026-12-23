@@ -123,7 +123,10 @@ export class LearningPathService {
       const { balance } = await this.accountService.getGoal(userId)
       return this.learningPathMapper.toSurveyResponse(balance)
     }
-    const doneInStep = await this.weekRepository.findDoneSessions(userId, synced.path.step.sessionsDone)
-    return this.learningPathMapper.toResponse(synced, doneInStep, toPathPrices(rules))
+    const [doneInStep, beingScored] = await Promise.all([
+      this.weekRepository.findDoneSessions(userId, synced.path.step.sessionsDone),
+      this.learnerResultService.listQuestionsBeingScored(userId)
+    ])
+    return this.learningPathMapper.toResponse(synced, { doneInStep, beingScored }, toPathPrices(rules))
   }
 }

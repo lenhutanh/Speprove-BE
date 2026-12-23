@@ -188,6 +188,20 @@ describe('sync of the learning path', () => {
       expect(words.done).toBe(false)
     })
 
+    it('[AC22] marks the task whose answer waits for its score, and not the repeat of the same question', async () => {
+      const userId = await newLearner()
+      const { session } = await save(userId, { speakingBand: 5 })
+      const redo = session!.tasks.find((task) => task.type === 'REDO')!
+      await addAnswer(userId, new Date(), { questionId: redo.question!.id, status: 'SCORING' })
+
+      const { tasks } = (await paths().getMine(userId)).session!
+      const sameQuestion = tasks.filter((task) => task.question?.id === redo.question!.id && task.type !== 'VOCAB')
+      expect(sameQuestion.map(({ type, done, scoring }) => ({ type, done, scoring }))).toEqual([
+        { type: 'ANSWER', done: false, scoring: true },
+        { type: 'REDO', done: false, scoring: false }
+      ])
+    })
+
     it('[AC23, AC24] a missed session waits until the week ends, then one new week is built', async () => {
       const userId = await newLearner()
       const { session } = await save(userId, { speakingBand: 5 })

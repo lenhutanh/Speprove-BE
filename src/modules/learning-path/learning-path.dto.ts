@@ -19,6 +19,8 @@ export type PathTaskDto = {
   part: PartKind
   points: number
   done: boolean
+  /** An answer was sent and waits for its score, so the learner does not pay for it twice */
+  scoring: boolean
   wordCount: number
   question: {
     id: string

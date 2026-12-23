@@ -44,6 +44,15 @@ export class LearnerResultService {
     }))
   }
 
+  /** The question of every answer that waits for its score, the oldest first. */
+  public async listQuestionsBeingScored(userId: string): Promise<string[]> {
+    const attempts = await this.attemptRepository.findMany(
+      { userId, status: { $in: [ATTEMPT_STATUS.PENDING, ATTEMPT_STATUS.SCORING] } },
+      { sort: { createdAt: 1 }, limit: MAX_READ, select: 'questionId' }
+    )
+    return attempts.map((attempt) => attempt.questionId)
+  }
+
   public async listCompletedMockTests(userId: string, since: Date): Promise<CompletedMockTestDto[]> {
     const tests = await this.mockTestRepository.findMany(
       {

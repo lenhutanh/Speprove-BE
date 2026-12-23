@@ -255,7 +255,7 @@ type LearningPathDto = {
 
 `journey.milestones` holds the passed ones and those that fit before the exam, at least the current one (AC14). `tight.reachableBand` is `null` when not even the first one fits. The reward is 0 for a band that was already paid. The strongest and the weakest criterion are read from `criteria` by the web app.
 
-A finished stop of the road carries its `session`, so a press on it shows the results of that day.
+A finished stop of the road carries its `session`, so a press on it shows the results of that day. `TaskDto.scoring` is true while an answer to the question of the task waits for its score: the page then does not offer to answer (and pay) again.
 
 `TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
 
