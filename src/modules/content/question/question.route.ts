@@ -3,7 +3,7 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { rateLimitMiddleware } from '~/core/middlewares/rate-limiter.middleware'
-import { QUESTION_IMPORT_RATE, QUESTION_MESSAGES, QUESTION_PERMISSION } from './question.constants'
+import { QUESTION_IMPORT_RATE, QUESTION_MESSAGES } from './question.constants'
 import { QuestionController } from './question.controller'
 import { idParamSchema } from '~/core/persistence/base.validation'
 import {
@@ -22,13 +22,13 @@ router
   .route('/')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('QUESTION:LIST'),
     validateMiddleware(getQuestionsSchema),
     bindHandler(QuestionController, 'getList')
   )
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('QUESTION:CREATE'),
     validateMiddleware(createQuestionSchema),
     bindHandler(QuestionController, 'createNew')
   )
@@ -44,7 +44,7 @@ router
       false,
       QUESTION_MESSAGES.IMPORT_RATE
     ),
-    authMiddleware.hasPermission(QUESTION_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('QUESTION:CREATE'),
     validateMiddleware(importQuestionsSchema),
     bindHandler(QuestionController, 'importContents')
   )
@@ -58,7 +58,7 @@ router
   .route('/activate-drafts')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('QUESTION:UPDATE'),
     validateMiddleware(activateDraftsSchema),
     bindHandler(QuestionController, 'activateDrafts')
   )
@@ -67,19 +67,19 @@ router
   .route('/:id')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('QUESTION:VIEW'),
     validateMiddleware(idParamSchema),
     bindHandler(QuestionController, 'getById')
   )
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('QUESTION:UPDATE'),
     validateMiddleware(updateQuestionSchema),
     bindHandler(QuestionController, 'update')
   )
   .delete(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('QUESTION:DELETE'),
     validateMiddleware(idParamSchema),
     bindHandler(QuestionController, 'deleteDraft')
   )
@@ -88,7 +88,7 @@ router
   .route('/:id/status')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(QUESTION_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('QUESTION:UPDATE'),
     validateMiddleware(updateQuestionStatusSchema),
     bindHandler(QuestionController, 'setStatus')
   )

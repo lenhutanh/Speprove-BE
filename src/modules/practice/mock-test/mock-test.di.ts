@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { MockTestRepository } from './mock-test.repository'
+import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
 export const registerMockTestModule = () => {
-  container.registerSingleton(TOKENS.IMockTestRepository, MockTestRepository)
+  container.registerSingleton(MOCK_TEST_TOKENS.IMockTestRepository, MockTestRepository)
 }

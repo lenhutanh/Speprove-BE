@@ -13,7 +13,6 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { ForecastController } from './forecast.controller'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
-import { FORECAST_LIST_PERMISSION } from './forecast.constants'
 
 const router = express.Router()
 
@@ -35,7 +34,7 @@ router
   .route('/all')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(FORECAST_LIST_PERMISSION),
+    authMiddleware.hasPermission('FORECAST:LIST'),
     validateMiddleware(forecastAdminQuerySchema),
     bindHandler(ForecastController, 'listAll')
   )

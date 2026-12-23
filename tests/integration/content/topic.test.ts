@@ -7,7 +7,7 @@ import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
 
 const asAdmin = {
-  Authorization: `Bearer ${accessTokenFor(['TOPIC:CREATE', 'TOPIC:UPDATE', 'TOPIC:LIST'])}`
+  Authorization: `Bearer ${accessTokenFor(['TOPIC:CREATE', 'TOPIC:UPDATE', 'TOPIC:LIST', 'TOPIC:VIEW', 'TOPIC:DELETE'])}`
 }
 const tooLong = (max: number) => 'a'.repeat(max + 1)
 
@@ -159,5 +159,16 @@ describe('topic', () => {
       const refused = await request(app)[method](`/api/v1${path}`).set(nobody)
       expect([refused.status, refused.body.errorCode], path).toEqual([403, 'PERM_001'])
     }
+  })
+
+  it('the detail needs TOPIC:VIEW and the delete needs TOPIC:DELETE, not the list or the update', async () => {
+    const id = await newTopic()
+    const without = (code: string) => ({
+      Authorization: `Bearer ${accessTokenFor(['TOPIC:CREATE', 'TOPIC:UPDATE', 'TOPIC:LIST', 'TOPIC:VIEW', 'TOPIC:DELETE'].filter((c) => c !== code))}`
+    })
+
+    expect((await request(app).get(`/api/v1/topic/${id}`).set(without('TOPIC:VIEW'))).status).toBe(403)
+    expect((await request(app).delete(`/api/v1/topic/${id}`).set(without('TOPIC:DELETE'))).status).toBe(403)
+    expect(await Topic.countDocuments()).toBe(1)
   })
 })

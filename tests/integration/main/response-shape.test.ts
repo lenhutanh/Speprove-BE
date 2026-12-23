@@ -1,7 +1,6 @@
 import request from 'supertest'
 import { Types } from 'mongoose'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { STATUS } from '~/core/persistence/status.constants'
 import { createApp } from '~/main/app'
 import { Account } from '~/modules/account/account.model'
 import { Group } from '~/modules/account/group/group.model'

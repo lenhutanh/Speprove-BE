@@ -1,6 +1,5 @@
 import { inject, singleton } from 'tsyringe'
 import { env } from '~/config/env.config'
-import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { logger } from '~/core/logging/logger'
@@ -38,7 +37,7 @@ export interface StoreBufferInput {
 @singleton()
 export class FileService {
   constructor(
-    @inject(TOKENS.IFileRepository)
+    @inject(FILE_TOKENS.IFileRepository)
     private readonly fileRepository: IFileRepository,
     @inject(FILE_TOKENS.IStorageProvider)
     private readonly storageProvider: IStorageProvider,

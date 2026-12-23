@@ -24,16 +24,20 @@ import { IForecastTopicRepository } from '~/modules/content/forecast-topic/forec
 import { IForecastQuestionRepository } from '~/modules/content/forecast-question/forecast-question.repository.interface'
 import { PART_KIND } from '~/modules/content/question/question.constants'
 import { FILE_PURPOSE, FileService } from '~/modules/file/public'
+import { FORECAST_TOKENS } from '~/modules/content/forecast/forecast.constants'
+import { FORECAST_TOPIC_TOKENS } from '~/modules/content/forecast-topic/forecast-topic.constants'
+import { FORECAST_QUESTION_TOKENS } from '~/modules/content/forecast-question/forecast-question.constants'
 
 @singleton()
 export class ForecastService {
   constructor(
-    @inject(TOKENS.IForecastRepository) private readonly forecastRepository: IForecastRepository,
+    @inject(FORECAST_TOKENS.IForecastRepository) private readonly forecastRepository: IForecastRepository,
     private readonly forecastMapper: ForecastMapper,
     private readonly topicService: TopicService,
     private readonly questionService: QuestionService,
-    @inject(TOKENS.IForecastTopicRepository) private readonly forecastTopicRepository: IForecastTopicRepository,
-    @inject(TOKENS.IForecastQuestionRepository)
+    @inject(FORECAST_TOPIC_TOKENS.IForecastTopicRepository)
+    private readonly forecastTopicRepository: IForecastTopicRepository,
+    @inject(FORECAST_QUESTION_TOKENS.IForecastQuestionRepository)
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     private readonly fileService: FileService

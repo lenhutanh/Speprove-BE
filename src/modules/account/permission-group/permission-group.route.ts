@@ -1,10 +1,10 @@
 import express from 'express'
+import { bindHandler } from '~/core/http/bind-handler'
+import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
-import { createPermissionGroupSchema, updatePermissionGroupSchema } from './permission-group.validation'
-import { bindHandler } from '~/core/http/bind-handler'
 import { PermissionGroupController } from './permission-group.controller'
-import { authMiddleware } from '~/core/middlewares/auth.middleware'
+import { createPermissionGroupSchema, updatePermissionGroupSchema } from './permission-group.validation'
 
 const router = express.Router()
 
@@ -24,12 +24,6 @@ router
 
 router
   .route('/:id')
-  .get(
-    authMiddleware.isAuthorized,
-    authMiddleware.hasPermission('PERMISSION_GROUP:VIEW'),
-    validateMiddleware(idParamSchema),
-    bindHandler(PermissionGroupController, 'getById')
-  )
   .put(
     authMiddleware.isAuthorized,
     authMiddleware.hasPermission('PERMISSION_GROUP:UPDATE'),

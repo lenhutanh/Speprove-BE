@@ -1,10 +1,10 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { ILLMProvider } from '../llm/llm.provider.interface'
 import type { AssessmentWord, Evaluation, SpeechAnalysis } from '../../analysis/evaluation.types'
 
 import { EvaluatorPromptBuilder } from './evaluator-prompt.builder'
 import { EvaluatorResponseParser } from './evaluator-response.parser'
+import { ASSESSMENT_TOKENS } from '~/modules/assessment/assessment.constants'
 export type EvaluateInput = {
   transcript: string
   question: string
@@ -22,7 +22,7 @@ export type EvaluatorOutput = {
 @singleton()
 export class LLMEvaluator {
   constructor(
-    @inject(TOKENS.ILLMProvider) private readonly llmProvider: ILLMProvider,
+    @inject(ASSESSMENT_TOKENS.ILLMProvider) private readonly llmProvider: ILLMProvider,
     private readonly promptBuilder: EvaluatorPromptBuilder,
     private readonly responseParser: EvaluatorResponseParser
   ) {}

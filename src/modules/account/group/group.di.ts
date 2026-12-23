@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { GroupRepository } from './group.repository'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
 
 export const registerGroupModule = () => {
-  container.registerSingleton(TOKENS.IGroupRepository, GroupRepository)
+  container.registerSingleton(GROUP_TOKENS.IGroupRepository, GroupRepository)
 }

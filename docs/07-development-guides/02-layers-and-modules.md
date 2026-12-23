@@ -34,7 +34,7 @@ flowchart LR
 | Model | `*.model.ts` | Mongoose schema, indexes | Be imported by another module |
 | DI | `*.di.ts` | Registers interface tokens in `register<Module>Module` | Contain logic |
 
-2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token and injected by that token. A token used by one module lives in that module (`billing/billing.constants.ts`: `BILLING_TOKENS`); `src/core/di/di.constants.ts` keeps only the tokens shared by several modules or defined by `core`. `src/main/container.ts` calls every module's register function.
+2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token and injected by that token. A token lives in the module that owns it (`billing/billing.constants.ts`: `BILLING_TOKENS`, `account/group/group.constants.ts`: `GROUP_TOKENS`); `src/core/di/di.constants.ts` keeps only the tokens of `core` itself (cache, transaction runner, token service, password hasher). Each top-level module has one register function (`registerAccountModule`, `registerAuthModule`, `registerContentModule`, `registerPracticeModule`...) that also registers its submodules, and `src/main/container.ts` calls that one function per module.
 2.1.1. `tsyringe` needs `reflect-metadata` before any class that uses it is loaded. Every entry point imports it first: `src/index.ts` and each script in `src/scripts/` that loads a model (`seed.ts`, `sync-indexes.ts`). A model that imports a constant from another module's `public.ts` loads that module's services too, so a new script that imports models needs the same first line.
 2.2. A service gets other modules and providers through the constructor, as an interface when one exists.
 2.3. Controllers are bound with `bindHandler`, which wraps the method so a thrown error reaches `errorMiddleware`.
@@ -56,7 +56,7 @@ Known violations that the refactor removes are listed in section 11.1 of [the ar
 ## 4. Adding a Module
 
 4.1. Create `src/modules/<name>/` with the files of section 2 that the module needs. A module without HTTP has no route, controller or validation. Keep the module flat; add one folder per entity only when the module has two or more entities with their own model, route and service (one level, no folders grouped by layer).
-4.2. Define the repository token in `<name>.constants.ts` (or in `di.constants.ts` while the module is not refactored) and a `register<Name>Module` function in `<name>.di.ts`; call it from `src/main/container.ts`.
+4.2. Define the repository token in `<name>.constants.ts` and a `register<Name>Module` function in `<name>.di.ts`. A submodule is registered by the register function of its parent module; a new top-level module is called from `src/main/container.ts`.
 4.3. Mount the router in `src/main/routes.ts` with a singular resource name.
 4.4. Add the model's indexes in the model file. Add the permissions it needs (section 5) to the seed.
 4.5. Add an integration test in `tests/integration/<module>/` for the endpoints ([testing strategy](../06-testing/01-testing-strategy.md)), then update [layout-and-index.md](../layout-and-index.md).

@@ -1,7 +1,6 @@
 import { Types } from 'mongoose'
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TOKENS } from '~/core/di/di.constants'
 import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { IGroupRepository } from '~/modules/account/group/group.repository.interface'
 import { Permission } from '~/modules/account/permission/permission.model'
@@ -9,6 +8,8 @@ import { MOCK_TEST_STATUS, MOCK_TEST_TYPE } from '~/modules/practice/mock-test/m
 import { IMockTestRepository } from '~/modules/practice/mock-test/mock-test.repository.interface'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
+import { GROUP_TOKENS } from '~/modules/account/group/group.constants'
+import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
 describe('base repository', () => {
   let groups: IGroupRepository
@@ -16,8 +17,8 @@ describe('base repository', () => {
 
   beforeAll(async () => {
     setupTestContainer()
-    groups = container.resolve<IGroupRepository>(TOKENS.IGroupRepository)
-    sessions = container.resolve<IMockTestRepository>(TOKENS.IMockTestRepository)
+    groups = container.resolve<IGroupRepository>(GROUP_TOKENS.IGroupRepository)
+    sessions = container.resolve<IMockTestRepository>(MOCK_TEST_TOKENS.IMockTestRepository)
     await startMongo()
   })
   afterAll(stopMongo)

@@ -1,34 +1,23 @@
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { CacheService } from '~/core/cache/cache.service'
+import { TOKENS } from '~/core/di/di.constants'
+import { logger } from '~/core/logging/logger'
+import { TransactionRunner } from '~/core/persistence/transaction-runner.service'
 import { QueueRegistry } from '~/core/queue/queue.registry'
-import { PasswordHasher } from '~/core/security/password-hasher.service'
-import { TokenService } from '~/core/security/token.service'
 import { WorkerRegistry } from '~/core/queue/worker.registry'
 import { ResilienceRegistry } from '~/core/resilience/resilience.registry'
-import { TransactionRunner } from '~/core/persistence/transaction-runner.service'
-import { registerAccountProviderModule } from '~/modules/auth/social-identity/account-provider.di'
-import { registerBillingModule } from '~/modules/billing/billing.di'
-import { registerAssessmentModule } from '~/modules/assessment/assessment.di'
+import { PasswordHasher } from '~/core/security/password-hasher.service'
+import { TokenService } from '~/core/security/token.service'
 import { registerAccountModule } from '~/modules/account/account.di'
-import { registerAttemptModule } from '~/modules/practice/attempt/attempt.di'
+import { registerAssessmentModule } from '~/modules/assessment/assessment.di'
+import { registerAuthModule } from '~/modules/auth/auth.di'
+import { registerBillingModule } from '~/modules/billing/billing.di'
+import { registerContentModule } from '~/modules/content/content.di'
 import { registerFileModule } from '~/modules/file/file.di'
-import { registerForecastQuestionModule } from '~/modules/content/forecast-question/forecast-question.di'
-import { registerForecastTopicModule } from '~/modules/content/forecast-topic/forecast-topic.di'
-import { registerForecastModule } from '~/modules/content/forecast/forecast.di'
-import { registerTTSModule } from '~/modules/tts/tts.di'
-import { registerGroupModule } from '~/modules/account/group/group.di'
 import { registerNotificationModule } from '~/modules/notification/notification.di'
-import { registerPermissionGroupModule } from '~/modules/account/permission-group/permission-group.di'
-import { registerPermissionModule } from '~/modules/account/permission/permission.di'
-import { registerQuestionModule } from '~/modules/content/question/question.di'
-import { registerSessionModule } from '~/modules/auth/session/session.di'
-import { registerMockTestModule } from '~/modules/practice/mock-test/mock-test.di'
-import { registerTopicModule } from '~/modules/content/topic/topic.di'
-import { registerVocabularyModule } from '~/modules/content/vocabulary/vocabulary.di'
-import { registerVoiceModule } from '~/modules/content/voice/voice.di'
+import { registerPracticeModule } from '~/modules/practice/practice.di'
+import { registerTTSModule } from '~/modules/tts/tts.di'
 import { registerVoiceRoomModule } from '~/modules/voice-room/voice-room.di'
-import { logger } from '~/core/logging/logger'
 
 export function setupContainer(): void {
   logger.info('Setting up DI container...')
@@ -42,25 +31,14 @@ export function setupContainer(): void {
   container.registerSingleton(ResilienceRegistry, ResilienceRegistry)
 
   registerAccountModule()
+  registerAuthModule()
   registerAssessmentModule()
-  registerSessionModule()
-  registerGroupModule()
-  registerPermissionGroupModule()
-  registerPermissionModule()
-  registerVoiceModule()
-  registerQuestionModule()
-  registerForecastModule()
-  registerTopicModule()
+  registerBillingModule()
+  registerContentModule()
   registerFileModule()
   registerNotificationModule()
-  registerForecastTopicModule()
-  registerForecastQuestionModule()
-  registerMockTestModule()
-  registerAttemptModule()
-  registerBillingModule()
-  registerAccountProviderModule()
+  registerPracticeModule()
   registerTTSModule()
-  registerVocabularyModule()
   registerVoiceRoomModule()
 
   logger.info('DI container ready\n')

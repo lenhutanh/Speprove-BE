@@ -1,5 +1,6 @@
 export const TTS_TOKENS = {
-  ITTSProvider: Symbol('ITTSProvider')
+  ITTSProvider: Symbol('ITTSProvider'),
+  IGeneratedAudioRepository: Symbol('IGeneratedAudioRepository')
 } as const
 
 export const PROVIDER_VOICE_GENDER = {

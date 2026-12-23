@@ -1,6 +1,11 @@
 export const ASSESSMENT_TOKENS = {
   IAudioAnalysisProvider: Symbol('IAudioAnalysisProvider'),
-  IPronunciationAssessmentProvider: Symbol('IPronunciationAssessmentProvider')
+  IPronunciationAssessmentProvider: Symbol('IPronunciationAssessmentProvider'),
+  IAttemptAnalysisRepository: Symbol('IAttemptAnalysisRepository'),
+  IAttemptEvidenceRepository: Symbol('IAttemptEvidenceRepository'),
+  IAudioUrlProvider: Symbol('IAudioUrlProvider'),
+  ISTTProvider: Symbol('ISTTProvider'),
+  ILLMProvider: Symbol('ILLMProvider')
 } as const
 
 export const PRONUNCIATION_PROVIDER = {

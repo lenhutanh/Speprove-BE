@@ -1,5 +1,4 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import type { IPronunciationAssessmentProvider } from '../../adapters/speech-assessment/pronunciation-assessment.provider.interface'
 import { extractPauses } from '../../features/fluency-metrics.util'
 import { ASSESSMENT_TOKENS, PRONUNCIATION_INFO, STAGE } from '../../assessment.constants'
@@ -16,7 +15,7 @@ export class PronunciationStage implements IStage {
     @inject(ASSESSMENT_TOKENS.IPronunciationAssessmentProvider)
     private readonly assessmentProvider: IPronunciationAssessmentProvider,
     private readonly speechMapper: SpeechMapper,
-    @inject(TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
+    @inject(ASSESSMENT_TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
   ) {}
 
   public async run(state: PipelineState): Promise<void> {

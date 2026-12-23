@@ -43,8 +43,6 @@ GET /api/v1/notification/unread-count
 GET /api/v1/payment/:id
 GET /api/v1/permission
 GET /api/v1/permission-group
-GET /api/v1/permission-group/:id
-GET /api/v1/permission/:id
 GET /api/v1/pricing
 GET /api/v1/question
 GET /api/v1/question/:id

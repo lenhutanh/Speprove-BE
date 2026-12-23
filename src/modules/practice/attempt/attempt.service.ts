@@ -31,6 +31,8 @@ import type {
 } from './attempt.type'
 import { buildQuestionPrompt, toSnapshot } from './attempt.util'
 import { ATTEMPT_LIST } from './attempt.validation'
+import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
+import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
 const WORD_AUDIO_ACCURACY_LIMIT = 80
 const OPEN_MOCK_TEST_STATUSES: string[] = [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS]
@@ -38,8 +40,8 @@ const OPEN_MOCK_TEST_STATUSES: string[] = [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TE
 @singleton()
 export class AttemptService {
   constructor(
-    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
-    @inject(TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(MOCK_TEST_TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository,
     private readonly questionService: QuestionService,
     private readonly fileService: FileService,
     private readonly assessmentService: AssessmentService,

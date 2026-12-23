@@ -7,15 +7,15 @@ import type { AttemptType } from './attempt/attempt.model'
 import type { IAttemptRepository } from './attempt/attempt.repository.interface'
 import { AttemptService } from './attempt/attempt.service'
 import { PracticeListener } from './practice-listener.service'
-import { TOKENS } from '~/core/di/di.constants'
 import type { Entity } from '~/core/persistence/entity.util'
+import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 
 const ago = (ms: number) => new Date(Date.now() - ms)
 
 @singleton()
 export class ReconcileService {
   constructor(
-    @inject(TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
     private readonly attemptService: AttemptService,
     private readonly assessmentService: AssessmentService,
     private readonly listener: PracticeListener

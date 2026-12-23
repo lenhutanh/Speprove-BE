@@ -6,7 +6,10 @@ import { env } from '~/config/env.config'
 import { createApp } from '~/main/app'
 import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { Account } from '~/modules/account/account.model'
+import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
+import { PermissionGroup } from '~/modules/account/permission-group/permission-group.model'
+import { Permission } from '~/modules/account/permission/permission.model'
 import { InMemoryStorageProvider } from '~/modules/file/adapters/storage/in-memory-storage.provider'
 import { FILE_PURPOSE, FILE_STATUS, FILE_TOKENS } from '~/modules/file/file.constants'
 import { File } from '~/modules/file/file.model'
@@ -40,7 +43,28 @@ describe('Account & Admin API', () => {
     otherGroupId = otherGroup._id.toString()
   })
 
-  it('[AC4] GET /api/v1/account answers one page and omits username/kind/password', async () => {
+  it('[AC1] GET /api/v1/account searches by email and name and filters by status and group', async () => {
+    const make = (fullName: string, email: string, groupId: string, status: string) =>
+      Account.create({ fullName, email, groupId, status })
+    await make('Nguyen An', 'an@example.com', defaultGroupId, ACCOUNT_STATUS.ACTIVE)
+    await make('Tran Binh', 'binh@example.com', defaultGroupId, ACCOUNT_STATUS.LOCKED)
+    await make('Le Cuong', 'cuong@example.com', otherGroupId, ACCOUNT_STATUS.ACTIVE)
+    const list = async (query: string) => {
+      const res = await request(app)
+        .get(`/api/v1/account?${query}`)
+        .set({ Authorization: `Bearer ${accessTokenFor(['ACCOUNT:LIST'])}` })
+      expect(res.status).toBe(200)
+      return res.body.data.map((account: { email: string }) => account.email).sort()
+    }
+
+    expect(await list('search=binh')).toEqual(['binh@example.com'])
+    expect(await list('search=Nguyen')).toEqual(['an@example.com'])
+    expect(await list('status=LOCKED')).toEqual(['binh@example.com'])
+    expect(await list(`groupId=${otherGroupId}`)).toEqual(['cuong@example.com'])
+    expect(await list(`status=ACTIVE&groupId=${defaultGroupId}`)).toEqual(['an@example.com'])
+  })
+
+  it('[AC1] GET /api/v1/account answers one page and hides the password and the database fields', async () => {
     await Account.create(
       Array.from({ length: ACCOUNT_COUNT }, (_, row) => ({
         fullName: `Learner ${row}`,
@@ -57,13 +81,39 @@ describe('Account & Admin API', () => {
     expect(res.status).toBe(200)
     expect(res.body.data.length).toBeLessThan(ACCOUNT_COUNT)
     expect(res.body.meta.total).toBe(ACCOUNT_COUNT)
-    expect(res.body.data[0]).not.toHaveProperty('username')
-    expect(res.body.data[0]).not.toHaveProperty('kind')
-    expect(res.body.data[0]).not.toHaveProperty('password')
+    for (const key of ['password', '_id', '__v', 'deletedAt']) expect(res.body.data[0]).not.toHaveProperty(key)
     expect(res.body.data[0].fullName).toBeDefined()
   })
 
-  it('[AC3] isSuperAdmin bypasses permission checks', async () => {
+  it('[AC1] GET /api/v1/account answers the avatar and the permission codes of the group', async () => {
+    const permissionGroup = await PermissionGroup.create({ name: 'Users' })
+    const permission = await Permission.create({
+      name: 'List accounts',
+      code: 'ACCOUNT:LIST',
+      permissionGroupId: permissionGroup._id
+    })
+    const group = await Group.create({ name: 'Support', permissionIds: [permission._id] })
+    const avatar = await File.create({
+      ownerId: new Types.ObjectId(),
+      purpose: FILE_PURPOSE.AVATAR,
+      status: FILE_STATUS.READY,
+      storageKey: 'avatar/an.png',
+      originalName: 'an.png',
+      visibility: 'PUBLIC',
+      mimeType: 'image/png',
+      sizeBytes: 1
+    })
+    await Account.create({ fullName: 'An', email: 'an@example.com', groupId: group._id, avatarId: avatar._id })
+
+    const res = await request(app)
+      .get('/api/v1/account')
+      .set({ Authorization: `Bearer ${accessTokenFor(['ACCOUNT:LIST'])}` })
+
+    expect(res.body.data[0].avatarUrl).toMatch(/avatar\/an\.png$/)
+    expect(res.body.data[0].group.permissions).toEqual(['ACCOUNT:LIST'])
+  })
+
+  it('[AC25] a super admin passes every permission check', async () => {
     const res = await request(app)
       .get('/api/v1/account')
       .set({ Authorization: `Bearer ${accessTokenFor([], true)}` })
@@ -71,7 +121,7 @@ describe('Account & Admin API', () => {
     expect(res.status).toBe(200)
   })
 
-  it('[AC3] normal user without ACCOUNT:LIST receives 403', async () => {
+  it('[AC25] GET /api/v1/account answers 403 without ACCOUNT:LIST', async () => {
     const res = await request(app)
       .get('/api/v1/account')
       .set({ Authorization: `Bearer ${accessTokenFor([])}` })
@@ -79,7 +129,7 @@ describe('Account & Admin API', () => {
     expect(res.status).toBe(403)
   })
 
-  it('[AC5] GET /api/v1/account/:id returns mapped account and 404 when missing', async () => {
+  it('[AC1] GET /api/v1/account/:id returns mapped account and 404 when missing', async () => {
     const acc = await Account.create({
       fullName: 'Target Learner',
       email: 'target@example.com',
@@ -105,7 +155,7 @@ describe('Account & Admin API', () => {
     expect(missing.status).toBe(404)
   })
 
-  it('[AC5] PATCH /api/v1/account/:id/status locks/unlocks and guards self & superAdmin', async () => {
+  it('[AC4] PATCH /api/v1/account/:id/status locks/unlocks and guards self & superAdmin', async () => {
     const adminId = new Types.ObjectId().toString()
     const user = await Account.create({
       fullName: 'User One',
@@ -147,7 +197,7 @@ describe('Account & Admin API', () => {
     expect(saRes.status).toBe(403)
   })
 
-  it('[AC5] PATCH /api/v1/account/:id/group assigns group, checks existence, and guards superAdmin', async () => {
+  it('[AC2] PATCH /api/v1/account/:id/group assigns group, checks existence, and guards superAdmin', async () => {
     const user = await Account.create({
       fullName: 'User Two',
       email: 'u2@example.com',
@@ -182,7 +232,108 @@ describe('Account & Admin API', () => {
     expect(saRes.status).toBe(403)
   })
 
-  it('[AC5] DELETE /api/v1/account/:id soft-deletes and guards self & superAdmin', async () => {
+  it('[AC2] PATCH /api/v1/account/:id/group refuses the own account and changes nothing', async () => {
+    const admin = await Account.create({
+      fullName: 'Group Admin',
+      email: 'group-admin@example.com',
+      groupId: defaultGroupId,
+      status: ACCOUNT_STATUS.ACTIVE
+    })
+
+    const res = await request(app)
+      .patch(`/api/v1/account/${admin._id}/group`)
+      .set({ Authorization: `Bearer ${accessTokenForUser(admin.id, ['ACCOUNT:ASSIGN_GROUP'])}` })
+      .send({ groupId: otherGroupId })
+
+    expect(res.status).toBe(400)
+    expect((await Account.findById(admin._id))?.groupId.toString()).toBe(defaultGroupId)
+  })
+
+  describe('[AC11] an admin manages only what is below it', () => {
+    const MANAGE = ['ACCOUNT:UPDATE_STATUS', 'ACCOUNT:ASSIGN_GROUP', 'ACCOUNT:DELETE']
+
+    const setup = async () => {
+      const permissionGroup = await PermissionGroup.create({ name: 'Accounts' })
+      const heldPermission = await Permission.create({
+        name: 'List',
+        code: 'ACCOUNT:LIST',
+        permissionGroupId: permissionGroup._id
+      })
+      const lackedPermission = await Permission.create({
+        name: 'Remove',
+        code: 'GROUP:DELETE',
+        permissionGroupId: permissionGroup._id
+      })
+      const adminGroup = await Group.create({
+        name: GROUP_NAME.ADMIN,
+        permissionIds: [heldPermission._id, lackedPermission._id]
+      })
+      const lowerGroup = await Group.create({ name: 'Support', permissionIds: [heldPermission._id] })
+      const newAccount = (email: string, groupId: string) =>
+        Account.create({ fullName: email, email, groupId, status: ACCOUNT_STATUS.ACTIVE })
+      return {
+        adminGroup,
+        lowerGroup,
+        learner: await newAccount('learner@example.com', defaultGroupId),
+        otherAdmin: await newAccount('other-admin@example.com', adminGroup.id)
+      }
+    }
+
+    const as = (permissions: string[], isSuperAdmin = false) => ({
+      Authorization: `Bearer ${accessTokenFor(permissions, isSuperAdmin)}`
+    })
+
+    it('refuses to lock, move or delete a member of Admin, and nothing changes', async () => {
+      const { otherAdmin, lowerGroup } = await setup()
+
+      const lock = await request(app)
+        .patch(`/api/v1/account/${otherAdmin.id}/status`)
+        .set(as(MANAGE))
+        .send({ status: ACCOUNT_STATUS.LOCKED })
+      const move = await request(app)
+        .patch(`/api/v1/account/${otherAdmin.id}/group`)
+        .set(as(MANAGE))
+        .send({ groupId: lowerGroup.id })
+      const remove = await request(app).delete(`/api/v1/account/${otherAdmin.id}`).set(as(MANAGE))
+
+      expect([lock.status, move.status, remove.status]).toEqual([403, 403, 403])
+      const after = await Account.findById(otherAdmin.id)
+      expect(after?.status).toBe(ACCOUNT_STATUS.ACTIVE)
+      expect(after?.groupId.toString()).toBe(String(otherAdmin.groupId))
+      expect(after?.deletedAt).toBeNull()
+    })
+
+    it('refuses to move anyone into Admin, or into a group that holds a permission it lacks', async () => {
+      const { learner, adminGroup, lowerGroup } = await setup()
+      const actor = [...MANAGE, 'ACCOUNT:LIST']
+      const move = (groupId: string) =>
+        request(app).patch(`/api/v1/account/${learner.id}/group`).set(as(actor)).send({ groupId })
+
+      expect((await move(adminGroup.id)).status).toBe(403)
+      expect((await Account.findById(learner.id))?.groupId.toString()).toBe(defaultGroupId)
+
+      const ok = await move(lowerGroup.id)
+      expect(ok.status).toBe(200)
+      expect(ok.body.data.group.id).toBe(lowerGroup.id)
+    })
+
+    it('lets a super admin manage a member of Admin and move anyone into it', async () => {
+      const { otherAdmin, learner, adminGroup } = await setup()
+
+      const lock = await request(app)
+        .patch(`/api/v1/account/${otherAdmin.id}/status`)
+        .set(as([], true))
+        .send({ status: ACCOUNT_STATUS.LOCKED })
+      const promote = await request(app)
+        .patch(`/api/v1/account/${learner.id}/group`)
+        .set(as([], true))
+        .send({ groupId: adminGroup.id })
+
+      expect([lock.status, promote.status]).toEqual([200, 200])
+    })
+  })
+
+  it('[AC3] DELETE /api/v1/account/:id soft-deletes and guards self & superAdmin', async () => {
     const adminId = new Types.ObjectId().toString()
     const user = await Account.create({
       fullName: 'User Three',
@@ -216,7 +367,7 @@ describe('Account & Admin API', () => {
     expect(deleted?.deletedAt).not.toBeNull()
   })
 
-  it('[AC5] PUT /api/v1/account/update-profile sets, replaces and removes the avatar, and keeps it on a name change', async () => {
+  it('PUT /api/v1/account/update-profile sets, replaces and removes the avatar, and keeps it on a name change', async () => {
     const user = await Account.create({
       fullName: 'Avatar Owner',
       email: 'avatar@example.com',

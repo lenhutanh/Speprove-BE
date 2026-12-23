@@ -10,11 +10,12 @@ import { ForecastService } from '../forecast/forecast.service'
 import { FORECAST_LIMITS, FORECAST_MESSAGES } from '../forecast/forecast.constants'
 import { TopicService } from '../topic/topic.service'
 import { TOPIC_STATUS } from '../topic/topic.constants'
+import { FORECAST_TOPIC_TOKENS } from '~/modules/content/forecast-topic/forecast-topic.constants'
 
 @singleton()
 export class ForecastTopicService {
   constructor(
-    @inject(TOKENS.IForecastTopicRepository)
+    @inject(FORECAST_TOPIC_TOKENS.IForecastTopicRepository)
     private readonly forecastTopicRepository: IForecastTopicRepository,
     private readonly forecastTopicMapper: ForecastTopicMapper,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,

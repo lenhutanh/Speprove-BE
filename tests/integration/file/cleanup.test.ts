@@ -1,7 +1,6 @@
 import { container } from 'tsyringe'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '~/config/env.config'
-import { TOKENS } from '~/core/di/di.constants'
 import { InMemoryStorageProvider } from '~/modules/file/adapters/storage/in-memory-storage.provider'
 import { FILE_LIMITS, FILE_PURPOSE, FILE_STATUS, FILE_TOKENS } from '~/modules/file/file.constants'
 import { File } from '~/modules/file/file.model'
@@ -99,7 +98,7 @@ describe('file cleanup', () => {
       const fileId = await uploadReady(OWNER, AVATAR)
       await makeOlderThan(fileId, FILE_LIMITS.UNCLAIMED_TTL_MS)
 
-      const fileRepository = container.resolve<IFileRepository>(TOKENS.IFileRepository)
+      const fileRepository = container.resolve<IFileRepository>(FILE_TOKENS.IFileRepository)
       const findCandidates = fileRepository.findCleanupCandidates.bind(fileRepository)
       vi.spyOn(fileRepository, 'findCleanupCandidates').mockImplementation(async (...args) => {
         const candidates = await findCandidates(...args)

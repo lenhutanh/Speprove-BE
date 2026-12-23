@@ -36,16 +36,6 @@ export const QUESTION_IMPORT_RATE = {
   ACTION: 'question-import'
 } as const
 
-export const QUESTION_PERMISSION = {
-  LIST: { name: 'Danh sách câu hỏi', code: 'QUESTION:LIST', description: 'List all questions' },
-  CREATE: { name: 'Thêm mới câu hỏi', code: 'QUESTION:CREATE', description: 'Create new question' },
-  UPDATE: {
-    name: 'Cập nhật câu hỏi',
-    code: 'QUESTION:UPDATE',
-    description: 'Update a question, activate or pause it, delete a draft'
-  }
-} as const
-
 export const QUESTION_MESSAGES = {
   NOT_FOUND: 'Question not found',
   TAKEN: 'Question already exists',

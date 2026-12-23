@@ -17,10 +17,11 @@ const asAdmin = {
     'VOCABULARY:CREATE',
     'VOCABULARY:UPDATE',
     'VOCABULARY:LIST',
+    'VOCABULARY:VIEW',
     'VOCABULARY:DELETE'
   ])}`
 }
-const asReader = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST', 'QUESTION:LIST'])}` }
+const asReader = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST', 'VOCABULARY:VIEW', 'QUESTION:LIST'])}` }
 const missing = 'a'.repeat(24)
 
 const word = (overrides: object = {}) => ({
@@ -325,7 +326,7 @@ describe('vocabulary', () => {
     expect((await get(`/vocabulary/${await idOf({ text: 'calm' })}/questions`)).body.data).toEqual([])
     expect((await get(`/vocabulary/${missing}/questions`)).status).toBe(404)
 
-    const wordsOnly = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST'])}` }
+    const wordsOnly = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:VIEW'])}` }
     expect(
       (
         await request(app)
@@ -380,5 +381,40 @@ describe('vocabulary', () => {
     expect((await importWords(questionId, [])).status).toBe(422)
     expect((await importWords(questionId, Array(101).fill(word()))).status).toBe(422)
     expect(await Vocabulary.countDocuments()).toBe(0)
+  })
+
+  it('the detail and the questions of a word need VOCABULARY:VIEW, not the list', async () => {
+    const id = await idOf()
+    const listOnly = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:LIST', 'QUESTION:LIST'])}` }
+    const viewer = { Authorization: `Bearer ${accessTokenFor(['VOCABULARY:VIEW', 'QUESTION:LIST'])}` }
+
+    expect(
+      (
+        await request(app)
+          .get(url(`/vocabulary/${id}`))
+          .set(listOnly)
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get(url(`/vocabulary/${id}/questions`))
+          .set(listOnly)
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .get(url(`/vocabulary/${id}`))
+          .set(viewer)
+      ).status
+    ).toBe(200)
+    expect(
+      (
+        await request(app)
+          .get(url(`/vocabulary/${id}/questions`))
+          .set(viewer)
+      ).status
+    ).toBe(200)
   })
 })

@@ -1,5 +1,4 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { logger } from '~/core/logging/logger'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { FILE_PURPOSE, FileService } from '~/modules/file/public'
@@ -20,7 +19,7 @@ export class TTSService {
 
   constructor(
     @inject(TTS_TOKENS.ITTSProvider) private readonly provider: ITTSProvider,
-    @inject(TOKENS.IGeneratedAudioRepository) private readonly generatedAudioRepository: IGeneratedAudioRepository,
+    @inject(TTS_TOKENS.IGeneratedAudioRepository) private readonly generatedAudioRepository: IGeneratedAudioRepository,
     private readonly fileService: FileService
   ) {}
 

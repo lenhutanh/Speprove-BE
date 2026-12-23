@@ -5,12 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { runWithRequestId, setActorId } from '~/core/context/request-context'
 import { logger } from '~/core/logging/logger'
 import { createApp } from '~/main/app'
-import {
-  PRICING_LIMITS,
-  PRICING_PERMISSION,
-  PRICING_SEED,
-  PRICING_TYPE
-} from '~/modules/billing/pricing/pricing.constants'
+import { PRICING_LIMITS, PRICING_SEED, PRICING_TYPE } from '~/modules/billing/pricing/pricing.constants'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { PricingService } from '~/modules/billing/pricing/pricing.service'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
@@ -143,7 +138,7 @@ describe('pricing routes', () => {
   const auth = (permissions: string[] = []) => ({
     Authorization: `Bearer ${accessTokenForUser(USER_ID, permissions)}`
   })
-  const admin = () => auth([PRICING_PERMISSION.UPDATE.code])
+  const admin = () => auth(['PRICING:UPDATE'])
   const ruleId = async () => String((await PricingRule.findOne({}).lean())?._id)
   const put = async (body: unknown, headers = admin(), id?: string) =>
     request(app)

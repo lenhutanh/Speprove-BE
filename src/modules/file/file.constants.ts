@@ -1,5 +1,6 @@
 export const FILE_TOKENS = {
-  IStorageProvider: Symbol('IStorageProvider')
+  IStorageProvider: Symbol('IStorageProvider'),
+  IFileRepository: Symbol('IFileRepository')
 } as const
 
 export const FILE_STATUS = {

@@ -21,8 +21,3 @@ export const PRICING_SEED = [
   { type: PRICING_TYPE.MOCK, part: 3, points: 50 },
   { type: PRICING_TYPE.MOCK, part: null, points: 100 }
 ] as const
-
-export const PRICING_PERMISSION = {
-  GROUP: { name: 'Quản lý Bảng giá', description: 'Nhóm quyền cho phép quản lý giá mỗi lượt' },
-  UPDATE: { name: 'Cập nhật Bảng giá', code: 'PRICING:UPDATE', description: 'Change the points charged for an action' }
-} as const

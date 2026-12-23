@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express'
 import { ITokenService } from '../security/token.service.interface'
+import { registerRoutePermissions } from '../security/route-permission.registry'
 import { TOKENS } from '../di/di.constants'
 import { container, inject, singleton } from 'tsyringe'
 import { ERROR_CODES } from '../errors/error.constants'
@@ -81,6 +82,9 @@ export const authMiddleware = {
     container.resolve(AuthMiddleware).isAuthorized(req, res, next),
   isAuthorizedOptional: (req: Request, res: Response, next: NextFunction) =>
     container.resolve(AuthMiddleware).isAuthorizedOptional(req, res, next),
-  hasPermission: (requiredPermissions: string | string[]) => (req: Request, res: Response, next: NextFunction) =>
-    container.resolve(AuthMiddleware).hasPermission(requiredPermissions)(req, res, next)
+  hasPermission: (requiredPermissions: string | string[]) => {
+    registerRoutePermissions([requiredPermissions].flat())
+    return (req: Request, res: Response, next: NextFunction) =>
+      container.resolve(AuthMiddleware).hasPermission(requiredPermissions)(req, res, next)
+  }
 }

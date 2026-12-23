@@ -1,6 +1,10 @@
 // type only: loading billing here would create an import cycle
 import type { PricingKey } from '~/modules/billing/public'
 
+export const MOCK_TEST_TOKENS = {
+  IMockTestRepository: Symbol('IMockTestRepository')
+} as const
+
 export const MOCK_TEST_STATUS = {
   NOT_STARTED: 'NOT_STARTED',
   IN_PROGRESS: 'IN_PROGRESS',

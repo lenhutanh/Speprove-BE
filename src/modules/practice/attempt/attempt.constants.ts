@@ -1,3 +1,7 @@
+export const ATTEMPT_TOKENS = {
+  IAttemptRepository: Symbol('IAttemptRepository')
+} as const
+
 export const ATTEMPT_STATUS = {
   PENDING: 'PENDING',
   SCORING: 'SCORING',

@@ -2,7 +2,6 @@ import request from 'supertest'
 import { container } from 'tsyringe'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '~/config/env.config'
-import { TOKENS } from '~/core/di/di.constants'
 import { createApp } from '~/main/app'
 import { InMemoryStorageProvider } from '~/modules/file/adapters/storage/in-memory-storage.provider'
 import {
@@ -275,7 +274,7 @@ describe('file uploads', () => {
     it('[AC5] answers the stored file when another request finished the upload first', async () => {
       const fileId = await startUpload(OWNER, AVATAR)
       putInQuarantine(fileId, AVATAR)
-      const fileRepository = container.resolve<IFileRepository>(TOKENS.IFileRepository)
+      const fileRepository = container.resolve<IFileRepository>(FILE_TOKENS.IFileRepository)
       const transition = fileRepository.transitionFromPending.bind(fileRepository)
       vi.spyOn(fileRepository, 'transitionFromPending').mockImplementation(async (...args) => {
         await transition(...args)

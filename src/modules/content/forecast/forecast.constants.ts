@@ -1,5 +1,9 @@
 import { PART_KIND } from '../question/question.constants'
 
+export const FORECAST_TOKENS = {
+  IForecastRepository: Symbol('IForecastRepository')
+} as const
+
 export const FORECAST_STATUS = {
   DRAFT: 'DRAFT',
   PUBLISHED: 'PUBLISHED',
@@ -13,8 +17,6 @@ export const FORECAST_STATUS_FLOW: Record<ForecastStatusType, readonly ForecastS
   [FORECAST_STATUS.PUBLISHED]: [FORECAST_STATUS.ARCHIVED],
   [FORECAST_STATUS.ARCHIVED]: [FORECAST_STATUS.PUBLISHED]
 }
-
-export const FORECAST_LIST_PERMISSION = 'FORECAST:LIST'
 
 export const FORECAST_LIMITS = {
   NAME_MIN: 1,

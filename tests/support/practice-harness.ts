@@ -1,6 +1,5 @@
 import mongoose from 'mongoose'
 import { container } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { SocketService } from '~/core/realtime/socket.service'
 import { AzurePronunciationAssessmentProvider } from '~/modules/assessment/adapters/speech-assessment/azure-pronunciation-assessment.provider'
 import type { PronunciationAssessmentResult } from '~/modules/assessment/adapters/speech-assessment/pronunciation-assessment.provider.interface'
@@ -143,7 +142,7 @@ export function registerPracticeFakes() {
   setupTestContainer()
   const missing = (ids: string[]) => ids.find((id) => !harness.catalog.has(id))
 
-  container.registerInstance(TOKENS.ISTTProvider, {
+  container.registerInstance(ASSESSMENT_TOKENS.ISTTProvider, {
     transcribe: async () => {
       harness.calls.stt++
       const error = harness.behavior.stt?.()
@@ -175,7 +174,7 @@ export function registerPracticeFakes() {
       return AUDIO_FEATURES_RESULT
     }
   } as never)
-  container.registerInstance(TOKENS.ILLMProvider, {
+  container.registerInstance(ASSESSMENT_TOKENS.ILLMProvider, {
     complete: async () => {
       harness.calls.llm++
       const error = harness.behavior.llmError?.()
@@ -183,7 +182,7 @@ export function registerPracticeFakes() {
       return harness.behavior.llmRaw
     }
   } as never)
-  container.registerInstance(TOKENS.IAudioUrlProvider, {
+  container.registerInstance(ASSESSMENT_TOKENS.IAudioUrlProvider, {
     getUrl: async (id: string) => `https://files/${id}/${++harness.calls.urls}`
   } as never)
   container.registerInstance(FileService, {

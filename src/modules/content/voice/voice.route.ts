@@ -3,7 +3,6 @@ import { bindHandler } from '~/core/http/bind-handler'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
-import { VOICE_PERMISSION } from './voice.constants'
 import { VoiceController } from './voice.controller'
 import { createVoiceSchema, updateVoiceSchema, updateVoiceStatusSchema, voiceListQuerySchema } from './voice.validation'
 
@@ -14,7 +13,7 @@ router
   .get(bindHandler(VoiceController, 'getList'))
   .post(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.CREATE.code),
+    authMiddleware.hasPermission('VOICE:CREATE'),
     validateMiddleware(createVoiceSchema),
     bindHandler(VoiceController, 'createNew')
   )
@@ -25,7 +24,7 @@ router
   .route('/all')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('VOICE:LIST'),
     validateMiddleware(voiceListQuerySchema),
     bindHandler(VoiceController, 'listAll')
   )
@@ -34,7 +33,7 @@ router
   .route('/engine-voices')
   .get(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.LIST.code),
+    authMiddleware.hasPermission('VOICE:LIST'),
     bindHandler(VoiceController, 'listEngineVoices')
   )
 
@@ -42,13 +41,13 @@ router
   .route('/:id')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOICE:UPDATE'),
     validateMiddleware(updateVoiceSchema),
     bindHandler(VoiceController, 'update')
   )
   .delete(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOICE:DELETE'),
     validateMiddleware(idParamSchema),
     bindHandler(VoiceController, 'deleteDraft')
   )
@@ -57,7 +56,7 @@ router
   .route('/:id/status')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOICE:UPDATE'),
     validateMiddleware(updateVoiceStatusSchema),
     bindHandler(VoiceController, 'setStatus')
   )
@@ -66,7 +65,7 @@ router
   .route('/:id/default')
   .put(
     authMiddleware.isAuthorized,
-    authMiddleware.hasPermission(VOICE_PERMISSION.UPDATE.code),
+    authMiddleware.hasPermission('VOICE:UPDATE'),
     validateMiddleware(idParamSchema),
     bindHandler(VoiceController, 'setDefault')
   )

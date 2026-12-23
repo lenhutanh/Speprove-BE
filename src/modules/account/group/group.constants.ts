@@ -1,3 +1,7 @@
+export const GROUP_TOKENS = {
+  IGroupRepository: Symbol('IGroupRepository')
+} as const
+
 export const GROUP_NAME = {
   ADMIN: 'Admin',
   USER: 'User'

@@ -179,11 +179,16 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 | AC | Criterion | Evidence |
 | :--- | :--- | :--- |
 | AC-15.1 | A route that needs a permission answers `403` when the token lacks it | test: `tests/integration/main/http-basics.test.ts` (answers 403 when the token lacks the permission of an admin route) |
-| AC-15.2 | Every route that changes or lists other users' data is protected by a permission | none (nine routes have no check, see the [endpoint index](../08-integration-contracts/03-endpoint-index.md)) |
+| AC-15.2 | Every route that changes or lists other users' data is protected by a permission | none (the permission of each route is in the [endpoint index](../08-integration-contracts/03-endpoint-index.md)) |
 | AC-15.3 | Forecasts, topics, questions, voices and credit packages can be created and updated by an administrator | none |
 | AC-15.4 | A change of a group's permissions applies to a user at the next token refresh | none |
 | AC-15.5 | An administrator can link and unlink words and questions one pair at a time without changing the other links | test: `tests/integration/content/vocabulary.test.ts` (links words and questions without touching the other links; removes one link only) |
 | AC-15.6 | An administrator can import up to 100 words, into the bank or into a question, without overwriting a word that exists | test: `tests/integration/content/vocabulary.test.ts` (imports into the bank without a question) |
+| AC-15.7 | An administrator can move an account to another group, but not its own account | test: `tests/integration/account/account.test.ts` (refuses the own account) |
+| AC-15.8 | The groups `Admin` and `User` cannot be renamed or deleted, a group with accounts cannot be deleted, and the name of a deleted group is free again | test: `tests/integration/account/group.test.ts` (a system group cannot be renamed; deletes a custom group without members; frees the name of a deleted group) |
+| AC-15.9 | Deleting a topic, a question or a voice needs its own `DELETE` permission, and the detail of a topic, a question or a word needs `VIEW` | test: `tests/integration/content/topic.test.ts`, `question.test.ts`, `vocabulary.test.ts`, `voice.test.ts` (the detail needs … VIEW, the delete needs … DELETE) |
+| AC-15.10 | The permissions of `Admin` cannot change; an admin who is not a super admin adds only permissions it holds to a group, cannot lock, move or delete a member of `Admin`, and cannot move anyone into a group that holds a permission it lacks (so only a super admin makes an admin) | test: `tests/integration/account/group.test.ts` (Admin keeps its permissions; an admin adds only permissions it holds) and `account.test.ts` (an admin manages only what is below it) |
+| AC-15.11 | An admin creates, edits and deletes permissions and permission groups; a permission whose code a route checks keeps its code and cannot be deleted; a permission group with permissions cannot be deleted; a new permission is added to `Admin`; deleting a permission removes it from every group | test: `tests/integration/account/permission.test.ts` |
 
 ### 4.7. Operation
 

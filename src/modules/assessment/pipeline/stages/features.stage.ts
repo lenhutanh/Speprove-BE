@@ -1,10 +1,10 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { STAGE } from '../../assessment.constants'
 import { FEATURE_VERSION } from '../../features/speech-features.constants'
 import { SpeechFeaturesService } from '../../features/speech-features.service'
 import { IAudioUrlProvider } from '../../ports/audio-url.provider.interface'
 import { IStage, PipelineState } from '../pipeline-state'
+import { ASSESSMENT_TOKENS } from '~/modules/assessment/assessment.constants'
 
 @singleton()
 export class FeaturesStage implements IStage {
@@ -12,7 +12,7 @@ export class FeaturesStage implements IStage {
 
   constructor(
     private readonly speechFeaturesService: SpeechFeaturesService,
-    @inject(TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
+    @inject(ASSESSMENT_TOKENS.IAudioUrlProvider) private readonly audioUrlProvider: IAudioUrlProvider
   ) {}
 
   public async run(state: PipelineState): Promise<void> {

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express'
+import { AuthenticatedRequest } from '~/core/types/request.type'
 import { StatusCodes } from 'http-status-codes'
 import { injectable } from 'tsyringe'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
@@ -13,8 +14,8 @@ export class GroupController {
     return ResponseTransformer.success(res, groups, 'Get group list successfully')
   }
 
-  public async create(req: Request, res: Response) {
-    const group = await this.groupService.create(req.validated.body)
+  public async create(req: AuthenticatedRequest, res: Response) {
+    const group = await this.groupService.create(req.user, req.validated.body)
     return ResponseTransformer.success(res, group, 'Create group successfully', StatusCodes.CREATED)
   }
 
@@ -23,8 +24,8 @@ export class GroupController {
     return ResponseTransformer.success(res, group, 'Get group details successfully')
   }
 
-  public async update(req: Request, res: Response) {
-    const group = await this.groupService.update(req.validated.params.id, req.validated.body)
+  public async update(req: AuthenticatedRequest, res: Response) {
+    const group = await this.groupService.update(req.user, req.validated.params.id, req.validated.body)
     return ResponseTransformer.success(res, group, 'Update group successfully')
   }
 

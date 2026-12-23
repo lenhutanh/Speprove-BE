@@ -1,6 +1,5 @@
 import { Entity, isEntity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountService } from '~/modules/account/public'
@@ -33,11 +32,12 @@ import {
 } from './voice-room.constants'
 import { QuestionService } from '~/modules/content/public'
 import { logger } from '~/core/logging/logger'
+import { VOICE_ROOM_TOKENS } from '~/modules/voice-room/voice-room.constants'
 
 @singleton()
 export class VoiceRoomService {
   constructor(
-    @inject(TOKENS.IVoiceRoomRepository)
+    @inject(VOICE_ROOM_TOKENS.IVoiceRoomRepository)
     private readonly voiceRoomRepository: IVoiceRoomRepository,
     private readonly voiceRoomMapper: VoiceRoomMapper,
     private readonly liveKitProvider: LiveKitProvider,

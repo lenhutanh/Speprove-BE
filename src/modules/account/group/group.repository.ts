@@ -1,4 +1,4 @@
-import { QueryFilter } from 'mongoose'
+import { QueryFilter, Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { CreateInput, Entity } from '~/core/persistence/entity.util'
@@ -29,12 +29,16 @@ export class GroupRepository extends BaseRepository<GroupType> implements IGroup
     return await this.updateById(id, data, { populate: PERMISSIONS_CODE_POPULATE })
   }
 
+  public async countByPermission(): Promise<Map<string, number>> {
+    const rows = await this.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $unwind: '$permissionIds' },
+      { $group: { _id: '$permissionIds', count: { $sum: 1 } } }
+    ])
+    return new Map(rows.map((row) => [String(row._id), row.count]))
+  }
+
   public async findByName(name: string, excludeId?: string): Promise<Entity<GroupType> | null> {
     const filter: QueryFilter<GroupType> = excludeId ? { name, _id: { $ne: excludeId } } : { name }
     return await this.findOne(filter)
-  }
-
-  public async pullPermission(permissionId: string): Promise<void> {
-    await this.updateMany({ permissionIds: permissionId }, { $pull: { permissionIds: permissionId } })
   }
 }

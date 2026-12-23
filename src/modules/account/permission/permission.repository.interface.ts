@@ -3,6 +3,8 @@ import { Entity } from '~/core/persistence/entity.util'
 import type { PermissionType } from './permission.model'
 
 export interface IPermissionRepository extends IBaseRepository<PermissionType> {
-  findDuplicate(fields: { name?: string; code?: string }, excludeId?: string): Promise<Entity<PermissionType> | null>
+  findAllByCode(): Promise<Entity<PermissionType>[]>
   countExistingIds(ids: string[]): Promise<number>
+  findCodesByIds(ids: string[]): Promise<string[]>
+  findDuplicate(code: string, name: string, excludeId?: string): Promise<Entity<PermissionType> | null>
 }

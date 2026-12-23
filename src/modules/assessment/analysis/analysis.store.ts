@@ -1,11 +1,11 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { SCORING_VERSION, STAGE, STAGE_STATUS } from '../assessment.constants'
 import type { AssessmentSubmitInput } from '../assessment.dto'
 import type { PipelineState } from '../pipeline/pipeline-state'
 import type { StageRecord } from './attempt-analysis.model'
 import type { IAttemptAnalysisRepository } from './attempt-analysis.repository.interface'
 import type { IAttemptEvidenceRepository } from './attempt-evidence.repository.interface'
+import { ASSESSMENT_TOKENS } from '~/modules/assessment/assessment.constants'
 
 const freshStages = (): StageRecord[] =>
   Object.values(STAGE).map((name) => ({ name, status: STAGE_STATUS.PENDING, tries: 0 }))
@@ -13,8 +13,10 @@ const freshStages = (): StageRecord[] =>
 @singleton()
 export class AnalysisStore {
   constructor(
-    @inject(TOKENS.IAttemptAnalysisRepository) private readonly analysisRepository: IAttemptAnalysisRepository,
-    @inject(TOKENS.IAttemptEvidenceRepository) private readonly evidenceRepository: IAttemptEvidenceRepository
+    @inject(ASSESSMENT_TOKENS.IAttemptAnalysisRepository)
+    private readonly analysisRepository: IAttemptAnalysisRepository,
+    @inject(ASSESSMENT_TOKENS.IAttemptEvidenceRepository)
+    private readonly evidenceRepository: IAttemptEvidenceRepository
   ) {}
 
   public async load(input: AssessmentSubmitInput): Promise<PipelineState> {
