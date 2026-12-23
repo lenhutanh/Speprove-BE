@@ -26,7 +26,15 @@ const accountSchema = createBaseSchema({
     default: ACCOUNT_STATUS.ACTIVE
   },
   selectedVoiceId: { type: Schema.Types.ObjectId, ref: 'Voice' },
-  balance: { type: Schema.Types.Number, default: 0, required: true }
+  balance: { type: Schema.Types.Number, default: 0, required: true },
+  phone: { type: String, default: null, trim: true },
+  targetBand: {
+    type: Number,
+    default: null,
+    min: ACCOUNT_LIMITS.TARGET_BAND_MIN,
+    max: ACCOUNT_LIMITS.TARGET_BAND_MAX
+  },
+  examDate: { type: Date, default: null }
 })
 
 export type AccountType = InferSchemaType<typeof accountSchema> & {

@@ -44,19 +44,22 @@ erDiagram
 
 ### 3.1. `Account`
 
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| `username` | string | Unique, trimmed. Taken from the email before `@` at registration |
-| `email` | string | Unique, lower case |
-| `password` | string or null | `select: false`; bcrypt hash; `null` for a Google-only account |
-| `fullName` | string | |
-| `groupId` | ref `Group` | Required. Decides the permissions |
-| `avatarId` | ref `File` | |
-| `isSuperAdmin` | boolean | Returned to the client; not used for authorization |
-| `kind` | number | `ACCOUNT_KIND` |
-| `status` | number | `STATUS`: `PENDING 0`, `ACTIVE 1`, `LOCKED -1`, `DELETED -2` |
-| `selectedVoiceId` | ref `Voice` | Voice used for question audio |
-| `balance` | number | Credit balance, changes only with a `CreditLog` row in the same transaction |
+| Field             | Type           | Notes                                                                         |
+| :---------------- | :------------- | :---------------------------------------------------------------------------- |
+| `username`        | string         | Unique, trimmed. Taken from the email before `@` at registration              |
+| `email`           | string         | Unique, lower case                                                            |
+| `password`        | string or null | `select: false`; bcrypt hash; `null` for a Google-only account                |
+| `fullName`        | string         |                                                                               |
+| `groupId`         | ref `Group`    | Required. Decides the permissions                                             |
+| `avatarId`        | ref `File`     |                                                                               |
+| `isSuperAdmin`    | boolean        | Returned to the client; not used for authorization                            |
+| `kind`            | number         | `ACCOUNT_KIND`                                                                |
+| `status`          | number         | `STATUS`: `PENDING 0`, `ACTIVE 1`, `LOCKED -1`, `DELETED -2`                  |
+| `selectedVoiceId` | ref `Voice`    | Voice used for question audio                                                 |
+| `balance`         | number         | Credit balance, changes only with a `CreditLog` row in the same transaction   |
+| `phone`           | string or null | Optional phone number (8–15 digits, optional leading `+`)                     |
+| `targetBand`      | number or null | Optional target IELTS band (4.0–9.0, step 0.5)                                |
+| `examDate`        | Date or null   | Optional planned exam date (stored at UTC midnight, returned as `YYYY-MM-DD`) |
 
 ### 3.2. `AccountProvider`
 
@@ -68,11 +71,11 @@ One refresh session per user. Fields: `userId` (unique), `sid` (unique), `token`
 
 ### 3.4. `Group`, `Permission`, `PermissionGroup`
 
-| Collection | Key fields | Unique |
-| :--- | :--- | :--- |
-| `Group` | `name`, `description`, `permissionIds` | `name` |
-| `Permission` | `name`, `description`, `code`, `permissionGroupId` | `name`, `code` |
-| `PermissionGroup` | `name` | `name` |
+| Collection        | Key fields                                         | Unique         |
+| :---------------- | :------------------------------------------------- | :------------- |
+| `Group`           | `name`, `description`, `permissionIds`             | `name`         |
+| `Permission`      | `name`, `description`, `code`, `permissionGroupId` | `name`, `code` |
+| `PermissionGroup` | `name`                                             | `name`         |
 
 3.4.1. The meaning of `code` is in [security and RBAC](./01-security-and-rbac.md).
 
@@ -90,12 +93,12 @@ A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique,
 
 One collection for the three IELTS parts, split by the discriminator `part` (1, 2 or 3).
 
-| Part | Extra fields |
-| :--- | :--- |
-| Common | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen or its import starts as `DRAFT`, one made by the forecast import as `ACTIVE`) |
-| Part 1 | `topicId` (required) |
-| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300) |
-| Part 3 | `parentId` (ref to another `Question`, required) |
+| Part              | Extra fields                                                                                                                                                                                                                          |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Common            | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen or its import starts as `DRAFT`, one made by the forecast import as `ACTIVE`) |
+| Part 1            | `topicId` (required)                                                                                                                                                                                                                  |
+| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300)                                                                                                                                                           |
+| Part 3            | `parentId` (ref to another `Question`, required)                                                                                                                                                                                      |
 
 Unique: `(part, topicId, parentId, normalizedContent)`. Index: `(part, status)`.
 
@@ -125,16 +128,16 @@ Attaches a word to a question. Fields: `questionId`, `vocabularyId`. Unique: `(q
 
 A mock test of one to several questions (`MOCK_TEST_TYPE`: `mock_p1`, `mock_p2`, `mock_p3`, `full_test`).
 
-| Field | Notes |
-| :--- | :--- |
-| `userId`, `forecastId`, `voiceId`, `type` | Owner, the forecast the questions came from, the examiner voice, the type |
-| `items` | The questions picked at creation: `order`, `part`, `questionId` and a `question` snapshot (`content`, `part`, `topicId`, `topicName`, `category`, `bulletPoints`, `parentId`, `parentContent`). Editing or hiding a question does not change a test |
-| `status` | `NOT_STARTED`, `IN_PROGRESS`, `PROCESSING`, `COMPLETED`, `FAILED` (strings, `MOCK_TEST_STATUS`) |
-| `currentQuestionIndex` | Index of the next item to answer |
-| `result` | The five bands, `confidence`, `estimated` and `byPart` (the bands of each Part) |
-| `failures` | One `{ attemptId, stage, code }` per failed attempt |
-| `startedAt`, `finishedAt`, `scoringQueuedAt` | `scoringQueuedAt` guards a single aggregation job |
-| `refundedAt` | Set once, in the same transaction as `FAILED`, when the credit of the whole test is refunded |
+| Field                                        | Notes                                                                                                                                                                                                                                               |
+| :------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`, `forecastId`, `voiceId`, `type`    | Owner, the forecast the questions came from, the examiner voice, the type                                                                                                                                                                           |
+| `items`                                      | The questions picked at creation: `order`, `part`, `questionId` and a `question` snapshot (`content`, `part`, `topicId`, `topicName`, `category`, `bulletPoints`, `parentId`, `parentContent`). Editing or hiding a question does not change a test |
+| `status`                                     | `NOT_STARTED`, `IN_PROGRESS`, `PROCESSING`, `COMPLETED`, `FAILED` (strings, `MOCK_TEST_STATUS`)                                                                                                                                                     |
+| `currentQuestionIndex`                       | Index of the next item to answer                                                                                                                                                                                                                    |
+| `result`                                     | The five bands, `confidence`, `estimated` and `byPart` (the bands of each Part)                                                                                                                                                                     |
+| `failures`                                   | One `{ attemptId, stage, code }` per failed attempt                                                                                                                                                                                                 |
+| `startedAt`, `finishedAt`, `scoringQueuedAt` | `scoringQueuedAt` guards a single aggregation job                                                                                                                                                                                                   |
+| `refundedAt`                                 | Set once, in the same transaction as `FAILED`, when the credit of the whole test is refunded                                                                                                                                                        |
 
 Indexes: `(userId, status, createdAt)`, `(status, updatedAt)` for the reconciler, and `(forecastId, deletedAt)` for forecast analytics. Soft-deleted (`SOFT_DELETE_FIELDS`).
 
@@ -142,19 +145,19 @@ Indexes: `(userId, status, createdAt)`, `(status, updatedAt)` for the reconciler
 
 One recorded answer, to a practice question or to an item of a mock test.
 
-| Field | Notes |
-| :--- | :--- |
-| `userId`, `questionId`, `audioFileId` | Owner, the question bank id, the recording |
-| `mockTestId`, `forecastId`, `order` | `mockTestId` is `null` for a practice attempt; `forecastId` links the forecast practiced or tested in (`null` on older records); `order` is the position in the test |
-| `part` | 1, 2 or 3 |
-| `question` | Snapshot of the question at answer time (same shape as a test item) |
-| `status` | `PENDING`, `SCORING`, `DONE`, `FAILED` (strings, `ATTEMPT_STATUS`) |
-| `summary` | `overall`, `fluency`, `pronunciation`, `lexical`, `grammar`, `confidence`, `estimated`, `scoringVersion`, `transcriptPreview` |
-| `failure` | `{ stage, code, message, at }` of the last failure; `stage` is `ASR`, `AZURE`, `JUDGE` or `SUBMIT` |
-| `duration` | Audio length in seconds |
-| `refundedAt`, `reconcileTries` | Set once, in the same transaction as `FAILED`, when the credit is refunded (practice only); how many times the reconciler re-queued a lost job |
-| `isPublic` | Shared result link on or off |
-| `idempotencyKey` | From the `Idempotency-Key` header, at most 128 characters |
+| Field                                 | Notes                                                                                                                                                                |
+| :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`, `questionId`, `audioFileId` | Owner, the question bank id, the recording                                                                                                                           |
+| `mockTestId`, `forecastId`, `order`   | `mockTestId` is `null` for a practice attempt; `forecastId` links the forecast practiced or tested in (`null` on older records); `order` is the position in the test |
+| `part`                                | 1, 2 or 3                                                                                                                                                            |
+| `question`                            | Snapshot of the question at answer time (same shape as a test item)                                                                                                  |
+| `status`                              | `PENDING`, `SCORING`, `DONE`, `FAILED` (strings, `ATTEMPT_STATUS`)                                                                                                   |
+| `summary`                             | `overall`, `fluency`, `pronunciation`, `lexical`, `grammar`, `confidence`, `estimated`, `scoringVersion`, `transcriptPreview`                                        |
+| `failure`                             | `{ stage, code, message, at }` of the last failure; `stage` is `ASR`, `AZURE`, `JUDGE` or `SUBMIT`                                                                   |
+| `duration`                            | Audio length in seconds                                                                                                                                              |
+| `refundedAt`, `reconcileTries`        | Set once, in the same transaction as `FAILED`, when the credit is refunded (practice only); how many times the reconciler re-queued a lost job                       |
+| `isPublic`                            | Shared result link on or off                                                                                                                                         |
+| `idempotencyKey`                      | From the `Idempotency-Key` header, at most 128 characters                                                                                                            |
 
 Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, `(createdAt, userId, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard, and `(forecastId, userId, mockTestId, part, status, summary.overall)` for forecast learning analytics.
 
@@ -190,16 +193,16 @@ A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS
 
 Metadata of a file in object storage. No URL is stored: it is built from `storageKey` when read ([file design](../specs/file/design.md), section 1.7).
 
-| Field | Notes |
-| :--- | :--- |
-| `ownerId` | The uploader; `null` for files made by the server |
-| `purpose` | `SPEAKING_AUDIO`, `AVATAR`, `FORECAST_THUMBNAIL`, `TTS_AUDIO`, `CHAT_ATTACHMENT` |
-| `visibility` | `PUBLIC` or `PRIVATE`: the bucket the file lives in |
-| `status` | `PENDING_UPLOAD`, `READY`, `REJECTED`, `EXPIRED`, `DELETED` |
-| `storageKey` | `{fileId}.{ext}`, unique, the same in every bucket |
-| `originalName`, `mimeType`, `sizeBytes` | Sanitized name, detected type, real size |
-| `checksumSha256`, `rejectReason` | Optional |
-| `claimedAt` | Set when another module attaches the file; unclaimed files expire after 24 hours |
+| Field                                   | Notes                                                                            |
+| :-------------------------------------- | :------------------------------------------------------------------------------- |
+| `ownerId`                               | The uploader; `null` for files made by the server                                |
+| `purpose`                               | `SPEAKING_AUDIO`, `AVATAR`, `FORECAST_THUMBNAIL`, `TTS_AUDIO`, `CHAT_ATTACHMENT` |
+| `visibility`                            | `PUBLIC` or `PRIVATE`: the bucket the file lives in                              |
+| `status`                                | `PENDING_UPLOAD`, `READY`, `REJECTED`, `EXPIRED`, `DELETED`                      |
+| `storageKey`                            | `{fileId}.{ext}`, unique, the same in every bucket                               |
+| `originalName`, `mimeType`, `sizeBytes` | Sanitized name, detected type, real size                                         |
+| `checksumSha256`, `rejectReason`        | Optional                                                                         |
+| `claimedAt`                             | Set when another module attaches the file; unclaimed files expire after 24 hours |
 
 Indexes: `storageKey` (unique), `(ownerId, status)`, `(status, createdAt)`.
 
@@ -207,16 +210,16 @@ Indexes: `storageKey` (unique), `(ownerId, status)`, `(status, createdAt)`.
 
 A text-to-speech voice of the catalog, curated by an admin from the engine's English voices. The bounds come from `VOICE_LIMITS` and are the same in the model and in the Zod schemas.
 
-| Field | Type | Rule |
-| :--- | :--- | :--- |
-| `name` | string | 1 to 50 characters, trimmed, unique ignoring case (index with collation `en`, strength 2) |
-| `voiceCode` | string | 1 to 64 characters, unique, the engine's spelling, matches `VOICE_CODE_RULE` (`<lang>-<locale parts>-<Name>Neural`) |
-| `gender` | string | `VOICE_GENDER`: `FEMALE` or `MALE`, from the engine |
-| `locale` | string | 2 to 16 characters, from the engine (`en-US`) |
-| `speed` | number | Multiplier of the engine's rate, 0.5 to 2, at most two decimals, default 1 |
-| `pitch` | number | Percent change of the engine's pitch, integer from -20 to 20, default 0 |
-| `status` | string | `VOICE_STATUS`: `DRAFT`, `ACTIVE` or `INACTIVE`; a new voice starts as `DRAFT` and only a draft can be deleted |
-| `isDefault` | boolean | Default `false`; a partial unique index keeps at most one default, and the service keeps it active |
+| Field       | Type    | Rule                                                                                                                |
+| :---------- | :------ | :------------------------------------------------------------------------------------------------------------------ |
+| `name`      | string  | 1 to 50 characters, trimmed, unique ignoring case (index with collation `en`, strength 2)                           |
+| `voiceCode` | string  | 1 to 64 characters, unique, the engine's spelling, matches `VOICE_CODE_RULE` (`<lang>-<locale parts>-<Name>Neural`) |
+| `gender`    | string  | `VOICE_GENDER`: `FEMALE` or `MALE`, from the engine                                                                 |
+| `locale`    | string  | 2 to 16 characters, from the engine (`en-US`)                                                                       |
+| `speed`     | number  | Multiplier of the engine's rate, 0.5 to 2, at most two decimals, default 1                                          |
+| `pitch`     | number  | Percent change of the engine's pitch, integer from -20 to 20, default 0                                             |
+| `status`    | string  | `VOICE_STATUS`: `DRAFT`, `ACTIVE` or `INACTIVE`; a new voice starts as `DRAFT` and only a draft can be deleted      |
+| `isDefault` | boolean | Default `false`; a partial unique index keeps at most one default, and the service keeps it active                  |
 
 There is no soft delete and no route deletes a voice. The sample audio is not stored on the voice: it comes from the `GeneratedAudio` cache (fixed sample text in `VOICE_SAMPLE_TEXT`). Changing `speed` or `pitch` changes the cache key, so every text of that voice is generated again the first time it is played (the old audio stays in the cache, unused).
 
@@ -236,14 +239,14 @@ A practice room for several speakers. Fields: `title` (at most 100), `topicType`
 
 In-app and push notification records (`notifications` collection).
 
-| Field | Notes |
-| :--- | :--- |
-| `userId` | `Account` reference (required) |
-| `type` | `payment_succeeded`, `mock_test_completed`, `assessment_failed_refunded`, `system_announcement` |
-| `title`, `body` | Display title and message body |
-| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`) |
-| `readAt` | `Date \| null` (default `null`) |
-| `idempotencyKey` | Optional unique sparse key preventing duplicate records/pushes on retries |
+| Field              | Notes                                                                                           |
+| :----------------- | :---------------------------------------------------------------------------------------------- |
+| `userId`           | `Account` reference (required)                                                                  |
+| `type`             | `payment_succeeded`, `mock_test_completed`, `assessment_failed_refunded`, `system_announcement` |
+| `title`, `body`    | Display title and message body                                                                  |
+| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`)                 |
+| `readAt`           | `Date \| null` (default `null`)                                                                 |
+| `idempotencyKey`   | Optional unique sparse key preventing duplicate records/pushes on retries                       |
 
 Indexes: `(userId, createdAt desc)`, `(userId, readAt)`, `createdAt` TTL (90 days).
 
@@ -251,13 +254,13 @@ Indexes: `(userId, createdAt desc)`, `(userId, readAt)`, `createdAt` TTL (90 day
 
 Registered Firebase Installation IDs (`device_tokens` collection) for `ANDROID` and `WEB` clients, at most 10 per user.
 
-| Field | Notes |
-| :--- | :--- |
-| `userId` | `Account` reference (required) |
-| `fid` | Firebase Installation ID (required, unique) |
-| `platform` | `ANDROID` or `WEB` |
-| `deviceId` | Optional client device identifier for token rotation |
-| `lastActiveAt` | Last registration/refresh timestamp |
+| Field          | Notes                                                |
+| :------------- | :--------------------------------------------------- |
+| `userId`       | `Account` reference (required)                       |
+| `fid`          | Firebase Installation ID (required, unique)          |
+| `platform`     | `ANDROID` or `WEB`                                   |
+| `deviceId`     | Optional client device identifier for token rotation |
+| `lastActiveAt` | Last registration/refresh timestamp                  |
 
 Indexes: `(userId)`, `(fid)` unique, `(userId, deviceId)` unique partial when `deviceId` exists.
 

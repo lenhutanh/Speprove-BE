@@ -11,7 +11,15 @@ export type AccountStatusType = (typeof ACCOUNT_STATUS)[keyof typeof ACCOUNT_STA
 
 export const ACCOUNT_LIMITS = {
   FULL_NAME_MIN: 1,
-  FULL_NAME_MAX: 56
+  FULL_NAME_MAX: 56,
+  PHONE_MIN_DIGITS: 8,
+  PHONE_MAX_DIGITS: 15,
+  TARGET_BAND_MIN: 4,
+  TARGET_BAND_MAX: 9,
+  TARGET_BAND_STEP: 0.5
 } as const
+
+export const PHONE_PATTERN = /^\+?\d{8,15}$/
+export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export const FREE_SIGNUP_BALANCE = 50

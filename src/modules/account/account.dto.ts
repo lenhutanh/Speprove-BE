@@ -20,6 +20,9 @@ export type AccountResponseDto = {
   selectedVoiceId?: string
   balance: number
   hasPassword: boolean
+  phone: string | null
+  targetBand: number | null
+  examDate: string | null
 }
 
 export type AccountStatsDto = { created: Compared }

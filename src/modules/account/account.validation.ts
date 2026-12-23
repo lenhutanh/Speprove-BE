@@ -1,14 +1,44 @@
 import { z } from 'zod'
 import { objectIdSchema } from '~/core/utils/validators.util'
+import { VIETNAM_TIME_ZONE } from '~/core/utils/period.util'
 import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
-import { ACCOUNT_LIMITS, ACCOUNT_STATUS } from './account.constants'
+import { ACCOUNT_LIMITS, ACCOUNT_STATUS, ISO_DATE_PATTERN, PHONE_PATTERN } from './account.constants'
 
 const fullNameSchema = z.string().trim().min(ACCOUNT_LIMITS.FULL_NAME_MIN).max(ACCOUNT_LIMITS.FULL_NAME_MAX)
 
+const phoneSchema = z
+  .string()
+  .transform((value) => value.replace(/\s+/g, ''))
+  .pipe(z.string().regex(PHONE_PATTERN, 'Phone must be 8 to 15 digits with an optional leading +'))
+
+const targetBandSchema = z
+  .number()
+  .min(ACCOUNT_LIMITS.TARGET_BAND_MIN)
+  .max(ACCOUNT_LIMITS.TARGET_BAND_MAX)
+  .multipleOf(ACCOUNT_LIMITS.TARGET_BAND_STEP)
+
+const todayInVietnam = () => new Intl.DateTimeFormat('en-CA', { timeZone: VIETNAM_TIME_ZONE }).format(new Date())
+
+const isRealIsoDate = (value: string) => {
+  if (!ISO_DATE_PATTERN.test(value)) return false
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+const examDateSchema = z
+  .string()
+  .trim()
+  .refine(isRealIsoDate, 'Exam date must be a valid YYYY-MM-DD date')
+  .refine((value) => value >= todayInVietnam(), 'Exam date must be today or later')
+  .transform((value) => new Date(`${value}T00:00:00.000Z`))
+
 export const updateProfileSchema = createBodySchema({
   avatarId: objectIdSchema.nullable().optional(),
-  fullName: fullNameSchema.optional()
+  fullName: fullNameSchema.optional(),
+  phone: phoneSchema.nullable().optional(),
+  targetBand: targetBandSchema.nullable().optional(),
+  examDate: examDateSchema.nullable().optional()
 })
 
 export const updateSelectedVoiceSchema = createBodySchema({
