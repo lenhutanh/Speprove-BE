@@ -73,7 +73,7 @@ export class AuthService {
     return { cooldownSeconds }
   }
 
-  public async verifyRegister(data: VerifyBodyType) {
+  public async verifyRegister(data: VerifyBodyType, metadata: AuthMetadata) {
     const email = normalizeEmail(data.email)
     const existedAccount = await this.accountService.findByEmail(email)
     if (existedAccount) {
@@ -91,12 +91,15 @@ export class AuthService {
       throw new AppError(ERROR_CODES.OTP_INVALID, 'OTP is invalid or has expired')
     }
 
+    let accountId: string
     try {
-      await this.accountService.create(tempUserData)
+      accountId = (await this.accountService.create(tempUserData)).id
       await Promise.all([this.cacheService.delete(cacheKey), this.otpService.deleteOtp(email)])
     } catch {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to create account, please try again later')
     }
+
+    return this.issueAuthTokens(await this.accountService.getAuthAccountById(accountId), metadata)
   }
 
   public async resendOtp(data: ResendOtpBodyType) {
