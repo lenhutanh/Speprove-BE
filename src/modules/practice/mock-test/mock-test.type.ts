@@ -1,9 +1,11 @@
 import z from 'zod'
 import { ListQuery } from '~/core/persistence/list'
 import { MockTestKind } from './mock-test.constants'
-import { createMockTestSchema, MOCK_TEST_LIST } from './mock-test.validation'
+import { createMockTestSchema, MOCK_TEST_LIST, saveMockTestNoteSchema } from './mock-test.validation'
 
 export type CreateMockTestBodyType = z.infer<typeof createMockTestSchema>['body']
+
+export type SaveMockTestNoteBodyType = z.infer<typeof saveMockTestNoteSchema>['body']
 
 export type MockTestQueryType = ListQuery<typeof MOCK_TEST_LIST>
 

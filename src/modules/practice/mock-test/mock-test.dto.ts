@@ -21,7 +21,13 @@ export type MockTestResultDto = {
   }[]
 }
 
-export type MockTestItemDto = { order: number; part: number; questionId: string; question: QuestionSnapshotDto }
+export type MockTestItemDto = {
+  order: number
+  part: number
+  questionId: string
+  question: QuestionSnapshotDto
+  note?: string
+}
 
 export type MockTestResponseDto = {
   id: string

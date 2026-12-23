@@ -25,7 +25,7 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 4. `feat/mock-test-redesign` (BE, FE)
 
-- [ ] 4.1. [BE] Notes of a Part 2 question (AC15)
+- [x] 4.1. [BE] Notes of a Part 2 question (AC15). `test`: `mock-test-flow.test.ts`
 - [ ] 4.2. [FE] List, speaker and microphone check, room, result (AC8, AC15, AC16)
 
 ## 5. `feat/voice-room-redesign` (BE, FE)

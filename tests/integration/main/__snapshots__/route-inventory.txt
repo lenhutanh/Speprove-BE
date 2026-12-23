@@ -140,6 +140,7 @@ PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/learning-path/goal
 PUT /api/v1/learning-path/task/:id/complete
+PUT /api/v1/mock-test/:id/note
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
 PUT /api/v1/pricing/:id

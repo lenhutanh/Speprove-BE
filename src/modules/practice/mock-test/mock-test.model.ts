@@ -6,6 +6,7 @@ import {
   LEVEL_TEST_TYPE,
   LevelTestKind,
   MAX_QUESTIONS_PER_MOCK_TEST,
+  MOCK_TEST_NOTE_MAX,
   MOCK_TEST_STATUS,
   MOCK_TEST_TYPE,
   MockTestKind,
@@ -17,7 +18,8 @@ const itemSchema = new mongoose.Schema(
     order: { type: Number, required: true },
     part: { type: Number, enum: [1, 2, 3], required: true },
     questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true },
-    question: { type: questionSnapshotSchema, required: true }
+    question: { type: questionSnapshotSchema, required: true },
+    note: { type: String, maxlength: MOCK_TEST_NOTE_MAX, default: '' }
   },
   { _id: false }
 )
@@ -95,6 +97,7 @@ export type MockTestItem = {
   part: number
   questionId: mongoose.Types.ObjectId
   question: QuestionSnapshot
+  note?: string
 }
 
 export type MockTestResult = {
