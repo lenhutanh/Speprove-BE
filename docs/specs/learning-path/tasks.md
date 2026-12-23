@@ -95,3 +95,14 @@
 - [ ] 12.1. BE: `pnpm check`, `pnpm test`, `pnpm deps`, `pnpm build`
 - [ ] 12.2. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
 - [ ] 12.3. All cases of AC34 have a test; final summary mapped to the acceptance criteria
+
+## 13. Decisions Made During the Run
+
+Listed here for the owner to confirm. 13.2 to 13.6 are for section 5, which is not coded yet.
+
+- 13.1. The catalog gives the number of words of a question (`wordCount`), counting only words a learner can open.
+- 13.2. Whether a milestone fits before the exam is computed on read, not stored. The page lists only the milestones that fit, at least one (AC14).
+- 13.3. The starter week follows the level sample: an answer recorded elsewhere removes its task, a silent answer brings one back.
+- 13.4. When every topic or cue card was used in a week, one can be used again, so a long week is never left short.
+- 13.5. A week without any question is not saved, so it is built as soon as content is published.
+- 13.6. When a learner lowers their level below a passed milestone, that milestone is listed again as still to do. It pays no second reward.
