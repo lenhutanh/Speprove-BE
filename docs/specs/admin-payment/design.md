@@ -1,6 +1,6 @@
 # Admin Payment: Design
 
-> Requirements: [requirements.md](./requirements.md) (AC1 to AC25). Each section says which repository it changes.
+> Requirements: [requirements.md](./requirements.md) (AC1 to AC21). Each section says which repository it changes.
 > Status: **Approved** (2026-12-23).
 
 ---
@@ -10,11 +10,6 @@
 ```mermaid
 flowchart LR
     P["/admin/payments<br/>tabs and table"] --> D["Payment dialog<br/>details, check again"]
-    P --> L["/admin/accounts/[id]<br/>learner page"]
-    D --> L
-    A["/admin/accounts"] --> L
-    L --> T["Credit history"]
-    L -->|"search by email"| P
 ```
 
 1.1. The backend adds four routes to `billing`: the payment list, its counts by status, the check with PayOS, and the ledger of one learner. No model field is added.
@@ -24,7 +19,7 @@ flowchart LR
 1.3. Alternatives rejected:
 
 - **A page per payment.** Every field is already in the list row and a payment has no children, so a page adds a route and a request for nothing.
-- **The ledger inside the payment dialog.** It would show the history of a person under one payment. The dialog links to the learner page instead.
+- **The ledger inside the payment dialog.** It would show the history of a person under one payment.
 - **`$lookup` from payments to accounts.** One query, but `billing` would read the collection of `account`, which the module rules forbid.
 
 ## 2. Backend
@@ -99,7 +94,7 @@ type PaymentRecheckDto = {
 
 2.5.2. `AccountService.findIdsBySearch(search)` answers the ids whose email or name holds the text, deleted accounts included. It reads at most 500 (`MAX_READ`), and answers `400` when it reaches that number (AC3).
 
-2.5.3. The search becomes one condition: `userId` in those ids, or, when the text is a number or holds `SP` followed by a number, `orderCode` equal to that number. The service turns the request into a `PaymentMatch` (ids, order code, dates) and the repository turns that into the filter of both the list and the counts, so they cannot disagree. Only the repository uses Mongoose.
+2.5.3. The search becomes one condition: `userId` in those ids, or, when the text is a number or holds `SP` followed by a number, an `orderCode` that holds those digits. The code is a number in the database, so it is compared as text (`$toLong` first, because a large double is written with an exponent) and no index helps: 0.5 to 0.8 seconds for the list and the counts with 200,000 payments. A whole code (15 digits) is compared as a number and uses the index. The service turns the request into a `PaymentMatch` (ids, order code, dates) and the repository turns that into the filter of both the list and the counts, so they cannot disagree. Only the repository uses Mongoose.
 
 2.5.4. The counts are one aggregate that groups by status, with the filter of 2.5.3; the total is their sum. One read of the matching payments instead of four.
 
@@ -151,7 +146,7 @@ The resource of a code is the name of its model, and each resource has its own p
 | `Payment`   | Quản lý Giao dịch          | `PAYMENT:LIST`          | Danh sách Giao dịch      | `GET /payment/all`, `GET /payment/summary` |
 | `Payment`   | Quản lý Giao dịch          | `PAYMENT:UPDATE`        | Kiểm tra lại Giao dịch   | `POST /payment/:id/recheck`                |
 | `CreditLog` | Quản lý Lịch sử credit     | `CREDIT_LOG:LIST`       | Danh sách Lịch sử credit | `GET /credit-log/all`                      |
-| `Account`   | Quản lý tài khoản (exists) | `ACCOUNT:VIEW` (exists) | Chi tiết tài khoản       | `GET /account/:id`, the learner page       |
+| `Account`   | Quản lý tài khoản (exists) | `ACCOUNT:VIEW` (exists) | Chi tiết tài khoản       | `GET /account/:id`                         |
 
 There is no `PAYMENT:VIEW`: no route would check it, and the seed lists only codes that a route checks.
 
@@ -159,14 +154,13 @@ There is no `PAYMENT:VIEW`: no route would check it, and the seed lists only cod
 
 ### 3.1. Screens
 
-| Route                  | Permission     | Screen                                                                |
-| :--------------------- | :------------- | :-------------------------------------------------------------------- |
-| `/admin/payments`      | `PAYMENT:LIST` | Status tabs with counts, filters, table, detail dialog (AC12 to AC16) |
-| `/admin/accounts/[id]` | `ACCOUNT:VIEW` | Learner header and credit history (AC23 to AC25)                      |
+| Route             | Permission     | Screen                                                                |
+| :---------------- | :------------- | :-------------------------------------------------------------------- |
+| `/admin/payments` | `PAYMENT:LIST` | Status tabs with counts, filters, table, detail dialog (AC12 to AC16) |
 
-3.1.1. **Giao dịch.** The status tabs with their counts, then the filter bar: search, from and to. The dates use the native date input through `Input`, since the project has no calendar component and two dates do not justify one. Columns: order code, learner, amount, credit, status, created, "Ghi nhận lúc". On a narrow screen the two dates and the credit are hidden; the dialog has them.
+3.1.1. **Giao dịch.** The status tabs with their counts, then the filter bar: search and one control for the creation dates. It is `components/shared/date-range-picker.tsx`, the date range picker of shadcn: a `Button` that opens a `Calendar` of two months (one on a phone) and "Xóa ngày". The first click filters from that day, the second one closes the range; days after today cannot be chosen. It adds the package `react-day-picker`, on which the calendar of shadcn is built (owner's choice). Columns: order code, learner, amount, credit, status, created, "Ghi nhận lúc". On a narrow screen the two dates and the credit are hidden; the dialog has them.
 
-3.1.2. **Payment dialog.** Opens from "Xem chi tiết" in the row menu and from the order code. It shows the fields in groups (payment, learner, bank), the copy buttons, the link to the learner, and the button "Kiểm tra lại". The result is a line inside the dialog, so it stays readable:
+3.1.2. **Payment dialog.** Opens from a click on the row and from "Xem chi tiết" in the row menu. It shows the fields in groups (payment, learner, bank), the copy buttons, and the button "Kiểm tra lại". The result is a line inside the dialog, so it stays readable:
 
 | Result                                    | Text                                                  |
 | :---------------------------------------- | :---------------------------------------------------- |
@@ -177,34 +171,27 @@ There is no `PAYMENT:VIEW`: no route would check it, and the seed lists only cod
 | `unchanged`, payment is `success`         | Giao dịch đã được cộng credit trước đó                |
 | `502`, `504`                              | Không kết nối được cổng thanh toán, thử lại sau       |
 
-3.1.3. **Learner page.** The header shows the avatar, name, email, group, status, balance and join date, and "Xem giao dịch". Below it is the credit history, with "Thực hiện bởi" and the order code of a top-up, whose search, filter and page are held in the address.
-
 ### 3.2. Files
 
 | File                                                                                                     | Change                                                                                                                |
 | :------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `src/constants/permission.ts`                                                                            | `PAYMENT.LIST`, `PAYMENT.UPDATE`, `CREDIT_LOG.LIST`                                                                   |
+| `src/constants/permission.ts`                                                                            | `PAYMENT.LIST`, `PAYMENT.UPDATE`                                                                                      |
 | `admin/_components/admin-nav.ts`                                                                         | "Giao dịch" enabled with its permission                                                                               |
-| `app/[locale]/admin/payments/page.tsx`, `app/[locale]/admin/accounts/[id]/page.tsx`                      | New pages with `PermissionGuard`                                                                                      |
+| `app/[locale]/admin/payments/page.tsx`                                                                   | New page with `PermissionGuard`                                                                                       |
 | `features/billing/payment.{type,api,query}.ts`                                                           | `AdminPayment`, summary and recheck types; list, summary and recheck requests; the hooks                              |
-| `features/billing/credit-log.{type,api,query}.ts`                                                        | The admin list                                                                                                        |
 | `features/billing/hooks/use-payment-filters.ts`                                                          | Filters held in the address; turns the two days into the start and the end of the day in the time zone of the browser |
 | `features/billing/components/admin/payment-{list-view,columns,filter-bar,status-tabs,detail-dialog}.tsx` | The payment screen.                                                                                                   |
-| `features/billing/components/admin/credit-log-{list-view,columns}.tsx`                                   | The credit history                                                                                                    |
-| `features/account/components/admin/account-detail-view.tsx`                                              | The learner page                                                                                                      |
-| `features/account/components/admin/account-columns.tsx`                                                  | "Xem chi tiết" in the row menu (`ACCOUNT:VIEW`)                                                                       |
 
-Reused: `DataTable`, `FilterBar`, `RowActions`, `StatusBadge` (it has the four payment statuses), `PageHeader`, `EmptyState`, `Dialog`, `useBreadcrumbLabel`. Shared and used by more than one screen: `ErrorState` (error with a retry), `InfoRow` (taken out of the QR dialog of the learner), and `AccountLink` with `AccountIdentity` in `features/account/components/admin/account-link.tsx` (the name of an account, a link with `ACCOUNT:VIEW`). The screens say "Tài khoản", never "Học viên". The learner's own `CreditLogTab` does not change: it is a list of cards with translated texts, the admin view is a table.
+Reused: `DataTable`, `FilterBar`, `RowActions`, `StatusBadge` (it has the four payment statuses), `PageHeader`, `EmptyState`, `Dialog`, `Popover`. Shared and used by more than one screen: `ErrorState` (error with a retry), `InfoRow` (taken out of the QR dialog of the learner), and `AccountIdentity` in `features/account/components/admin/account-identity.tsx` (the name and email of an account). The screens say "Tài khoản", never "Học viên". The learner's own `CreditLogTab` does not change: it is a list of cards with translated texts, the admin view is a table.
 
 ### 3.3. Data
 
-- After a check, the payment list, the summary, the ledger and the account of the learner are invalidated.
+- After a check, the payment list, the summary and the accounts are invalidated.
 
 ## 4. Edge Cases
 
-- **An admin without `ACCOUNT:VIEW`** still sees the name and email in the payment table, since a payment means little without its learner; the name is then plain text, not a link.
-- **An admin's own learner page** opens like any other; it only reads.
-- **A deleted learner**: the payment shows the name, and the learner page answers not found, because `GET /account/:id` hides deleted accounts.
+- **An admin without `ACCOUNT:VIEW`** still sees the name and email in the payment table, since a payment means little without its learner.
+- **A deleted learner**: the payment shows the name when it is known.
 - **The payment changes while the dialog is open** (webhook or job): the check answers the new state, and the dialog shows the payment of the answer.
 - **Two admins check at once**: one gets `settled`, the other `unchanged` with a `success` payment.
 
@@ -219,4 +206,4 @@ Reused: `DataTable`, `FilterBar`, `RowActions`, `StatusBadge` (it has the four p
 
 - [BE] `tests/integration/billing/payment-admin.test.ts`: list, filters, each kind of search, the 500 limit, a deleted account, the summary against the list, `401`, `403`, `404`, `422`; recheck for paid, underpaid, canceled, still pending, already `success` (PayOS not called), PayOS error and timeout, and a check beside a webhook.
 - [BE] The ledger route: one learner only, `userId` required, `orderCode`, `actor` is the admin after a check and `null` after a webhook or the job, `401`, `403`. The route snapshot is updated.
-- [FE] `payment-list-view.test.tsx` (the dialog included), `account-detail-view.test.tsx`, `admin-nav.test.ts`: states, permissions, each result of 3.1.2, the learner page; `use-payment-filters.test.ts` for the days.
+- [FE] `payment-list-view.test.tsx` (the dialog included), `admin-nav.test.ts`: states, permissions, each result of 3.1.2; `use-payment-filters.test.ts` for the days.

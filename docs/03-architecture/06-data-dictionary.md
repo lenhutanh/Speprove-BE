@@ -156,7 +156,7 @@ One recorded answer, to a practice question or to an item of a mock test.
 | `isPublic` | Shared result link on or off |
 | `idempotencyKey` | From the `Idempotency-Key` header, at most 128 characters |
 
-Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, and `(status, updatedAt)` for the reconciler.
+Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, and `(createdAt, userId, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard.
 
 ### 5.3. `AttemptAnalysis`
 
@@ -182,7 +182,7 @@ The points charged for one action (module `billing`). Fields: `type` (`PRACTICE`
 
 ### 6.3. `Payment`
 
-A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS link id), `packageId`, `amount`, `points`, `method`, `status` (`pending`, `success`, `canceled`, `expired`), `expiresAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `paidAt` (when the backend granted the credit), `bankReferences`. Indexes: `(userId, createdAt)`, `(createdAt, _id)` for the admin list, `(status, expiresAt)`, one pending payment per `(userId, packageId, method)`, and `bankReferences` (unique when set).
+A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS link id), `packageId`, `amount`, `points`, `method`, `status` (`pending`, `success`, `canceled`, `expired`), `expiresAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `paidAt` (when the backend granted the credit), `bankReferences`. Indexes: `(userId, createdAt)`, `(createdAt, _id)` for the admin list, `(status, expiresAt)`, `(status, paidAt, amount)` for the revenue of the admin dashboard, one pending payment per `(userId, packageId, method)`, and `bankReferences` (unique when set).
 
 ## 7. Files and Audio
 
