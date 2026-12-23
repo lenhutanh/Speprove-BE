@@ -68,10 +68,10 @@
 
 ### 8. Backend
 
-- [ ] 8.1. `rules/milestone.util.ts`: opening by date and study time, early opening, wait after a lower result (AC25, AC39, AC40). `test`: next to the file
-- [ ] 8.2. Sync and `POST /test` for the milestone test: passed, lower, several milestones at once, target reached, reward once per band (AC41, AC43, AC44). `test`: `tests/integration/learning-path/milestone-test.test.ts`
-- [ ] 8.3. `AssessmentService.getFluencyMetrics` and `GET /progress` (AC30). `test`: `tests/integration/learning-path/progress.test.ts`
-- [ ] 8.4. `GET /week` in pages (AC50). `test`: `tests/integration/learning-path/history.test.ts`
+- [x] 8.1. `rules/milestone.util.ts`: opening by date and study time, early opening, wait after a lower result (AC25, AC39, AC40). `test`: next to the file
+- [x] 8.2. Sync and `POST /test` for the milestone test: passed, lower, several milestones at once, target reached, reward once per band (AC41, AC43, AC44). `test`: `tests/integration/learning-path/milestone-test.test.ts`
+- [x] 8.3. `AssessmentService.getFluencyMetrics` and `GET /progress` (AC30). `test`: `tests/integration/learning-path/progress.test.ts`
+- [x] 8.4. `GET /week` in pages (AC50). `test`: `tests/integration/learning-path/history.test.ts`
 
 ### 9. Frontend
 

@@ -92,6 +92,8 @@ export const countSessions = (path: PathState, done: PathSession[]): PathState =
   }
 }
 
+export const addNews = (news: PathNews[], ...added: PathNews[]): PathNews[] => [...news, ...added].slice(-NEWS_MAX)
+
 /** A step that is full makes room for the next one. Extra sessions go on into it. */
 export const finishSteps = (path: PathState, now: Date): { path: PathState; finished: PathStep[] } => {
   const finished: PathStep[] = []
@@ -107,5 +109,5 @@ export const finishSteps = (path: PathState, now: Date): { path: PathState; fini
     at: now,
     passed: null
   }))
-  return { path: { ...path, step, news: [...path.news, ...news].slice(-NEWS_MAX) }, finished }
+  return { path: { ...path, step, news: addNews(path.news, ...news) }, finished }
 }

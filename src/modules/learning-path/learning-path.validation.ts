@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { createBodySchema, queryParamsSchema } from '~/core/persistence/base.validation'
+import { defineList } from '~/core/persistence/list'
 import { examDateSchema, targetBandSchema } from '~/modules/account/public'
 import { BAND, DAYS_PER_WEEK, PACE, STUDY_DAYS } from './learning-path.constants'
 
@@ -19,6 +20,13 @@ export const saveGoalSchema = createBodySchema({
   pace: z.nativeEnum(PACE),
   speakingBand: speakingBandSchema.optional()
 })
+
+export const LEARNING_WEEK_LIST = defineList({
+  pagination: 'offset',
+  defaultSort: { field: 'startDate', order: 'desc' }
+})
+
+export const weekQuerySchema = LEARNING_WEEK_LIST.requestSchema
 
 export const paceOptionsSchema = queryParamsSchema({
   from: z.coerce.number().pipe(speakingBandSchema).optional(),

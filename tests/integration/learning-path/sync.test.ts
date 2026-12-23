@@ -10,40 +10,19 @@ import { harness, oid, registerPracticeFakes } from '../../support/practice-harn
 import { seedPricing } from '../../support/pricing'
 import {
   answerTask,
+  answerTest,
+  balanceOf,
   fillForecast,
   finishSession,
+  finishTest,
   GOAL,
   minutesLater,
   MONDAY,
   newLearner,
   paths,
+  save,
   travelTo
 } from './learning-path.fixtures'
-
-const save = (userId: string, overrides: Partial<typeof GOAL> = {}) =>
-  paths().saveGoal(userId, { ...GOAL, ...overrides })
-const balanceOf = async (userId: string) => (await Account.findById(userId).lean())!.balance
-
-const finishTest = async (mockTestId: string, status: 'COMPLETED' | 'FAILED', overall = 5.5) => {
-  const bands = { overall, average: overall, fluency: 5, pronunciation: 6, lexical: 5.5, grammar: 5.5 }
-  const result = status === 'COMPLETED' ? { ...bands, confidence: 0.8, estimated: false, byPart: [] } : undefined
-  await MockTest.updateOne({ _id: mockTestId }, { $set: { status, finishedAt: new Date(), ...(result && { result }) } })
-}
-
-const answerTest = async (userId: string, mockTestId: string, wordless: number) => {
-  const { items } = (await MockTest.findById(mockTestId).lean())!
-  for (const [index, { part, questionId }] of items.entries()) {
-    minutesLater(1)
-    await addAnswer(userId, new Date(), {
-      part,
-      questionId,
-      mockTestId,
-      order: index,
-      kind: 'LEVEL_TEST',
-      summary: { transcriptPreview: index < wordless ? '' : 'I do' }
-    })
-  }
-}
 
 describe('sync of the learning path', () => {
   beforeAll(async () => {

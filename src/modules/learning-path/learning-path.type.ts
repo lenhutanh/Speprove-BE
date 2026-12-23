@@ -2,9 +2,10 @@ import type { z } from 'zod'
 import type { PartKind } from '~/modules/content/public'
 import type { Criterion, LevelTestKind, MockTestKind } from '~/modules/practice/public'
 import type { LevelSource, NewsType, Pace, PathPhase, TaskType, TestOutcome, WeekKind } from './learning-path.constants'
-import type { paceOptionsSchema, saveGoalSchema } from './learning-path.validation'
+import type { paceOptionsSchema, saveGoalSchema, weekQuerySchema } from './learning-path.validation'
 
 export type SaveGoalBodyType = z.infer<typeof saveGoalSchema>['body']
+export type WeekQueryType = z.infer<typeof weekQuerySchema>['query']
 export type PaceOptionsQueryType = z.infer<typeof paceOptionsSchema>['query']
 
 export type Schedule = { studyDays: number[]; pace: Pace }
@@ -42,6 +43,9 @@ export type PassedMilestone = {
 }
 
 export type PathNews = { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }
+
+/** 50 credits for a milestone test that reached a band for the first time. */
+export type MilestoneReward = { testId: string; band: number }
 
 export type PathState = Schedule & {
   phase: PathPhase

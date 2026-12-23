@@ -36,7 +36,7 @@ describe('learning path API', () => {
   })
 
   it('[AC32] answers 401 without a session', async () => {
-    for (const path of ['/me', '/pace-options']) {
+    for (const path of ['/me', '/pace-options', '/progress', '/week']) {
       expect((await request(app).get(BASE + path)).status).toBe(401)
     }
     expect((await request(app).put(`${BASE}/goal`).send(GOAL)).status).toBe(401)
@@ -112,5 +112,19 @@ describe('learning path API', () => {
     const first = await learner.post('/test')
     expect(first.body.data).toEqual({ mockTestId: expect.any(String) })
     expect((await learner.post('/test')).body.data).toEqual(first.body.data)
+  })
+
+  it('[AC30, AC50] answers the progress and a page of weeks of the caller', async () => {
+    const learner = as(await newLearner())
+    await learner.put('/goal', GOAL)
+
+    const progress = await learner.get('/progress')
+    expect(progress.status).toBe(200)
+    expect(progress.body.data).toMatchObject({ tests: [], recent: null })
+
+    const weeks = await learner.get('/week?page=1&limit=5')
+    expect(weeks.body).toMatchObject({ data: [{ kind: 'PATH', number: 1 }], meta: { page: 1, limit: 5, total: 1 } })
+    expect(JSON.stringify(weeks.body)).not.toContain('difficulty')
+    expect((await learner.get('/week?limit=0')).status).toBe(422)
   })
 })

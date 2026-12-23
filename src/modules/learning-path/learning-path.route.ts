@@ -4,7 +4,7 @@ import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { idParamSchema } from '~/core/persistence/base.validation'
 import { LearningPathController } from './learning-path.controller'
-import { paceOptionsSchema, saveGoalSchema } from './learning-path.validation'
+import { paceOptionsSchema, saveGoalSchema, weekQuerySchema } from './learning-path.validation'
 
 const router = express.Router()
 
@@ -20,6 +20,16 @@ router
     authMiddleware.isAuthorized,
     validateMiddleware(paceOptionsSchema),
     bindHandler(LearningPathController, 'getPaceOptions')
+  )
+
+router.route('/progress').get(authMiddleware.isAuthorized, bindHandler(LearningPathController, 'getProgress'))
+
+router
+  .route('/week')
+  .get(
+    authMiddleware.isAuthorized,
+    validateMiddleware(weekQuerySchema),
+    bindHandler(LearningPathController, 'getWeeks')
   )
 
 router.route('/test').post(authMiddleware.isAuthorized, bindHandler(LearningPathController, 'startTest'))

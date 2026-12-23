@@ -100,8 +100,9 @@ export class LearningPathService {
   }
 
   /** Returns null when another request changed the path first: nothing is created then. */
-  private async openTest(userId: string, { id, revision, path }: SyncedPath): Promise<string | null> {
-    const kind = testToOffer(path)
+  private async openTest(userId: string, synced: SyncedPath): Promise<string | null> {
+    const { id, revision } = synced
+    const kind = testToOffer(synced)
     if (!kind) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.NO_TEST_OPEN)
 
     const practicedUnits = await this.learnerResultService.getPracticedUnits(userId)

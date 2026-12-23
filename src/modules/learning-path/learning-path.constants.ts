@@ -53,6 +53,9 @@ export type StopState = (typeof STOP_STATE)[keyof typeof STOP_STATE]
 export const DAY_STATE = { DONE: 'DONE', NEXT: 'NEXT', WAITING: 'WAITING' } as const
 export type DayState = (typeof DAY_STATE)[keyof typeof DAY_STATE]
 
+export const SESSION_STATE = { DONE: 'DONE', STARTED: 'STARTED', MISSED: 'MISSED', OPEN: 'OPEN' } as const
+export type SessionState = (typeof SESSION_STATE)[keyof typeof SESSION_STATE]
+
 export const REWARD_POINTS = { STEP: 20, MILESTONE: 50 } as const
 
 export const BAND = { MIN: 1, MAX: 9, STEP: 0.5 } as const
@@ -85,6 +88,7 @@ export const STARTER_ANSWER_MINUTES = 5
 
 export const SILENT_TESTS_MAX = 3
 export const NEWS_MAX = 10
+export const PROGRESS_WEEKS = 12
 
 export const MOCK_TYPE_BY_PART: Record<PartKind, MockTestKind> = {
   1: MOCK_TEST_TYPE.MOCK_PART_1,
