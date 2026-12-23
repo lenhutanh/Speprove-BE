@@ -160,7 +160,7 @@ There is no `PAYMENT:VIEW`: no route would check it, and the seed lists only cod
 
 3.1.1. **Giao dịch.** The status tabs with their counts, then the filter bar: search and one control for the creation dates. It is `components/shared/date-range-picker.tsx`, the date range picker of shadcn: a `Button` that opens a `Calendar` of two months (one on a phone) and "Xóa ngày". The first click filters from that day, the second one closes the range; days after today cannot be chosen. It adds the package `react-day-picker`, on which the calendar of shadcn is built (owner's choice). Columns: order code, learner, amount, credit, status, created, "Ghi nhận lúc". On a narrow screen the two dates and the credit are hidden; the dialog has them.
 
-3.1.2. **Payment dialog.** Opens from a click on the row and from "Xem chi tiết" in the row menu. It shows the fields in groups (payment, learner, bank), the copy buttons, and the button "Kiểm tra lại". The result is a line inside the dialog, so it stays readable:
+3.1.2. **Payment dialog.** Opens from a click on the row and from "Xem chi tiết" in the row menu. It shows the fields in one list, the copy buttons, and the button "Kiểm tra lại". The result is an `Alert` inside the dialog (`payment-recheck-alert.tsx`), so it stays readable: green when the credit is granted, amber when the money is missing or short, blue when the payment is closed, red for an error:
 
 | Result                                    | Text                                                  |
 | :---------------------------------------- | :---------------------------------------------------- |

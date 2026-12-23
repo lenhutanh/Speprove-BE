@@ -60,7 +60,7 @@ Let an authorized admin see every payment and find the one a learner asks about,
 - **AC13.** [FE] The table shows order code, learner (name and email), amount in VND, credit, status, creation date and the time the credit was granted, labelled "Ghi nhận lúc". The creation dates are one control: its placeholder is "Từ ngày – đến ngày", it opens a calendar to choose the first and the last day, and it shows the chosen range. Search, filters and page are held in the address. Loading, empty, empty after a filter, and error with a retry each have their own state.
 - **AC14.** [FE] The status filter is a row of tabs above the table, each with its number of AC6: Tất cả, Thành công, Đang chờ, Đã hủy, Hết hạn. The numbers follow the search and the dates.
 - **AC15.** [FE] A row opens a detail dialog with every field of AC1; the order code, the bank references and the PayOS link id can be copied. The learner is plain text: there is no page to open (D11).
-- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`. It is disabled while it runs. The result is told in words: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
+- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`. It is disabled while it runs. The result is told in words, in a coloured alert with an icon: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
 
 ### 4.5. Ledger of a learner
 
