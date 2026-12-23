@@ -9,7 +9,7 @@ Speprove backend: a Node.js + Express 5 + TypeScript modular monolith for an IEL
 - `pnpm dev`: nodemon + ts-node with `tsconfig-paths`. Watches `src` and `.env`. Listens on `APP_PORT` (default 5000).
 - `pnpm build`: `tsc` + `tsc-alias` into `dist/`. `pnpm start` runs `dist/index.js`.
 - `pnpm lint` / `pnpm lint:fix` / `pnpm format` / `pnpm check` (ESLint + Prettier check)
-- `pnpm db:seed`: seeds master and mock data (`src/scripts/seed.ts`)
+- `pnpm db:seed`: idempotently syncs indexes and seeds static bootstrap data (`src/scripts/seed.ts`)
 - Docker: `docker compose -f docker-compose.dev.yaml up --build`
 - `pnpm test`: Vitest. Unit tests sit next to their file in `src` (`x.test.ts`, `pnpm test:unit`); integration tests with an in-memory MongoDB are in `tests/integration/<module>/` and `tests/integration/persistence/` (`pnpm test:integration`); `tests/benchmark/` measures queries only when `PERF_REPORT` is set; `tests/support/` is the shared harness. Layout rules: `docs/06-testing/01-testing-strategy.md`, section 4.1. End-to-end tests against a deployed system live in the separate `speprove-testing` repo.
 - `src/config/env.config.ts` validates env with Zod at startup, so a missing variable crashes boot. Copy `.env.example` to `.env` to get started.
@@ -29,29 +29,29 @@ The AI scoring pipeline runs in the `assessment` module as one job with three st
 
 `docs/layout-and-index.md` is the index and `docs/docs-update-guidelines.md` holds the writing rules. **Before you change something, read the document for it from this table, and update the document in the same change when behavior changes.**
 
-| If the task touches... | Read first |
-| :--- | :--- |
-| Any code you write | `docs/07-development-guides/01-coding-standards.md` |
-| Where code goes, layers, module boundaries, DI, permissions | `docs/07-development-guides/02-layers-and-modules.md` |
-| A request or response, a status code, pagination | `docs/08-integration-contracts/01-api-conventions.md` |
-| An error or an `errorCode` | `docs/08-integration-contracts/02-error-codes.md` |
-| A test, a bug fix, a refactor | `docs/06-testing/01-testing-strategy.md`, `docs/06-testing/02-test-plan.md` |
-| What a feature must do, acceptance criteria, business rules | `docs/01-introduction/02-requirements.md` |
-| A route, its auth or permission | `docs/08-integration-contracts/03-endpoint-index.md` |
-| CI, quality gates, deployment | `docs/09-operations/02-ci-cd-and-quality-gates.md` |
-| Diagrams, deployment shape | `docs/03-architecture/07-system-diagrams.md` |
-| A known weakness or a refactor target | `docs/plan/technical-debt.md` |
-| A new feature, or a spec | `docs/04-business-logic/03-feature-design-guide.md` |
-| Scoring: queue stages, statuses, socket events, retries, refunds | `docs/04-business-logic/01-ai-scoring.md` |
-| Payment, PayOS webhook, credit, the balance and CreditLog invariant | `docs/04-business-logic/02-payment-and-credit.md` |
-| Running the project, environment variables | `docs/02-getting-started/01-setup-local-env.md`, `docs/09-operations/01-configuration-reference.md` |
-| Permissions, route protection, security controls | `docs/03-architecture/01-security-and-rbac.md` |
-| Sign-in, tokens, sessions, OTP | `docs/03-architecture/02-authentication.md` |
-| Models, repositories, transactions, indexes, Redis keys | `docs/03-architecture/03-data-persistence.md`, `docs/03-architecture/06-data-dictionary.md` |
-| Request validation (Zod) | `docs/03-architecture/04-validation.md` |
-| Queues, workers, Socket.io events | `docs/03-architecture/05-queues-and-realtime.md` |
-| The big picture and directory structure | `docs/01-introduction/01-system-overview.md` |
-| The module layout the refactor is heading to | `docs/specs/architecture-refactor/design.md` |
+| If the task touches...                                              | Read first                                                                                          |
+| :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------- |
+| Any code you write                                                  | `docs/07-development-guides/01-coding-standards.md`                                                 |
+| Where code goes, layers, module boundaries, DI, permissions         | `docs/07-development-guides/02-layers-and-modules.md`                                               |
+| A request or response, a status code, pagination                    | `docs/08-integration-contracts/01-api-conventions.md`                                               |
+| An error or an `errorCode`                                          | `docs/08-integration-contracts/02-error-codes.md`                                                   |
+| A test, a bug fix, a refactor                                       | `docs/06-testing/01-testing-strategy.md`, `docs/06-testing/02-test-plan.md`                         |
+| What a feature must do, acceptance criteria, business rules         | `docs/01-introduction/02-requirements.md`                                                           |
+| A route, its auth or permission                                     | `docs/08-integration-contracts/03-endpoint-index.md`                                                |
+| CI, quality gates, deployment                                       | `docs/09-operations/02-ci-cd-and-quality-gates.md`                                                  |
+| Diagrams, deployment shape                                          | `docs/03-architecture/07-system-diagrams.md`                                                        |
+| A known weakness or a refactor target                               | `docs/plan/technical-debt.md`                                                                       |
+| A new feature, or a spec                                            | `docs/04-business-logic/03-feature-design-guide.md`                                                 |
+| Scoring: queue stages, statuses, socket events, retries, refunds    | `docs/04-business-logic/01-ai-scoring.md`                                                           |
+| Payment, PayOS webhook, credit, the balance and CreditLog invariant | `docs/04-business-logic/02-payment-and-credit.md`                                                   |
+| Running the project, environment variables                          | `docs/02-getting-started/01-setup-local-env.md`, `docs/09-operations/01-configuration-reference.md` |
+| Permissions, route protection, security controls                    | `docs/03-architecture/01-security-and-rbac.md`                                                      |
+| Sign-in, tokens, sessions, OTP                                      | `docs/03-architecture/02-authentication.md`                                                         |
+| Models, repositories, transactions, indexes, Redis keys             | `docs/03-architecture/03-data-persistence.md`, `docs/03-architecture/06-data-dictionary.md`         |
+| Request validation (Zod)                                            | `docs/03-architecture/04-validation.md`                                                             |
+| Queues, workers, Socket.io events                                   | `docs/03-architecture/05-queues-and-realtime.md`                                                    |
+| The big picture and directory structure                             | `docs/01-introduction/01-system-overview.md`                                                        |
+| The module layout the refactor is heading to                        | `docs/specs/architecture-refactor/design.md`                                                        |
 
 ## Modularity rules (from `../architecture_roadmap.md`)
 

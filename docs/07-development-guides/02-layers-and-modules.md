@@ -23,19 +23,19 @@ flowchart LR
 
 ## 2. What Each Layer May Do
 
-| Layer | File | Does | Does not |
-| :--- | :--- | :--- | :--- |
-| Route | `*.route.ts` | Declares path, method, middleware order | Contain logic |
-| Validation | `*.validation.ts` | Zod schema for `body`, `params`, `query` | Check business rules or the database |
-| Controller | `*.controller.ts` | Reads `req.validated` and `req.user`, calls one service method, answers with `ResponseTransformer` | Catch errors, query the database, hold business rules |
-| Service | `*.service.ts` | Business rules, transactions, calls repositories and other modules' services, enqueues jobs | Read `req` or `res`, build HTTP responses |
-| Repository | `*.repository.ts` | Queries and writes of its own collection, extends `BaseRepository` | Contain business rules, touch another module's collection |
-| DTO and mapper | `*.dto.ts`, `*.mapper.ts` | Shape of data that enters and leaves the module | Contain logic beyond mapping |
-| Model | `*.model.ts` | Mongoose schema, indexes | Be imported by another module |
-| DI | `*.di.ts` | Registers interface tokens in `register<Module>Module` | Contain logic |
+| Layer          | File                      | Does                                                                                               | Does not                                                  |
+| :------------- | :------------------------ | :------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
+| Route          | `*.route.ts`              | Declares path, method, middleware order                                                            | Contain logic                                             |
+| Validation     | `*.validation.ts`         | Zod schema for `body`, `params`, `query`                                                           | Check business rules or the database                      |
+| Controller     | `*.controller.ts`         | Reads `req.validated` and `req.user`, calls one service method, answers with `ResponseTransformer` | Catch errors, query the database, hold business rules     |
+| Service        | `*.service.ts`            | Business rules, transactions, calls repositories and other modules' services, enqueues jobs        | Read `req` or `res`, build HTTP responses                 |
+| Repository     | `*.repository.ts`         | Queries and writes of its own collection, extends `BaseRepository`                                 | Contain business rules, touch another module's collection |
+| DTO and mapper | `*.dto.ts`, `*.mapper.ts` | Shape of data that enters and leaves the module                                                    | Contain logic beyond mapping                              |
+| Model          | `*.model.ts`              | Mongoose schema, indexes                                                                           | Be imported by another module                             |
+| DI             | `*.di.ts`                 | Registers interface tokens in `register<Module>Module`                                             | Contain logic                                             |
 
 2.1. Dependency injection uses `tsyringe`. Classes use `@singleton()` or `@injectable()`. A repository is registered against a token and injected by that token. A token lives in the module that owns it (`billing/billing.constants.ts`: `BILLING_TOKENS`, `account/group/group.constants.ts`: `GROUP_TOKENS`); `src/core/di/di.constants.ts` keeps only the tokens of `core` itself (cache, transaction runner, token service, password hasher). Each top-level module has one register function (`registerAccountModule`, `registerAuthModule`, `registerContentModule`, `registerPracticeModule`...) that also registers its submodules, and `src/main/container.ts` calls that one function per module.
-2.1.1. `tsyringe` needs `reflect-metadata` before any class that uses it is loaded. Every entry point imports it first: `src/index.ts` and each script in `src/scripts/` that loads a model (`seed.ts`, `sync-indexes.ts`). A model that imports a constant from another module's `public.ts` loads that module's services too, so a new script that imports models needs the same first line.
+2.1.1. `tsyringe` needs `reflect-metadata` before any class that uses it is loaded. Every entry point imports it first: `src/index.ts` and each script in `src/scripts/` that loads a model (`seed.ts`). A model that imports a constant from another module's `public.ts` loads that module's services too, so a new script that imports models needs the same first line.
 2.2. A service gets other modules and providers through the constructor, as an interface when one exists.
 2.3. Controllers are bound with `bindHandler`, which wraps the method so a thrown error reaches `errorMiddleware`.
 2.4. Outside the repository and the model, an id is a `string`: services, controllers and mappers read `id` from results (a filter still names the field `_id`) and do not build an `ObjectId`. References in a result are strings as well, so an id is compared with `===` and never converted with `.toString()`. A mapper tells a populated reference from a bare id with `isEntity`. ESLint and `pnpm deps` check this ([data persistence](../03-architecture/03-data-persistence.md), 3.7).
