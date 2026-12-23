@@ -52,7 +52,7 @@ New folder `src/modules/learning-path/`, registered in `src/main/container.ts` (
 | `week-planner.service.ts`                                                            | Reads the content and builds the week of today                                                                              |
 | `path-sync.service.ts`                                                               | `sync(userId, request?)`: load, apply the rules, save (2.3)                                                                 |
 | `learning-path.service.ts`                                                           | `getMine`, `saveGoal`, `startTest`, `completeTask`, `getPaceOptions`, `getWeeks`                                            |
-| `learning-progress.service.ts`                                                       | Figures of AC30                                                                                                             |
+| `path-progress.service.ts`                                                           | Figures of AC30                                                                                                             |
 | controller, route, validation, DTO, mapper, DI                                       | As in the other modules                                                                                                     |
 
 The files in `rules/` are pure: they receive the date and a random function, and import no service. They hold every number of the requirements and are tested without a database.
@@ -282,8 +282,8 @@ All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. "Le
 
 - `onboarding/`: `survey-wizard` (progress bar, back, defaults of AC3, one request at the end), one component per screen, `test-offer`.
 - `home/`: `road` (stops of the step) and `journey-road` (milestones), which share `road-stop`; `today-session`, `week-card`, `goal-card`, `path-notices` (tight exam, open test, suggested level), `starter-view`.
-- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `milestone-passed`, `progress/`, `history/`.
-- `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, `milestone-passed` for a milestone.
+- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `progress/` (`progress-view` with the tabs, `progress-figures`, `path-diary`).
+- `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, the full screen `milestone-passed` for a milestone.
 
 The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey and the goal dialog.
 
