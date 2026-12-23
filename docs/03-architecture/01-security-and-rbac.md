@@ -76,4 +76,4 @@ These are true on the branch this document ships with. A change that fixes one r
 6.1. No CSRF defence beyond CORS and `sameSite`; the cookie policy is to be decided (finding F12).
 6.2. Only login and refresh are rate limited. Registration, OTP, upload, attempt creation and payment creation are not.
 6.3. A user has one session at a time ([authentication](./02-authentication.md), section 4).
-6.4. The room PIN of a voice room is stored in plain text (finding F7).
+6.4. The invite code of a private voice room is random (128 bits) and is stored as it is, because the host reads it again; it is compared by hash and goes only to the host.

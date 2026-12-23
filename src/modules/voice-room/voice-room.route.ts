@@ -11,6 +11,7 @@ import {
   leaveVoiceRoomSchema,
   participantActionSchema,
   pinQuestionSchema,
+  renewInviteCodeSchema,
   unpinQuestionSchema,
   updateVoiceRoomSchema
 } from './voice-room.validation'
@@ -24,7 +25,11 @@ router.post(
 
 router
   .route('/')
-  .get(validateMiddleware(getActiveVoiceRoomsSchema), bindHandler(VoiceRoomController, 'getActiveRooms'))
+  .get(
+    authMiddleware.isAuthorizedOptional,
+    validateMiddleware(getActiveVoiceRoomsSchema),
+    bindHandler(VoiceRoomController, 'getActiveRooms')
+  )
   .post(
     authMiddleware.isAuthorized,
     validateMiddleware(createVoiceRoomSchema),
@@ -63,6 +68,14 @@ router
     authMiddleware.isAuthorized,
     validateMiddleware(leaveVoiceRoomSchema),
     bindHandler(VoiceRoomController, 'leaveRoom')
+  )
+
+router
+  .route('/:id/invite-code')
+  .post(
+    authMiddleware.isAuthorized,
+    validateMiddleware(renewInviteCodeSchema),
+    bindHandler(VoiceRoomController, 'renewInviteCode')
   )
 
 router

@@ -245,19 +245,23 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | Method | Path                                 | Auth     | Permission | Limit | Gap |
 | :----- | :----------------------------------- | :------- | :--------- | :---- | :-- |
 | POST   | `/voice-room/webhook`                | public   | -          | -     |     |
-| GET    | `/voice-room`                        | public   | -          | -     |     |
+| GET    | `/voice-room`                        | optional | -          | -     |     |
 | POST   | `/voice-room`                        | required | -          | -     |     |
 | GET    | `/voice-room/:id`                    | optional | -          | -     |     |
 | DELETE | `/voice-room/:id`                    | required | -          | -     |     |
 | PATCH  | `/voice-room/:id`                    | required | -          | -     |     |
 | POST   | `/voice-room/:id/join`               | required | -          | -     |     |
 | POST   | `/voice-room/:id/leave`              | required | -          | -     |     |
+| POST   | `/voice-room/:id/invite-code`        | required | -          | -     |     |
 | PUT    | `/voice-room/:id/pin-question`       | required | -          | -     |     |
 | DELETE | `/voice-room/:id/pin-question`       | required | -          | -     |     |
 | POST   | `/voice-room/:id/transfer-host`      | required | -          | -     |     |
 | POST   | `/voice-room/:id/mute-participant`   | required | -          | -     |     |
 | POST   | `/voice-room/:id/unmute-participant` | required | -          | -     |     |
 | POST   | `/voice-room/:id/kick-participant`   | required | -          | -     |     |
+
+2.19.1. A private room has an `inviteCode` (128 random bits), returned only to its host by the create, read and update routes. `POST /voice-room/:id/invite-code` makes a new one, which ends the old one. `POST /voice-room/:id/join` takes `{ inviteCode? }`; it answers `BUS_006` (full), `BUS_007` (removed by the host) or `BUS_008` (no valid invite). A person who was let in once comes back without the code.
+2.19.2. The list shows a private room only to its host; reading one answers `404` to a person who was not let in. A removed person cannot join, read the room or receive its socket events.
 
 ### 2.20. `/voice`
 

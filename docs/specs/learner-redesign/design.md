@@ -39,12 +39,12 @@ Texts of the new screens are written in the component, as in the admin and accou
 
 ## 2. Backend
 
-| Area         | Change                                                                                                                                                                                           |
-| :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `practice`   | Practice summary per question for the caller (AC11): count of scored practice answers and best band, read in one aggregation for the questions of the page. Notes of a mock test question (AC15) |
-| `voice-room` | `inviteCode` replaces the PIN (AC17): random, 128 bits, visible to the host only, compared by hash; a new code ends the old one. `removedUserIds` stops a return (AC18)                          |
-| `account`    | `bio`, `occupation`, `interests` (AC23)                                                                                                                                                          |
-| `auth`       | Change of email (AC24). `refresh` finds the account by the id of the token instead of its email, because the token still holds the old address                                                   |
+| Area         | Change                                                                                                                                                                                                                      |
+| :----------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `practice`   | Practice summary per question for the caller (AC11): count of scored practice answers and best band, read in one aggregation for the questions of the page. Notes of a mock test question (AC15)                            |
+| `voice-room` | `inviteCode` replaces the PIN (AC17): random, 128 bits, visible to the host only, compared by hash; a new code ends the old one. `removedUserIds` stops a return (AC18), `memberIds` lets people come back without the link |
+| `account`    | `bio`, `occupation`, `interests` (AC23)                                                                                                                                                                                     |
+| `auth`       | Change of email (AC24). `refresh` finds the account by the id of the token instead of its email, because the token still holds the old address                                                                              |
 
 ### 2.1. Practice Summary
 
@@ -53,6 +53,10 @@ Texts of the new screens are written in the component, as in the admin and accou
 ### 2.2. Notes of a Cue Card
 
 `PUT /mock-test/:id/note` keeps the note on the item of the test (`items[].note`, up to 2000 characters), only for a Part 2 item of an open test of the caller. `current-question` gives it back after a reload and the details of the test give it to the result page. The page saves shortly after the last key and once more before the answer is sent.
+
+### 2.3. Private Rooms and Removed People
+
+The code is stored as it is, because the host must be able to copy the link again; it opens one room for a few hours. `joinRoom` checks in this order: removed, invited, full. Everyone who joins is kept in `memberIds`, so a dropped connection, a new link or a room that turns private does not lock out the people inside. A removal also ends the socket events of that person, and the webhook of LiveKit removes them again when they come back with an old token. The lobby hears nothing about a private room but its id.
 
 The details of the other areas are added here with their delivery.
 

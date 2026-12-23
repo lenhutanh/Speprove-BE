@@ -205,6 +205,21 @@ export const ERROR_CODES = {
     status: StatusCodes.BAD_REQUEST,
     message: 'Audio file cannot be read'
   },
+  VOICE_ROOM_FULL: {
+    code: 'BUS_006',
+    status: StatusCodes.CONFLICT,
+    message: 'The voice room is full'
+  },
+  VOICE_ROOM_REMOVED: {
+    code: 'BUS_007',
+    status: StatusCodes.FORBIDDEN,
+    message: 'The host removed you from this voice room'
+  },
+  VOICE_ROOM_INVITE_INVALID: {
+    code: 'BUS_008',
+    status: StatusCodes.FORBIDDEN,
+    message: 'The invite link of this voice room is not valid'
+  },
 
   // EXTERNAL
   EXTERNAL_SERVICE_ERROR: {

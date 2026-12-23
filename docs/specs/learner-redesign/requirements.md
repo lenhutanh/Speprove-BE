@@ -49,7 +49,7 @@ A signed-in learner works in an application of their own, not on the marketing s
 
 ### 3.5. Voice Rooms
 
-- **AC17.** [BE] [FE] A private room has an invite link instead of a PIN. The host sees the link, and can make a new one, which ends the old one. A person with a valid link joins without typing anything. A private room is listed with a lock.
+- **AC17.** [BE] [FE] A private room has an invite link instead of a PIN. The host sees the link, and can make a new one, which ends the old one. A person with a valid link joins without typing anything. A private room is not in the list, except for its host, who sees it with a lock.
 - **AC18.** [BE] A person removed by the host cannot come back to that room.
 - **AC19.** [FE] Pressing a person on the stage opens what can be done with them: mute, make host, remove (host), see their introduction (everyone). No extra "more" button.
 - **AC20.** [FE] The chat shows avatars, groups messages of one person and has an emoji picker that uses the emoji of the device.

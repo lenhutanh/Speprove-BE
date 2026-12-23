@@ -30,6 +30,10 @@ export class SocketService {
     this.io.in(`user:${userId}`).disconnectSockets(true)
   }
 
+  public leaveRoom(userId: string, room: string) {
+    this.io?.in(`user:${userId}`).socketsLeave(room)
+  }
+
   public toRoom(room: string, event: string, data: any) {
     if (!this.io) return
     this.io.to(room).emit(event, data)

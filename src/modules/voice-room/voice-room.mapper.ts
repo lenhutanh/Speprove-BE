@@ -11,7 +11,7 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
     entity: Entity<VoiceRoomType>,
     currentParticipants: number = 0,
     members: VoiceRoomMemberDto[] = [],
-    includePinCode: boolean = false,
+    includeInviteCode: boolean = false,
     customHost?: VoiceRoomHostDto
   ): VoiceRoomResponseDto {
     const hostDoc = asPopulated<{
@@ -69,8 +69,8 @@ export class VoiceRoomMapper extends BaseMapper<Entity<VoiceRoomType>, VoiceRoom
       createdAt: entity.createdAt || new Date()
     }
 
-    if (includePinCode && entity.pinCode) {
-      response.pinCode = entity.pinCode
+    if (includeInviteCode && entity.inviteCode) {
+      response.inviteCode = entity.inviteCode
     }
 
     return response

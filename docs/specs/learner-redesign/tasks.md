@@ -30,7 +30,7 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 5. `feat/voice-room-redesign` (BE, FE)
 
-- [ ] 5.1. [BE] Invite link, no return after a removal (AC17, AC18)
+- [x] 5.1. [BE] Invite link, no return after a removal (AC17, AC18)
 - [ ] 5.2. [FE] Room list, create, invite (AC17)
 - [ ] 5.3. [FE] Stage, person actions, chat with emoji, pinned question, devices (AC19 to AC22)
 

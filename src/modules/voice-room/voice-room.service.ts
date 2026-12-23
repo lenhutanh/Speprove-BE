@@ -1,4 +1,4 @@
-import { Entity, isEntity } from '~/core/persistence/entity.util'
+import { Entity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
@@ -8,12 +8,14 @@ import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { IVoiceRoomRepository } from './voice-room.repository.interface'
 import type { VoiceRoomType } from './voice-room.model'
+import { isHostOf, isRemovedFrom, matchesInvite, mayEnter, newInviteCode } from './voice-room.access'
 import { VOICE_ROOM_LIST } from './voice-room.validation'
 import { Page } from '~/core/persistence/list'
 import { VoiceRoomMapper } from './voice-room.mapper'
 import {
   CreateVoiceRoomBody,
   GetActiveVoiceRoomsQuery,
+  InviteCodeDto,
   JoinVoiceRoomBody,
   PinnedQuestionDto,
   UpdateVoiceRoomBody,
@@ -65,7 +67,8 @@ export class VoiceRoomService {
       level: body.level,
       maxParticipants: body.maxParticipants || 2,
       isPrivate: body.isPrivate || false,
-      pinCode: body.isPrivate ? body.pinCode : null,
+      inviteCode: body.isPrivate ? newInviteCode() : null,
+      welcomeMessage: body.welcomeMessage || null,
       hostId: hostId,
       status: VOICE_ROOM_STATUS.ACTIVE
     })
@@ -83,18 +86,21 @@ export class VoiceRoomService {
 
     const roomDto = this.voiceRoomMapper.toResponse(room, 0, [], true, hostDto)
 
-    this.socketService.toRoom('lobby', VOICE_ROOM_SOCKET_EVENTS.ROOM_CREATED, roomDto)
+    if (!room.isPrivate) {
+      this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_CREATED, { id: roomId })
+    }
 
     return {
       room: roomDto
     }
   }
 
-  public async getActiveRooms(query: GetActiveVoiceRoomsQuery): Promise<Page<VoiceRoomResponseDto>> {
+  /** Private rooms are only listed for their host. */
+  public async getActiveRooms(query: GetActiveVoiceRoomsQuery, userId?: string): Promise<Page<VoiceRoomResponseDto>> {
     const { data: rooms, meta } = await this.voiceRoomRepository.list(
       VOICE_ROOM_LIST,
       query,
-      { status: VOICE_ROOM_STATUS.ACTIVE },
+      { status: VOICE_ROOM_STATUS.ACTIVE, $or: [{ isPrivate: false }, ...(userId ? [{ hostId: userId }] : [])] },
       { path: 'hostId', select: 'fullName avatarId', populate: { path: 'avatarId', select: PUBLIC_FILE_URL_SELECT } }
     )
 
@@ -159,7 +165,7 @@ export class VoiceRoomService {
         }
       ]
     })
-    if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE) {
+    if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE || !mayEnter(room, userId)) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found or has ended')
     }
 
@@ -179,7 +185,7 @@ export class VoiceRoomService {
       }
     })
 
-    const isHost = this.checkIsHost(room, userId)
+    const isHost = isHostOf(room, userId)
 
     return this.voiceRoomMapper.toResponse(room, members.length, members, isHost)
   }
@@ -196,20 +202,24 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found or has ended')
     }
 
-    const isHost = this.checkIsHost(room, userId)
+    if (isRemovedFrom(room, userId)) {
+      throw new AppError(ERROR_CODES.VOICE_ROOM_REMOVED)
+    }
+
+    if (!mayEnter(room, userId) && !matchesInvite(room, body.inviteCode)) {
+      throw new AppError(ERROR_CODES.VOICE_ROOM_INVITE_INVALID)
+    }
+
+    const isHost = isHostOf(room, userId)
 
     const participants = await this.liveKitProvider.listParticipants(roomId)
     const isAlreadyInRoom = participants.some((p) => p.identity === userId)
 
     if (!isAlreadyInRoom && participants.length >= room.maxParticipants) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, `Room is full (${room.maxParticipants}/${room.maxParticipants})`)
+      throw new AppError(ERROR_CODES.VOICE_ROOM_FULL)
     }
 
-    if (!isHost && room.isPrivate && room.pinCode) {
-      if (!body.pinCode || body.pinCode !== room.pinCode) {
-        throw new AppError(ERROR_CODES.FORBIDDEN, 'Invalid PIN code')
-      }
-    }
+    await this.voiceRoomRepository.updateById(roomId, { $addToSet: { memberIds: userId } })
 
     const user = await this.accountService.getMe(userId)
     const name = user.fullName
@@ -266,7 +276,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    if (!this.checkIsHost(room, userId)) {
+    if (!isHostOf(room, userId)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can close this room')
     }
 
@@ -278,6 +288,32 @@ export class VoiceRoomService {
     await this.liveKitProvider.deleteRoom(roomId)
 
     this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_CLOSED, { id: roomId })
+    this.socketService.toRoom(getVoiceRoomSocketRoom(roomId), VOICE_ROOM_SOCKET_EVENTS.ROOM_CLOSED, { id: roomId })
+  }
+
+  public async renewInviteCode(roomId: string, userId: string): Promise<InviteCodeDto> {
+    const room = await this.voiceRoomRepository.findById(roomId)
+    if (!room || room.status !== VOICE_ROOM_STATUS.ACTIVE) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'Voice room not found or has ended')
+    }
+
+    if (!isHostOf(room, userId)) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can change the invite link')
+    }
+
+    if (!room.isPrivate) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'A public room has no invite code')
+    }
+
+    const inviteCode = newInviteCode()
+    await this.voiceRoomRepository.updateById(roomId, { inviteCode })
+    return { inviteCode }
+  }
+
+  /** Whether a socket of this person may receive the chat and the events of the room. */
+  public async canListen(roomId: string, userId: string): Promise<boolean> {
+    const room = await this.voiceRoomRepository.findById(roomId)
+    return room?.status === VOICE_ROOM_STATUS.ACTIVE && mayEnter(room, userId)
   }
 
   public async updateRoom(roomId: string, userId: string, body: UpdateVoiceRoomBody): Promise<VoiceRoomResponseDto> {
@@ -296,7 +332,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    if (!this.checkIsHost(room, userId)) {
+    if (!isHostOf(room, userId)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can update this room')
     }
 
@@ -316,9 +352,7 @@ export class VoiceRoomService {
     if (body.maxParticipants !== undefined) updateData.maxParticipants = body.maxParticipants
     if (body.isPrivate !== undefined) {
       updateData.isPrivate = body.isPrivate
-      updateData.pinCode = body.isPrivate ? body.pinCode : null
-    } else if (body.pinCode !== undefined) {
-      updateData.pinCode = body.pinCode
+      updateData.inviteCode = body.isPrivate ? (room.inviteCode ?? newInviteCode()) : null
     }
     if (body.speakingPolicy !== undefined) {
       updateData.speakingPolicy = body.speakingPolicy
@@ -350,17 +384,14 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to update voice room')
     }
 
-    const responseDtoForLobby = this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], false)
-    const responseDtoForRoom = this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], true)
-
-    this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_UPDATED, responseDtoForLobby)
+    this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_UPDATED, { id: roomId })
     this.socketService.toRoom(
       getVoiceRoomSocketRoom(roomId),
       VOICE_ROOM_SOCKET_EVENTS.DETAILS_UPDATED,
-      responseDtoForRoom
+      this.voiceRoomMapper.toResponse(updatedRoom, currentCount)
     )
 
-    return responseDtoForRoom
+    return this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], true)
   }
 
   public async pinQuestion(roomId: string, userId: string, questionId: string): Promise<PinnedQuestionDto> {
@@ -373,7 +404,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    const isHost = this.checkIsHost(room, userId)
+    const isHost = isHostOf(room, userId)
     const canPin = isHost || room.questionPinPolicy === VOICE_ROOM_POLICY.ALL
     if (!canPin) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can pin questions in this room')
@@ -415,7 +446,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    const isHost = this.checkIsHost(room, userId)
+    const isHost = isHostOf(room, userId)
     const canPin = isHost || room.questionPinPolicy === VOICE_ROOM_POLICY.ALL
     if (!canPin) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can unpin questions in this room')
@@ -446,6 +477,13 @@ export class VoiceRoomService {
   }
 
   private async handleParticipantJoined(roomId: string, event: WebhookEvent): Promise<void> {
+    const room = await this.voiceRoomRepository.findById(roomId)
+    // A token given before the removal still opens the room at LiveKit
+    if (room && event.participant && isRemovedFrom(room, event.participant.identity)) {
+      await this.liveKitProvider.removeParticipant(roomId, event.participant.identity)
+      return
+    }
+
     this.broadcastLobbyParticipantCount(roomId, event.room?.numParticipants || 0)
 
     if (!event.participant) return
@@ -459,8 +497,8 @@ export class VoiceRoomService {
       avatar
     })
 
-    if (event.participant.name) {
-      await this.sendWelcomeMessage(roomId, event.participant.name)
+    if (event.participant.name && room?.welcomeMessage) {
+      this.sendWelcomeMessage(roomId, room.welcomeMessage, event.participant.name)
     }
   }
 
@@ -483,13 +521,8 @@ export class VoiceRoomService {
     this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_CLOSED, { id: roomId })
   }
 
-  private async sendWelcomeMessage(roomId: string, participantName: string): Promise<void> {
-    const roomDoc = await this.voiceRoomRepository.findById(roomId)
-    if (!roomDoc?.welcomeMessage) {
-      return
-    }
-
-    const processedMessage = roomDoc.welcomeMessage.replace(/\[username\]/gi, participantName)
+  private sendWelcomeMessage(roomId: string, welcomeMessage: string, participantName: string): void {
+    const processedMessage = welcomeMessage.replace(/\[username\]/gi, participantName)
     const roomKey = getVoiceRoomSocketRoom(roomId)
 
     this.socketService.toRoom(roomKey, VOICE_ROOM_SOCKET_EVENTS.CHAT_MESSAGE, {
@@ -539,7 +572,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    if (!this.checkIsHost(room, currentHostId)) {
+    if (!isHostOf(room, currentHostId)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the current host can transfer host permissions')
     }
 
@@ -578,11 +611,9 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.INTERNAL_SERVER_ERROR, 'Failed to transfer host')
     }
 
-    const currentCount = participants.length
-    const responseDtoForLobby = this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], false)
-    const responseDtoForRoom = this.voiceRoomMapper.toResponse(updatedRoom, currentCount, [], false)
+    const responseDtoForRoom = this.voiceRoomMapper.toResponse(updatedRoom, participants.length)
 
-    this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_UPDATED, responseDtoForLobby)
+    this.socketService.toRoom(VOICE_ROOM_SOCKET_ROOMS.LOBBY, VOICE_ROOM_SOCKET_EVENTS.ROOM_UPDATED, { id: roomId })
     this.socketService.toRoom(
       getVoiceRoomSocketRoom(roomId),
       VOICE_ROOM_SOCKET_EVENTS.HOST_TRANSFERRED,
@@ -615,7 +646,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    if (!this.checkIsHost(room, currentHostId)) {
+    if (!isHostOf(room, currentHostId)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can modify speaking permissions')
     }
 
@@ -644,7 +675,7 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Voice room has already ended')
     }
 
-    if (!this.checkIsHost(room, currentHostId)) {
+    if (!isHostOf(room, currentHostId)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the host can kick participants')
     }
 
@@ -652,16 +683,14 @@ export class VoiceRoomService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Host cannot kick themselves')
     }
 
+    await this.voiceRoomRepository.updateById(roomId, {
+      $addToSet: { removedUserIds: targetUserId },
+      $pull: { memberIds: targetUserId }
+    })
     await this.liveKitProvider.removeParticipant(roomId, targetUserId)
 
-    this.socketService.toRoom(getVoiceRoomSocketRoom(roomId), VOICE_ROOM_SOCKET_EVENTS.MEMBER_KICKED, {
-      targetUserId
-    })
-  }
-
-  private checkIsHost(room: Entity<VoiceRoomType>, userId?: string): boolean {
-    if (!userId) return false
-    const rawHostId = isEntity(room.hostId) ? room.hostId.id : room.hostId
-    return rawHostId === userId
+    const roomKey = getVoiceRoomSocketRoom(roomId)
+    this.socketService.toRoom(roomKey, VOICE_ROOM_SOCKET_EVENTS.MEMBER_KICKED, { targetUserId })
+    this.socketService.leaveRoom(targetUserId, roomKey)
   }
 }

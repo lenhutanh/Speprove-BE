@@ -19,7 +19,7 @@ export class VoiceRoomController {
   }
 
   public async getActiveRooms(req: Request, res: Response) {
-    const rooms = await this.voiceRoomService.getActiveRooms(req.validated?.query)
+    const rooms = await this.voiceRoomService.getActiveRooms(req.validated?.query, req.user?.id)
     return ResponseTransformer.page(res, rooms, 'Get active voice rooms successfully')
   }
 
@@ -51,6 +51,11 @@ export class VoiceRoomController {
     const userId = req.user.id
     const result = await this.voiceRoomService.updateRoom(req.validated.params.id, userId, req.validated.body)
     return ResponseTransformer.success(res, result, 'Update voice room successfully')
+  }
+
+  public async renewInviteCode(req: AuthenticatedRequest, res: Response) {
+    const result = await this.voiceRoomService.renewInviteCode(req.validated.params.id, req.user.id)
+    return ResponseTransformer.success(res, result, 'Invite code renewed successfully')
   }
 
   public async pinQuestion(req: AuthenticatedRequest, res: Response) {
