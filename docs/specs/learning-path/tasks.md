@@ -57,7 +57,7 @@
 - [x] 6.3. `onboarding-gate`; `login`, `auth/callback` and `verify-otp` redirects (AC2, AC21). `test`: `onboarding-gate.test.tsx`
 - [x] 6.4. Main page: road, whole journey, today's session, week, goal and its dialog, notices, starter week, news; phone layout (AC14, AC21, AC26, AC38, AC45, AC49). `test`: `learning-path-view.test.tsx`, one case per stage
 - [x] 6.5. Mock test room labels and notice; `level-test-result` (AC8, AC9, AC11). `test`: `level-test-result.test.tsx`
-- [x] 6.6. Practice page: way back and word tab; result of a `REDO` beside the first one; ledger texts (AC22, AC31, AC44). `test`: `redo-comparison.test.tsx`
+- [x] 6.6. Practice page: way back and word tab; result of a `REDO` beside the first one; ledger texts (AC22, AC31, AC44). `test`: `answer-page.test.tsx`
 
 ### 7. Check of Delivery 2
 

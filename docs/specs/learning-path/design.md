@@ -282,7 +282,7 @@ All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. "Le
 
 - `onboarding/`: `survey-wizard` (progress bar, back, defaults of AC3, one request at the end), one component per screen, `test-offer`.
 - `home/`: `road` (stops of the step) and `journey-road` (milestones), which share `road-stop`; `today-session`, `week-card`, `goal-card`, `path-notices` (tight exam, open test, suggested level), `starter-view`.
-- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `progress/` (`progress-view` with the tabs, `progress-figures`, `path-diary`).
+- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `progress/` (`progress-view` with the tabs, `progress-figures`, `path-diary`).
 - `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, the full screen `milestone-passed` for a milestone.
 
 The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey and the goal dialog.
