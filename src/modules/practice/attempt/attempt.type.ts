@@ -9,3 +9,13 @@ export type AttemptQueryType = ListQuery<typeof ATTEMPT_LIST>
 export type GetTopAttemptQueryType = z.infer<typeof getLeaderboardSchema>['query']
 
 export type GetWordAudioQueryType = z.infer<typeof getWordAudioSchema>['query']
+
+export type LearnerCounts = {
+  current: number
+  previous: number
+  beforePrevious: number
+  returned: number
+  previousReturned: number
+}
+
+export type DayAnswers = { date: string; practice: number; mock: number }

@@ -1,5 +1,7 @@
+import { Compared } from '~/core/utils/period.util'
 import type { AssessmentResultDto } from '../../assessment/public'
 import type { AttemptStatus } from './attempt.constants'
+import type { DayAnswers } from './attempt.type'
 
 export type QuestionSnapshotDto = {
   content: string
@@ -68,4 +70,11 @@ export type AttemptLeaderboardDto = {
     avatar?: string
   } | null
   createdAt: Date
+}
+
+export type AttemptStatsDto = {
+  learners: Compared
+  returnRate: { current: number | null; previous: number | null }
+  days: DayAnswers[]
+  failed: number
 }

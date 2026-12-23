@@ -1,3 +1,5 @@
+import type { ForecastPeriodStatus } from './forecast.constants'
+
 export type ForecastResponseDto = {
   id: string
   name: string
@@ -16,4 +18,12 @@ export type ForecastSummaryDto = {
   id: string
   name: string
   slug: string
+}
+
+export type ForecastPeriodDto = { quarter: number; year: number }
+
+export type ForecastPeriodStatusDto = {
+  status: ForecastPeriodStatus
+  current: ForecastPeriodDto
+  published: ForecastPeriodDto | null
 }

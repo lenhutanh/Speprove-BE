@@ -1,6 +1,7 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
+import { Compared, Period } from '~/core/utils/period.util'
 import type { AccountType } from './account.model'
 import type { AccountListQuery } from './account.type'
 
@@ -15,5 +16,6 @@ export interface IAccountRepository extends IBaseRepository<AccountType> {
   getBalance(userId: string): Promise<number | null>
   findSummaries(ids: string[]): Promise<Entity<AccountType>[]>
   findIdsBySearch(search: string, limit: number): Promise<string[]>
+  countCreated(period: Period): Promise<Compared>
   countByGroupIds(groupIds: string[]): Promise<Map<string, number>>
 }

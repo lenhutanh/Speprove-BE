@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { singleton } from 'tsyringe'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 import { PaymentAdminService } from './payment-admin.service'
+import { PaymentStatsService } from './payment-stats.service'
 import { PaymentService } from './payment.service'
 import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { StatusCodes } from 'http-status-codes'
@@ -10,7 +11,8 @@ import { StatusCodes } from 'http-status-codes'
 export class PaymentController {
   constructor(
     private readonly paymentService: PaymentService,
-    private readonly paymentAdminService: PaymentAdminService
+    private readonly paymentAdminService: PaymentAdminService,
+    private readonly paymentStatsService: PaymentStatsService
   ) {}
 
   public async webhookPayOS(req: Request, res: Response) {
@@ -41,6 +43,11 @@ export class PaymentController {
   public async getSummary(req: AuthenticatedRequest, res: Response) {
     const summary = await this.paymentAdminService.getSummary(req.validated.query)
     return ResponseTransformer.success(res, summary, 'Get payment summary successfully')
+  }
+
+  public async getStats(req: AuthenticatedRequest, res: Response) {
+    const stats = await this.paymentStatsService.getStats(req.validated.query.days)
+    return ResponseTransformer.success(res, stats, 'Get payment stats successfully')
   }
 
   public async recheck(req: AuthenticatedRequest, res: Response) {

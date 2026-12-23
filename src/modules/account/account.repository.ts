@@ -1,7 +1,9 @@
 import { QueryFilter, Types } from 'mongoose'
+import { countIf } from '~/core/persistence/aggregation.util'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page, searchCondition } from '~/core/persistence/list'
+import { Compared, Period } from '~/core/utils/period.util'
 import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { Account, AccountType } from './account.model'
 import { IAccountRepository } from './account.repository.interface'
@@ -83,6 +85,21 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
     if (!filter) return []
     const accounts = await this.findMany(filter, { select: '_id', limit, includeSoftDeleted: true })
     return accounts.map((account) => account.id)
+  }
+
+  public async countCreated({ from, previousFrom }: Period): Promise<Compared> {
+    const [row] = await this.aggregate<Compared>([
+      { $match: { createdAt: { $gte: previousFrom } } },
+      {
+        $group: {
+          _id: null,
+          current: countIf({ $gte: ['$createdAt', from] }),
+          previous: countIf({ $lt: ['$createdAt', from] })
+        }
+      },
+      { $project: { _id: 0 } }
+    ])
+    return row ?? { current: 0, previous: 0 }
   }
 
   public async countByGroupIds(groupIds: string[]): Promise<Map<string, number>> {

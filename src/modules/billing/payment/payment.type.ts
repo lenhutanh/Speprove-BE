@@ -37,5 +37,7 @@ export type PaymentSummaryQuery = z.infer<typeof paymentSummarySchema>['query']
 export type PaymentMatch = {
   from?: Date
   to?: Date
-  found?: { userIds: string[]; orderCode: number | null }
+  found?: { userIds: string[]; orderDigits?: string }
 }
+
+export type DayRevenue = { date: string; amount: number }

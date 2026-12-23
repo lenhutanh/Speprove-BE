@@ -4,7 +4,7 @@ import { PaymentController } from './payment.controller'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import { createPaymentSchema, paymentListSchema, paymentSummarySchema } from './payment.validation'
-import { idParamSchema } from '~/core/persistence/base.validation'
+import { idParamSchema, statsQuerySchema } from '~/core/persistence/base.validation'
 
 const router = express.Router()
 
@@ -30,6 +30,15 @@ router
     authMiddleware.hasPermission('PAYMENT:LIST'),
     validateMiddleware(paymentSummarySchema),
     bindHandler(PaymentController, 'getSummary')
+  )
+
+router
+  .route('/stats')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('PAYMENT:LIST'),
+    validateMiddleware(statsQuerySchema),
+    bindHandler(PaymentController, 'getStats')
   )
 
 router

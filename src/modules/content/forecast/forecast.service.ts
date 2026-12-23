@@ -11,7 +11,8 @@ import { TOKENS } from '~/core/di/di.constants'
 import { IForecastRepository } from './forecast.repository.interface'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastMapper } from './forecast.mapper'
-import { forecastPeriodName, forecastPeriodSlug } from './forecast.util'
+import { ForecastPeriodStatusDto } from './forecast.dto'
+import { forecastPeriodAt, forecastPeriodName, forecastPeriodSlug, forecastPeriodStatus } from './forecast.util'
 import { FORECAST_LIMITS, FORECAST_MESSAGES, FORECAST_STATUS, FORECAST_STATUS_FLOW } from './forecast.constants'
 import { FORECAST_ADMIN_LIST, FORECAST_LIST } from './forecast.validation'
 import { ERROR_CODES } from '~/core/errors/error.constants'
@@ -144,15 +145,19 @@ export class ForecastService {
   }
 
   public async getCurrentActiveForecast() {
-    const forecast = await this.forecastRepository.findOne(
-      { status: FORECAST_STATUS.PUBLISHED },
-      { sort: { year: -1, quarter: -1 } }
-    )
+    const forecast = await this.findLatestPublished()
     if (!forecast) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'No active forecast is currently available')
     }
 
     return forecast
+  }
+
+  public async getPeriodStatus(): Promise<ForecastPeriodStatusDto> {
+    const latest = await this.findLatestPublished()
+    const current = forecastPeriodAt(new Date())
+    const published = latest && { quarter: latest.quarter, year: latest.year }
+    return { status: forecastPeriodStatus(published, current), current, published }
   }
 
   public async importForecast({ quarter, year, part1, part23 }: ImportForecastBodyType) {
@@ -214,6 +219,13 @@ export class ForecastService {
 
     const [response] = await this.toResponses([forecast])
     return response
+  }
+
+  private async findLatestPublished(): Promise<Entity<ForecastType> | null> {
+    return await this.forecastRepository.findOne(
+      { status: FORECAST_STATUS.PUBLISHED },
+      { sort: { year: -1, quarter: -1 } }
+    )
   }
 
   private async findReadable(id: string, asAdmin: boolean) {

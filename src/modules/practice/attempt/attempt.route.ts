@@ -10,7 +10,7 @@ import {
   getWordAudioSchema,
   shareAttemptSchema
 } from './attempt.validation'
-import { idParamSchema } from '~/core/persistence/base.validation'
+import { idParamSchema, statsQuerySchema } from '~/core/persistence/base.validation'
 
 const router = express.Router()
 
@@ -22,6 +22,15 @@ router
     bindHandler(AttemptController, 'createNew')
   )
   .get(authMiddleware.isAuthorized, validateMiddleware(attemptQuerySchema), bindHandler(AttemptController, 'getList'))
+
+router
+  .route('/stats')
+  .get(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('ATTEMPT:LIST'),
+    validateMiddleware(statsQuerySchema),
+    bindHandler(AttemptController, 'getStats')
+  )
 
 router
   .route('/leaderboard')

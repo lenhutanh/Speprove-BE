@@ -1,5 +1,7 @@
+import { Compared } from '~/core/utils/period.util'
 import type { AccountSummaryDto } from '~/modules/account/public'
 import { PaymentStatusType, ProviderPaymentStatus, SettleResult } from './payment.constants'
+import { DayRevenue } from './payment.type'
 
 export type PaymentResponseDto = {
   id: string
@@ -40,3 +42,5 @@ export type PaymentRecheckDto = {
   result: SettleResult
   provider: { status: ProviderPaymentStatus; amountPaid: number } | null
 }
+
+export type PaymentStatsDto = { revenue: Compared; days: DayRevenue[]; overdue: number }

@@ -81,6 +81,58 @@ describe('forecast', () => {
     })
   })
 
+  describe('period status', () => {
+    const read = (permissions: string[]) =>
+      request(app)
+        .get('/api/v1/forecast/period-status')
+        .set({ Authorization: `Bearer ${accessTokenFor(permissions)}` })
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T12:00:00+07:00'), toFake: ['Date'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('needs a token and FORECAST:LIST', async () => {
+      expect((await request(app).get('/api/v1/forecast/period-status')).status).toBe(401)
+      expect((await read(['TOPIC:LIST'])).status).toBe(403)
+    })
+
+    it('is missing when no forecast is published', async () => {
+      await createForecast(3, 2026, FORECAST_STATUS.DRAFT)
+      await createForecast(2, 2026, FORECAST_STATUS.ARCHIVED)
+
+      const res = await read(['FORECAST:LIST'])
+
+      expect(res.body.data).toEqual({ status: 'MISSING', current: { quarter: 3, year: 2026 }, published: null })
+    })
+
+    it('is outdated when the latest published forecast is from an older quarter', async () => {
+      await createForecast(1, 2026, FORECAST_STATUS.PUBLISHED)
+      await createForecast(2, 2026, FORECAST_STATUS.PUBLISHED)
+      await createForecast(3, 2026, FORECAST_STATUS.DRAFT)
+
+      expect((await read(['FORECAST:LIST'])).body.data).toEqual({
+        status: 'OUTDATED',
+        current: { quarter: 3, year: 2026 },
+        published: { quarter: 2, year: 2026 }
+      })
+    })
+
+    it('is current when this quarter, or a later one, is published', async () => {
+      const current = await createForecast(3, 2026, FORECAST_STATUS.PUBLISHED)
+      expect((await read(['FORECAST:LIST'])).body.data.status).toBe('CURRENT')
+
+      await Forecast.updateOne({ _id: current }, { status: FORECAST_STATUS.ARCHIVED })
+      await createForecast(1, 2027, FORECAST_STATUS.PUBLISHED)
+      expect((await read(['FORECAST:LIST'])).body.data).toMatchObject({
+        status: 'CURRENT',
+        published: { quarter: 1, year: 2027 }
+      })
+    })
+  })
+
   describe('content write permissions', () => {
     const bearer = (permissions: string[]) => ({ Authorization: `Bearer ${accessTokenFor(permissions)}` })
     const routes = (forecastId: string) => [

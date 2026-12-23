@@ -83,6 +83,7 @@ attemptSchema.index(
   { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
 )
 attemptSchema.index({ status: 1, updatedAt: 1 })
+attemptSchema.index({ createdAt: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
 attemptSchema.index(
   { userId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
