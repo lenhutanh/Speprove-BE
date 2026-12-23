@@ -38,28 +38,31 @@ erDiagram
     FILE ||--o{ ATTEMPT : "audioFileId"
     FILE ||--o{ GENERATED_AUDIO : "fileId"
     ACCOUNT ||--o{ VOICE_ROOM : "hostId"
+    ACCOUNT ||--o| LEARNING_PATH : "userId"
+    ACCOUNT ||--o{ LEARNING_WEEK : "userId"
 ```
 
 ## 3. Identity and Access
 
 ### 3.1. `Account`
 
-| Field             | Type           | Notes                                                                         |
-| :---------------- | :------------- | :---------------------------------------------------------------------------- |
-| `username`        | string         | Unique, trimmed. Taken from the email before `@` at registration              |
-| `email`           | string         | Unique, lower case                                                            |
-| `password`        | string or null | `select: false`; bcrypt hash; `null` for a Google-only account                |
-| `fullName`        | string         |                                                                               |
-| `groupId`         | ref `Group`    | Required. Decides the permissions                                             |
-| `avatarId`        | ref `File`     |                                                                               |
-| `isSuperAdmin`    | boolean        | Returned to the client; not used for authorization                            |
-| `kind`            | number         | `ACCOUNT_KIND`                                                                |
-| `status`          | number         | `STATUS`: `PENDING 0`, `ACTIVE 1`, `LOCKED -1`, `DELETED -2`                  |
-| `selectedVoiceId` | ref `Voice`    | Voice used for question audio                                                 |
-| `balance`         | number         | Credit balance, changes only with a `CreditLog` row in the same transaction   |
-| `phone`           | string or null | Optional phone number (8–15 digits, optional leading `+`)                     |
-| `targetBand`      | number or null | Optional target IELTS band (4.0–9.0, step 0.5)                                |
-| `examDate`        | Date or null   | Optional planned exam date (stored at UTC midnight, returned as `YYYY-MM-DD`) |
+| Field             | Type           | Notes                                                                               |
+| :---------------- | :------------- | :---------------------------------------------------------------------------------- |
+| `username`        | string         | Unique, trimmed. Taken from the email before `@` at registration                    |
+| `email`           | string         | Unique, lower case                                                                  |
+| `password`        | string or null | `select: false`; bcrypt hash; `null` for a Google-only account                      |
+| `fullName`        | string         |                                                                                     |
+| `groupId`         | ref `Group`    | Required. Decides the permissions                                                   |
+| `avatarId`        | ref `File`     |                                                                                     |
+| `isSuperAdmin`    | boolean        | Returned to the client; not used for authorization                                  |
+| `kind`            | number         | `ACCOUNT_KIND`                                                                      |
+| `status`          | number         | `STATUS`: `PENDING 0`, `ACTIVE 1`, `LOCKED -1`, `DELETED -2`                        |
+| `selectedVoiceId` | ref `Voice`    | Voice used for question audio                                                       |
+| `balance`         | number         | Credit balance, changes only with a `CreditLog` row in the same transaction         |
+| `onboardedAt`     | Date or null   | When the survey was answered the first time; `null` opens the survey in the web app |
+| `phone`           | string or null | Optional phone number (8–15 digits, optional leading `+`)                           |
+| `targetBand`      | number or null | Optional target IELTS band (4.0–9.0, step 0.5)                                      |
+| `examDate`        | Date or null   | Optional planned exam date (stored at UTC midnight, returned as `YYYY-MM-DD`)       |
 
 ### 3.2. `AccountProvider`
 
@@ -126,7 +129,7 @@ Attaches a word to a question. Fields: `questionId`, `vocabularyId`. Unique: `(q
 
 ### 5.1. `MockTest`
 
-A mock test of one to several questions (`MOCK_TEST_TYPE`: `mock_p1`, `mock_p2`, `mock_p3`, `full_test`).
+A mock test of one to several questions (`MOCK_TEST_TYPE`: `mock_p1`, `mock_p2`, `mock_p3`, `full_test`), or a free level test of the learning path (`LEVEL_TEST_TYPE`: `placement`, `milestone`). Lists and statistics of mock tests read only the first group.
 
 | Field                                        | Notes                                                                                                                                                                                                                                               |
 | :------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,7 +137,7 @@ A mock test of one to several questions (`MOCK_TEST_TYPE`: `mock_p1`, `mock_p2`,
 | `items`                                      | The questions picked at creation: `order`, `part`, `questionId` and a `question` snapshot (`content`, `part`, `topicId`, `topicName`, `category`, `bulletPoints`, `parentId`, `parentContent`). Editing or hiding a question does not change a test |
 | `status`                                     | `NOT_STARTED`, `IN_PROGRESS`, `PROCESSING`, `COMPLETED`, `FAILED` (strings, `MOCK_TEST_STATUS`)                                                                                                                                                     |
 | `currentQuestionIndex`                       | Index of the next item to answer                                                                                                                                                                                                                    |
-| `result`                                     | The five bands, `confidence`, `estimated` and `byPart` (the bands of each Part)                                                                                                                                                                     |
+| `result`                                     | The five bands, `average` (the overall before rounding), `confidence`, `estimated` and `byPart` (the bands of each Part)                                                                                                                            |
 | `failures`                                   | One `{ attemptId, stage, code }` per failed attempt                                                                                                                                                                                                 |
 | `startedAt`, `finishedAt`, `scoringQueuedAt` | `scoringQueuedAt` guards a single aggregation job                                                                                                                                                                                                   |
 | `refundedAt`                                 | Set once, in the same transaction as `FAILED`, when the credit of the whole test is refunded                                                                                                                                                        |
@@ -160,7 +163,7 @@ One recorded answer, to a practice question or to an item of a mock test.
 | `isPublic`                            | Shared result link on or off                                                                                                                                         |
 | `idempotencyKey`                      | From the `Idempotency-Key` header, at most 128 characters                                                                                                            |
 
-Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, `(createdAt, userId, kind, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard, and `(forecastId, userId, mockTestId, part, status, summary.overall)` for forecast learning analytics.
+Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, `(userId, status, createdAt)` for the results of a learner, `(createdAt, userId, kind, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard, and `(forecastId, userId, mockTestId, part, status, summary.overall)` for forecast learning analytics.
 
 ### 5.3. `AttemptAnalysis`
 
@@ -170,11 +173,31 @@ The scoring record of one attempt (module `assessment`, 1 to 1, `attemptId` uniq
 
 The facts measured from the audio (module `assessment`, 1 to 1, `attemptId` unique): `words` (`index`, `text`, `startTime`, `endTime`, `punctuationAfter`, in seconds), `pronunciation` (`source` of `'AZURE'` or `'GOP'`, optional `accentMatched`, `gopMean`, `npviVowel`, scores, and per-word/per-phoneme results including optional `gop` and `editOp`), `pauses` and `audioDurationSec`. Fluency metrics are computed from these fields when needed, never stored.
 
+### 5.5. `LearningPath`
+
+The plan of a learner (module `learning-path`), one per account (`userId` unique). It is written only by `PathSyncService`, and every write checks and raises `revision`.
+
+| Field                                                      | Notes                                                                                                                             |
+| :--------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `studyDays`, `pace`                                        | Weekdays 1 (Monday) to 7, 3 to 7 of them; `LIGHT`, `NORMAL`, `FAST`                                                               |
+| `phase`                                                    | `STARTER` (level unknown), `ACTIVE`, `COMPLETED` (target reached). "Paused" is not stored: it means that the exam date has passed |
+| `builtFor`                                                 | The target band and exam date the path was computed for. The account holds the current ones                                       |
+| `level`                                                    | `overall`, `average`, the four criteria, `source` (`ENTERED`, `PLACEMENT`, `SAMPLE`, `MILESTONE`), `at`                           |
+| `startDate`                                                | First day, `YYYY-MM-DD` in Vietnam time. The weeks are counted from it                                                            |
+| `milestones`, `current`                                    | Half bands to the target with their planned weeks; the one in progress with its start, minutes and sessions                       |
+| `step`                                                     | The road of 2 weeks: `id`, `number`, `sessionsPlanned`, `sessionsDone`. `id` is the `refId` of its reward                         |
+| `activeTestId`, `lastTest`, `placementDone`, `silentTests` | The open level test and what limits a new one                                                                                     |
+| `rewardedBands`, `news`                                    | Bands already paid; the last 10 messages for the page                                                                             |
+
+### 5.6. `LearningWeek`
+
+One week of sessions, unique by `(userId, startDate, kind)`; `kind` is `STARTER` or `PATH`. It has the milestone `band`, the `focus` (`criterion`, `part`, `average`) and at most 7 `sessions`, each with `order`, `date`, `minutes`, `builtAt`, `doneAt` and `tasks` (`type` of `ANSWER`, `REDO`, `VOCAB`, `MOCK`, the question with its ids, `attemptId` or `mockTestId`, `result`, `doneAt`). Old weeks are kept as the history. Prices are not stored.
+
 ## 6. Billing
 
 ### 6.1. `CreditLog`
 
-The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `minus`), `amount`, `description`, `descriptionKey`, `descriptionMetadata`, `refType` (`payment`, `usage`, `manual`, `refund`), `refId`, `balanceBefore`, `balanceAfter`. Index: `(userId, createdAt)`.
+The ledger. One row per balance change. Fields: `userId`, `type` (`plus` or `minus`), `amount`, `description`, `descriptionKey`, `descriptionMetadata`, `refType` (`payment`, `usage`, `manual`, `refund`, `reward`), `refId`, `balanceBefore`, `balanceAfter`. Index: `(userId, createdAt)`.
 
 ### 6.2. `CreditPackage`
 

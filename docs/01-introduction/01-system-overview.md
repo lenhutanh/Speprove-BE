@@ -65,11 +65,12 @@ The composition root, the only place allowed to import every module: the Express
 
 ### `src/modules/`
 
-Ten business modules. A module with two or more entities has one folder per entity; the others are flat.
+Eleven business modules. A module with two or more entities has one folder per entity; the others are flat.
 
 - `account` (profile; sub-folders `group/`, `permission/`, `permission-group/`) and `auth` (credentials, OTP, Google; sub-folders `session/`, `social-identity/`).
 - `content` (sub-folders `topic/`, `question/`, `forecast/`, `forecast-topic/`, `forecast-question/`, `vocabulary/`, `voice/`). Other modules take questions through `content/public.ts`.
 - `practice` (sub-folders `attempt/`, `mock-test/`, `jobs/`) and `assessment` (scoring stages with `adapters/` for Groq, Azure and the evaluator).
+- `learning-path` (the survey, the level, the weekly sessions and the rewards; the pure rules are in `rules/`). It reads `practice`, `content`, `billing` and `account` through their `public.ts`, and no module imports it.
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
 - `file` (direct upload to object storage with presigned URLs, content checks, cleanup job), `tts` (generated audio cache and the TTS providers).
 - `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo, push via FCM, device tokens, jobs and templates).
