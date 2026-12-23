@@ -7,10 +7,10 @@
 
 ## 1. `feat/learner-shell` (FE)
 
-- [ ] 1.1. Route groups `(app)` and `(workspace)` (AC3, AC4)
-- [ ] 1.2. Tokens, button and tab variants (AC5, AC7)
-- [ ] 1.3. Credit, band score, avatar, result message (AC5 to AC7)
-- [ ] 1.4. Sidebar, bottom bar, account menu, public header (AC1, AC2)
+- [x] 1.1. Route groups `(app)` and `(workspace)` (AC3, AC4)
+- [x] 1.2. Tokens, button and tab variants (AC5, AC7)
+- [x] 1.3. Credit, band score, avatar, result message (AC5 to AC7)
+- [x] 1.4. Sidebar, bottom bar, account menu, public header (AC1, AC2)
 
 ## 2. `feat/learning-path-core`, `feat/learning-path-milestones`
 
@@ -51,3 +51,9 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 ## 9. Decisions Made During the Run
 
 Listed here for the owner to confirm.
+
+- 9.1. The pages of the learner frame are rendered per request instead of being static, because the server must know whether the visitor is signed in. The landing and sign-in pages stay static.
+- 9.2. The theme menu of a learner has two values, light and dark. "Follow the system" stays for guests and administrators.
+- 9.3. New screens hold their Vietnamese text in the component, as the admin and account screens do, instead of `vi.json`.
+- 9.4. The admin pages take the new colours too, because they share the palette. Their layout does not change.
+- 9.5. The Geist font was declared but never applied; it is now, with Vietnamese letters.
