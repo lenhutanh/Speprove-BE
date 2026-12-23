@@ -8,6 +8,7 @@ export interface IQuestionVocabularyRepository extends IBaseRepository<QuestionV
   findQuestionIds(vocabularyIds: string[]): Promise<Map<string, string[]>>
   replace(vocabularyId: string, questionIds: string[]): Promise<void>
   countByQuestionIds(questionIds: string[]): Promise<Map<string, number>>
+  countActiveByQuestionIds(questionIds: string[]): Promise<Map<string, number>>
   addLinks(links: QuestionVocabularyLink[]): Promise<number>
   removeLink(link: QuestionVocabularyLink): Promise<boolean>
 }

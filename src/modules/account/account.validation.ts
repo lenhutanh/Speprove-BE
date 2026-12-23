@@ -12,7 +12,7 @@ const phoneSchema = z
   .transform((value) => value.replace(/\s+/g, ''))
   .pipe(z.string().regex(PHONE_PATTERN, 'Phone must be 8 to 15 digits with an optional leading +'))
 
-const targetBandSchema = z
+export const targetBandSchema = z
   .number()
   .min(ACCOUNT_LIMITS.TARGET_BAND_MIN)
   .max(ACCOUNT_LIMITS.TARGET_BAND_MAX)
@@ -26,7 +26,7 @@ const isRealIsoDate = (value: string) => {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
-const examDateSchema = z
+export const examDateSchema = z
   .string()
   .trim()
   .refine(isRealIsoDate, 'Exam date must be a valid YYYY-MM-DD date')

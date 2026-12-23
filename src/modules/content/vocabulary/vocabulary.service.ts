@@ -151,6 +151,10 @@ export class VocabularyService {
     return questionIds.map((questionId) => ({ questionId, count: counts.get(questionId) ?? 0 }))
   }
 
+  public async countActiveWords(questionIds: string[]): Promise<Map<string, number>> {
+    return await this.linkRepository.countActiveByQuestionIds(questionIds)
+  }
+
   public async getQuestions(id: string, query: VocabularyQuestionsQueryType): Promise<Page<QuestionResponseDto>> {
     await this.findExisting(id)
     const links = await this.linkRepository.findQuestionIds([id])

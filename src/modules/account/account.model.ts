@@ -34,7 +34,8 @@ const accountSchema = createBaseSchema({
     min: ACCOUNT_LIMITS.TARGET_BAND_MIN,
     max: ACCOUNT_LIMITS.TARGET_BAND_MAX
   },
-  examDate: { type: Date, default: null }
+  examDate: { type: Date, default: null },
+  onboardedAt: { type: Date, default: null }
 })
 
 export type AccountType = InferSchemaType<typeof accountSchema> & {

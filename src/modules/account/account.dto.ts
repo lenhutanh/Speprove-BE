@@ -23,6 +23,13 @@ export type AccountResponseDto = {
   phone: string | null
   targetBand: number | null
   examDate: string | null
+  onboardedAt: string | null
+}
+
+export type StudyGoalDto = {
+  targetBand: number | null
+  examDate: string | null
+  balance: number
 }
 
 export type AccountStatsDto = { created: Compared }

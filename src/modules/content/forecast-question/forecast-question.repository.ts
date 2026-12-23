@@ -3,7 +3,7 @@ import { ForecastQuestion, ForecastQuestionType } from './forecast-question.mode
 import { IForecastQuestionRepository } from './forecast-question.repository.interface'
 import { singleton } from 'tsyringe'
 import { PipelineStage, Types } from 'mongoose'
-import { ForecastQuestionQueryType } from './forecast-question.type'
+import { ForecastQuestionQueryType, OfferedQuestionRow } from './forecast-question.type'
 import { PART_KIND, QUESTION_STATUS } from '../question/question.constants'
 import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
@@ -31,6 +31,37 @@ export class ForecastQuestionRepository
 {
   constructor() {
     super(ForecastQuestion)
+  }
+
+  public async listOffered(forecastId: string): Promise<OfferedQuestionRow[]> {
+    const rows = await this.aggregate<Record<string, unknown>>([
+      { $match: { forecastId: new Types.ObjectId(forecastId) } },
+      {
+        $lookup: {
+          from: 'questions',
+          localField: 'questionId',
+          foreignField: '_id',
+          pipeline: [{ $match: { status: QUESTION_STATUS.ACTIVE } }],
+          as: 'question'
+        }
+      },
+      { $unwind: '$question' },
+      { $sort: { part: 1, order: 1, _id: 1 } },
+      {
+        $project: {
+          questionId: 1,
+          part: 1,
+          content: '$question.content',
+          topicId: '$question.topicId',
+          parentId: '$question.parentId',
+          difficulty: '$question.difficulty'
+        }
+      }
+    ])
+    return rows.map((row) => {
+      const { id: linkId, ...question } = toEntity(row)
+      return { ...question, linkId } as OfferedQuestionRow
+    })
   }
 
   public async getRandomPart1Questions(forecastTopicId: string, limit: number): Promise<any> {

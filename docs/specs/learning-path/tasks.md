@@ -32,12 +32,12 @@
 
 ### 4. Backend: what the module needs from the others
 
-- [ ] 4.1. `content`: `ContentUnitService.getCatalog()` (AC18). `test`: `tests/integration/content/catalog.test.ts`
-- [ ] 4.2. `practice`: `LEVEL_TEST_TYPE`, `LevelTestService`, `result.average`, list and active session without level tests (AC6, AC7, AC35). `test`: `tests/integration/practice/level-test.test.ts`
-- [ ] 4.3. `practice`: a failed level test writes no ledger row and sends no "refunded" notification (AC9). `test`: `tests/integration/practice/failure-and-refund.test.ts`
-- [ ] 4.4. `practice`: `LearnerResultService`, the new `Attempt` index and `practice/public.ts` (AC16, AC37). `test`: `tests/integration/practice/learner-result.test.ts`
-- [ ] 4.5. `billing`: `REWARD`, the two notes, `PricingService` in `public.ts` (AC44). `test`: `tests/integration/billing/wallet.test.ts`
-- [ ] 4.6. `account`: `onboardedAt`, `getGoal`, `updateGoal`, the two schemas in `public.ts` (AC2, AC4). `test`: `tests/integration/account/account.test.ts` and its response snapshot
+- [x] 4.1. `content`: `ContentUnitService.getCatalog()` (AC18). `test`: `tests/integration/content/catalog.test.ts`
+- [x] 4.2. `practice`: `LEVEL_TEST_TYPE`, `LevelTestService`, `result.average`, list and active session without level tests (AC6, AC7, AC35). `test`: `tests/integration/practice/level-test.test.ts`
+- [x] 4.3. `practice`: a failed level test writes no ledger row and sends no "refunded" notification (AC9). `test`: `tests/integration/practice/level-test.test.ts`
+- [x] 4.4. `practice`: `LearnerResultService`, the new `Attempt` index and `practice/public.ts` (AC16, AC37). `test`: `tests/integration/practice/learner-result.test.ts`
+- [x] 4.5. `billing`: `REWARD`, the two notes, `PricingService` in `public.ts` (AC44). `test`: `tests/integration/billing/wallet.test.ts`
+- [x] 4.6. `account`: `onboardedAt`, `getGoal`, `updateGoal`, the two schemas in `public.ts` (AC2, AC4). `test`: `tests/integration/account/account.test.ts` and its response snapshot
 
 ### 5. Backend: module `learning-path`
 

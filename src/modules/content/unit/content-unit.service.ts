@@ -1,4 +1,5 @@
 import { inject, singleton } from 'tsyringe'
+import { readDifficulty } from '../content-difficulty.util'
 import { FORECAST_LIMITS, FORECAST_STATUS } from '../forecast/forecast.constants'
 import { ForecastService } from '../forecast/forecast.service'
 import { FORECAST_QUESTION_TOKENS } from '../forecast-question/forecast-question.constants'
@@ -8,7 +9,15 @@ import { IForecastTopicRepository } from '../forecast-topic/forecast-topic.repos
 import { PART_KIND, PartKind } from '../question/question.constants'
 import { QuestionService } from '../question/question.service'
 import { TopicService } from '../topic/topic.service'
-import { ContentUnitNameDto, ForecastOptionDto, ForecastScopeDto } from './content-unit.dto'
+import { VocabularyService } from '../vocabulary/vocabulary.service'
+import {
+  CatalogDto,
+  CatalogQuestionDto,
+  CatalogUnitDto,
+  ContentUnitNameDto,
+  ForecastOptionDto,
+  ForecastScopeDto
+} from './content-unit.dto'
 
 @singleton()
 export class ContentUnitService {
@@ -19,7 +28,8 @@ export class ContentUnitService {
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     private readonly forecastService: ForecastService,
     private readonly topicService: TopicService,
-    private readonly questionService: QuestionService
+    private readonly questionService: QuestionService,
+    private readonly vocabularyService: VocabularyService
   ) {}
 
   public async findNames(part: PartKind, ids: string[]): Promise<Map<string, string>> {
@@ -52,6 +62,42 @@ export class ContentUnitService {
         ? await this.topicService.getActiveNames(ids)
         : await this.questionService.getActiveCueCardContents(ids)
     return [...names].map(([id, name]) => ({ id, name }))
+  }
+
+  public async getCatalog(): Promise<CatalogDto | null> {
+    const forecast = await this.forecastService.findLatestPublished()
+    if (!forecast) return null
+
+    const rows = await this.forecastQuestionRepository.listOffered(forecast.id)
+    const [topics, wordCounts] = await Promise.all([
+      this.topicService.getActiveDifficulties([...new Set(rows.flatMap((row) => row.topicId ?? []))]),
+      this.vocabularyService.countActiveWords(rows.map((row) => row.questionId))
+    ])
+
+    const units = new Map<string, CatalogUnitDto>()
+    for (const { id, name, difficulty } of topics) {
+      units.set(id, { id, part: PART_KIND.ONE, name, difficulty, questions: [] })
+    }
+    for (const row of rows.filter((item) => item.part === PART_KIND.TWO)) {
+      const { questionId: id, content: name } = row
+      units.set(id, { id, part: PART_KIND.TWO, name, difficulty: readDifficulty(row.difficulty), questions: [] })
+    }
+    for (const { linkId, questionId, part, content, topicId, parentId } of rows) {
+      const question: CatalogQuestionDto = {
+        questionId,
+        linkId,
+        part,
+        content,
+        wordCount: wordCounts.get(questionId) ?? 0
+      }
+      units.get(topicId ?? parentId ?? questionId)?.questions.push(question)
+    }
+
+    return {
+      forecastId: forecast.id,
+      forecastSlug: forecast.slug,
+      units: [...units.values()].filter((unit) => unit.questions.length > 0)
+    }
   }
 
   private async findLinkedIds(part: PartKind, forecastId: string): Promise<string[]> {

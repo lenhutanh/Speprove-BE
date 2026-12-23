@@ -6,7 +6,9 @@ const KEY = {
   practiceCharge: 'credit_log.practice_deduct',
   practiceRefund: 'credit_log.practice_refund',
   mockCharge: 'credit_log.session_deduct',
-  mockRefund: 'credit_log.session_refund'
+  mockRefund: 'credit_log.session_refund',
+  stepReward: 'credit_log.step_reward',
+  milestoneReward: 'credit_log.milestone_reward'
 } as const
 
 const label = (sessionType: string) => sessionType.replace(/_/g, ' ').toUpperCase()
@@ -45,5 +47,17 @@ export const LEDGER_NOTE = {
     description: `Hoàn tiền thi thử Speaking: ${label(sessionType)} (lỗi hệ thống)`,
     descriptionKey: KEY.mockRefund,
     descriptionMetadata: { sessionId, type: sessionType }
+  }),
+
+  stepReward: (step: number): LedgerNote => ({
+    description: `Hoàn thành đoạn ${step} của lộ trình`,
+    descriptionKey: KEY.stepReward,
+    descriptionMetadata: { step }
+  }),
+
+  milestoneReward: (band: number): LedgerNote => ({
+    description: `Đạt band ${band.toFixed(1)}`,
+    descriptionKey: KEY.milestoneReward,
+    descriptionMetadata: { band }
   })
 }

@@ -153,11 +153,11 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 ### 2.5. `practice`
 
 2.5.1. **Level test type.** `LEVEL_TEST_TYPE = { PLACEMENT: 'placement', MILESTONE: 'milestone' }`, next to `MOCK_TEST_TYPE` and not inside it. The model accepts both. `POST /mock-test` and the mock test statistics read only `MOCK_TEST_TYPE`, so a free test cannot be created there and is not counted there (AC35).
-2.5.2. **`LevelTestService`** (`mock-test/level-test.service.ts`): `start(userId, kind, avoidUnitIds)` picks from the catalog (2.8.3), creates the test without a charge, and `getById` / `listCompleted` return DTOs. Room, scoring, resume and reconcile are the existing ones.
+2.5.2. **`LevelTestService`** (`mock-test/level-test.service.ts`): `start(userId, kind, avoidUnitIds)` picks from the catalog (2.8.3), creates the test without a charge, and `getById` returns a DTO. Room, scoring, resume and reconcile are the existing ones.
 2.5.3. **`MockTestService`**: `getList` and `getActiveSession` filter on `MOCK_TEST_TYPE`, so the mock test page does not offer a level test.
 2.5.4. **`RefundService.failMockTestAttempt`**: for a level test it marks the failure but calls no `walletService.refund`, sets no `refundedAt` and sends no "refunded" notification (AC9).
 2.5.5. **`aggregateResult`** also returns `average`, the overall before rounding, stored in `result.average` (default `null`). The half-band range of AC11 is the one that contains it.
-2.5.6. **`LearnerResultService`** (`learner-result.service.ts`): `listScored(userId, { since, limit })`, `listCompletedMockTests(userId, since)`, `listPracticedUnitIds(userId)`. A scored answer has the four criteria, the part, the unit and `wordless` (empty transcript). Answers without words are left out of every average.
+2.5.6. **`LearnerResultService`** (`learner-result.service.ts`): `listScored(userId, { since, limit, withWords })`, `listCompletedMockTests(userId, since)`, `getPracticedUnits(userId)` (unit and last day). A scored answer has the four criteria, the part and `isWordless` (empty transcript). Answers without words are left out of every average.
 2.5.7. **Kind of an answer.** `ATTEMPT_KIND = { PRACTICE, MOCK_TEST, LEVEL_TEST }`, field `Attempt.kind`, required, set by `AttemptService.submit` from the test type and never read from the request. The name `type` is avoided because `AttemptType` is already the type of the whole document. `countByDay` groups by it. Level tests stay in active learners and in the averages of the content, because they are real answers.
 2.5.8. New `practice/public.ts` with the two services, `aggregateResult`, `LEVEL_TEST_TYPE`, `MOCK_TEST_TYPE` and the DTO types.
 
@@ -186,7 +186,7 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 
 2.8.1. `CONTENT_DIFFICULTY` (`EASY`, `MEDIUM`, `HARD`), field `difficulty` on `Topic` and on the Part 2 question, default `MEDIUM` (AC27).
 2.8.2. Accepted by create and update of a topic and of a cue card, by the question import (per cue card), by the topic import (one value for the list) and by the forecast import (`part1[]` and `part23[]`), always optional. An import does not change the difficulty of content that already exists. `TOPIC_LIST` and `QUESTION_LIST` get a `difficulty` filter; `MEDIUM` also matches documents without the field (AC28).
-2.8.3. `ContentUnitService.getCatalog()` → the active forecast with its units: `{ id, part, name, difficulty, questions: [{ questionId, linkId, part, content, hasWords }] }`, active content only. Used by 2.4.3 and by the level tests. For a level test: one topic with at least 3 questions and one cue card with at least 2 Part 3 questions, `MEDIUM` first.
+2.8.3. `ContentUnitService.getCatalog()` → the active forecast with its units: `{ id, part, name, difficulty, questions: [{ questionId, linkId, part, content, wordCount }] }`, active content only. Used by 2.4.3 and by the level tests. For a level test: one topic with at least 3 questions and one cue card with at least 2 Part 3 questions, `MEDIUM` first.
 2.8.4. Learner responses do not contain `difficulty` (AC29).
 
 ### 2.9. API

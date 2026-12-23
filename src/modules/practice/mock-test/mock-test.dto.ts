@@ -1,9 +1,10 @@
 import type { AttemptResponseDto, QuestionSnapshotDto } from '../attempt/attempt.dto'
-import type { MockTestStatus } from './mock-test.constants'
+import type { LevelTestKind, MockTestStatus } from './mock-test.constants'
 import type { MockTestResults } from './mock-test.type'
 
 export type MockTestResultDto = {
   overall: number | null
+  average: number | null
   fluency: number | null
   pronunciation: number | null
   lexical: number | null
@@ -41,3 +42,13 @@ export type MockTestResponseDto = {
 }
 
 export type MockTestStatsDto = MockTestResults
+
+export type LevelTestDto = {
+  id: string
+  kind: LevelTestKind
+  status: MockTestStatus
+  result: MockTestResultDto | null
+  answers: number
+  wordless: number
+  finishedAt: Date | null
+}

@@ -48,6 +48,7 @@ export const FORECAST_LIMITS = {
 
 export const FORECAST_MESSAGES = {
   NOT_FOUND: 'Forecast not found',
+  NONE_ACTIVE: 'No active forecast is currently available',
   PERIOD_TAKEN: 'A forecast for this quarter and year already exists',
   STATUS_CHANGE: 'This status change is not allowed',
   PUBLISH_EMPTY: 'A forecast needs at least one question to be published',

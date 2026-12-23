@@ -19,3 +19,9 @@ export type ImportTopicsReportDto = {
   created: number
   reused: number
 }
+
+export type TopicDifficultyDto = {
+  id: string
+  name: string
+  difficulty: ContentDifficulty
+}

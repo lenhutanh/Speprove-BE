@@ -1,4 +1,5 @@
 export { WalletService } from './wallet/wallet.service'
+export { PricingService } from './pricing/pricing.service'
 export { PRICING_TYPE } from './pricing/pricing.constants'
 export type { PricingKey } from './pricing/pricing.type'
 export { CREDIT_LOG_REF_TYPE } from './wallet/credit-log.constants'

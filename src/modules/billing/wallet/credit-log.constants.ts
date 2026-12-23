@@ -2,7 +2,8 @@ export const CREDIT_LOG_REF_TYPE = {
   PAYMENT: 'payment',
   USAGE: 'usage',
   MANUAL: 'manual',
-  REFUND: 'refund'
+  REFUND: 'refund',
+  REWARD: 'reward'
 } as const
 
 export type CreditLogRefType = (typeof CREDIT_LOG_REF_TYPE)[keyof typeof CREDIT_LOG_REF_TYPE]
