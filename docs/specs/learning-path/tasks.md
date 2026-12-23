@@ -41,14 +41,14 @@
 
 ### 5. Backend: module `learning-path`
 
-- [ ] 5.1. Constants, the two models with their indexes, repositories with `saveIfCurrent`, DI (AC12). `test`: `tests/integration/learning-path/persistence.test.ts`
-- [ ] 5.2. `rules/milestone.util.ts`: hours, weeks, wait, tight exam (AC13, AC14). `test`: next to the file
-- [ ] 5.3. `rules/focus.util.ts`: focus, unknown focus, suggestion after 10 answers (AC16, AC48, AC49). `test`: next to the file
-- [ ] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace, stops of the road (AC15 to AC21, AC37, AC47). `test`: next to the file
-- [ ] 5.5. `rules/progress.util.ts`: tasks, sessions, steps (AC22, AC23, AC46). `test`: next to the file
-- [ ] 5.6. `rules/goal.util.ts`: every row of design 2.4.7 (AC26). `test`: next to the file
-- [ ] 5.7. `path-sync.service.ts`: load, steps of design 2.3 without the milestone test, save, reward of the step (AC10, AC12, AC24, AC37, AC44, AC46). `test`: `tests/integration/learning-path/sync.test.ts`, with two parallel requests
-- [ ] 5.8. `GET /me`, `PUT /goal`, `GET /pace-options`, `POST /test` (placement), `PUT /task/:id/complete`; route, validation, mapper, `src/main` wiring (AC4, AC7, AC22, AC32, AC33, AC47, AC48). `test`: `tests/integration/learning-path/api.test.ts`, `route-inventory.test.ts`
+- [x] 5.1. Constants, the two models with their indexes, repositories with `saveIfCurrent`, DI (AC12). `test`: `tests/integration/learning-path/persistence.test.ts`
+- [x] 5.2. `rules/milestone.util.ts`: hours, weeks, wait, tight exam (AC13, AC14). `test`: next to the file
+- [x] 5.3. `rules/focus.util.ts`: focus, unknown focus, suggestion after 10 answers (AC16, AC48, AC49). `test`: next to the file
+- [x] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace, stops of the road (AC15 to AC21, AC37, AC47). `test`: next to the file
+- [x] 5.5. `rules/progress.util.ts`: tasks, sessions, steps (AC22, AC23, AC46). `test`: next to the file
+- [x] 5.6. `rules/goal.util.ts`: every row of design 2.4.7 (AC26). `test`: next to the file
+- [x] 5.7. `path-sync.service.ts`: load, steps of design 2.3 without the milestone test, save, reward of the step (AC10, AC12, AC24, AC37, AC44, AC46). `test`: `tests/integration/learning-path/sync.test.ts`, with two parallel requests
+- [x] 5.8. `GET /me`, `PUT /goal`, `GET /pace-options`, `POST /test` (placement), `PUT /task/:id/complete`; route, validation, mapper, `src/main` wiring (AC4, AC7, AC22, AC32, AC33, AC47, AC48). `test`: `tests/integration/learning-path/api.test.ts`, `route-inventory.test.ts`
 
 ### 6. Frontend
 
@@ -98,7 +98,7 @@
 
 ## 13. Decisions Made During the Run
 
-Listed here for the owner to confirm. 13.2 to 13.6 are for section 5, which is not coded yet.
+Listed here for the owner to confirm.
 
 - 13.1. The catalog gives the number of words of a question (`wordCount`), counting only words a learner can open.
 - 13.2. Whether a milestone fits before the exam is computed on read, not stored. The page lists only the milestones that fit, at least one (AC14).
@@ -106,3 +106,6 @@ Listed here for the owner to confirm. 13.2 to 13.6 are for section 5, which is n
 - 13.4. When every topic or cue card was used in a week, one can be used again, so a long week is never left short.
 - 13.5. A week without any question is not saved, so it is built as soon as content is published.
 - 13.6. When a learner lowers their level below a passed milestone, that milestone is listed again as still to do. It pays no second reward.
+- 13.7. A level test is drafted first and saved after that, because MongoDB does not allow parallel reads in a transaction (design 2.5.2).
+- 13.8. While a placement test is open, its own answers do not count for the level sample, so the level does not change twice.
+- 13.9. The first week is shortened to the balance also when the learner changes the goal in that week.

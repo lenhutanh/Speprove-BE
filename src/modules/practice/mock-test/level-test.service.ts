@@ -1,7 +1,7 @@
 import { inject, singleton } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import type { Entity } from '~/core/persistence/entity.util'
+import type { CreateInput, Entity } from '~/core/persistence/entity.util'
 import { shuffle } from '~/core/utils/random.util'
 import {
   CatalogUnitDto,
@@ -25,6 +25,8 @@ import type { LevelTestDto } from './mock-test.dto'
 import type { MockTestItem, MockTestType } from './mock-test.model'
 import type { IMockTestRepository } from './mock-test.repository.interface'
 
+type LevelTestDraft = CreateInput<MockTestType>
+
 @singleton()
 export class LevelTestService {
   constructor(
@@ -35,7 +37,8 @@ export class LevelTestService {
     private readonly voiceService: VoiceService
   ) {}
 
-  public async start(userId: string, kind: LevelTestKind, avoidUnitIds: string[]): Promise<LevelTestDto> {
+  /** Picks the questions. It reads in parallel, so it stays outside the transaction that calls `create`. */
+  public async draft(userId: string, kind: LevelTestKind, avoidUnitIds: string[]): Promise<LevelTestDraft> {
     const catalog = await this.contentUnitService.getCatalog()
     if (!catalog) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NONE_ACTIVE)
 
@@ -51,14 +54,17 @@ export class LevelTestService {
       question: toSnapshot(summary)
     }))
 
-    const test = await this.mockTestRepository.create({
+    return {
       userId,
       forecastId: catalog.forecastId,
       voiceId: voice.id,
       type: kind,
       items: items as unknown as MockTestItem[]
-    })
-    return this.toDto(test, 0)
+    }
+  }
+
+  public async create(draft: LevelTestDraft): Promise<LevelTestDto> {
+    return this.toDto(await this.mockTestRepository.create(draft), 0)
   }
 
   public async getById(id: string): Promise<LevelTestDto | null> {

@@ -40,6 +40,8 @@ GET /api/v1/forecast/all
 GET /api/v1/forecast/period-status
 GET /api/v1/group
 GET /api/v1/group/:id
+GET /api/v1/learning-path/me
+GET /api/v1/learning-path/pace-options
 GET /api/v1/mock-test
 GET /api/v1/mock-test/:id
 GET /api/v1/mock-test/:id/current-question
@@ -99,6 +101,7 @@ POST /api/v1/forecast-question/import
 POST /api/v1/forecast/:id/import-topics
 POST /api/v1/forecast/import
 POST /api/v1/group
+POST /api/v1/learning-path/test
 POST /api/v1/mock-test
 POST /api/v1/notification/device-token
 POST /api/v1/payment
@@ -132,6 +135,8 @@ PUT /api/v1/credit-package/:id/status
 PUT /api/v1/forecast/:id
 PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
+PUT /api/v1/learning-path/goal
+PUT /api/v1/learning-path/task/:id/complete
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
 PUT /api/v1/pricing/:id

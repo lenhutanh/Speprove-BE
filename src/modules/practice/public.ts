@@ -9,6 +9,6 @@ export {
   MOCK_TEST_TYPE
 } from './mock-test/mock-test.constants'
 export type { LevelTestKind, MockTestKind } from './mock-test/mock-test.constants'
-export { aggregateResult } from './mock-test/mock-test.util'
+export { aggregateResult, roundToHalf } from './mock-test/mock-test.util'
 export { CRITERIA } from './practice.constants'
 export type { Criterion } from './practice.constants'

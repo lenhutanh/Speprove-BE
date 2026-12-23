@@ -16,6 +16,8 @@ import { seedPricing } from '../../support/pricing'
 import { bindListener, harness, oid, registerPracticeFakes, runJob } from '../../support/practice-harness'
 
 const levelTests = () => container.resolve(LevelTestService)
+const startTest = async (...input: Parameters<LevelTestService['draft']>) =>
+  levelTests().create(await levelTests().draft(...input))
 const mocks = () => container.resolve(MockTestService)
 const newLearner = async (balance = 0) => String((await createAccount(balance))._id)
 
@@ -47,7 +49,7 @@ describe('level test', () => {
     const topic = harness.addUnit(1, { questions: 5 })
     const card = harness.addUnit(2, { questions: 4 })
 
-    const test = await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    const test = await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
 
     const { items } = (await MockTest.findById(test.id).lean())!
     expect(items.map((item) => item.part)).toEqual([1, 1, 1, 2, 3, 3])
@@ -66,7 +68,7 @@ describe('level test', () => {
     const medium = harness.addUnit(1)
     harness.addUnit(2)
     const topicOf = async (avoid: string[]) => {
-      const test = await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, avoid)
+      const test = await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, avoid)
       return String((await MockTest.findById(test.id).lean())!.items[0].question.topicId)
     }
 
@@ -77,7 +79,7 @@ describe('level test', () => {
 
   it('refuses to start without an active forecast or without enough questions', async () => {
     const userId = await newLearner()
-    const start = () => levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    const start = () => startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
     await expect(start()).rejects.toMatchObject({ statusCode: 404 })
 
     harness.addUnit(1, { questions: 2 })
@@ -90,7 +92,7 @@ describe('level test', () => {
     const userId = await newLearner()
     harness.addUnit(1)
     harness.addUnit(2)
-    const { id } = await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    const { id } = await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
 
     await answerAll(userId, id)
 
@@ -106,7 +108,7 @@ describe('level test', () => {
     const userId = await newLearner()
     harness.addUnit(1)
     harness.addUnit(2)
-    const { id } = await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    const { id } = await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
     harness.behavior.transcript = ''
 
     await answerAll(userId, id)
@@ -118,7 +120,7 @@ describe('level test', () => {
     const userId = await newLearner(100)
     harness.addUnit(1)
     harness.addUnit(2)
-    await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
 
     expect(createMockTestSchema.safeParse({ body: { type: 'placement' } }).success).toBe(false)
     expect((await mocks().getList(userId, { page: 1, limit: 10 } as never)).data).toEqual([])
@@ -129,7 +131,7 @@ describe('level test', () => {
     const userId = await newLearner(30)
     harness.addUnit(1)
     harness.addUnit(2)
-    const { id } = await levelTests().start(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
+    const { id } = await startTest(userId, LEVEL_TEST_TYPE.PLACEMENT, [])
     harness.behavior.llmRaw = 'not json'
 
     await answerAll(userId, id)

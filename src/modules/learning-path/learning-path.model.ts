@@ -1,0 +1,110 @@
+import mongoose from 'mongoose'
+import { createBaseSchema } from '~/core/persistence/base.schema'
+import { ACCOUNT_LIMITS } from '~/modules/account/public'
+import { CRITERIA, LEVEL_TEST_TYPE } from '~/modules/practice/public'
+import { BAND, LEVEL_SOURCE, NEWS_TYPE, PACE, PATH_PHASE, STUDY_DAYS, TEST_OUTCOME } from './learning-path.constants'
+import type { PathState } from './learning-path.type'
+
+const { ObjectId } = mongoose.Schema.Types
+const bandNumber = { type: Number, min: BAND.MIN, max: BAND.MAX }
+const embedded = (definition: mongoose.SchemaDefinition) => new mongoose.Schema(definition, { _id: false, id: false })
+
+const levelSchema = embedded({
+  overall: { ...bandNumber, required: true },
+  average: { ...bandNumber, default: null },
+  ...Object.fromEntries(CRITERIA.map((criterion) => [criterion, { ...bandNumber, default: null }])),
+  source: { type: String, enum: Object.values(LEVEL_SOURCE), required: true },
+  at: { type: Date, required: true }
+})
+
+const milestoneSchema = embedded({
+  band: { ...bandNumber, required: true },
+  weeks: { type: Number, required: true },
+  passedAt: { type: Date, default: null }
+})
+
+const currentSchema = embedded({
+  band: { ...bandNumber, required: true },
+  isMaintenance: { type: Boolean, required: true },
+  startedAt: { type: String, required: true },
+  waitFrom: { type: String, default: null },
+  minutesDone: { type: Number, required: true },
+  sessionsDone: { type: Number, required: true }
+})
+
+const stepSchema = embedded({
+  id: { type: ObjectId, required: true },
+  number: { type: Number, required: true },
+  sessionsPlanned: { type: Number, required: true },
+  sessionsDone: { type: Number, required: true }
+})
+
+const lastTestSchema = embedded({
+  id: { type: ObjectId, required: true },
+  kind: { type: String, enum: Object.values(LEVEL_TEST_TYPE), required: true },
+  outcome: { type: String, enum: Object.values(TEST_OUTCOME), required: true },
+  at: { type: Date, required: true }
+})
+
+const newsSchema = embedded({
+  key: { type: String, required: true },
+  type: { type: String, enum: Object.values(NEWS_TYPE), required: true },
+  points: { type: Number, required: true },
+  at: { type: Date, required: true },
+  passed: {
+    type: embedded({
+      from: { type: Number, required: true },
+      to: { type: Number, required: true },
+      weeks: { type: Number, required: true },
+      sessions: { type: Number, required: true },
+      criterion: { type: String, enum: [...CRITERIA, null], default: null }
+    }),
+    default: null
+  }
+})
+
+const learningPathSchema = createBaseSchema({
+  userId: { type: ObjectId, ref: 'Account', required: true },
+  revision: { type: Number, default: 0 },
+  studyDays: {
+    type: [{ type: Number, min: 1, max: STUDY_DAYS.MAX }],
+    required: true,
+    validate: (days: number[]) => days.length >= STUDY_DAYS.MIN && days.length <= STUDY_DAYS.MAX
+  },
+  pace: { type: String, enum: Object.values(PACE), required: true },
+  phase: { type: String, enum: Object.values(PATH_PHASE), required: true },
+  builtFor: {
+    type: embedded({
+      targetBand: {
+        type: Number,
+        min: ACCOUNT_LIMITS.TARGET_BAND_MIN,
+        max: ACCOUNT_LIMITS.TARGET_BAND_MAX,
+        required: true
+      },
+      examDate: { type: String, default: null }
+    }),
+    required: true
+  },
+  level: { type: levelSchema, default: null },
+  startDate: { type: String, required: true },
+  milestones: { type: [milestoneSchema], default: [] },
+  current: { type: currentSchema, default: null },
+  step: { type: stepSchema, required: true },
+  activeTestId: { type: ObjectId, ref: 'MockTest', default: null },
+  lastTest: { type: lastTestSchema, default: null },
+  placementDone: { type: Boolean, default: false },
+  silentTests: { type: Number, default: 0 },
+  rewardedBands: { type: [Number], default: [] },
+  news: { type: [newsSchema], default: [] }
+})
+
+learningPathSchema.index({ userId: 1 }, { unique: true })
+
+export type LearningPathType = PathState & {
+  _id: mongoose.Types.ObjectId
+  userId: mongoose.Types.ObjectId
+  revision: number
+}
+
+export const LearningPath =
+  mongoose.models.LearningPath || mongoose.model<LearningPathType>('LearningPath', learningPathSchema)

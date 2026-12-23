@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { LearnerResultService } from '~/modules/practice/public'
+import { addAnswer as storeAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { oid, registerPracticeFakes } from '../../support/practice-harness'
 
@@ -10,33 +11,7 @@ const results = () => container.resolve(LearnerResultService)
 const LEARNER = String(oid())
 const day = (value: number) => new Date(Date.UTC(2026, 11, value, 5))
 
-const addAnswer = async (at: Date, overrides: Record<string, unknown> = {}) => {
-  const { summary, question, ...fields } = overrides as { summary?: object; question?: object }
-  const answer = {
-    _id: oid(),
-    userId: LEARNER,
-    questionId: oid(),
-    kind: 'PRACTICE',
-    part: 1,
-    order: 0,
-    audioFileId: oid(),
-    question: { content: 'Question?', part: 1, topicId: oid(), bulletPoints: [], ...question },
-    status: 'DONE',
-    summary: {
-      overall: 6,
-      fluency: 6,
-      pronunciation: 6,
-      lexical: 6,
-      grammar: 6,
-      transcriptPreview: 'I do',
-      ...summary
-    },
-    ...fields
-  }
-  const [created] = await Attempt.insertMany([answer])
-  await Attempt.collection.updateOne({ _id: created._id }, { $set: { createdAt: at } })
-  return String(created._id)
-}
+const addAnswer = (at: Date, overrides?: Parameters<typeof storeAnswer>[2]) => storeAnswer(LEARNER, at, overrides)
 
 describe('results of a learner', () => {
   beforeAll(async () => {

@@ -228,6 +228,7 @@ export function registerPracticeFakes() {
       if (gone) throw Object.assign(new Error('Question not found'), { statusCode: 404 })
       return ids.map((id) => harness.catalog.get(id))
     },
+    findHiddenIds: async (ids: string[]) => ids.filter((id) => !harness.catalog.has(id)),
     getSummary: async (id: string) => {
       if (!harness.catalog.has(id)) throw Object.assign(new Error('Question not found'), { statusCode: 404 })
       return harness.catalog.get(id)
