@@ -20,6 +20,7 @@
     "test:coverage": "vitest run --coverage",
     "deps": "depcruise src --config .dependency-cruiser.cjs",
     "db:seed": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/seed.ts",
+    "db:backfill-attempt-kind": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/backfill-attempt-kind.ts",
     "storage:init": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/init-buckets.ts"
   },
   "keywords": [],

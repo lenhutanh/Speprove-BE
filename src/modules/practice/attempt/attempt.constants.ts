@@ -11,6 +11,14 @@ export const ATTEMPT_STATUS = {
 
 export type AttemptStatus = (typeof ATTEMPT_STATUS)[keyof typeof ATTEMPT_STATUS]
 
+export const ATTEMPT_KIND = {
+  PRACTICE: 'PRACTICE',
+  MOCK_TEST: 'MOCK_TEST',
+  LEVEL_TEST: 'LEVEL_TEST'
+} as const
+
+export type AttemptKind = (typeof ATTEMPT_KIND)[keyof typeof ATTEMPT_KIND]
+
 export const ATTEMPT_ALLOWED_FROM: Record<AttemptStatus, readonly AttemptStatus[]> = {
   [ATTEMPT_STATUS.PENDING]: [],
   [ATTEMPT_STATUS.SCORING]: [ATTEMPT_STATUS.PENDING],

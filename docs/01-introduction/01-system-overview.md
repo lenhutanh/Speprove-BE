@@ -97,3 +97,4 @@ The conventions have their own documents, so each fact lives in one place:
 - `pnpm test`, `pnpm test:watch`, `pnpm test:coverage`: run the Vitest suite once, in watch mode, or with a coverage report
 - `pnpm deps`: module boundary check (`dependency-cruiser`, warnings only for now) ([testing strategy](../06-testing/01-testing-strategy.md)).
 - `pnpm db:seed`: run the data seeding script.
+- `pnpm db:backfill-attempt-kind`: count the answers without a `kind`; with `--apply`, set it. Needed once on a database from before the field.

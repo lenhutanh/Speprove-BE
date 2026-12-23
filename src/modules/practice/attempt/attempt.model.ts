@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
 import { FAILURE_STAGE, SCORING_FAILURE } from '../../assessment/public'
 import { PART2_CATEGORY, QUESTION_LIMITS, TOPIC_LIMITS } from '../../content/public'
-import { ATTEMPT_STATUS, AttemptStatus, IDEMPOTENCY_KEY_MAX } from './attempt.constants'
+import { ATTEMPT_KIND, ATTEMPT_STATUS, AttemptKind, AttemptStatus, IDEMPOTENCY_KEY_MAX } from './attempt.constants'
 
 export const QUESTION_SNAPSHOT_LIMITS = {
   CONTENT_MAX: QUESTION_LIMITS.CONTENT_MAX,
@@ -56,6 +56,7 @@ const failureSchema = new mongoose.Schema(
 
 const attemptSchema = createBaseSchema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true },
+  kind: { type: String, enum: Object.values(ATTEMPT_KIND), required: true },
   mockTestId: { type: mongoose.Schema.Types.ObjectId, ref: 'MockTest', default: null },
   forecastId: { type: mongoose.Schema.Types.ObjectId, ref: 'Forecast', default: null },
   questionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Question', required: true },
@@ -84,7 +85,7 @@ attemptSchema.index(
   { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
 )
 attemptSchema.index({ status: 1, updatedAt: 1 })
-attemptSchema.index({ createdAt: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
+attemptSchema.index({ createdAt: 1, userId: 1, kind: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
 attemptSchema.index({ forecastId: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
 attemptSchema.index(
   { userId: 1, idempotencyKey: 1 },
@@ -124,6 +125,7 @@ export type AttemptFailure = {
 export type AttemptType = {
   _id: mongoose.Types.ObjectId
   userId: mongoose.Types.ObjectId
+  kind: AttemptKind
   mockTestId?: mongoose.Types.ObjectId | null
   forecastId?: mongoose.Types.ObjectId | null
   questionId: mongoose.Types.ObjectId

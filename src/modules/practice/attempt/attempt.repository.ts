@@ -6,7 +6,7 @@ import type { Entity } from '~/core/persistence/entity.util'
 import { Period } from '~/core/utils/period.util'
 import { PART_KIND, PartKind } from '../../content/public'
 import { CRITERIA } from '../practice.constants'
-import { ATTEMPT_ALLOWED_FROM, ATTEMPT_STATUS, AttemptStatus } from './attempt.constants'
+import { ATTEMPT_ALLOWED_FROM, ATTEMPT_KIND, ATTEMPT_STATUS, AttemptStatus } from './attempt.constants'
 import { Attempt, AttemptType } from './attempt.model'
 import { IAttemptRepository } from './attempt.repository.interface'
 import { DayAnswers, ForecastSummary, LearnerCounts, ScoreField, UnitTotals } from './attempt.type'
@@ -76,8 +76,8 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
       {
         $group: {
           _id: vietnamDay('$createdAt'),
-          practice: countIf(IS_PRACTICE),
-          mock: countIf({ $not: [IS_PRACTICE] })
+          practice: countIf({ $eq: ['$kind', ATTEMPT_KIND.PRACTICE] }),
+          mock: countIf({ $eq: ['$kind', ATTEMPT_KIND.MOCK_TEST] })
         }
       },
       { $project: { _id: 0, date: '$_id', practice: 1, mock: 1 } }

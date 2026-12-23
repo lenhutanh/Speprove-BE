@@ -18,7 +18,7 @@ import { VoiceService } from '../../content/voice/voice.service'
 import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
 import { MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
-import { ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
+import { ATTEMPT_KIND, ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
 import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
 import { AttemptMapper } from './attempt.mapper'
 import type { AttemptType, QuestionSnapshot } from './attempt.model'
@@ -80,6 +80,7 @@ export class AttemptService {
       attempt = await this.transactionRunner.run(async () => {
         const created = await this.attemptRepository.create({
           userId,
+          kind: target.kind,
           mockTestId: data.mockTestId ?? null,
           forecastId: target.forecastId,
           questionId: data.questionId,
@@ -133,6 +134,7 @@ export class AttemptService {
   private async resolvePracticeTarget(questionId: string, forecastId?: string) {
     const [summary] = await this.questionService.getSummaries([questionId])
     return {
+      kind: ATTEMPT_KIND.PRACTICE,
       order: 0,
       forecastId: forecastId ?? null,
       question: toSnapshot(summary),
@@ -156,6 +158,7 @@ export class AttemptService {
     }
 
     return {
+      kind: ATTEMPT_KIND.MOCK_TEST,
       order,
       forecastId: String(mockTest.forecastId),
       question: item.question as unknown as QuestionSnapshot,

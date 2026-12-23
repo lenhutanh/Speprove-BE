@@ -58,6 +58,17 @@ describe('mock test flow', () => {
     harness.reset()
   })
 
+  it('[learning-path AC35] gives each answer the kind of what it answers, never one sent by the caller', async () => {
+    const userId = String((await createAccount(100))._id)
+    const mock = await createMock(userId)
+    await answerAll(userId, mock.id)
+    const questionId = harness.addQuestion(1)
+    await attempts().submit(userId, { questionId, audioFileId: String(oid()), kind: 'LEVEL_TEST' } as never)
+
+    expect(await Attempt.distinct('kind', { mockTestId: mock.id })).toEqual(['MOCK_TEST'])
+    expect(await Attempt.distinct('kind', { mockTestId: null })).toEqual(['PRACTICE'])
+  })
+
   it('[AC5, AC6] stores the picked questions as snapshots on the mock test', async () => {
     const account = await createAccount(100)
 

@@ -95,6 +95,7 @@ async function seed() {
   )
   await Attempt.create({
     userId: LEARNER_ID,
+    kind: 'PRACTICE',
     questionId: questions[0]._id,
     audioFileId: audio._id,
     part: PART_KIND.ONE,
