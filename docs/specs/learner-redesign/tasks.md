@@ -36,8 +36,8 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 6. `feat/account-redesign` (BE, FE)
 
-- [ ] 6.1. [BE] Profile fields; change of email; refresh by id (AC23, AC24)
-- [ ] 6.2. [FE] Seven sections, read view and edit, change of email, top up (AC23 to AC25)
+- [x] 6.1. [BE] Profile fields; change of email; refresh by id (AC23, AC24)
+- [x] 6.2. [FE] Seven sections, read view and edit, change of email, top up (AC23 to AC25)
 
 ## 7. `feat/public-pages-redesign` (FE)
 
@@ -86,3 +86,17 @@ Listed here for the owner to confirm.
 - 9.32. In this branch only the host can press a person. Introductions, open to everyone, and the choice of the speaker (AC19, AC22) need the fields of task 6.1 and come with task 6.2.
 - 9.33. The names of the emoji are loaded from the public CDN of Emojibase when the picker opens for the first time. The emoji themselves are drawn by the device.
 - 9.34. On phones a toast now appears above the bar at the bottom, on every page.
+- 9.35. An introduction has at most 150 characters, as drawn. It is readable only by people let into the same room, through its own endpoint.
+- 9.36. A "recent sign-in" is one of the last 15 minutes; renewing the session does not count. Setting a first password asks for it too: without this, a stolen session of a Google-only account could set a password and then pass the check of the email change.
+- 9.37. The mail with the code is in Vietnamese, with the right time (3 minutes) and brand. No notice is sent to the old address.
+- 9.38. The search box of the credit history is gone, as drawn. The filter "Thưởng" is not drawn and stays, because rewards are new.
+- 9.39. Push can be turned off again in the account. The choice belongs to one browser. A browser that blocks messages gets a hint.
+- 9.40. Notifications keep the relative time ("5 phút trước") that exists today; the drawing has dates. The menu of the bell has the same rows.
+- 9.41. The payment is in the address, so it is still there after a visit to the bank app or a reload. Money that arrives after the code expired still turns the page into "đã vào tài khoản".
+- 9.42. The drawing promises support for a late payment, but the product has no contact. The button shows only when `NEXT_PUBLIC_SUPPORT_URL` is set; the text says that late credits come by themselves, which the backend does.
+- 9.43. The first package with a bonus is chosen at the start. The sentence on how long the credits last needs a goal and shows only for a learner who has one.
+- 9.44. On phones the QR code can be sent to the bank app through the share sheet of the device ("Lưu mã, mở app ngân hàng").
+- 9.45. Volume and speaker are hidden on phones, which have their own buttons. The choice of a speaker shows only where the browser supports it.
+- 9.46. Between phone and desktop width the account opens with the list of sections, like on a phone. The address `?tab=set-password` is gone: the section "Mật khẩu" shows the right form.
+- 9.47. The admin pages for account and notifications show the new shared views until the admin redesign.
+- 9.48. The link colour `text-primary-ink` did not exist, so a few links and icons of earlier branches were black. They now use `text-primary`.
