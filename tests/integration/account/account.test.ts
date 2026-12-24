@@ -494,7 +494,7 @@ describe('Account & Admin API', () => {
     })
 
     for (const invalid of [
-      { bio: 'a'.repeat(201) },
+      { bio: 'a'.repeat(151) },
       { occupation: 'ASTRONAUT' },
       { interests: ['TRAVEL', 'MOVIES', 'MUSIC', 'SPORTS'] },
       { interests: ['TRAVEL', 'TRAVEL'] },

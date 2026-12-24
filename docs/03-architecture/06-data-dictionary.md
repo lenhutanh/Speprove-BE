@@ -61,7 +61,7 @@ erDiagram
 | `balance`         | number         | Credit balance, changes only with a `CreditLog` row in the same transaction         |
 | `onboardedAt`     | Date or null   | When the survey was answered the first time; `null` opens the survey in the web app |
 | `phone`           | string or null | Optional phone number (8–15 digits, optional leading `+`)                           |
-| `bio`             | string or null | Introduction, up to 200 characters; people of the same voice room read it           |
+| `bio`             | string or null | Introduction, up to 150 characters; people of the same voice room read it           |
 | `occupation`      | string or null | `OCCUPATION`: `PUPIL`, `STUDENT`, `WORKING`, `OTHER`                                |
 | `interests`       | string[]       | Up to 3 of `INTEREST`                                                               |
 | `targetBand`      | number or null | Optional target IELTS band (4.0–9.0, step 0.5)                                      |

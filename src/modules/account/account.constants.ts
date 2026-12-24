@@ -17,7 +17,7 @@ export const ACCOUNT_LIMITS = {
   TARGET_BAND_MIN: 4,
   TARGET_BAND_MAX: 9,
   TARGET_BAND_STEP: 0.5,
-  BIO_MAX: 200,
+  BIO_MAX: 150,
   INTERESTS_MAX: 3
 } as const
 
