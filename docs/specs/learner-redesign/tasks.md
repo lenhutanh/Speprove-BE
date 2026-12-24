@@ -31,8 +31,8 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 ## 5. `feat/voice-room-redesign` (BE, FE)
 
 - [x] 5.1. [BE] Invite link, no return after a removal (AC17, AC18)
-- [ ] 5.2. [FE] Room list, create, invite (AC17)
-- [ ] 5.3. [FE] Stage, person actions, chat with emoji, pinned question, devices (AC19 to AC22)
+- [x] 5.2. [FE] Room list, create, invite (AC17)
+- [x] 5.3. [FE] Stage, person actions, chat with emoji, pinned question, devices (AC19 to AC22)
 
 ## 6. `feat/account-redesign` (BE, FE)
 
@@ -75,3 +75,14 @@ Listed here for the owner to confirm.
 - 9.21. The room has no dialog for a short balance: the test is paid when it is created.
 - 9.22. The result no longer shows the name of the examiner's voice. An answer opens in the dialog that the diary uses.
 - 9.23. The list of microphones starts with "Micro mặc định", which follows the computer.
+- 9.24. A private room is hidden from the list, as the drawing says. Only its host sees it there, with a lock.
+- 9.25. A person who was let in once may come back without the link, also after the link changed. A removed person never.
+- 9.26. Only the host of a private room can invite, because only the host gets the code. In a public room everyone shares the plain address.
+- 9.27. A card in the list shows the avatar of the host only: the list API does not name the other people.
+- 9.28. The form for a new room is a page of its own, `/voice-rooms/new`. A guest does not see its button, as drawn.
+- 9.29. A host who is alone can only end the room. With other people there, the host picks the next host or ends it.
+- 9.30. Two messages were added that are not drawn: a private room opened without a link, and a room taken over by another tab or device, with a button to take it back.
+- 9.31. The question on the stage keeps the button that reads it out, and a person who turned off the sound of the room keeps the small mark: both exist today and are missing in the drawing.
+- 9.32. In this branch only the host can press a person. Introductions, open to everyone, and the choice of the speaker (AC19, AC22) need the fields of task 6.1 and come with task 6.2.
+- 9.33. The names of the emoji are loaded from the public CDN of Emojibase when the picker opens for the first time. The emoji themselves are drawn by the device.
+- 9.34. On phones a toast now appears above the bar at the bottom, on every page.
