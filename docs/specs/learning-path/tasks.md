@@ -94,7 +94,7 @@
 
 - [x] 12.1. BE: `pnpm check`, `pnpm test`, `pnpm deps`, `pnpm build`
 - [x] 12.2. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
-- [ ] 12.3. All cases of AC34 have a test; final summary mapped to the acceptance criteria
+- [x] 12.3. All cases of AC34 have a test; final summary mapped to the acceptance criteria
 
 ## 13. Decisions Made During the Run
 

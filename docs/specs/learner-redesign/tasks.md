@@ -41,11 +41,11 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 7. `feat/public-pages-redesign` (FE)
 
-- [ ] 7.1. Landing, sign-in pages, error pages (AC26)
+- [x] 7.1. Landing, sign-in pages, error pages (AC26)
 
 ## 8. Gates of Every Branch
 
-- [ ] 8.1. BE: `pnpm check`, `pnpm test`, `pnpm build`. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
+- [x] 8.1. BE: `pnpm check`, `pnpm test`, `pnpm build`. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
 - [ ] 8.2. `manual`, by the owner: every screen in light and dark, desktop and phone
 
 ## 9. Decisions Made During the Run
@@ -100,3 +100,14 @@ Listed here for the owner to confirm.
 - 9.46. Between phone and desktop width the account opens with the list of sections, like on a phone. The address `?tab=set-password` is gone: the section "Mật khẩu" shows the right form.
 - 9.47. The admin pages for account and notifications show the new shared views until the admin redesign.
 - 9.48. The link colour `text-primary-ink` did not exist, so a few links and icons of earlier branches were black. They now use `text-primary`.
+- 9.49. The landing page shows the red pin on every width instead of the drawn label "Bạn ở đây", and its text about private rooms names the invite link instead of the PIN.
+- 9.50. The prices on the landing page come from the API, so a change in the admin pages shows there at once.
+- 9.51. A signed-in visitor of the landing page gets a button to the path instead of the sign-up button.
+- 9.52. The header links have "Bảng giá" for everybody. The footer has no links to a guide, terms or privacy page, because those pages do not exist yet. "Liên hệ" shows only with `NEXT_PUBLIC_SUPPORT_URL`.
+- 9.53. The sign-in pages have no header, as drawn, so they have no theme button either. An error stands above the form instead of in a toast, and a button shows its own spinner instead of covering the page.
+- 9.54. Two old faults of the sign-up page are fixed: the Google button did nothing, and an email with a plus sign broke the code page.
+- 9.55. The error page shows an error code only. The technical message goes to the log.
+- 9.56. When the session ends on a private page, the page asks for a new sign-in and comes back to the same address. Without a network the offline page shows instead. Both wait for the learner; nothing redirects by itself.
+- 9.57. The 404 page leads a learner to the path and a guest to the landing page.
+- 9.58. Unused texts of `vi.json`, two unused pictures and the store of the old full-page loading are removed.
+- 9.59. Task 8.1: every check passes except the Prettier part of `pnpm check`, which reports 56 older files. Reformatting them would hide the real changes of these branches, so they stay as they are.

@@ -38,6 +38,7 @@ Kinds: **spec** means a spec of three files in [`../specs/`](../specs/) approved
 | 21 | `docs/scoring-v2-design` (rewrite the design: no training, the LLM scores from measured evidence), then `feat/audio-quality-gate`, `feat/speech-features`, `feat/gop-pronunciation`, `feat/evidence-based-scoring` | BE, SV | spec | todo |
 | 22 | `feat/friend`, `feat/chat`, `feat/call` (reuse the old branches as reference) | BE, FE | spec | todo |
 | 23 | `feat/observability-metrics` | BE | tasks | todo |
+| 24 | Learning path and learner screens (nine stacked branches, listed in [handoff.md](./handoff.md)) | BE, FE | spec: [learning-path](../specs/learning-path/), [learner-redesign](../specs/learner-redesign/) | code, tests and documents done locally (not pushed). Open: the manual checks and the owner tasks of both task lists |
 
 The owner handles in parallel: the product commitment, the AI usage log, the survey, recruiting people for user testing, thesis writing and the defense. User testing needs staging (row 10) and a stable product. Documents of the nine domains in [layout-and-index.md](../layout-and-index.md) are written in the ticket that creates their content.
 
