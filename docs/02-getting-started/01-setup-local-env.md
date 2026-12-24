@@ -4,13 +4,13 @@ How to get `speprove-be` running on a development machine, and how to check that
 
 ## 1. Requirements
 
-| Requirement      | Notes                                                                                                                            |
-| :--------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js          | The version in `.nvmrc` (use `nvm use`)                                                                                          |
-| pnpm             | The version in the `packageManager` field of `package.json` (`corepack enable`)                                                  |
-| MongoDB          | A **replica set**, because payment and credit use transactions. A free cloud cluster works; a standalone local `mongod` does not |
-| Redis            | Used by BullMQ, the cache, the rate limiter and OTP storage. A local Redis or a cloud URL                                        |
-| Third-party keys | Brevo, S3-compatible storage (Cloudflare R2), Groq, Azure Speech, PayOS, Google OAuth; LiveKit only for voice rooms              |
+| Requirement      | Notes                                                                                                                                  |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js          | The version in `.nvmrc` (use `nvm use`)                                                                                                |
+| pnpm             | The version in the `packageManager` field of `package.json` (`corepack enable`)                                                        |
+| MongoDB          | A **replica set**, because payment and credit use transactions. A free cloud cluster works; a standalone local `mongod` does not       |
+| Redis            | Used by BullMQ, the cache, the rate limiter and OTP storage. A local Redis or a cloud URL                                              |
+| Third-party keys | Brevo or an SMTP service, S3-compatible storage (Cloudflare R2), Groq, Azure Speech, PayOS, Google OAuth; LiveKit only for voice rooms |
 
 1.1. Do not copy `node_modules` between operating systems. Native packages differ; run the install on the machine that will run the code.
 

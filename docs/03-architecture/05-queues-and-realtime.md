@@ -21,7 +21,7 @@ flowchart LR
 
 | Queue | Jobs (`JOB_NAME`) | Does |
 | :--- | :--- | :--- |
-| `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo and push notifications through FCM (`concurrency: 10`) |
+| `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo or SMTP (`MAIL_PROVIDER`) and push notifications through FCM (`concurrency: 10`) |
 | `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
 | `speaking-queue` | `scoring:attempt` | The whole scoring run of one attempt (stages ASR, AZURE, JUDGE inside one job) |
 | `practice-queue` | `practice:aggregate-mock-test`, `practice:reconcile` | Mock test aggregation; the repeating reconciler (every `RECONCILE_INTERVAL_MS`, `upsertJobScheduler`) |
@@ -51,7 +51,7 @@ flowchart LR
 
 3.2. A job that throws is retried with backoff, except the scoring job, which never throws for a stage failure: it reports it to the listener. What happens on a failure is in the [AI scoring flow](../04-business-logic/01-ai-scoring.md).
 3.3. A job must be **idempotent**: it can run twice. Work that charges, refunds or changes a score checks the stored state first: the refund of an attempt is a conditional update on `refundedAt: null`, so a second run refunds nothing.
-3.4. External provider calls inside workers (such as Brevo email and FCM push in `NotificationConsumer`) are wrapped by `ResilienceRegistry` / `ResilienceClient` (`src/core/resilience/`, built on `cockatiel`) for per-provider timeouts and circuit breaking; BullMQ itself owns job retries (`attempts` + exponential backoff) so worker slots are never blocked during retry delays. While a circuit is open, `NotificationConsumer` delays the job without using an attempt, for at most 5 minutes after the job was created. A push retry targets only the devices that failed with a temporary FCM error.
+3.4. External provider calls inside workers (such as email and FCM push in `NotificationConsumer`) are wrapped by `ResilienceRegistry` / `ResilienceClient` (`src/core/resilience/`, built on `cockatiel`) for per-provider timeouts and circuit breaking; BullMQ itself owns job retries (`attempts` + exponential backoff) so worker slots are never blocked during retry delays. While a circuit is open, `NotificationConsumer` delays the job without using an attempt, for at most 5 minutes after the job was created. A push retry targets only the devices that failed with a temporary FCM error.
 
 ## 4. Realtime with Socket.io
 

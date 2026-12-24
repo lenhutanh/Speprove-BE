@@ -21,7 +21,17 @@ export function extractProviderStatusCode(error: unknown): number | undefined {
 
 const RETRYABLE_CLIENT_STATUSES = new Set([408, 429])
 
+// SMTP is the other way round from HTTP: a 4xx reply may pass later, a 5xx reply is final
+function extractSmtpReplyCode(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined
+  const { responseCode } = error as Record<string, unknown>
+  return typeof responseCode === 'number' ? responseCode : undefined
+}
+
 export function isPermanentProviderError(error: unknown): boolean {
+  const smtpCode = extractSmtpReplyCode(error)
+  if (smtpCode !== undefined) return smtpCode >= 500
+
   const status = extractProviderStatusCode(error)
   return status !== undefined && status >= 400 && status < 500 && !RETRYABLE_CLIENT_STATUSES.has(status)
 }
