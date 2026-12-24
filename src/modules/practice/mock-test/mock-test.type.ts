@@ -15,4 +15,6 @@ export type MockTestResults = {
   completed: number
   abandoned: number
   failed: number
+  /** Over the completed tests that have a band; null when there is none */
+  averageBand: number | null
 }

@@ -43,10 +43,11 @@ export class MockTestRepository extends BaseRepository<MockTestType> implements 
           tests: { $sum: 1 },
           completed: countIf(hasStatus([MOCK_TEST_STATUS.COMPLETED])),
           abandoned: countIf({ $and: [hasStatus(OPEN_MOCK_TEST_STATUSES), { $lt: ['$createdAt', openBefore] }] }),
-          failed: countIf(hasStatus([MOCK_TEST_STATUS.FAILED]))
+          failed: countIf(hasStatus([MOCK_TEST_STATUS.FAILED])),
+          averageBand: { $avg: '$summary.overall' }
         }
       },
-      { $project: { _id: 0, type: '$_id', tests: 1, completed: 1, abandoned: 1, failed: 1 } }
+      { $project: { _id: 0, type: '$_id', tests: 1, completed: 1, abandoned: 1, failed: 1, averageBand: 1 } }
     ])
   }
 }

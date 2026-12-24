@@ -153,6 +153,16 @@ describe('admin payments', () => {
       expect(orderCodes(await list({ search: 'nobody' }))).toEqual([])
     })
 
+    it('[AC3] does not read an order code out of an email', async () => {
+      const [learner, other] = [await createAccount(), await createAccount()]
+      await Account.updateOne({ _id: learner._id }, { email: 'sp4@example.com' })
+      await createPayment(learner._id, 176600000000001)
+      await createPayment(other._id, 176600000000004)
+
+      expect(orderCodes(await list({ search: 'sp4@example.com' }))).toEqual([176600000000001])
+      expect(orderCodes(await list({ search: 'SP4' }))).toHaveLength(2)
+    })
+
     it('[AC3] answers 400 when 500 learners match the search', async () => {
       const groupId = new mongoose.Types.ObjectId()
       await Account.insertMany(

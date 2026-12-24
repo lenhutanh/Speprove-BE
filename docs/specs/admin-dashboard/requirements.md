@@ -72,7 +72,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 - **AC12.** [BE][FE] A separate card shows the 5 units of the chosen part with the lowest average band in the chosen forecast, each beside its delta against the part average and its weakest criterion when distinct. A unit needs at least 10 scored attempts; WHEN no unit has them THEN the block says there is not enough data.
 - **AC13.** [BE][FE] A horizontal strip shows the average of the four criteria across the chosen forecast, each with its change against the previous forecast quarter and highlighting the weakest criterion.
 - **AC14.** [BE][FE] A bar chart shows the number of learners in the chosen forecast at each level across both practice and mock tests: `< 4.0`, `4.0 – 4.5`, `5.0 – 5.5`, `6.0 – 6.5`, `7.0 – 7.5`, and `Từ 8.0`, with the forecast average band and its change against the previous quarter in the description. A learner is counted once, by their average band rounded to the nearest 0.5.
-- **AC15.** [BE][FE] A table beside the level chart shows for each mock test type in the chosen forecast the number of tests and the colored shares of completed, abandoned and failed. A test that is still open within 24 hours, or is being scored, is not in the shares.
+- **AC15.** [BE][FE] A table beside the level chart shows for each mock test type in the chosen forecast the number of tests and the numbers of completed, abandoned and failed, and the average band of the completed tests. A test that is still open within 24 hours, or is being scored, is not in the shares.
 - **AC16.** [FE] A content unit opens its page: the topic, or the cue card, with a chevron cue. Without the permission of that page it is plain text.
 
 ### 5.4. Speed and safety

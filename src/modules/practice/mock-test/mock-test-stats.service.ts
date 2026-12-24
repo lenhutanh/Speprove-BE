@@ -5,8 +5,12 @@ import { ABANDONED_AFTER_MS, MOCK_TEST_TOKENS, MOCK_TEST_TYPE } from './mock-tes
 import { MockTestStatsDto } from './mock-test.dto'
 import { IMockTestRepository } from './mock-test.repository.interface'
 
-const emptyResults = (): MockTestStatsDto[] =>
-  Object.values(MOCK_TEST_TYPE).map((type) => ({ type, tests: 0, completed: 0, abandoned: 0, failed: 0 }))
+const NO_RESULTS = { tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null }
+
+const listByType = (rows: MockTestStatsDto[]): MockTestStatsDto[] => {
+  const byType = new Map(rows.map((row) => [row.type, row]))
+  return Object.values(MOCK_TEST_TYPE).map((type) => byType.get(type) ?? { type, ...NO_RESULTS })
+}
 
 @singleton()
 export class MockTestStatsService {
@@ -18,14 +22,10 @@ export class MockTestStatsService {
   public async getStats(forecastId?: string): Promise<MockTestStatsDto[]> {
     return await watchSlow('mock-test', 'forecast', async () => {
       const scope = await this.contentUnitService.resolveForecastScope(forecastId)
-      if (!scope.current) return emptyResults()
+      if (!scope.current) return listByType([])
 
       const openBefore = new Date(Date.now() - ABANDONED_AFTER_MS)
-      const rows = await this.mockTestRepository.countResults(scope.current.id, openBefore)
-      const byType = new Map(rows.map((row) => [row.type, row]))
-      return Object.values(MOCK_TEST_TYPE).map(
-        (type) => byType.get(type) ?? { type, tests: 0, completed: 0, abandoned: 0, failed: 0 }
-      )
+      return listByType(await this.mockTestRepository.countResults(scope.current.id, openBefore))
     })
   }
 }

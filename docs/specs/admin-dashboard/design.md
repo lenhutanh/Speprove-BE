@@ -110,10 +110,17 @@ type ForecastPeriodStatusDto = {
   published: { quarter: number; year: number } | null
 }
 
-type MockTestStatsDto = { type: string; tests: number; completed: number; abandoned: number; failed: number }[]
+type MockTestStatsDto = {
+  type: string
+  tests: number
+  completed: number
+  abandoned: number
+  failed: number
+  averageBand: number | null
+}[]
 ```
 
-`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. `mostUsed`, `leastUsed`, and `coverage` reflect practice attempts (where learners choose the unit), while `lowest`, `average`, `levels`, and `criteria` include both practice and mock attempts of the chosen forecast. A criterion is `null` when no answer has it, as `average` is: an answer can be scored without a pronunciation band. `GET /mock-test/stats` always answers the four types, with zeros.
+`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. `mostUsed`, `leastUsed`, and `coverage` reflect practice attempts (where learners choose the unit), while `lowest`, `average`, `levels`, and `criteria` include both practice and mock attempts of the chosen forecast. A criterion is `null` when no answer has it, as `average` is: an answer can be scored without a pronunciation band. `GET /mock-test/stats` always answers the four types, with zeros; `averageBand` is the average of the completed tests that have a band.
 
 ### 2.4. Period
 

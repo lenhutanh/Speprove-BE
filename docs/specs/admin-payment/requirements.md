@@ -38,7 +38,7 @@ Let an authorized admin see every payment and find the one a learner asks about,
 
 - **AC1.** [BE] An admin with `PAYMENT:LIST` gets the payments of every learner, paginated, newest first. Each row has `id`, `orderCode`, `user` (`id`, `email`, `fullName`), `amount`, `points`, `method`, `status`, `createdAt`, `expiresAt`, `paidAt`, `bankReferences`, `description` and the PayOS link id. It has no QR code and no receiving account.
 - **AC2.** [BE] The list is filtered by `status` and by a range of the creation date (both ends included, each optional). A range whose start is after its end answers `422`.
-- **AC3.** [BE] WHEN `search` is given THEN it matches any part of the order code (the digits alone, or a pasted transfer note that holds `SP` and the digits), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
+- **AC3.** [BE] WHEN `search` is given THEN it matches any part of the order code (the digits alone, or a pasted transfer note that holds `SP` and the digits; an email in the search is not read as a note), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
 - **AC4.** [BE] WHEN the account of a payment is deleted THEN the payment is still listed. The row carries what is known of the account, and `user` is `null` when nothing is.
 - **AC5.** [BE] `GET /payment/:id` does not change: it answers the owner only, and `404` to anyone else, admins included.
 
