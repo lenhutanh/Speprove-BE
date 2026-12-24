@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AUDIO_GATE_DECISION, AUDIO_GATE_REJECT_REASON } from '../../assessment/public'
+import { FILE_PURPOSE } from '../../file/public'
 import { MOCK_TEST_STATUS } from '../mock-test/mock-test.constants'
 import { ATTEMPT_STATUS } from './attempt.constants'
 import { AttemptService } from './attempt.service'
@@ -42,7 +43,9 @@ const buildFixture = () => {
       fileId: 'file-1',
       url: 'https://r2.example/file-1.wav',
       mimeType: 'audio/wav'
-    })
+    }),
+    claimFiles: vi.fn().mockResolvedValue([{ fileId: 'file-1', purpose: FILE_PURPOSE.SPEAKING_AUDIO }]),
+    markDeleted: vi.fn().mockResolvedValue(1)
   }
   const assessmentService = {
     submit: vi.fn().mockResolvedValue(undefined)
@@ -104,6 +107,8 @@ describe('AttemptService.submit audio quality gate integration', () => {
       fileId: 'file-1'
     })
     expect(f.transactionRunner.run).toHaveBeenCalledTimes(1)
+    expect(f.fileService.claimFiles).toHaveBeenCalledWith('user-1', FILE_PURPOSE.SPEAKING_AUDIO, ['file-1'])
+    expect(f.fileService.markDeleted).not.toHaveBeenCalled()
     expect(f.walletService.charge).toHaveBeenCalledTimes(1)
     expect(f.assessmentService.submit).toHaveBeenCalledTimes(1)
   })
@@ -120,9 +125,28 @@ describe('AttemptService.submit audio quality gate integration', () => {
       code: ERROR_CODES.NO_SPEECH_DETECTED.code,
       statusCode: 400
     })
+    expect(f.fileService.markDeleted).toHaveBeenCalledWith(['file-1'])
+    expect(f.fileService.claimFiles).not.toHaveBeenCalled()
     expect(f.transactionRunner.run).not.toHaveBeenCalled()
     expect(f.walletService.charge).not.toHaveBeenCalled()
     expect(f.assessmentService.submit).not.toHaveBeenCalled()
+  })
+
+  it('still rejects with BUS_004 even if markDeleted fails after gate rejection', async () => {
+    const f = buildFixture()
+    f.audioQualityGateService.check.mockResolvedValue({
+      decision: AUDIO_GATE_DECISION.REJECT,
+      reason: AUDIO_GATE_REJECT_REASON.NO_SPEECH,
+      bypassed: false
+    })
+    f.fileService.markDeleted.mockRejectedValue(new Error('db transient error'))
+
+    await expect(f.service.submit('user-1', { questionId: 'q-1', audioFileId: 'file-1' })).rejects.toMatchObject({
+      code: ERROR_CODES.NO_SPEECH_DETECTED.code,
+      statusCode: 400
+    })
+    expect(f.fileService.claimFiles).not.toHaveBeenCalled()
+    expect(f.transactionRunner.run).not.toHaveBeenCalled()
   })
 
   it('rejects with BUS_005 before charging when gate reports UNREADABLE_AUDIO', async () => {
@@ -171,5 +195,7 @@ describe('AttemptService.submit audio quality gate integration', () => {
     expect(result.created).toBe(false)
     expect(f.audioQualityGateService.check).not.toHaveBeenCalled()
     expect(f.fileService.getAudioForOwner).not.toHaveBeenCalled()
+    expect(f.fileService.claimFiles).not.toHaveBeenCalled()
+    expect(f.fileService.markDeleted).not.toHaveBeenCalled()
   })
 })
