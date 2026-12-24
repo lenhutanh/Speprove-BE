@@ -36,7 +36,7 @@ export const aggregateResult = (attempts: ScoredAttempt[]): MockTestResult => {
     })
   ) as Record<Criterion, number>
 
-  const overall = roundToHalf(CRITERIA.reduce((sum, key) => sum + sessionScores[key], 0) / CRITERIA.length)
+  const average = CRITERIA.reduce((sum, key) => sum + sessionScores[key], 0) / CRITERIA.length
 
   const byPart = parts.flatMap((part, index) => {
     if (partAttempts[index].length === 0) return []
@@ -64,7 +64,8 @@ export const aggregateResult = (attempts: ScoredAttempt[]): MockTestResult => {
     .filter((value): value is number => value != null)
 
   return {
-    overall,
+    overall: roundToHalf(average),
+    average,
     fluency: roundToHalf(sessionScores.fluency),
     pronunciation: roundToHalf(sessionScores.pronunciation),
     lexical: roundToHalf(sessionScores.lexical),

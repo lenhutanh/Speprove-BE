@@ -1,0 +1,78 @@
+import { inject, singleton } from 'tsyringe'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
+import { ATTEMPT_STATUS, ATTEMPT_TOKENS } from './attempt/attempt.constants'
+import type { IAttemptRepository } from './attempt/attempt.repository.interface'
+import { isWordless } from './attempt/attempt.util'
+import type { CompletedMockTestDto, ScoredAnswerDto } from './learner-result.dto'
+import { MOCK_TEST_STATUS, MOCK_TEST_TOKENS, MOCK_TEST_TYPE, MockTestKind } from './mock-test/mock-test.constants'
+import type { IMockTestRepository } from './mock-test/mock-test.repository.interface'
+
+type ScoredFilter = { since?: Date; limit?: number; withWords?: boolean }
+
+@singleton()
+export class LearnerResultService {
+  constructor(
+    @inject(ATTEMPT_TOKENS.IAttemptRepository) private readonly attemptRepository: IAttemptRepository,
+    @inject(MOCK_TEST_TOKENS.IMockTestRepository) private readonly mockTestRepository: IMockTestRepository
+  ) {}
+
+  public async listScored(userId: string, filter: ScoredFilter = {}): Promise<ScoredAnswerDto[]> {
+    const { since, limit = MAX_READ, withWords = false } = filter
+    const attempts = await this.attemptRepository.findMany(
+      {
+        userId,
+        status: ATTEMPT_STATUS.DONE,
+        ...(since && { createdAt: { $gte: since } }),
+        ...(withWords && { 'summary.transcriptPreview': { $ne: '' } })
+      },
+      { sort: { createdAt: -1, _id: -1 }, limit }
+    )
+    return attempts.map((attempt) => ({
+      id: attempt.id,
+      questionId: attempt.questionId,
+      part: attempt.part,
+      mockTestId: attempt.mockTestId ?? null,
+      summary: {
+        overall: attempt.summary?.overall ?? null,
+        fluency: attempt.summary?.fluency ?? null,
+        pronunciation: attempt.summary?.pronunciation ?? null,
+        lexical: attempt.summary?.lexical ?? null,
+        grammar: attempt.summary?.grammar ?? null
+      },
+      isWordless: isWordless(attempt.summary),
+      submittedAt: attempt.createdAt
+    }))
+  }
+
+  /** The question of every answer that waits for its score, the oldest first. */
+  public async listQuestionsBeingScored(userId: string): Promise<string[]> {
+    const attempts = await this.attemptRepository.findMany(
+      { userId, status: { $in: [ATTEMPT_STATUS.PENDING, ATTEMPT_STATUS.SCORING] } },
+      { sort: { createdAt: 1 }, limit: MAX_READ, select: 'questionId' }
+    )
+    return attempts.map((attempt) => attempt.questionId)
+  }
+
+  public async listCompletedMockTests(userId: string, since: Date): Promise<CompletedMockTestDto[]> {
+    const tests = await this.mockTestRepository.findMany(
+      {
+        userId,
+        type: { $in: Object.values(MOCK_TEST_TYPE) },
+        status: MOCK_TEST_STATUS.COMPLETED,
+        finishedAt: { $gte: since }
+      },
+      { sort: { finishedAt: 1 }, limit: MAX_READ, select: 'type result.overall finishedAt' }
+    )
+    return tests.map((test) => ({
+      id: test.id,
+      type: test.type as MockTestKind,
+      overall: test.result?.overall ?? null,
+      finishedAt: test.finishedAt as Date
+    }))
+  }
+
+  public async getPracticedUnits(userId: string): Promise<Map<string, Date>> {
+    const units = await this.attemptRepository.listPracticedUnits(userId)
+    return new Map(units.map(({ unitId, lastAt }) => [unitId, lastAt]))
+  }
+}

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TOKENS } from '~/core/di/di.constants'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { Account } from '~/modules/account/account.model'
-import { CREDIT_LOG_REF_TYPE, PRICING_TYPE, WalletService } from '~/modules/billing/public'
+import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~/modules/billing/public'
 import { PricingService } from '~/modules/billing/pricing/pricing.service'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -178,6 +178,25 @@ describe('wallet', () => {
       ])
       expect(rows[0].refId).toBeUndefined()
       expect(String(rows[1].refId)).toBe(String(paymentId))
+    })
+
+    it('[learning-path AC44] a reward is one ledger row for its step or test, and a second one is refused', async () => {
+      const account = await createAccount(0)
+      const reward = {
+        userId: String(account._id),
+        points: 20,
+        refType: CREDIT_LOG_REF_TYPE.REWARD,
+        refId: String(oid()),
+        ...LEDGER_NOTE.stepReward(1)
+      }
+
+      await wallet.grant(reward)
+      await expect(wallet.grant(reward)).rejects.toMatchObject({ code: 11000 })
+
+      expect((await Account.findById(account._id))?.balance).toBe(20)
+      expect(await CreditLog.find({ refType: 'reward' }).lean()).toMatchObject([
+        { type: 'plus', amount: 20, descriptionKey: 'credit_log.step_reward', descriptionMetadata: { step: 1 } }
+      ])
     })
 
     it('[AC9] refund gives back the amount that was charged, even when the price changed since', async () => {

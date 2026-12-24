@@ -10,7 +10,7 @@ import { AssessmentService } from '~/modules/assessment/public'
 import { ForecastService } from '~/modules/content/forecast/forecast.service'
 import { ForecastQuestionService } from '~/modules/content/forecast-question/forecast-question.service'
 import { ForecastTopicService } from '~/modules/content/forecast-topic/forecast-topic.service'
-import { QuestionService } from '~/modules/content/public'
+import { CatalogUnitDto, ContentUnitService, QuestionService } from '~/modules/content/public'
 import { VoiceService } from '~/modules/content/voice/voice.service'
 import { FileService } from '~/modules/file/public'
 import { NotificationService } from '~/modules/notification/public'
@@ -64,6 +64,7 @@ export const VALID_JUDGE_ANSWER = JSON.stringify({
 
 export const TOPIC_ID = String(oid())
 export const CARD_ID = String(oid())
+export const FORECAST_ID = String(oid())
 
 export const summaryOf = (id: string, part = 1) => ({
   id,
@@ -110,6 +111,7 @@ export const harness = {
   emits: [] as { userId: string; event: string; data: Record<string, unknown> }[],
   notifications: { completed: [] as unknown[], refunded: [] as unknown[] },
   catalog: new Map() as Catalog,
+  units: [] as CatalogUnitDto[],
   selection: {
     topics: [] as { id: string }[],
     part1: {} as Record<string, { questionId: string }[]>,
@@ -130,11 +132,42 @@ export const harness = {
     this.emits = []
     this.notifications = { completed: [], refunded: [] }
     this.catalog = new Map()
+    this.units = []
     this.selection = { topics: [], part1: {}, part2: null, part3: [] }
   },
   addQuestion(part: number, id = String(oid())) {
     this.catalog.set(id, summaryOf(id, part))
     return id
+  },
+  // A unit of the active forecast: a topic with Part 1 questions, or a cue card with Part 3 questions
+  addUnit(
+    part: 1 | 2,
+    options: { questions?: number; difficulty?: CatalogUnitDto['difficulty']; words?: number } = {}
+  ) {
+    const { questions = 3, difficulty = 'MEDIUM', words = 2 } = options
+    const id = part === 2 ? this.addQuestion(2) : String(oid())
+    const childPart = part === 2 ? 3 : 1
+    const children = Array.from({ length: questions }, () => {
+      const questionId = this.addQuestion(childPart)
+      const summary = this.catalog.get(questionId)!
+      if (part === 2) summary.parentId = id
+      else summary.topicId = id
+      return { questionId, part: childPart }
+    })
+    const unit = {
+      id,
+      part,
+      name: `Unit ${id}`,
+      difficulty,
+      questions: [...(part === 2 ? [{ questionId: id, part: 2 }] : []), ...children].map((question) => ({
+        ...question,
+        linkId: String(oid()),
+        content: `Question ${question.questionId}?`,
+        wordCount: words
+      }))
+    } as CatalogUnitDto
+    this.units.push(unit)
+    return unit
   }
 }
 
@@ -195,6 +228,7 @@ export function registerPracticeFakes() {
       if (gone) throw Object.assign(new Error('Question not found'), { statusCode: 404 })
       return ids.map((id) => harness.catalog.get(id))
     },
+    findHiddenIds: async (ids: string[]) => ids.filter((id) => !harness.catalog.has(id)),
     getSummary: async (id: string) => {
       if (!harness.catalog.has(id)) throw Object.assign(new Error('Question not found'), { statusCode: 404 })
       return harness.catalog.get(id)
@@ -226,6 +260,10 @@ export function registerPracticeFakes() {
   } as never)
   container.registerInstance(ForecastService, {
     getCurrentActiveForecast: async () => ({ id: String(oid()) })
+  } as never)
+  container.registerInstance(ContentUnitService, {
+    getCatalog: async () =>
+      harness.units.length > 0 ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', units: harness.units } : null
   } as never)
   container.registerInstance(ForecastTopicService, {
     getRandomTopics: async () => harness.selection.topics

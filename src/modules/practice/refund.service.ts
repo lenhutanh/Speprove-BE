@@ -8,7 +8,7 @@ import { LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import { ATTEMPT_STATUS } from './attempt/attempt.constants'
 import type { AttemptType } from './attempt/attempt.model'
 import type { IAttemptRepository } from './attempt/attempt.repository.interface'
-import { MOCK_TEST_STATUS } from './mock-test/mock-test.constants'
+import { isLevelTest, MOCK_TEST_STATUS } from './mock-test/mock-test.constants'
 import type { MockTestType } from './mock-test/mock-test.model'
 import type { IMockTestRepository } from './mock-test/mock-test.repository.interface'
 import { Notifier } from './notifier.service'
@@ -67,11 +67,15 @@ export class RefundService {
       )
       if (!attempt?.mockTestId) return null
 
+      const mockTest = await this.mockTestRepository.findById(attempt.mockTestId)
+      if (!mockTest) return null
+
+      const isFree = isLevelTest(mockTest.type)
       const test = await this.mockTestRepository.transition(
-        attempt.mockTestId,
+        mockTest.id,
         MOCK_TEST_STATUS.FAILED,
         {
-          $set: { refundedAt: new Date() },
+          ...(!isFree && { $set: { refundedAt: new Date() } }),
           $push: { failures: { attemptId: attempt.id, stage: failure.stage, code: failure.code } }
         },
         { refundedAt: null }
@@ -85,17 +89,19 @@ export class RefundService {
         },
         { $set: { status: ATTEMPT_STATUS.FAILED, failure: STOPPED_FAILURE() } }
       )
-      await this.walletService.refund({
-        userId: test.userId,
-        refId: test.id,
-        ...LEDGER_NOTE.mockRefund(test.id, test.type)
-      })
+      if (!isFree) {
+        await this.walletService.refund({
+          userId: test.userId,
+          refId: test.id,
+          ...LEDGER_NOTE.mockRefund(test.id, test.type)
+        })
+      }
       return test
     })
 
     if (stopped) {
       this.notifier.mockTest(stopped)
-      await this.safeNotify('mock_test', stopped.id, stopped.userId)
+      if (stopped.refundedAt) await this.safeNotify('mock_test', stopped.id, stopped.userId)
     }
     return stopped
   }

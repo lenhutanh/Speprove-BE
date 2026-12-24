@@ -84,12 +84,12 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 
 ### 2.7. Business (`BUS_`)
 
-| Code      | Name                      | Meaning                                        |
-| :-------- | :------------------------ | :--------------------------------------------- |
-| `BUS_001` | `BUSINESS_RULE_VIOLATION` | A rule of the domain refuses the action        |
-| `BUS_002` | `OPERATION_NOT_ALLOWED`   | The current state does not allow the operation |
-| `BUS_003` | `INSUFFICIENT_BALANCE`    | Not enough credit (400)                        |
-| `BUS_004` | `NO_SPEECH_DETECTED`      | Audio has insufficient speech to score (400)   |
+| Code      | Name                      | Meaning                                           |
+| :-------- | :------------------------ | :------------------------------------------------ |
+| `BUS_001` | `BUSINESS_RULE_VIOLATION` | A rule of the domain refuses the action           |
+| `BUS_002` | `OPERATION_NOT_ALLOWED`   | The current state does not allow the operation    |
+| `BUS_003` | `INSUFFICIENT_BALANCE`    | Not enough credit (400)                           |
+| `BUS_004` | `NO_SPEECH_DETECTED`      | Audio has insufficient speech to score (400)      |
 | `BUS_005` | `UNREADABLE_AUDIO`        | Audio file is empty, corrupt or undecodable (400) |
 
 ### 2.8. External (`EXT_`)

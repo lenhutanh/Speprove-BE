@@ -2,10 +2,12 @@ import { BaseMapper } from '~/core/persistence/base.mapper'
 import { asPopulated, Entity } from '~/core/persistence/entity.util'
 import type { AccountType } from './account.model'
 import type { GroupType } from './group/group.model'
-import { AccountResponseDto } from './account.dto'
+import { AccountResponseDto, StudyGoalDto } from './account.dto'
 import { singleton } from 'tsyringe'
 import { buildPublicFileUrl } from '~/modules/file/public'
 import { GroupMapper } from './group/group.mapper'
+
+const toIsoDate = (date?: Date | null): string | null => date?.toISOString().slice(0, 10) ?? null
 
 @singleton()
 export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountResponseDto> {
@@ -31,7 +33,12 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
       hasPassword: Boolean(entity.password),
       phone: entity.phone ?? null,
       targetBand: entity.targetBand ?? null,
-      examDate: entity.examDate ? entity.examDate.toISOString().slice(0, 10) : null
+      examDate: toIsoDate(entity.examDate),
+      onboardedAt: entity.onboardedAt?.toISOString() ?? null
     }
+  }
+
+  toStudyGoal({ targetBand, examDate, balance }: Entity<AccountType>): StudyGoalDto {
+    return { targetBand: targetBand ?? null, examDate: toIsoDate(examDate), balance }
   }
 }

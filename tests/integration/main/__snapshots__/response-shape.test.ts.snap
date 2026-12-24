@@ -140,6 +140,7 @@ exports[`response shapes > own account 1`] = `
       "hasPassword": false,
       "id": "<id>",
       "isSuperAdmin": false,
+      "onboardedAt": null,
       "phone": null,
       "status": "ACTIVE",
       "targetBand": null,

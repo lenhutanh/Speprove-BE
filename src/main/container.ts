@@ -14,6 +14,7 @@ import { registerAuthModule } from '~/modules/auth/auth.di'
 import { registerBillingModule } from '~/modules/billing/billing.di'
 import { registerContentModule } from '~/modules/content/content.di'
 import { registerFileModule } from '~/modules/file/file.di'
+import { registerLearningPathModule } from '~/modules/learning-path/learning-path.di'
 import { registerNotificationModule } from '~/modules/notification/notification.di'
 import { registerPracticeModule } from '~/modules/practice/practice.di'
 import { registerTTSModule } from '~/modules/tts/tts.di'
@@ -36,6 +37,7 @@ export function setupContainer(): void {
   registerBillingModule()
   registerContentModule()
   registerFileModule()
+  registerLearningPathModule()
   registerNotificationModule()
   registerPracticeModule()
   registerTTSModule()

@@ -16,7 +16,7 @@ import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
-import { MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
+import { isLevelTest, MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
 import { ATTEMPT_KIND, ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
 import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
@@ -158,7 +158,7 @@ export class AttemptService {
     }
 
     return {
-      kind: ATTEMPT_KIND.MOCK_TEST,
+      kind: isLevelTest(mockTest.type) ? ATTEMPT_KIND.LEVEL_TEST : ATTEMPT_KIND.MOCK_TEST,
       order,
       forecastId: String(mockTest.forecastId),
       question: item.question as unknown as QuestionSnapshot,

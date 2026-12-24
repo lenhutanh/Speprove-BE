@@ -20,6 +20,7 @@ import { vocabularyRoutes } from '~/modules/content/vocabulary/vocabulary.route'
 import { creditLogRoutes } from '~/modules/billing/wallet/credit-log.route'
 import { deviceTokenRoutes } from '~/modules/notification/device-token/device-token.route'
 import { notificationRoutes } from '~/modules/notification/notification.route'
+import { learningPathRoutes } from '~/modules/learning-path/learning-path.route'
 import { voiceRoomRoutes } from '~/modules/voice-room/voice-room.route'
 
 const router = express.Router()
@@ -45,6 +46,7 @@ router.use('/vocabulary', vocabularyRoutes)
 router.use('/credit-log', creditLogRoutes)
 router.use('/notification/device-token', deviceTokenRoutes)
 router.use('/notification', notificationRoutes)
+router.use('/learning-path', learningPathRoutes)
 router.use('/voice-room', voiceRoomRoutes)
 
 export const APIs_V1 = router

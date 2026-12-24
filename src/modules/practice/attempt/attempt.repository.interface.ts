@@ -4,7 +4,7 @@ import { Period } from '~/core/utils/period.util'
 import type { PartKind } from '../../content/public'
 import type { AttemptStatus } from './attempt.constants'
 import type { AttemptType } from './attempt.model'
-import { DayAnswers, ForecastSummary, LearnerCounts, UnitTotals } from './attempt.type'
+import { DayAnswers, ForecastSummary, LearnerCounts, PracticedUnit, UnitTotals } from './attempt.type'
 
 export interface IAttemptRepository extends IBaseRepository<AttemptType> {
   transition(
@@ -17,5 +17,6 @@ export interface IAttemptRepository extends IBaseRepository<AttemptType> {
   countByDay(from: Date): Promise<DayAnswers[]>
   countFailed(from: Date): Promise<number>
   summarizeForecast(currentId: string, previousId: string | null): Promise<ForecastSummary>
+  listPracticedUnits(userId: string): Promise<PracticedUnit[]>
   sumByUnit(forecastId: string, part: PartKind): Promise<UnitTotals[]>
 }

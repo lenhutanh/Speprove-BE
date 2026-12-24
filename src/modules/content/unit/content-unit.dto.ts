@@ -1,4 +1,6 @@
+import type { ContentDifficulty } from '../content-difficulty.constants'
 import type { ForecastStatusType } from '../forecast/forecast.constants'
+import type { PART_KIND, PartKind } from '../question/question.constants'
 
 export type ContentUnitNameDto = { id: string; name: string }
 
@@ -13,4 +15,26 @@ export type ForecastScopeDto = {
   forecasts: ForecastOptionDto[]
   current: ForecastOptionDto | null
   previous: ForecastOptionDto | null
+}
+
+export type CatalogQuestionDto = {
+  questionId: string
+  linkId: string
+  part: PartKind
+  content: string
+  wordCount: number
+}
+
+export type CatalogUnitDto = {
+  id: string
+  part: typeof PART_KIND.ONE | typeof PART_KIND.TWO
+  name: string
+  difficulty: ContentDifficulty
+  questions: CatalogQuestionDto[]
+}
+
+export type CatalogDto = {
+  forecastId: string
+  forecastSlug: string
+  units: CatalogUnitDto[]
 }

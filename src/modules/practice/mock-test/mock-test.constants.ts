@@ -39,6 +39,17 @@ export const MOCK_TEST_TYPE = {
 
 export type MockTestKind = (typeof MOCK_TEST_TYPE)[keyof typeof MOCK_TEST_TYPE]
 
+// Free tests of the learning path. They are not in MOCK_TEST_TYPE, so nobody can order one or count it as a mock test
+export const LEVEL_TEST_TYPE = {
+  PLACEMENT: 'placement',
+  MILESTONE: 'milestone'
+} as const
+
+export type LevelTestKind = (typeof LEVEL_TEST_TYPE)[keyof typeof LEVEL_TEST_TYPE]
+
+export const isLevelTest = (type: MockTestKind | LevelTestKind): type is LevelTestKind =>
+  Object.values<string>(LEVEL_TEST_TYPE).includes(type)
+
 export const MOCK_TEST_PRICING_KEY: Record<string, PricingKey> = {
   [MOCK_TEST_TYPE.MOCK_PART_1]: { type: 'MOCK', part: 1 },
   [MOCK_TEST_TYPE.MOCK_PART_2]: { type: 'MOCK', part: 2 },
@@ -47,6 +58,8 @@ export const MOCK_TEST_PRICING_KEY: Record<string, PricingKey> = {
 }
 
 export const MOCK_TEST_QUESTIONS = { part1Topics: 3, part1PerTopic: 3, part3: 4 }
+
+export const LEVEL_TEST_QUESTIONS = { part1: 3, part3: 2 }
 
 export const MAX_QUESTIONS_PER_MOCK_TEST =
   MOCK_TEST_QUESTIONS.part1Topics * MOCK_TEST_QUESTIONS.part1PerTopic + 1 + MOCK_TEST_QUESTIONS.part3

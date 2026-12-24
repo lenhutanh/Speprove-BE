@@ -9,7 +9,7 @@ import { CRITERIA } from '../practice.constants'
 import { ATTEMPT_ALLOWED_FROM, ATTEMPT_KIND, ATTEMPT_STATUS, AttemptStatus } from './attempt.constants'
 import { Attempt, AttemptType } from './attempt.model'
 import { IAttemptRepository } from './attempt.repository.interface'
-import { DayAnswers, ForecastSummary, LearnerCounts, ScoreField, UnitTotals } from './attempt.type'
+import { DayAnswers, ForecastSummary, LearnerCounts, PracticedUnit, ScoreField, UnitTotals } from './attempt.type'
 
 const IS_PRACTICE = { $eq: [{ $ifNull: ['$mockTestId', null] }, null] }
 
@@ -135,6 +135,26 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
     ])
 
     return row ?? { levels: [], scores: [] }
+  }
+
+  public async listPracticedUnits(userId: string): Promise<PracticedUnit[]> {
+    return await this.aggregate<PracticedUnit>([
+      { $match: { userId: new Types.ObjectId(userId), status: { $ne: ATTEMPT_STATUS.FAILED } } },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              { $eq: ['$part', PART_KIND.ONE] },
+              UNIT_PATH[PART_KIND.ONE],
+              { $cond: [{ $eq: ['$part', PART_KIND.TWO] }, UNIT_PATH[PART_KIND.TWO], UNIT_PATH[PART_KIND.THREE]] }
+            ]
+          },
+          lastAt: { $max: '$createdAt' }
+        }
+      },
+      { $match: { _id: { $ne: null } } },
+      { $project: { _id: 0, unitId: { $toString: '$_id' }, lastAt: 1 } }
+    ])
   }
 
   public async sumByUnit(forecastId: string, part: PartKind): Promise<UnitTotals[]> {

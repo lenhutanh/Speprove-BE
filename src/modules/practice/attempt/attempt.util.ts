@@ -1,5 +1,5 @@
 import type { QuestionSummaryDto } from '../../content/public'
-import type { QuestionSnapshot } from './attempt.model'
+import type { AttemptSummary, QuestionSnapshot } from './attempt.model'
 
 export const toSnapshot = (summary: QuestionSummaryDto): QuestionSnapshot => ({
   content: summary.content,
@@ -11,6 +11,10 @@ export const toSnapshot = (summary: QuestionSummaryDto): QuestionSnapshot => ({
   parentId: summary.parentId,
   parentContent: summary.parentContent
 })
+
+// A silent answer is still scored, with the lowest band and an empty transcript
+export const isWordless = (summary?: Pick<AttemptSummary, 'transcriptPreview'> | null): boolean =>
+  summary?.transcriptPreview === ''
 
 export const buildQuestionPrompt = (
   question: Pick<QuestionSnapshot, 'content' | 'part' | 'bulletPoints' | 'parentContent'>

@@ -36,6 +36,7 @@ import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constan
 import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 
 const RECENT_MOCK_TESTS = 3
+const PAID_TESTS_ONLY = { type: { $in: Object.values(MOCK_TEST_TYPE) } }
 
 type Picked = { part: number; questionId: string }
 type Item = Entity<MockTestType>['items'][number]
@@ -164,7 +165,10 @@ export class MockTestService {
   }
 
   public async getList(userId: string, queryOptions: MockTestQueryType) {
-    const { data, meta } = await this.mockTestRepository.list(MOCK_TEST_LIST, queryOptions, { userId })
+    const { data, meta } = await this.mockTestRepository.list(MOCK_TEST_LIST, queryOptions, {
+      userId,
+      ...PAID_TESTS_ONLY
+    })
     return { data: data.map((test) => this.mockTestMapper.toResponse(test)), meta }
   }
 
@@ -176,7 +180,7 @@ export class MockTestService {
 
   public async getActiveSession(userId: string) {
     const active = await this.mockTestRepository.findOne(
-      { userId, status: { $in: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS] } },
+      { userId, ...PAID_TESTS_ONLY, status: { $in: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS] } },
       { sort: { createdAt: -1 } }
     )
     return active ? this.mockTestMapper.toResponse(active) : null

@@ -6,6 +6,7 @@ import { env } from '~/config/env.config'
 import { createApp } from '~/main/app'
 import { ACCOUNT_STATUS } from '~/modules/account/account.constants'
 import { Account } from '~/modules/account/account.model'
+import { AccountService } from '~/modules/account/public'
 import { GROUP_NAME } from '~/modules/account/group/group.constants'
 import { Group } from '~/modules/account/group/group.model'
 import { PermissionGroup } from '~/modules/account/permission-group/permission-group.model'
@@ -463,5 +464,28 @@ describe('Account & Admin API', () => {
       const res = await request(app).put('/api/v1/account/update-profile').set(auth).send(invalid)
       expect(res.status).toBe(422)
     }
+  })
+
+  it('[learning-path AC2, AC4] updateGoal saves the target and the exam date, and marks the survey as answered once', async () => {
+    const user = await Account.create({
+      fullName: 'Goal Learner',
+      email: 'goal@example.com',
+      groupId: defaultGroupId,
+      status: ACCOUNT_STATUS.ACTIVE,
+      balance: 100
+    })
+    const service = container.resolve(AccountService)
+    const getMe = async () => (await service.getMe(user.id)).onboardedAt
+    expect(await getMe()).toBeNull()
+
+    const goal = await service.updateGoal(user.id, { targetBand: 7, examDate: new Date('2027-09-12T00:00:00.000Z') })
+    expect(goal).toEqual({ targetBand: 7, examDate: '2027-09-12', balance: 100 })
+    expect(await service.getGoal(user.id)).toEqual(goal)
+    const onboardedAt = await getMe()
+    expect(onboardedAt).not.toBeNull()
+
+    await service.updateGoal(user.id, { targetBand: 7.5, examDate: null })
+    expect(await getMe()).toBe(onboardedAt)
+    await expect(service.getGoal('64b0000000000000000000ff')).rejects.toMatchObject({ statusCode: 404 })
   })
 })

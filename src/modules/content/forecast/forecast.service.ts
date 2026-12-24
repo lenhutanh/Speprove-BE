@@ -147,7 +147,7 @@ export class ForecastService {
   public async getCurrentActiveForecast() {
     const forecast = await this.findLatestPublished()
     if (!forecast) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, 'No active forecast is currently available')
+      throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NONE_ACTIVE)
     }
 
     return forecast

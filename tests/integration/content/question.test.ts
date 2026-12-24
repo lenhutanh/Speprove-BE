@@ -290,6 +290,7 @@ describe('question', () => {
       statusCode: 404
     })
     await expect(questions.getSummaries([part1])).resolves.toHaveLength(1)
+    expect(await questions.findHiddenIds([part1, other])).toEqual([other])
   })
 
   it('[admin-bank AC21] names the topic of a Part 1 and the cue card of a Part 3 in the list', async () => {

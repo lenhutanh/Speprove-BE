@@ -8,11 +8,11 @@ import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { generateSlug } from '~/modules/content/slugify.util'
-import { difficultyFilter } from '../content-difficulty.util'
+import { difficultyFilter, readDifficulty } from '../content-difficulty.util'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
 import { assertCanChangeStatus } from '../content-status.util'
 import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'
-import { ImportTopicsReportDto, TopicResponseDto } from './topic.dto'
+import { ImportTopicsReportDto, TopicDifficultyDto, TopicResponseDto } from './topic.dto'
 import { TopicMapper } from './topic.mapper'
 import type { TopicType } from './topic.model'
 import { ITopicRepository } from './topic.repository.interface'
@@ -155,6 +155,15 @@ export class TopicService {
 
   public async getActiveNames(ids: string[]): Promise<Map<string, string>> {
     return await this.readNames(ids, { status: TOPIC_STATUS.ACTIVE })
+  }
+
+  public async getActiveDifficulties(ids: string[]): Promise<TopicDifficultyDto[]> {
+    if (ids.length === 0) return []
+    const topics = await this.topicRepository.findMany(
+      { _id: { $in: ids }, status: TOPIC_STATUS.ACTIVE },
+      { limit: ids.length, select: 'name difficulty' }
+    )
+    return topics.map(({ id, name, difficulty }) => ({ id, name, difficulty: readDifficulty(difficulty) }))
   }
 
   public async exists(id: string): Promise<boolean> {

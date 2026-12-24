@@ -1,0 +1,35 @@
+import express from 'express'
+import { bindHandler } from '~/core/http/bind-handler'
+import { authMiddleware } from '~/core/middlewares/auth.middleware'
+import { validateMiddleware } from '~/core/middlewares/validate.middleware'
+import { idParamSchema } from '~/core/persistence/base.validation'
+import { LearningPathController } from './learning-path.controller'
+import { paceOptionsSchema, saveGoalSchema } from './learning-path.validation'
+
+const router = express.Router()
+
+router.route('/me').get(authMiddleware.isAuthorized, bindHandler(LearningPathController, 'getMine'))
+
+router
+  .route('/goal')
+  .put(authMiddleware.isAuthorized, validateMiddleware(saveGoalSchema), bindHandler(LearningPathController, 'saveGoal'))
+
+router
+  .route('/pace-options')
+  .get(
+    authMiddleware.isAuthorized,
+    validateMiddleware(paceOptionsSchema),
+    bindHandler(LearningPathController, 'getPaceOptions')
+  )
+
+router.route('/test').post(authMiddleware.isAuthorized, bindHandler(LearningPathController, 'startTest'))
+
+router
+  .route('/task/:id/complete')
+  .put(
+    authMiddleware.isAuthorized,
+    validateMiddleware(idParamSchema),
+    bindHandler(LearningPathController, 'completeTask')
+  )
+
+export const learningPathRoutes = router

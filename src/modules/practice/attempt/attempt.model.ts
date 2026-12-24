@@ -84,6 +84,7 @@ attemptSchema.index(
   { mockTestId: 1, questionId: 1 },
   { unique: true, partialFilterExpression: { mockTestId: { $type: 'objectId' } } }
 )
+attemptSchema.index({ userId: 1, status: 1, createdAt: -1 })
 attemptSchema.index({ status: 1, updatedAt: 1 })
 attemptSchema.index({ createdAt: 1, userId: 1, kind: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })
 attemptSchema.index({ forecastId: 1, userId: 1, mockTestId: 1, part: 1, status: 1, 'summary.overall': 1 })

@@ -32,36 +32,36 @@
 
 ### 4. Backend: what the module needs from the others
 
-- [ ] 4.1. `content`: `ContentUnitService.getCatalog()` (AC18). `test`: `tests/integration/content/catalog.test.ts`
-- [ ] 4.2. `practice`: `LEVEL_TEST_TYPE`, `LevelTestService`, `result.average`, list and active session without level tests (AC6, AC7, AC35). `test`: `tests/integration/practice/level-test.test.ts`
-- [ ] 4.3. `practice`: a failed level test writes no ledger row and sends no "refunded" notification (AC9). `test`: `tests/integration/practice/failure-and-refund.test.ts`
-- [ ] 4.4. `practice`: `LearnerResultService`, the new `Attempt` index and `practice/public.ts` (AC16, AC37). `test`: `tests/integration/practice/learner-result.test.ts`
-- [ ] 4.5. `billing`: `REWARD`, the two notes, `PricingService` in `public.ts` (AC44). `test`: `tests/integration/billing/wallet.test.ts`
-- [ ] 4.6. `account`: `onboardedAt`, `getGoal`, `updateGoal`, the two schemas in `public.ts` (AC2, AC4). `test`: `tests/integration/account/account.test.ts` and its response snapshot
+- [x] 4.1. `content`: `ContentUnitService.getCatalog()` (AC18). `test`: `tests/integration/content/catalog.test.ts`
+- [x] 4.2. `practice`: `LEVEL_TEST_TYPE`, `LevelTestService`, `result.average`, list and active session without level tests (AC6, AC7, AC35). `test`: `tests/integration/practice/level-test.test.ts`
+- [x] 4.3. `practice`: a failed level test writes no ledger row and sends no "refunded" notification (AC9). `test`: `tests/integration/practice/level-test.test.ts`
+- [x] 4.4. `practice`: `LearnerResultService`, the new `Attempt` index and `practice/public.ts` (AC16, AC37). `test`: `tests/integration/practice/learner-result.test.ts`
+- [x] 4.5. `billing`: `REWARD`, the two notes, `PricingService` in `public.ts` (AC44). `test`: `tests/integration/billing/wallet.test.ts`
+- [x] 4.6. `account`: `onboardedAt`, `getGoal`, `updateGoal`, the two schemas in `public.ts` (AC2, AC4). `test`: `tests/integration/account/account.test.ts` and its response snapshot
 
 ### 5. Backend: module `learning-path`
 
-- [ ] 5.1. Constants, the two models with their indexes, repositories with `saveIfCurrent`, DI (AC12). `test`: `tests/integration/learning-path/persistence.test.ts`
-- [ ] 5.2. `rules/milestone.util.ts`: hours, weeks, wait, tight exam (AC13, AC14). `test`: next to the file
-- [ ] 5.3. `rules/focus.util.ts`: focus, unknown focus, suggestion after 10 answers (AC16, AC48, AC49). `test`: next to the file
-- [ ] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace, stops of the road (AC15 to AC21, AC37, AC47). `test`: next to the file
-- [ ] 5.5. `rules/progress.util.ts`: tasks, sessions, steps (AC22, AC23, AC46). `test`: next to the file
-- [ ] 5.6. `rules/goal.util.ts`: every row of design 2.4.7 (AC26). `test`: next to the file
-- [ ] 5.7. `path-sync.service.ts`: load, steps of design 2.3 without the milestone test, save, reward of the step (AC10, AC12, AC24, AC37, AC44, AC46). `test`: `tests/integration/learning-path/sync.test.ts`, with two parallel requests
-- [ ] 5.8. `GET /me`, `PUT /goal`, `GET /pace-options`, `POST /test` (placement), `PUT /task/:id/complete`; route, validation, mapper, `src/main` wiring (AC4, AC7, AC22, AC32, AC33, AC47, AC48). `test`: `tests/integration/learning-path/api.test.ts`, `route-inventory.test.ts`
+- [x] 5.1. Constants, the two models with their indexes, repositories with `saveIfCurrent`, DI (AC12). `test`: `tests/integration/learning-path/persistence.test.ts`
+- [x] 5.2. `rules/milestone.util.ts`: hours, weeks, wait, tight exam (AC13, AC14). `test`: next to the file
+- [x] 5.3. `rules/focus.util.ts`: focus, unknown focus, suggestion after 10 answers (AC16, AC48, AC49). `test`: next to the file
+- [x] 5.4. `rules/week.util.ts`: blocks, choice of questions, first week within the balance, exam month, starter week, price per pace, stops of the road (AC15 to AC21, AC37, AC47). `test`: next to the file
+- [x] 5.5. `rules/progress.util.ts`: tasks, sessions, steps (AC22, AC23, AC46). `test`: next to the file
+- [x] 5.6. `rules/goal.util.ts`: every row of design 2.4.7 (AC26). `test`: next to the file
+- [x] 5.7. `path-sync.service.ts`: load, steps of design 2.3 without the milestone test, save, reward of the step (AC10, AC12, AC24, AC37, AC44, AC46). `test`: `tests/integration/learning-path/sync.test.ts`, with two parallel requests
+- [x] 5.8. `GET /me`, `PUT /goal`, `GET /pace-options`, `POST /test` (placement), `PUT /task/:id/complete`; route, validation, mapper, `src/main` wiring (AC4, AC7, AC22, AC32, AC33, AC47, AC48). `test`: `tests/integration/learning-path/api.test.ts`, `route-inventory.test.ts`
 
 ### 6. Frontend
 
-- [ ] 6.1. `features/learning-path/`: api, query, types, schema, constants; routes, `proxy.ts`, sidebar and bottom bar entries; refresh on the two socket events (AC21). `test`: query test
-- [ ] 6.2. Survey wizard with the defaults of AC3, credits per week, test offer (AC3, AC5, AC47). `test`: `survey-wizard.test.tsx`: "Continue" five times sends the defaults
-- [ ] 6.3. `onboarding-gate`; `login`, `auth/callback` and `verify-otp` redirects (AC2, AC21). `test`: `onboarding-gate.test.tsx`
-- [ ] 6.4. Main page: road, whole journey, today's session, week, goal and its dialog, notices, starter week, news; phone layout (AC14, AC21, AC26, AC38, AC45, AC49). `test`: `learning-path-view.test.tsx`, one case per stage
-- [ ] 6.5. Mock test room labels and notice; `level-test-result` (AC8, AC9, AC11). `test`: `level-test-result.test.tsx`
-- [ ] 6.6. Practice page: way back and word tab; result of a `REDO` beside the first one; ledger texts (AC22, AC31, AC44). `test`: `redo-comparison.test.tsx`
+- [x] 6.1. `features/learning-path/`: api, query, types, schema, constants; routes, `proxy.ts`, sidebar and bottom bar entries; refresh on the two socket events (AC21). `test`: query test
+- [x] 6.2. Survey wizard with the defaults of AC3, credits per week, test offer (AC3, AC5, AC47). `test`: `survey-wizard.test.tsx`: "Continue" five times sends the defaults
+- [x] 6.3. `onboarding-gate`; `login`, `auth/callback` and `verify-otp` redirects (AC2, AC21). `test`: `onboarding-gate.test.tsx`
+- [x] 6.4. Main page: road, whole journey, today's session, week, goal and its dialog, notices, starter week, news; phone layout (AC14, AC21, AC26, AC38, AC45, AC49). `test`: `learning-path-view.test.tsx`, one case per stage
+- [x] 6.5. Mock test room labels and notice; `level-test-result` (AC8, AC9, AC11). `test`: `level-test-result.test.tsx`
+- [x] 6.6. Practice page: way back and word tab; result of a `REDO` beside the first one; ledger texts (AC22, AC31, AC44). `test`: `redo-comparison.test.tsx`
 
 ### 7. Check of Delivery 2
 
-- [ ] 7.1. Gates of section 12. Documents: requirements, scoring flow, payment and credit, endpoint index, data dictionary, system overview (AC36)
+- [x] 7.1. Gates of section 12. Documents: requirements, scoring flow, payment and credit, endpoint index, data dictionary, system overview (AC36)
 - [ ] 7.2. `manual`, three new accounts: one enters a band, one takes the test, one chooses "Later" and answers 5 questions. Then change the pace and the target in the middle of a week
 
 ## Delivery 3: Milestone Tests, Progress, History
@@ -95,3 +95,17 @@
 - [ ] 12.1. BE: `pnpm check`, `pnpm test`, `pnpm deps`, `pnpm build`
 - [ ] 12.2. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
 - [ ] 12.3. All cases of AC34 have a test; final summary mapped to the acceptance criteria
+
+## 13. Decisions Made During the Run
+
+Listed here for the owner to confirm.
+
+- 13.1. The catalog gives the number of words of a question (`wordCount`), counting only words a learner can open.
+- 13.2. Whether a milestone fits before the exam is computed on read, not stored. The page lists only the milestones that fit, at least one (AC14).
+- 13.3. The starter week follows the level sample: an answer recorded elsewhere removes its task, a silent answer brings one back.
+- 13.4. When every topic or cue card was used in a week, one can be used again, so a long week is never left short.
+- 13.5. A week without any question is not saved, so it is built as soon as content is published.
+- 13.6. When a learner lowers their level below a passed milestone, that milestone is listed again as still to do. It pays no second reward.
+- 13.7. A level test is drafted first and saved after that, because MongoDB does not allow parallel reads in a transaction (design 2.5.2).
+- 13.8. While a placement test is open, its own answers do not count for the level sample, so the level does not change twice.
+- 13.9. The first week is shortened to the balance also when the learner changes the goal in that week.

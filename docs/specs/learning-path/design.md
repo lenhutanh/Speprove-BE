@@ -39,12 +39,18 @@ New folder `src/modules/learning-path/`, registered in `src/main/container.ts` (
 | `learning-path.constants.ts`                                                         | `PACE`, `PATH_PHASE`, `LEVEL_SOURCE`, `TASK_TYPE`, `WEEK_KIND`, the hours table, the reward points (20, 50), limits, tokens |
 | `learning-path.model.ts`, `learning-week.model.ts`                                   | The two collections of 2.2                                                                                                  |
 | `learning-path.repository(.interface).ts`, `learning-week.repository(.interface).ts` | Reads, and `saveIfCurrent(id, revision, update)` (section 6)                                                                |
+| `rules/day.util.ts`                                                                  | Days as `YYYY-MM-DD`: adding, study days, start of a week (AC24)                                                            |
 | `rules/milestone.util.ts`                                                            | Hours, planned weeks, wait, opening of a test, tight exam (AC13, AC14, AC25, AC39 to AC41)                                  |
 | `rules/focus.util.ts`                                                                | Focus criterion and part (AC16), suggestion of AC49                                                                         |
-| `rules/week.util.ts`                                                                 | Blocks, tasks, budget, exam month, starter week (AC16 to AC20, AC37, AC47)                                                  |
+| `rules/recipe.util.ts`                                                               | Tasks of a block and prices (AC17, AC47)                                                                                    |
+| `rules/content-choice.util.ts`                                                       | Which topic or cue card comes next (AC18)                                                                                   |
+| `rules/week.util.ts`                                                                 | Sessions of a week, budget, exam month, starter week, hidden questions (AC16 to AC20, AC37)                                 |
 | `rules/progress.util.ts`                                                             | Match answers to tasks, finished sessions, steps (AC22, AC23, AC46)                                                         |
+| `rules/level-test.util.ts`                                                           | Result of a test, level sample, which test is open (AC7, AC9, AC10, AC37)                                                   |
 | `rules/goal.util.ts`                                                                 | What stays and what is built again after a change (AC26)                                                                    |
-| `path-sync.service.ts`                                                               | `sync(userId, change?)`: load, apply the rules, save (2.3)                                                                  |
+| `rules/road.util.ts`                                                                 | Stops of the road with their days (AC21)                                                                                    |
+| `week-planner.service.ts`                                                            | Reads the content and builds the week of today                                                                              |
+| `path-sync.service.ts`                                                               | `sync(userId, request?)`: load, apply the rules, save (2.3)                                                                 |
 | `learning-path.service.ts`                                                           | `getMine`, `saveGoal`, `startTest`, `completeTask`, `getPaceOptions`, `getWeeks`                                            |
 | `learning-progress.service.ts`                                                       | Figures of AC30                                                                                                             |
 | controller, route, validation, DTO, mapper, DI                                       | As in the other modules                                                                                                     |
@@ -63,9 +69,9 @@ The files in `rules/` are pure: they receive the date and a random function, and
 | `builtFor`                                                 | `{ targetBand, examDate }` of the last build. A difference with the account means that they were changed through `PUT /account/me` (AC26)                                                             |
 | `level`                                                    | `{ overall, average, fluency, pronunciation, lexical, grammar, source, at }`, `source` = `ENTERED` / `PLACEMENT` / `SAMPLE` / `MILESTONE`. For `ENTERED` only `overall` is known. `null` in `STARTER` |
 | `startDate`                                                | First day of the path, `YYYY-MM-DD` in Vietnam time. Weeks are counted from it                                                                                                                        |
-| `milestones[]`                                             | `{ band, weeks, state, fitsBeforeExam }`, one per 0.5 band                                                                                                                                            |
+| `milestones[]`                                             | `{ band, weeks, passedAt }`, one per 0.5 band. Its state and whether it fits before the exam are computed on read                                                                                     |
 | `current`                                                  | `{ band, isMaintenance, startedAt, waitFrom, minutesDone, sessionsDone }`. `waitFrom` is the day of the last lower result, else `null`                                                                |
-| `step`                                                     | `{ _id, number, sessionsPlanned, sessionsDone }`                                                                                                                                                      |
+| `step`                                                     | `{ id, number, sessionsPlanned, sessionsDone }`                                                                                                                                                       |
 | `activeTestId`, `lastTest`, `placementDone`, `silentTests` | The open level test; `{ id, kind, outcome: COUNTED / FAILED / SILENT, at }` of the last one; the limits of AC7                                                                                        |
 | `rewardedBands[]`                                          | Band values already paid (AC43)                                                                                                                                                                       |
 | `news[]`                                                   | Last 10 of `{ key, type: STEP_DONE / MILESTONE_PASSED, points, at, passed }` for the messages of AC45. `passed` = `{ from, to, weeks, sessions, criterion }`, only for a milestone                    |
@@ -73,12 +79,12 @@ The files in `rules/` are pure: they receive the date and a random function, and
 
 **`LearningWeek`**: one per learner and week. Old weeks are never deleted: they are the history of AC50.
 
-| Field                         | Meaning                                                                                                                                              |
-| :---------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `userId`, `startDate`, `kind` | Unique together. `kind` (`STARTER` / `PATH`) is part of the key because a starter week and the real path often begin on the same day                 |
-| `band`, `focus`               | Milestone band; `{ criterion, part, average }` or `null`                                                                                             |
-| `sessions[]`                  | `{ order, date, minutes, doneAt, tasks[] }`, at most 7                                                                                               |
-| `tasks[]`                     | `{ _id, type, part, questionId, forecastQuestionId, forecastSlug, content, mockType, attemptId, mockTestId, result, doneAt }`, at most 9 per session |
+| Field                         | Meaning                                                                                                                                                                |
+| :---------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`, `startDate`, `kind` | Unique together. `kind` (`STARTER` / `PATH`) is part of the key because a starter week and the real path often begin on the same day                                   |
+| `band`, `focus`               | Milestone band; `{ criterion, part, average }` or `null`                                                                                                               |
+| `sessions[]`                  | `{ order, date, minutes, builtAt, doneAt, tasks[] }`, at most 7. An answer counts only when it was submitted after `builtAt`                                           |
+| `tasks[]`                     | `{ id, type, part, unitId, questionId, forecastQuestionId, forecastSlug, content, wordCount, mockType, attemptId, mockTestId, result, doneAt }`, at most 9 per session |
 
 Prices are not stored: the response adds the current price, which is what the wallet charges.
 
@@ -153,11 +159,11 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 ### 2.5. `practice`
 
 2.5.1. **Level test type.** `LEVEL_TEST_TYPE = { PLACEMENT: 'placement', MILESTONE: 'milestone' }`, next to `MOCK_TEST_TYPE` and not inside it. The model accepts both. `POST /mock-test` and the mock test statistics read only `MOCK_TEST_TYPE`, so a free test cannot be created there and is not counted there (AC35).
-2.5.2. **`LevelTestService`** (`mock-test/level-test.service.ts`): `start(userId, kind, avoidUnitIds)` picks from the catalog (2.8.3), creates the test without a charge, and `getById` / `listCompleted` return DTOs. Room, scoring, resume and reconcile are the existing ones.
+2.5.2. **`LevelTestService`** (`mock-test/level-test.service.ts`): `draft(userId, kind, avoidUnitIds)` picks from the catalog (2.8.3), `create(draft)` saves the test without a charge, and `getById` returns a DTO. They are two calls because `draft` reads in parallel, which a MongoDB transaction does not allow. Room, scoring, resume and reconcile are the existing ones.
 2.5.3. **`MockTestService`**: `getList` and `getActiveSession` filter on `MOCK_TEST_TYPE`, so the mock test page does not offer a level test.
 2.5.4. **`RefundService.failMockTestAttempt`**: for a level test it marks the failure but calls no `walletService.refund`, sets no `refundedAt` and sends no "refunded" notification (AC9).
 2.5.5. **`aggregateResult`** also returns `average`, the overall before rounding, stored in `result.average` (default `null`). The half-band range of AC11 is the one that contains it.
-2.5.6. **`LearnerResultService`** (`learner-result.service.ts`): `listScored(userId, { since, limit })`, `listCompletedMockTests(userId, since)`, `listPracticedUnitIds(userId)`. A scored answer has the four criteria, the part, the unit and `wordless` (empty transcript). Answers without words are left out of every average.
+2.5.6. **`LearnerResultService`** (`learner-result.service.ts`): `listScored(userId, { since, limit, withWords })`, `listCompletedMockTests(userId, since)`, `getPracticedUnits(userId)` (unit and last day). A scored answer has the four criteria, the part and `isWordless` (empty transcript). Answers without words are left out of every average.
 2.5.7. **Kind of an answer.** `ATTEMPT_KIND = { PRACTICE, MOCK_TEST, LEVEL_TEST }`, field `Attempt.kind`, required, set by `AttemptService.submit` from the test type and never read from the request. The name `type` is avoided because `AttemptType` is already the type of the whole document. `countByDay` groups by it. Level tests stay in active learners and in the averages of the content, because they are real answers.
 2.5.8. New `practice/public.ts` with the two services, `aggregateResult`, `LEVEL_TEST_TYPE`, `MOCK_TEST_TYPE` and the DTO types.
 
@@ -186,7 +192,7 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 
 2.8.1. `CONTENT_DIFFICULTY` (`EASY`, `MEDIUM`, `HARD`), field `difficulty` on `Topic` and on the Part 2 question, default `MEDIUM` (AC27).
 2.8.2. Accepted by create and update of a topic and of a cue card, by the question import (per cue card), by the topic import (one value for the list) and by the forecast import (`part1[]` and `part23[]`), always optional. An import does not change the difficulty of content that already exists. `TOPIC_LIST` and `QUESTION_LIST` get a `difficulty` filter; `MEDIUM` also matches documents without the field (AC28).
-2.8.3. `ContentUnitService.getCatalog()` → the active forecast with its units: `{ id, part, name, difficulty, questions: [{ questionId, linkId, part, content, hasWords }] }`, active content only. Used by 2.4.3 and by the level tests. For a level test: one topic with at least 3 questions and one cue card with at least 2 Part 3 questions, `MEDIUM` first.
+2.8.3. `ContentUnitService.getCatalog()` → the active forecast with its units: `{ id, part, name, difficulty, questions: [{ questionId, linkId, part, content, wordCount }] }`, active content only. Used by 2.4.3 and by the level tests. For a level test: one topic with at least 3 questions and one cue card with at least 2 Part 3 questions, `MEDIUM` first.
 2.8.4. Learner responses do not contain `difficulty` (AC29).
 
 ### 2.9. API
@@ -213,17 +219,15 @@ type LearningPathDto = {
     from: number | null
     to: number | null
     criteria: Criteria | null
-    strongest: Criterion | null
-    weakest: Criterion | null
   } | null
   levelHint: { suggested: number } | null
-  starter: { done: number; needed: 5 } | null
+  starter: { parts: { part: 1 | 2 | 3; done: boolean }[] } | null
   test: {
     kind: LevelTestKind
     state: 'AVAILABLE' | 'IN_PROGRESS' | 'SCORING' | 'FAILED' | 'SILENT'
     mockTestId: string | null
   } | null
-  session: { order: number; date: string; minutes: number; points: number; tasks: TaskDto[] } | null
+  session: SessionDto | null // { order, date, minutes, points, tasks: TaskDto[] }
   week: {
     startDate: string
     endDate: string
@@ -237,19 +241,23 @@ type LearningPathDto = {
     sessionsDone: number
     sessionsPlanned: number
     reward: number
-    stops: { number: number; state: 'DONE' | 'NEXT' | 'LATER'; date: string | null }[]
+    stops: { number: number; state: 'DONE' | 'NEXT' | 'LATER'; date: string | null; session: SessionDto | null }[]
   } | null
   journey: {
-    milestones: { band: number; weeks: number; state: MilestoneState; reward: number; fitsBeforeExam: boolean }[]
-    sessionsUntilTest: number | null
+    milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[]
+    sessionsUntilTest: number | null // delivery 3
   } | null
-  tight: { reachableBand: number } | null
+  tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: string; passed: PassedDto | null }[]
   balance: number
 }
 ```
 
-`TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`, so the comparison of AC31 needs no other request.
+`journey.milestones` holds the passed ones and those that fit before the exam, at least the current one (AC14). `tight.reachableBand` is `null` when not even the first one fits. The reward is 0 for a band that was already paid. The strongest and the weakest criterion are read from `criteria` by the web app.
+
+A finished stop of the road carries its `session`, so a press on it shows the results of that day. `TaskDto.scoring` is true while an answer to the question of the task waits for its score: the page then does not offer to answer (and pay) again.
+
+`TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`: the session card shows both. The full comparison of AC31 is in the history tab of the practice page and reads the two newest scored answers to the question, so it also works for the last task of a step and for free practice.
 
 Speech rate and pauses come from a new `AssessmentService.getFluencyMetrics(attemptIds)`, which reads `features.fluency` of the stored analysis (`speechRateWpm`, `pauseRatePerMin`). Answers without them are left out.
 
@@ -288,7 +296,7 @@ The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey
 | `auth/callback`, `login`         | Without `returnUrl` and without admin permission: `/learning-path` instead of home (AC21). The gate handles the survey                                                               |
 | Mock test room                   | Labels for the two new types; the text "free, about 7 minutes" before the start. The room itself is reused                                                                           |
 | Mock test result                 | For a level test: `level-test-result` on top, no refund text, a free retry when it failed (AC9, AC11)                                                                                |
-| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab does not change: it already lists every practice answer to the question |
+| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab shows the two newest scored answers side by side (AC31), above the list |
 | Profile                          | Target band and exam date leave the form (AC26); done with the redesign of the account page                                                                                          |
 | Ledger                           | Texts of the two reward keys                                                                                                                                                         |
 | Admin topics, questions, imports | Difficulty field, column and filter (AC28)                                                                                                                                           |
@@ -347,9 +355,9 @@ sequenceDiagram
 6.1. **One writer.** Every save is `updateOne({ _id, revision }, { ..., $inc: { revision: 1 } })`, first in the transaction. When it matches nothing, another request was faster: the transaction is dropped, and sync reads again and returns the new state. MongoDB may also stop the slower one with a write conflict; the transaction is then retried and finds the new revision. So two parallel requests give one path, one week and one reward (AC12, AC44).
 6.2. **First save.** The unique index on `userId` stops a second path; the duplicate key error is handled as in 6.1.
 6.3. **Reward.** The balance, the ledger row, the mark on the path (the new step, `rewardedBands`) and the path are one transaction. The ledger index is a second guard.
-6.4. **Two starts of a test.** The test is created in the transaction that sets `activeTestId` under 6.1. The slower request returns the test of the faster one.
+6.4. **Two starts of a test.** The test is created in the transaction that sets `activeTestId` under 6.1, after its questions were chosen. The slower request returns the test of the faster one.
 6.5. **Goal.** The account fields and the path are saved in one transaction, so an error saves nothing (AC4).
-6.6. The service calls inside a transaction (`grant`, `updateGoal`, `LevelTestService.start`) join it through `ITransactionRunner`.
+6.6. The service calls inside a transaction (`grant`, `updateGoal`, `LevelTestService.create`) join it through `ITransactionRunner`.
 
 ## 7. Errors and Edge Cases
 

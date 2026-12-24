@@ -10,7 +10,7 @@ import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
-import { AccountResponseDto, AccountSummaryDto } from './account.dto'
+import { AccountResponseDto, AccountSummaryDto, StudyGoalDto } from './account.dto'
 import {
   AccountListQuery,
   CreateAccountInput,
@@ -157,6 +157,19 @@ export class AccountService {
     }
 
     return this.getMe(userId)
+  }
+
+  public async getGoal(userId: string): Promise<StudyGoalDto> {
+    const account = await this.accountRepository.findById(userId, { select: 'targetBand examDate balance' })
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    return this.accountMapper.toStudyGoal(account)
+  }
+
+  public async updateGoal(userId: string, goal: { targetBand: number; examDate: Date | null }): Promise<StudyGoalDto> {
+    const updated = await this.accountRepository.updateById(userId, goal)
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    if (!updated.onboardedAt) await this.accountRepository.updateById(userId, { onboardedAt: new Date() })
+    return this.accountMapper.toStudyGoal(updated)
   }
 
   public async updateSelectedVoice(userId: string, data: UpdateSelectedVoiceBodyType) {

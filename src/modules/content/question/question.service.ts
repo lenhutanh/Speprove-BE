@@ -208,24 +208,10 @@ export class QuestionService {
   }
 
   public async getSummaries(ids: string[]): Promise<QuestionSummaryDto[]> {
-    if (ids.length === 0) return []
-    const found = (await this.questionRepository.findMany(
-      { _id: { $in: ids } },
-      {
-        limit: ids.length,
-        populate: [
-          { path: 'topicId', select: 'name status' },
-          { path: 'parentId', select: 'content status' }
-        ]
-      }
-    )) as unknown as QuestionWithContext[]
-    const byId = new Map(found.map((question) => [question.id, question]))
-
+    const offered = await this.findOffered(ids)
     return ids.map((id) => {
-      const question = byId.get(id)
-      if (!question || !isOfferedQuestion(question)) {
-        throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
-      }
+      const question = offered.get(id)
+      if (!question) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
       return {
         id: question.id,
         content: question.content,
@@ -238,6 +224,27 @@ export class QuestionService {
         parentContent: question.parentId?.content ?? null
       }
     })
+  }
+
+  /** The given questions that a learner can no longer open. */
+  public async findHiddenIds(ids: string[]): Promise<string[]> {
+    const offered = await this.findOffered(ids)
+    return ids.filter((id) => !offered.has(id))
+  }
+
+  private async findOffered(ids: string[]): Promise<Map<string, QuestionWithContext>> {
+    if (ids.length === 0) return new Map()
+    const found = (await this.questionRepository.findMany(
+      { _id: { $in: ids } },
+      {
+        limit: ids.length,
+        populate: [
+          { path: 'topicId', select: 'name status' },
+          { path: 'parentId', select: 'content status' }
+        ]
+      }
+    )) as unknown as QuestionWithContext[]
+    return new Map(found.filter(isOfferedQuestion).map((question) => [question.id, question]))
   }
 
   public async getQuestionAudio(questionId: string, voiceId: string): Promise<{ audioUrl: string }> {

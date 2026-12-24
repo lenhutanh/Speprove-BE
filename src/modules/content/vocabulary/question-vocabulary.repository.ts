@@ -1,7 +1,8 @@
-import { Types } from 'mongoose'
+import { PipelineStage, Types } from 'mongoose'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import { QuestionVocabulary, QuestionVocabularyType } from './question-vocabulary.model'
 import { IQuestionVocabularyRepository, QuestionVocabularyLink } from './question-vocabulary.repository.interface'
+import { VOCABULARY_STATUS } from './vocabulary.constants'
 
 export class QuestionVocabularyRepository
   extends BaseRepository<QuestionVocabularyType>
@@ -31,8 +32,28 @@ export class QuestionVocabularyRepository
   }
 
   public async countByQuestionIds(questionIds: string[]): Promise<Map<string, number>> {
+    return await this.countLinks(questionIds)
+  }
+
+  public async countActiveByQuestionIds(questionIds: string[]): Promise<Map<string, number>> {
+    return await this.countLinks(questionIds, [
+      {
+        $lookup: {
+          from: 'vocabularies',
+          localField: 'vocabularyId',
+          foreignField: '_id',
+          pipeline: [{ $match: { status: VOCABULARY_STATUS.ACTIVE } }, { $project: { _id: 1 } }],
+          as: 'active'
+        }
+      },
+      { $match: { active: { $ne: [] } } }
+    ])
+  }
+
+  private async countLinks(questionIds: string[], where: PipelineStage[] = []): Promise<Map<string, number>> {
     const rows = await this.model.aggregate<{ _id: Types.ObjectId; count: number }>([
       { $match: { questionId: { $in: questionIds.map((id) => new Types.ObjectId(id)) } } },
+      ...where,
       { $group: { _id: '$questionId', count: { $sum: 1 } } }
     ])
     return new Map(rows.map((row) => [String(row._id), row.count]))

@@ -4,13 +4,13 @@
 
 ## Data model
 
-| Collection | Role |
-| :--- | :--- |
-| `PricingRule` | The points charged for one action, unique by `(type, part)`: `PRACTICE` parts 1 to 3, `MOCK` parts 1 to 3 and `MOCK` with `part` `null` for a whole mock test. Changed by an admin with `PUT /pricing/:id` |
-| `CreditPackage` | A package for sale: `amount` (VND, 1,000 to 10,000,000, a multiple of 100), `bonusPercent` (0 to 100), `points` (the credit, derived from the two), `status` |
-| `Payment` | One payment: `orderCode` (unique), `status`, `expiresAt`, QR details, `paidAt`, `bankReferences` (set when paid) |
-| `Account.balance` | The current credit balance. Changes only through `AccountService.adjustBalance`, called by `WalletService` |
-| `CreditLog` | The ledger. Each change records `type` (`plus`/`minus`), `amount`, `balanceBefore`/`balanceAfter`, `refType` (`payment` / `usage` / `refund` / `manual`) and `refId` |
+| Collection        | Role                                                                                                                                                                                                       |
+| :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PricingRule`     | The points charged for one action, unique by `(type, part)`: `PRACTICE` parts 1 to 3, `MOCK` parts 1 to 3 and `MOCK` with `part` `null` for a whole mock test. Changed by an admin with `PUT /pricing/:id` |
+| `CreditPackage`   | A package for sale: `amount` (VND, 1,000 to 10,000,000, a multiple of 100), `bonusPercent` (0 to 100), `points` (the credit, derived from the two), `status`                                               |
+| `Payment`         | One payment: `orderCode` (unique), `status`, `expiresAt`, QR details, `paidAt`, `bankReferences` (set when paid)                                                                                           |
+| `Account.balance` | The current credit balance. Changes only through `AccountService.adjustBalance`, called by `WalletService`                                                                                                 |
+| `CreditLog`       | The ledger. Each change records `type` (`plus`/`minus`), `amount`, `balanceBefore`/`balanceAfter`, `refType` (`payment` / `usage` / `refund` / `manual` / `reward`) and `refId`                            |
 
 **Rule:** every change to `balance` writes a `CreditLog` **in the same transaction**, through `WalletService` (`charge`, `grant`, `refund`). No other code changes a balance.
 
@@ -18,12 +18,12 @@
 
 ## Payment statuses
 
-| Status | Meaning |
-| :--- | :--- |
-| `pending` | The link is open |
-| `success` | PayOS reports it paid for at least the stored amount; credit granted once |
-| `canceled` | PayOS reports `CANCELLED` or `FAILED` |
-| `expired` | PayOS reports `EXPIRED`, or the payment was pending more than 24 hours after its expiry |
+| Status     | Meaning                                                                                 |
+| :--------- | :-------------------------------------------------------------------------------------- |
+| `pending`  | The link is open                                                                        |
+| `success`  | PayOS reports it paid for at least the stored amount; credit granted once               |
+| `canceled` | PayOS reports `CANCELLED` or `FAILED`                                                   |
+| `expired`  | PayOS reports `EXPIRED`, or the payment was pending more than 24 hours after its expiry |
 
 Allowed changes: `pending` to any other status; `canceled` and `expired` to `success` (a late payment is credited); `success` never changes. Each change is a conditional update that names the allowed old statuses, so two writers cannot both win.
 
@@ -75,12 +75,12 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 ## Admin: payments and credit history
 
-| Route | Permission | Does |
-| :--- | :--- | :--- |
-| `GET /payment/all` | `PAYMENT:LIST` | Payments of every learner, newest first. `search` (order code, a pasted transfer note with `SP…`, or part of an email or name), `status`, `from`, `to` (creation date) |
-| `GET /payment/summary` | `PAYMENT:LIST` | The number of payments in each status, for the same search and dates |
-| `POST /payment/:id/recheck` | `PAYMENT:UPDATE` | Asks PayOS about a payment again |
-| `GET /credit-log/all` | `CREDIT_LOG:LIST` | The ledger of one learner (`userId` is required), with who caused each row and the order code of a top-up |
+| Route                       | Permission        | Does                                                                                                                                                                   |
+| :-------------------------- | :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /payment/all`          | `PAYMENT:LIST`    | Payments of every learner, newest first. `search` (order code, a pasted transfer note with `SP…`, or part of an email or name), `status`, `from`, `to` (creation date) |
+| `GET /payment/summary`      | `PAYMENT:LIST`    | The number of payments in each status, for the same search and dates                                                                                                   |
+| `POST /payment/:id/recheck` | `PAYMENT:UPDATE`  | Asks PayOS about a payment again                                                                                                                                       |
+| `GET /credit-log/all`       | `CREDIT_LOG:LIST` | The ledger of one learner (`userId` is required), with who caused each row and the order code of a top-up                                                              |
 
 - The check is for a payment that the webhook missed and the job no longer reads: closed, or more than 24 hours past its expiry. It grants credit only when PayOS reports the full amount, through the same update as the webhook, so it cannot grant twice. A `success` payment is answered without a call to PayOS.
 - The answer holds the payment, `result` (`settled`, `closed`, `unchanged`) and what PayOS reports (`status`, `amountPaid`), so an underpaid transfer can be explained.
@@ -88,10 +88,10 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 ## Deducting credits
 
-| When | Where | Cost |
-| :--- | :--- | :--- |
-| Creating a practice attempt | `AttemptService.submit` | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10) |
-| Creating a mock test | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100) |
+| When                        | Where                    | Cost                                                                         |
+| :-------------------------- | :----------------------- | :--------------------------------------------------------------------------- |
+| Creating a practice attempt | `AttemptService.submit`  | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10)        |
+| Creating a mock test        | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100) |
 
 - The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
 - Attempts inside a mock test are **not** charged again, since the test was already charged.
@@ -102,9 +102,22 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 ## Refunds
 
 A refund happens automatically, in the same transaction that marks a practice attempt or a mock test `FAILED` (`RefundService`). There is no re-score and no 24 hour wait. Details are in the [AI scoring flow](./01-ai-scoring.md#5-failures-retries-and-refunds).
+
 - The `refundedAt` flag on Attempt or MockTest, combined with a `refundedAt: null` condition in the update, prevents refunding twice; the unique ledger index is the second guard.
 - `WalletService.refund` finds the charge row (same user, `refType usage`, same `refId`) and writes a `plus` row with `refType: refund` and **the amount that was charged**. A charge written before the change (its `refId` is the question id) has no row for the attempt id: the caller passes `fallbackAction` and the wallet refunds the current price and logs a warning.
 - A failed attempt of a mock test writes no row: its session was charged and is refunded as a whole.
+
+## Rewards
+
+The learning path gives credit back. A reward is a `plus` row with `refType: reward`, written by `WalletService.grant` in the transaction that saves the path.
+
+| Reward                                               | Credit | `refId`        | `descriptionKey`         |
+| :--------------------------------------------------- | :----- | :------------- | :----------------------- |
+| A step of the road is done (the sessions of 2 weeks) | 20     | id of the step | `credit_log.step_reward` |
+
+- Two requests at the same time give one reward: the path is saved under a revision check first, and the unique ledger index is the second guard.
+- Every session holds a scored answer, so a reward always needs answers the learner paid for. Marking words as learned is not enough.
+- A placement test is free: no charge, and no refund row when its scoring fails.
 
 ## Packages
 
@@ -112,19 +125,19 @@ The rate is a constant, `CREDIT_BASE_RATE`: 100 VND for 1 credit. A package adds
 
 A package has its own status, `CREDIT_PACKAGE_STATUS`: `DRAFT` (new, not for sale), `ACTIVE` (for sale) and `INACTIVE` (paused). `DRAFT` goes to `ACTIVE`; `ACTIVE` and `INACTIVE` go to each other; nothing goes back to `DRAFT`. `POST /payment` refuses a package that is not `ACTIVE` (`400`).
 
-| Route | Permission | Does |
-| :--- | :--- | :--- |
-| `GET /credit-package` | public | `ACTIVE` packages by ascending price, `{ id, amount, bonusPercent, points }` |
-| `GET /credit-package/all` | `CREDIT_PACKAGE:LIST` | every package with `status` and `updatedAt` |
-| `POST /credit-package` | `CREDIT_PACKAGE:CREATE` | creates a `DRAFT` from `{ amount, bonusPercent }`; `409` for a price that exists |
-| `PUT /credit-package/:id` | `CREDIT_PACKAGE:UPDATE` | changes `amount` and `bonusPercent` in any status |
-| `PUT /credit-package/:id/status` | `CREDIT_PACKAGE:UPDATE` | `{ status }`: `ACTIVE` or `INACTIVE` |
-| `DELETE /credit-package/:id` | `CREDIT_PACKAGE:DELETE` | deletes a `DRAFT` for good; `409` for another status |
+| Route                            | Permission              | Does                                                                             |
+| :------------------------------- | :---------------------- | :------------------------------------------------------------------------------- |
+| `GET /credit-package`            | public                  | `ACTIVE` packages by ascending price, `{ id, amount, bonusPercent, points }`     |
+| `GET /credit-package/all`        | `CREDIT_PACKAGE:LIST`   | every package with `status` and `updatedAt`                                      |
+| `POST /credit-package`           | `CREDIT_PACKAGE:CREATE` | creates a `DRAFT` from `{ amount, bonusPercent }`; `409` for a price that exists |
+| `PUT /credit-package/:id`        | `CREDIT_PACKAGE:UPDATE` | changes `amount` and `bonusPercent` in any status                                |
+| `PUT /credit-package/:id/status` | `CREDIT_PACKAGE:UPDATE` | `{ status }`: `ACTIVE` or `INACTIVE`                                             |
+| `DELETE /credit-package/:id`     | `CREDIT_PACKAGE:DELETE` | deletes a `DRAFT` for good; `409` for another status                             |
 
 ## Scripts
 
-| Command | What it does |
-| :--- | :--- |
+| Command              | What it does                                                                                                                                                                                                                                                            |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm billing:check` | Read only. Prints the duplicates that would stop each unique index, the accounts whose balance differs from the sum of their ledger, and the `success` payments without exactly one ledger row. Exit code 1 when anything is found. Run it before the indexes are built |
 
 ## Related code
@@ -133,6 +146,7 @@ A package has its own status, `CREDIT_PACKAGE_STATUS`: `DRAFT` (new, not for sal
 - `src/modules/billing/jobs/`: the producer that schedules the job and the consumer.
 - `src/modules/billing/package/`, `src/modules/billing/pricing/` (`pricing.service.ts`, `pricing.model.ts`), `src/modules/billing/wallet/` (`wallet.service.ts`, `ledger-note.util.ts`); other modules import only `billing/public.ts`.
 - `src/modules/account/account.service.ts`: `adjustBalance`.
+- `src/modules/learning-path/path-sync.service.ts`: the rewards.
 - Env: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_TIMEOUT_MS`, `APP_URL`.
 
 ## See also
