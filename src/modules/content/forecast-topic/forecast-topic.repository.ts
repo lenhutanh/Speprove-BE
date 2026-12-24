@@ -6,6 +6,7 @@ import { PipelineStage, Types } from 'mongoose'
 import { ForecastTopicQueryType } from './forecast-topic.type'
 import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
+import { difficultyFilter } from '../content-difficulty.util'
 import { FORECAST_TOPIC_LIST } from './forecast-topic.validation'
 import { TOPIC_STATUS } from '../topic/topic.constants'
 import { PART_KIND, QUESTION_STATUS } from '../question/question.constants'
@@ -71,7 +72,7 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
   }
 
   public async getList(query: ForecastTopicQueryType, onlyActive: boolean): Promise<any> {
-    const { page, limit, search, forecastId, topicId } = query
+    const { page, limit, search, forecastId, topicId, difficulty } = query
     const pipeline: PipelineStage[] = [
       {
         $match: {
@@ -97,13 +98,39 @@ export class ForecastTopicRepository extends BaseRepository<ForecastTopicType> i
     )
     if (onlyActive) pipeline.push({ $match: { 'topicId.status': TOPIC_STATUS.ACTIVE } })
 
+    if (difficulty && !onlyActive) pipeline.push({ $match: { 'topicId.difficulty': difficultyFilter(difficulty) } })
+
     const searchMatch = searchCondition(FORECAST_TOPIC_LIST, search)
     if (searchMatch) pipeline.push({ $match: searchMatch })
+
+    if (!onlyActive) {
+      pipeline.push(
+        {
+          $lookup: {
+            from: 'forecastquestions',
+            localField: '_id',
+            foreignField: 'forecastTopicId',
+            pipeline: [{ $project: { _id: 1 } }],
+            as: 'questions'
+          }
+        },
+        { $set: { questionCount: { $size: '$questions' } } },
+        { $unset: 'questions' }
+      )
+    }
 
     pipeline.push({ $sort: listSort(FORECAST_TOPIC_LIST, query).sort })
 
     const result = await this.aggregatePage(pipeline, page, limit)
     return { ...result, data: result.data.map(withTopic) }
+  }
+
+  public async countByForecast(forecastIds: string[]): Promise<Map<string, number>> {
+    const rows = await this.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { forecastId: { $in: forecastIds.map((id) => new Types.ObjectId(id)) } } },
+      { $group: { _id: '$forecastId', count: { $sum: 1 } } }
+    ])
+    return new Map(rows.map((row) => [String(row._id), row.count]))
   }
 
   public async findInactiveLinkIds(forecastId: string): Promise<string[]> {

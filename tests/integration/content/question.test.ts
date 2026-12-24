@@ -9,6 +9,7 @@ import { importForecastSchema } from '~/modules/content/forecast/forecast.valida
 import { Question } from '~/modules/content/question/question.model'
 import { QuestionService } from '~/modules/content/question/question.service'
 import { Topic } from '~/modules/content/topic/topic.model'
+import { addTopic, createForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
@@ -144,13 +145,58 @@ describe('question', () => {
       bulletPoints: ['where it is'],
       status: 'DRAFT'
     })
-    expect((await put(`/question/${id}`, { topicId: 'a'.repeat(24) })).status).toBe(422)
+    expect((await put(`/question/${id}`, { status: 'ACTIVE' })).status).toBe(422)
     const topicId = await newTopic()
     const part1 = idOf(await newPart1(topicId))
     expect((await put(`/question/${part1}`, { category: 'EVENT' })).status).toBe(400)
     await newPart1(topicId, 'Do you sing?')
     expect((await put(`/question/${part1}`, { content: 'Do you sing?' })).status).toBe(409)
     expect((await put(`/question/${part1}`, { content: 'Do you like music?' })).status).toBe(200)
+  })
+
+  describe('move to another topic or cue card', () => {
+    it('moves a Part 1 question to another topic and a Part 3 question to another cue card', async () => {
+      const [music, travel] = [await newTopic(), await newTopic('Travel')]
+      const [place, person] = [await newCueCard(), await newCueCard('Describe a person')]
+      const part1 = idOf(await newPart1(music))
+      const part3 = idOf(await post('/question', { part: 3, content: 'Why?', parentId: place }))
+
+      const movedPart1 = await put(`/question/${part1}`, { topicId: travel })
+      const movedPart3 = await put(`/question/${part3}`, { parentId: person, content: 'Why not?' })
+
+      expect(movedPart1.body.data).toMatchObject({ topicId: travel, content: 'Do you like music?' })
+      expect(movedPart3.body.data).toMatchObject({ parentId: person, content: 'Why not?' })
+      expect((await get(`/question?part=3&parentId=${person}`)).body.data).toHaveLength(1)
+      expect((await get(`/question?part=3&parentId=${place}`)).body.data).toHaveLength(0)
+    })
+
+    it('refuses a target of the wrong kind, a missing one, and one that has the same text', async () => {
+      const [music, travel] = [await newTopic(), await newTopic('Travel')]
+      const card = await newCueCard()
+      const part1 = idOf(await newPart1(music))
+      await newPart1(travel)
+
+      const statuses = [
+        await put(`/question/${part1}`, { parentId: card }),
+        await put(`/question/${card}`, { topicId: music }),
+        await put(`/question/${part1}`, { topicId: 'a'.repeat(24) }),
+        await put(`/question/${part1}`, { topicId: travel }),
+        await put(`/question/${part1}`, { topicId: music })
+      ].map((res) => res.status)
+
+      expect(statuses).toEqual([400, 400, 400, 409, 200])
+    })
+
+    it('refuses a question that is in a forecast, and still changes its text', async () => {
+      const travel = await newTopic('Travel')
+      const { id: forecastId } = await createForecast()
+      const { questions } = await addTopic(forecastId, { questions: 1 })
+
+      const moved = await put(`/question/${questions[0].questionId}`, { topicId: travel })
+      const edited = await put(`/question/${questions[0].questionId}`, { content: 'Do you like it?' })
+
+      expect([moved.status, edited.status]).toEqual([400, 200])
+    })
   })
 
   it('[AC9] lists questions by part, topic, cue card, category, status and content', async () => {

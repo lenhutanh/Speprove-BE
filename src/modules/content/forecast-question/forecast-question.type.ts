@@ -14,6 +14,19 @@ export type OfferedQuestionRow = {
   difficulty?: ContentDifficulty
 }
 
+export type NewForecastQuestion = {
+  forecastId: string
+  questionId: string
+  part: PartKind
+  forecastTopicId?: string
+  parentId?: string
+}
+
+/** By topic link for Part 1, by cue card for Part 3, one entry with an empty key for Part 2 */
+export type OrderScopes = Map<string, { count: number; lastOrder: number }>
+
+export type ForecastContentRow = { cueCards: number; filledTopics: number; filledCueCards: number }
+
 export type ForecastQuestionQueryType = ListQuery<typeof FORECAST_QUESTION_LIST>
 
 export type ImportQuestionType = z.infer<typeof importQuestionsSchema>['body']

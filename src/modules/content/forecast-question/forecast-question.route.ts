@@ -23,6 +23,21 @@ router
     validateMiddleware(idParamSchema),
     bindHandler(ForecastQuestionController, 'getDetails')
   )
+  .delete(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('FORECAST:UPDATE'),
+    validateMiddleware(idParamSchema),
+    bindHandler(ForecastQuestionController, 'removeQuestion')
+  )
+
+router
+  .route('/topic-links/:id')
+  .delete(
+    authMiddleware.isAuthorized,
+    authMiddleware.hasPermission('FORECAST:UPDATE'),
+    validateMiddleware(idParamSchema),
+    bindHandler(ForecastQuestionController, 'removeTopic')
+  )
 
 router
   .route('/import')

@@ -232,6 +232,20 @@ describe('sync of the learning path', () => {
     })
   })
 
+  describe('forecast changes', () => {
+    it('replaces a question that was taken out of the forecast after the week was built', async () => {
+      const userId = await newLearner()
+      const removed = (await save(userId, { speakingBand: 5 })).session!.tasks[0].question!
+      harness.removedLinks = [removed.forecastQuestionId!]
+      harness.units = harness.units.filter((unit) => unit.id !== removed.unitId)
+
+      const { session } = await paths().getMine(userId)
+
+      expect(session!.tasks).toHaveLength(5)
+      expect(session!.tasks.map((task) => task.question!.id)).not.toContain(removed.id)
+    })
+  })
+
   describe('step and reward', () => {
     const readyForReward = async () => {
       const userId = await newLearner()

@@ -11,7 +11,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { IForecastRepository } from './forecast.repository.interface'
 import { AppError } from '~/core/errors/app.error'
 import { ForecastMapper } from './forecast.mapper'
-import { ForecastPeriodStatusDto } from './forecast.dto'
+import { AdminForecastDto, ForecastPeriodStatusDto } from './forecast.dto'
 import { forecastPeriodAt, forecastPeriodName, forecastPeriodSlug, forecastPeriodStatus } from './forecast.util'
 import { FORECAST_LIMITS, FORECAST_MESSAGES, FORECAST_STATUS, FORECAST_STATUS_FLOW } from './forecast.constants'
 import { FORECAST_ADMIN_LIST, FORECAST_LIST } from './forecast.validation'
@@ -28,6 +28,10 @@ import { FILE_PURPOSE, FileService } from '~/modules/file/public'
 import { FORECAST_TOKENS } from '~/modules/content/forecast/forecast.constants'
 import { FORECAST_TOPIC_TOKENS } from '~/modules/content/forecast-topic/forecast-topic.constants'
 import { FORECAST_QUESTION_TOKENS } from '~/modules/content/forecast-question/forecast-question.constants'
+import type { NewForecastQuestion } from '~/modules/content/forecast-question/forecast-question.type'
+import { appendInOrder } from '~/modules/content/forecast-question/forecast-question.util'
+
+const NO_CONTENT = { cueCards: 0, filledTopics: 0, filledCueCards: 0 }
 
 @singleton()
 export class ForecastService {
@@ -97,6 +101,15 @@ export class ForecastService {
     return response
   }
 
+  /** Runs after a removal, inside its transaction: a published forecast without a question has nothing to open. */
+  public async assertKeepsContent(id: string): Promise<void> {
+    const { status } = await this.findById(id)
+    if (status !== FORECAST_STATUS.PUBLISHED) return
+    if ((await this.forecastQuestionRepository.count({ forecastId: id })) === 0) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.LAST_CONTENT)
+    }
+  }
+
   public async delete(id: string) {
     const current = await this.findById(id)
     if (current.status !== FORECAST_STATUS.DRAFT) {
@@ -121,12 +134,12 @@ export class ForecastService {
 
   public async listAll(query: ForecastAdminQueryType) {
     const { data, meta } = await this.forecastRepository.list(FORECAST_ADMIN_LIST, query)
-    return { data: await this.toResponses(data), meta }
+    return { data: await this.toAdminResponses(data), meta }
   }
 
   public async getDetails(id: string, asAdmin: boolean) {
     const forecast = await this.findReadable(id, asAdmin)
-    const [response] = await this.toResponses([forecast])
+    const [response] = asAdmin ? await this.toAdminResponses([forecast]) : await this.toResponses([forecast])
     return response
   }
 
@@ -172,16 +185,16 @@ export class ForecastService {
       const topics = await this.topicService.findOrCreateMany(
         part1.map((item) => ({ name: item.topicName, difficulty: item.difficulty }))
       )
-      const topicLinkIds = await this.syncTopicLinks(
+      const topicLinkIds = await this.addTopicLinks(
         forecast.id,
         topics.map((topic) => topic.id)
       )
 
       const part1Rows = part1.flatMap((item, index) =>
-        item.questions.map((content, order) => ({ topicId: topics[index].id, content, order: order + 1 }))
+        item.questions.map((content) => ({ topicId: topics[index].id, content }))
       )
       const part1Questions = await this.questionService.findOrCreateMany(
-        part1Rows.map(({ topicId, content }) => ({ part: PART_KIND.ONE, topicId, content }))
+        part1Rows.map((row) => ({ part: PART_KIND.ONE, ...row }))
       )
 
       const cueCards = await this.questionService.findOrCreateMany(
@@ -195,25 +208,26 @@ export class ForecastService {
       )
 
       const part3Rows = part23.flatMap((item, index) =>
-        item.part3Questions.map((content, order) => ({ parentId: cueCards[index].id, content, order: order + 1 }))
+        item.part3Questions.map((content) => ({ parentId: cueCards[index].id, content }))
       )
       const part3Questions = await this.questionService.findOrCreateMany(
-        part3Rows.map(({ parentId, content }) => ({ part: PART_KIND.THREE, parentId, content }))
+        part3Rows.map((row) => ({ part: PART_KIND.THREE, ...row }))
       )
 
-      await this.syncQuestionLinks(forecast.id, [
-        ...part1Rows.map((row, index) => ({
+      const forecastId = forecast.id
+      await this.addQuestionLinks(forecastId, [
+        ...part1Rows.map(({ topicId }, index) => ({
+          forecastId,
           questionId: part1Questions[index].id,
           part: PART_KIND.ONE,
-          order: row.order,
-          forecastTopicId: topicLinkIds.get(row.topicId)
+          forecastTopicId: topicLinkIds.get(topicId)
         })),
-        ...cueCards.map((cueCard, index) => ({ questionId: cueCard.id, part: PART_KIND.TWO, order: index + 1 })),
-        ...part3Rows.map((row, index) => ({
+        ...cueCards.map(({ id }) => ({ forecastId, questionId: id, part: PART_KIND.TWO })),
+        ...part3Rows.map(({ parentId }, index) => ({
+          forecastId,
           questionId: part3Questions[index].id,
           part: PART_KIND.THREE,
-          order: row.order,
-          parentId: row.parentId
+          parentId
         }))
       ])
 
@@ -259,33 +273,56 @@ export class ForecastService {
     )
   }
 
-  private async syncTopicLinks(forecastId: string, topicIds: string[]): Promise<Map<string, string>> {
-    if (topicIds.length > 0) {
-      await this.forecastTopicRepository.bulkWrite(
-        topicIds.map((topicId, index) => ({
-          updateOne: { filter: { forecastId, topicId }, update: { $set: { order: index + 1 } }, upsert: true }
-        }))
-      )
-    }
-    await this.forecastTopicRepository.hardDeleteMany({ forecastId, topicId: { $nin: topicIds } })
-    const links = await this.forecastTopicRepository.findMany({ forecastId }, { limit: FORECAST_LIMITS.TOPICS_MAX })
-    return new Map(links.map((link) => [String(link.topicId), link.id]))
+  private async toAdminResponses(forecasts: Entity<ForecastType>[]): Promise<AdminForecastDto[]> {
+    const ids = forecasts.map((forecast) => forecast.id)
+    const [responses, topicCounts, contents] = await Promise.all([
+      this.toResponses(forecasts),
+      this.forecastTopicRepository.countByForecast(ids),
+      this.forecastQuestionRepository.countContent(ids)
+    ])
+    return responses.map((response) => {
+      const topics = topicCounts.get(response.id) ?? 0
+      const { cueCards, filledTopics, filledCueCards } = contents.get(response.id) ?? NO_CONTENT
+      const content = { topics, cueCards, emptyTopics: topics - filledTopics, emptyCueCards: cueCards - filledCueCards }
+      return { ...response, content }
+    })
   }
 
-  private async syncQuestionLinks(
-    forecastId: string,
-    links: { questionId: string; part: number; order: number; forecastTopicId?: string; parentId?: string }[]
-  ): Promise<void> {
-    if (links.length > 0) {
-      await this.forecastQuestionRepository.bulkWrite(
-        links.map(({ questionId, ...fields }) => ({
-          updateOne: { filter: { forecastId, questionId }, update: { $set: fields }, upsert: true }
+  /** Adds the topics that are not in the forecast yet. Returns the link of every topic of the forecast. */
+  private async addTopicLinks(forecastId: string, topicIds: string[]): Promise<Map<string, string>> {
+    const readLinks = () => this.forecastTopicRepository.findMany({ forecastId }, { limit: FORECAST_LIMITS.TOPICS_MAX })
+    const links = await readLinks()
+    const linked = new Set(links.map((link) => String(link.topicId)))
+    const added = topicIds.filter((id) => !linked.has(id))
+    if (links.length + added.length > FORECAST_LIMITS.TOPICS_MAX) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.TOO_MANY_TOPICS)
+    }
+    if (added.length > 0) {
+      const lastOrder = Math.max(0, ...links.map((link) => link.order ?? 0))
+      await this.forecastTopicRepository.bulkWrite(
+        added.map((topicId, index) => ({
+          insertOne: { document: { forecastId, topicId, order: lastOrder + index + 1 } }
         }))
       )
     }
-    await this.forecastQuestionRepository.hardDeleteMany({
-      forecastId,
-      questionId: { $nin: links.map((link) => link.questionId) }
-    })
+    const all = added.length > 0 ? await readLinks() : links
+    return new Map(all.map((link) => [String(link.topicId), link.id]))
+  }
+
+  private async addQuestionLinks(forecastId: string, links: NewForecastQuestion[]): Promise<void> {
+    const questionIds = links.map((link) => link.questionId)
+    const existing = await this.forecastQuestionRepository.findMany(
+      { forecastId, questionId: { $in: questionIds } },
+      { limit: questionIds.length, select: 'questionId' }
+    )
+    const linked = new Set(existing.map((link) => String(link.questionId)))
+    const added = links.filter((link) => !linked.has(link.questionId))
+    if (added.length === 0) return
+
+    const scopes = await Promise.all(
+      Object.values(PART_KIND).map((part) => this.forecastQuestionRepository.orderStats(forecastId, part))
+    )
+    const documents = appendInOrder(added, new Map(scopes.flatMap((scope) => [...scope])))
+    await this.forecastQuestionRepository.bulkWrite(documents.map((document) => ({ insertOne: { document } })))
   }
 }

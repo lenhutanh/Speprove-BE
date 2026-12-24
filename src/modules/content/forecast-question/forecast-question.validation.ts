@@ -2,6 +2,7 @@ import { FORECAST_LIMITS, FORECAST_MESSAGES } from '../forecast/forecast.constan
 import z from 'zod'
 import { createBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
+import { CONTENT_DIFFICULTY } from '../content-difficulty.constants'
 import { PART2_CATEGORY, PART_KIND } from '../question/question.constants'
 import { duplicateIndexes, objectIdSchema } from '~/core/utils/validators.util'
 
@@ -15,7 +16,8 @@ export const FORECAST_QUESTION_LIST = defineList({
       .pipe(z.union([z.literal(PART_KIND.ONE), z.literal(PART_KIND.TWO), z.literal(PART_KIND.THREE)]))
       .optional(),
     parentId: objectIdSchema.optional(),
-    category: z.enum(PART2_CATEGORY).optional()
+    category: z.enum(PART2_CATEGORY).optional(),
+    difficulty: z.enum(CONTENT_DIFFICULTY).optional()
   },
   searchable: ['q.content'],
   defaultSort: { field: 'order', order: 'asc' }

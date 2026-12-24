@@ -46,6 +46,9 @@ export const QUESTION_MESSAGES = {
   DRAFT_IN_IMPORT: 'A question of the import is still a draft, activate it first',
   IS_DRAFT: 'A draft question cannot be linked, activate it first',
   PART2_ONLY: 'Only a Part 2 question has a category, a difficulty and bullet points',
+  PART1_ONLY: 'Only a Part 1 question has a topic',
+  PART3_ONLY: 'Only a Part 3 question has a cue card',
+  IN_FORECAST: 'This question is in a forecast, remove it from there before moving it',
   PARENT_NOT_CUE_CARD: 'The parent must be a Part 2 question',
   IMPORT_DUPLICATE: 'The same question appears twice in the list',
   IMPORT_RATE: 'Too many imports, please try again later'

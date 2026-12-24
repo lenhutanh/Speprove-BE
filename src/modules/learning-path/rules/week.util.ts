@@ -166,11 +166,15 @@ export const openParts = (week: WeekState): PartKind[] =>
     .flatMap((session) => session.tasks.flatMap((task) => (task.doneAt ? [] : [task.part])))
     .sort((a, b) => a - b)
 
-export const openQuestionIds = (session: PathSession): string[] => [
-  ...new Set(session.tasks.flatMap((task) => (task.questionId && !task.doneAt ? [task.questionId] : [])))
-]
+/** The questions of the open tasks, each with its link to the forecast. */
+export const openQuestions = (session: PathSession): Map<string, string | null> =>
+  new Map(
+    session.tasks.flatMap(({ questionId, forecastQuestionId, doneAt }) =>
+      questionId && !doneAt ? [[questionId, forecastQuestionId] as const] : []
+    )
+  )
 
-/** Replaces the questions that an administrator has hidden since the week was built. */
+/** Replaces the questions that an administrator has hidden, or taken out of the forecast, since the week was built. */
 export const replaceHidden = (
   session: PathSession,
   hiddenQuestionIds: string[],
