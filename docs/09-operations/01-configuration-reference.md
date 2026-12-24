@@ -79,7 +79,7 @@ Required in every environment except `test`.
 
 | Service | Variables | Used for |
 | :--- | :--- | :--- |
-| Brevo | `BREVO_API_KEY`, `SENDER_EMAIL`, `SENDER_NAME` | OTP and notification email |
+| Email | `SENDER_EMAIL`, `SENDER_NAME`, `BREVO_API_KEY`; optional `MAIL_PROVIDER` (`brevo` \| `smtp`, default `brevo`); required when `MAIL_PROVIDER=smtp`: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`; optional `SMTP_PORT` (default 587) | OTP email. `smtp` works with any service, for example Resend (`smtp.resend.com`, user `resend`, an API key as password). `SENDER_EMAIL` must belong to a domain that the chosen service has verified, so change it together with `MAIL_PROVIDER`. TLS is always required: on 465 and 2465 from the start, on other ports through STARTTLS. Use 2587 when the host blocks 587 |
 | Object storage (S3-compatible: Cloudflare R2, SeaweedFS, AWS S3) | `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_PUBLIC_BASE_URL`; optional `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT`, `STORAGE_REGION` (default `auto`), `STORAGE_FORCE_PATH_STYLE` (default `true`), `STORAGE_BUCKET_QUARANTINE`, `STORAGE_BUCKET_PRIVATE`, `STORAGE_BUCKET_PUBLIC`, `STORAGE_PRESIGN_PUT_TTL_SEC` (default 300), `STORAGE_PRESIGN_GET_TTL_SEC` (default 900), `STORAGE_TIMEOUT_MS` (default 10000) | Uploaded and generated files. In production `STORAGE_PUBLIC_BASE_URL` is a custom domain on the public bucket: `r2.dev` is rate-limited and not cached by the CDN |
 | Groq | `GROQ_API_KEY` | Speech to text and the scoring LLM |
 | Azure Speech | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Pronunciation assessment |
@@ -87,7 +87,7 @@ Required in every environment except `test`.
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Sign in with Google |
 | LiveKit | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Voice rooms. Optional: without them the voice-room features fail when used |
 | Firebase (FCM) | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Push notifications (`ANDROID` and `WEB`). Optional: without them `FcmPushProvider` acts as a safe no-op |
-| Notification | `NOTIFICATION_PROVIDER_TIMEOUT_MS` (default 10000) | Timeout for Brevo email and FCM push provider calls |
+| Notification | `NOTIFICATION_PROVIDER_TIMEOUT_MS` (default 10000) | Timeout for email and FCM push provider calls |
 | Audio Quality Gate & Analyzer (`speprove-analyzer`) | `AUDIO_GATE_ENABLED` (default `true` in production, `false` otherwise), `PRONUNCIATION_PROVIDER` (`azure` \| `gop`, default `azure`); required when `AUDIO_GATE_ENABLED=true` or `PRONUNCIATION_PROVIDER=gop`: `ANALYZER_URL`, `ANALYZER_JWT_PRIVATE_KEY` (EC P-256 PEM), `ANALYZER_JWT_KEY_ID`, `ANALYZER_JWT_ISSUER`, `ANALYZER_JWT_AUDIENCE` | Internal VAD audio quality gate (`POST /v1/vad`), acoustic/prosodic speech features (`POST /v1/speech-features`), and self-hosted GOP pronunciation assessment (`POST /v1/pronunciation`) |
 
 ## 8. Per Environment

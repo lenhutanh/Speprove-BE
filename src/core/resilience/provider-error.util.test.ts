@@ -11,6 +11,9 @@ describe('provider error classification', () => {
     [{ httpResponse: { status: 503 } }, false],
     [{ $metadata: { httpStatusCode: 403 } }, true],
     [{ $metadata: { httpStatusCode: 503 } }, false],
+    [{ code: 'EAUTH', responseCode: 535 }, true],
+    [{ code: 'EENVELOPE', responseCode: 451 }, false],
+    [{ code: 'ETIMEDOUT' }, false],
     [new Error('ECONNRESET'), false]
   ])('[AC6] %o is permanent: %s', (error, permanent) => {
     expect(isPermanentProviderError(error)).toBe(permanent)

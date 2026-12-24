@@ -21,7 +21,7 @@ Request flow: Express router → middlewares (rate limiter, auth, Zod `validateM
 
 Each `src/modules/<name>/` packages its own model, repository, service, controller, route, validation, DTO, mapper and DI file. The duties of each layer, dependency injection and how to add a module are in `docs/07-development-guides/02-layers-and-modules.md`. Import alias: `~/*` → `src/*`.
 
-External integrations sit behind interfaces in the `adapters/` folder of the module that uses them (`assessment`: Groq STT and LLM, Azure pronunciation, evaluator; `tts`: Edge TTS behind `ITTSProvider`, with timeout, circuit breaker and concurrency limit; `file`: S3-compatible object storage; `notification`: Brevo; `voice-room`: LiveKit). Payments go through PayOS.
+External integrations sit behind interfaces in the `adapters/` folder of the module that uses them (`assessment`: Groq STT and LLM, Azure pronunciation, evaluator; `tts`: Edge TTS behind `ITTSProvider`, with timeout, circuit breaker and concurrency limit; `file`: S3-compatible object storage; `notification`: Brevo or SMTP, chosen by `MAIL_PROVIDER`; `voice-room`: LiveKit). Payments go through PayOS.
 
 The AI scoring pipeline runs in the `assessment` module as one job with three stages: ASR (STT) → AZURE (pronunciation assessment) → JUDGE (LLM evaluation and band score). `assessment` reports to `practice` through the `AssessmentListener` interface and imports nothing from `practice`, billing or the socket server. Transient failures are retried by the stage runner, a failed attempt or mock test is final and refunded in the same transaction, progress is reported over Socket.io by `practice`'s `Notifier`, and credits are refunded by `RefundService` (in the transaction that marks the failure).
 
