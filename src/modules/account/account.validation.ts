@@ -3,7 +3,14 @@ import { objectIdSchema } from '~/core/utils/validators.util'
 import { VIETNAM_TIME_ZONE } from '~/core/utils/period.util'
 import { createBodySchema, updateBodySchema } from '~/core/persistence/base.validation'
 import { defineList } from '~/core/persistence/list'
-import { ACCOUNT_LIMITS, ACCOUNT_STATUS, ISO_DATE_PATTERN, PHONE_PATTERN } from './account.constants'
+import {
+  ACCOUNT_LIMITS,
+  ACCOUNT_STATUS,
+  INTEREST,
+  ISO_DATE_PATTERN,
+  OCCUPATION,
+  PHONE_PATTERN
+} from './account.constants'
 
 const fullNameSchema = z.string().trim().min(ACCOUNT_LIMITS.FULL_NAME_MIN).max(ACCOUNT_LIMITS.FULL_NAME_MAX)
 
@@ -33,10 +40,18 @@ export const examDateSchema = z
   .refine((value) => value >= todayInVietnam(), 'Exam date must be today or later')
   .transform((value) => new Date(`${value}T00:00:00.000Z`))
 
+const interestsSchema = z
+  .array(z.enum(INTEREST))
+  .max(ACCOUNT_LIMITS.INTERESTS_MAX)
+  .refine((interests) => new Set(interests).size === interests.length, 'Interests must be different')
+
 export const updateProfileSchema = createBodySchema({
   avatarId: objectIdSchema.nullable().optional(),
   fullName: fullNameSchema.optional(),
   phone: phoneSchema.nullable().optional(),
+  bio: z.string().trim().max(ACCOUNT_LIMITS.BIO_MAX).nullable().optional(),
+  occupation: z.enum(OCCUPATION).nullable().optional(),
+  interests: interestsSchema.optional(),
   targetBand: targetBandSchema.nullable().optional(),
   examDate: examDateSchema.nullable().optional()
 })

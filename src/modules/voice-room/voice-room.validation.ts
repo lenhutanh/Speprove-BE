@@ -64,6 +64,10 @@ export const updateVoiceRoomSchema = z.object({
     .strip()
 })
 
+export const introductionSchema = z.object({
+  params: idParamSchema.shape.params.extend({ userId: objectIdSchema })
+})
+
 export const participantActionSchema = z.object({
   params: idParamSchema.shape.params,
   body: z

@@ -22,6 +22,9 @@ export const LOGIN_LOCKOUT = {
   LOCK_DURATION_SECONDS: 900
 } as const
 
+/** How long after a sign-in an account without a password may change how it signs in. */
+export const RECENT_SIGN_IN_MS = 15 * 60_000
+
 export const AUTH_RATE_LIMITS = {
   LOGIN: { limit: 10, windowMs: 60_000, action: 'auth:login', isStrict: true },
   REGISTER_IP: { limit: 10, windowMs: 3_600_000, action: 'auth:register:ip', isStrict: true },
@@ -33,6 +36,9 @@ export const AUTH_RATE_LIMITS = {
   VERIFY_OTP_IP: { limit: 20, windowMs: 600_000, action: 'auth:verify-otp:ip', isStrict: true },
   VERIFY_OTP_EMAIL: { limit: 10, windowMs: 600_000, action: 'auth:verify-otp:email', isStrict: true },
   RESET_PASSWORD: { limit: 5, windowMs: 600_000, action: 'auth:reset-password', isStrict: true },
+  CHANGE_EMAIL: { limit: 10, windowMs: 3_600_000, action: 'auth:change-email', isStrict: true },
+  CHANGE_EMAIL_ADDRESS: { limit: 5, windowMs: 3_600_000, action: 'auth:change-email:email', isStrict: true },
+  VERIFY_CHANGE_EMAIL: { limit: 10, windowMs: 600_000, action: 'auth:verify-change-email', isStrict: true },
   REFRESH: { limit: 10, windowMs: 10_000, action: 'auth:refresh', isStrict: false },
   GOOGLE_MOBILE: { limit: 10, windowMs: 60_000, action: 'auth:google-mobile', isStrict: true }
 } as const
@@ -78,6 +84,10 @@ export const CACHE_CONFIG = {
   RESET_PASSWORD_TOKEN: {
     PREFIX: 'reset-password-token',
     TTL: 300
+  },
+  CHANGE_EMAIL: {
+    PREFIX: 'change-email',
+    TTL: 180
   },
   GOOGLE_OAUTH_STATE: {
     PREFIX: 'google-oauth-state',

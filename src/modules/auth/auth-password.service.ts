@@ -9,7 +9,13 @@ import { SessionService } from './session/session.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { IPasswordHasher } from '~/core/security/password-hasher.service.interface'
 import { TOKENS } from '~/core/di/di.constants'
-import { ChangePasswordBodyType, ResetPasswordBodyType, SetPasswordBodyType, VerifyBodyType } from './auth.type'
+import {
+  ChangePasswordBodyType,
+  ResetPasswordBodyType,
+  SetPasswordBodyType,
+  SignedInUser,
+  VerifyBodyType
+} from './auth.type'
 import { AppError } from '~/core/errors/app.error'
 import { ICacheService } from '~/core/cache/cache.service.interface'
 
@@ -79,21 +85,25 @@ export class AuthPasswordService {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This account does not have a password. Please set a password first.')
     }
 
-    const isCurrentPasswordValid = await this.passwordHasher.compare(data.currentPassword, account.password)
-    if (!isCurrentPasswordValid) {
-      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Current password is wrong')
-    }
+    await this.ensureCurrentPassword(account.password, data.currentPassword)
 
     const hashedPassword = await this.passwordHasher.hash(data.newPassword)
     await this.accountService.updatePassword(account.id, hashedPassword)
     await this.sessionService.revokeAndDisconnect(userId, SESSION_REVOKE_REASON.PASSWORD_CHANGED)
   }
 
-  public async setPassword(userId: string, data: SetPasswordBodyType) {
-    const account = await this.accountService.getAuthAccountById(userId)
+  public async ensureCurrentPassword(passwordHash: string, currentPassword = ''): Promise<void> {
+    if (!(await this.passwordHasher.compare(currentPassword, passwordHash))) {
+      throw new AppError(ERROR_CODES.BAD_REQUEST, 'Current password is wrong')
+    }
+  }
+
+  public async setPassword({ id, sid }: SignedInUser, data: SetPasswordBodyType) {
+    const account = await this.accountService.getAuthAccountById(id)
     if (account.password) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'Account already has password')
     }
+    await this.sessionService.ensureRecentSignIn(id, sid)
 
     const hashedPassword = await this.passwordHasher.hash(data.password)
     await this.accountService.updatePassword(account.id, hashedPassword)

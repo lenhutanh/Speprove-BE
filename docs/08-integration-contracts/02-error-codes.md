@@ -49,21 +49,22 @@ The registry of error codes returned in `errorCode`. The source of truth is `src
 
 ### 2.4. Authentication (`AUTH_`)
 
-| Code       | Name                        | Meaning                                     |
-| :--------- | :-------------------------- | :------------------------------------------ |
-| `AUTH_001` | `UNAUTHORIZED`              | Not signed in                               |
-| `AUTH_002` | `FORBIDDEN`                 | Signed in, action not allowed               |
-| `AUTH_003` | `INVALID_TOKEN`             | Token cannot be verified                    |
-| `AUTH_004` | `TOKEN_EXPIRED`             | Access token expired; the client refreshes  |
-| `AUTH_005` | `SESSION_EXPIRED`           | Session no longer valid                     |
-| `AUTH_006` | `SESSION_REPLACED`          | The account signed in elsewhere             |
-| `AUTH_007` | `TOKEN_MISSING`             | No token sent                               |
-| `AUTH_008` | `OAUTH_STATE_INVALID`       | Google sign-in state check failed           |
-| `AUTH_009` | `GOOGLE_EMAIL_NOT_VERIFIED` | Google email not verified                   |
-| `AUTH_010` | `GOOGLE_ACCOUNT_CONFLICT`   | The email belongs to another sign-in method |
-| `AUTH_011` | `GOOGLE_ACCOUNT_MISMATCH`   | Reserved                                    |
-| `AUTH_012` | `GOOGLE_TOKEN_INVALID`      | Google token rejected                       |
-| `AUTH_013` | `TOKEN_REUSED`              | A refresh token was used twice              |
+| Code       | Name                        | Meaning                                                      |
+| :--------- | :-------------------------- | :----------------------------------------------------------- |
+| `AUTH_001` | `UNAUTHORIZED`              | Not signed in                                                |
+| `AUTH_002` | `FORBIDDEN`                 | Signed in, action not allowed                                |
+| `AUTH_003` | `INVALID_TOKEN`             | Token cannot be verified                                     |
+| `AUTH_004` | `TOKEN_EXPIRED`             | Access token expired; the client refreshes                   |
+| `AUTH_005` | `SESSION_EXPIRED`           | Session no longer valid                                      |
+| `AUTH_006` | `SESSION_REPLACED`          | The account signed in elsewhere                              |
+| `AUTH_007` | `TOKEN_MISSING`             | No token sent                                                |
+| `AUTH_008` | `OAUTH_STATE_INVALID`       | Google sign-in state check failed                            |
+| `AUTH_009` | `GOOGLE_EMAIL_NOT_VERIFIED` | Google email not verified                                    |
+| `AUTH_010` | `GOOGLE_ACCOUNT_CONFLICT`   | The email belongs to another sign-in method                  |
+| `AUTH_011` | `GOOGLE_ACCOUNT_MISMATCH`   | Reserved                                                     |
+| `AUTH_012` | `GOOGLE_TOKEN_INVALID`      | Google token rejected                                        |
+| `AUTH_013` | `TOKEN_REUSED`              | A refresh token was used twice                               |
+| `AUTH_014` | `RECENT_SIGN_IN_REQUIRED`   | An account without a password must sign in again first (403) |
 
 ### 2.5. Permission (`PERM_`)
 

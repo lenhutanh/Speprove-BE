@@ -36,16 +36,16 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 6. `feat/account-redesign` (BE, FE)
 
-- [ ] 6.1. [BE] Profile fields; change of email; refresh by id (AC23, AC24)
-- [ ] 6.2. [FE] Seven sections, read view and edit, change of email, top up (AC23 to AC25)
+- [x] 6.1. [BE] Profile fields; change of email; refresh by id (AC23, AC24)
+- [x] 6.2. [FE] Seven sections, read view and edit, change of email, top up (AC23 to AC25)
 
 ## 7. `feat/public-pages-redesign` (FE)
 
-- [ ] 7.1. Landing, sign-in pages, error pages (AC26)
+- [x] 7.1. Landing, sign-in pages, error pages (AC26)
 
 ## 8. Gates of Every Branch
 
-- [ ] 8.1. BE: `pnpm check`, `pnpm test`, `pnpm build`. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
+- [x] 8.1. BE: `pnpm check`, `pnpm test`, `pnpm build`. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
 - [ ] 8.2. `manual`, by the owner: every screen in light and dark, desktop and phone
 
 ## 9. Decisions Made During the Run
@@ -86,3 +86,28 @@ Listed here for the owner to confirm.
 - 9.32. In this branch only the host can press a person. Introductions, open to everyone, and the choice of the speaker (AC19, AC22) need the fields of task 6.1 and come with task 6.2.
 - 9.33. The names of the emoji are loaded from the public CDN of Emojibase when the picker opens for the first time. The emoji themselves are drawn by the device.
 - 9.34. On phones a toast now appears above the bar at the bottom, on every page.
+- 9.35. An introduction has at most 150 characters, as drawn. It is readable only by people let into the same room, through its own endpoint.
+- 9.36. A "recent sign-in" is one of the last 15 minutes; renewing the session does not count. Setting a first password asks for it too: without this, a stolen session of a Google-only account could set a password and then pass the check of the email change.
+- 9.37. The mail with the code is in Vietnamese, with the right time (3 minutes) and brand. No notice is sent to the old address.
+- 9.38. The search box of the credit history is gone, as drawn. The filter "Thưởng" is not drawn and stays, because rewards are new.
+- 9.39. Push can be turned off again in the account. The choice belongs to one browser. A browser that blocks messages gets a hint.
+- 9.40. Notifications keep the relative time ("5 phút trước") that exists today; the drawing has dates. The menu of the bell has the same rows.
+- 9.41. The payment is in the address, so it is still there after a visit to the bank app or a reload. Money that arrives after the code expired still turns the page into "đã vào tài khoản".
+- 9.42. The drawing promises support for a late payment, but the product has no contact. The button shows only when `NEXT_PUBLIC_SUPPORT_URL` is set; the text says that late credits come by themselves, which the backend does.
+- 9.43. The first package with a bonus is chosen at the start. The sentence on how long the credits last needs a goal and shows only for a learner who has one.
+- 9.44. On phones the QR code can be sent to the bank app through the share sheet of the device ("Lưu mã, mở app ngân hàng").
+- 9.45. Volume and speaker are hidden on phones, which have their own buttons. The choice of a speaker shows only where the browser supports it.
+- 9.46. Between phone and desktop width the account opens with the list of sections, like on a phone. The address `?tab=set-password` is gone: the section "Mật khẩu" shows the right form.
+- 9.47. The admin pages for account and notifications show the new shared views until the admin redesign.
+- 9.48. The link colour `text-primary-ink` did not exist, so a few links and icons of earlier branches were black. They now use `text-primary`.
+- 9.49. The landing page shows the red pin on every width instead of the drawn label "Bạn ở đây", and its text about private rooms names the invite link instead of the PIN.
+- 9.50. The prices on the landing page come from the API, so a change in the admin pages shows there at once.
+- 9.51. A signed-in visitor of the landing page gets a button to the path instead of the sign-up button.
+- 9.52. The header links have "Bảng giá" for everybody. The footer has no links to a guide, terms or privacy page, because those pages do not exist yet. "Liên hệ" shows only with `NEXT_PUBLIC_SUPPORT_URL`.
+- 9.53. The sign-in pages have no header, as drawn, so they have no theme button either. An error stands above the form instead of in a toast, and a button shows its own spinner instead of covering the page.
+- 9.54. Two old faults of the sign-up page are fixed: the Google button did nothing, and an email with a plus sign broke the code page.
+- 9.55. The error page shows an error code only. The technical message goes to the log.
+- 9.56. When the session ends on a private page, the page asks for a new sign-in and comes back to the same address. Without a network the offline page shows instead. Both wait for the learner; nothing redirects by itself.
+- 9.57. The 404 page leads a learner to the path and a guest to the landing page.
+- 9.58. Unused texts of `vi.json`, two unused pictures and the store of the old full-page loading are removed.
+- 9.59. Task 8.1: every check passes except the Prettier part of `pnpm check`, which reports 56 older files. Reformatting them would hide the real changes of these branches, so they stay as they are.

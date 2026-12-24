@@ -8,7 +8,7 @@ import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { SocketService } from '~/core/realtime/socket.service'
 import { DeviceTokenService } from '~/modules/notification/public'
-import { SOCKET_AUTH_EVENTS } from '../auth.constants'
+import { RECENT_SIGN_IN_MS, SOCKET_AUTH_EVENTS } from '../auth.constants'
 import { SESSION_TOKENS } from '~/modules/auth/session/session.constants'
 type RefreshSessionIdentifier = {
   sid: string
@@ -41,6 +41,7 @@ export class SessionService {
       token: hashedToken,
       refreshTokenId: sessionIdentifier.refreshTokenId,
       expiresAt,
+      signedInAt: new Date(),
       lastUsedAt: new Date(),
       revokedAt: null,
       revokedReason: null,
@@ -93,6 +94,15 @@ export class SessionService {
 
   public async findByUserIdAndSid(userId: string, sid: string) {
     return await this.sessionRepository.findOneByUserIdAndSid(userId, sid)
+  }
+
+  /** Stands in for the password of an account that has none. */
+  public async ensureRecentSignIn(userId: string, sid?: string): Promise<void> {
+    const session = sid ? await this.findByUserIdAndSid(userId, sid) : null
+    const signedInAt = session?.signedInAt?.getTime() ?? 0
+    if (Date.now() - signedInAt > RECENT_SIGN_IN_MS) {
+      throw new AppError(ERROR_CODES.RECENT_SIGN_IN_REQUIRED)
+    }
   }
 
   public async revokeByUserId(userId: string, reason?: string) {

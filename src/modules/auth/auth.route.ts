@@ -2,6 +2,7 @@ import express, { Request } from 'express'
 import { AuthController } from '~/modules/auth/auth.controller'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
 import {
+  changeEmailSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   googleCallbackSchema,
@@ -11,6 +12,7 @@ import {
   resendOtpSchema,
   resetPasswordSchema,
   setPasswordSchema,
+  verifyChangeEmailSchema,
   verifySchema
 } from './auth.validation'
 import { bindHandler } from '~/core/http/bind-handler'
@@ -22,8 +24,7 @@ import { normalizeEmail } from './auth.util'
 const router = express.Router()
 
 const ipKey = (req: Request) => req.ip || 'anonymous'
-const emailKey = (req: Request) =>
-  normalizeEmail(String(req.validated?.body?.email || req.body?.email || 'unknown'))
+const emailKey = (req: Request) => normalizeEmail(String(req.validated?.body?.email || req.body?.email || 'unknown'))
 
 const applyRateLimit = (
   cfg: { limit: number; windowMs: number; action: string; isStrict: boolean },
@@ -101,6 +102,23 @@ router.put(
   authMiddleware.isAuthorized,
   validateMiddleware(setPasswordSchema),
   bindHandler(AuthController, 'setPassword')
+)
+
+router.post(
+  '/change-email',
+  authMiddleware.isAuthorized,
+  applyRateLimit(AUTH_RATE_LIMITS.CHANGE_EMAIL),
+  validateMiddleware(changeEmailSchema),
+  applyRateLimit(AUTH_RATE_LIMITS.CHANGE_EMAIL_ADDRESS, emailKey),
+  bindHandler(AuthController, 'changeEmail')
+)
+
+router.post(
+  '/verify-change-email',
+  authMiddleware.isAuthorized,
+  applyRateLimit(AUTH_RATE_LIMITS.VERIFY_CHANGE_EMAIL),
+  validateMiddleware(verifyChangeEmailSchema),
+  bindHandler(AuthController, 'verifyChangeEmail')
 )
 
 router.post('/socket-ticket', authMiddleware.isAuthorized, bindHandler(AuthController, 'generateSocketTicket'))

@@ -125,6 +125,7 @@ exports[`response shapes > own account 1`] = `
     "data": {
       "avatarUrl": "",
       "balance": 40,
+      "bio": null,
       "createdAt": "<date>",
       "email": "learner@example.com",
       "examDate": null,
@@ -139,7 +140,9 @@ exports[`response shapes > own account 1`] = `
       },
       "hasPassword": false,
       "id": "<id>",
+      "interests": [],
       "isSuperAdmin": false,
+      "occupation": null,
       "onboardedAt": null,
       "phone": null,
       "status": "ACTIVE",

@@ -1,5 +1,5 @@
 import { Compared } from '~/core/utils/period.util'
-import { AccountStatusType } from './account.constants'
+import { AccountStatusType, InterestType, OccupationType } from './account.constants'
 import { GroupResponseDto } from './group/group.dto'
 
 export type AccountSummaryDto = {
@@ -8,7 +8,14 @@ export type AccountSummaryDto = {
   fullName: string
 }
 
-export type AccountResponseDto = {
+/** What a learner tells the other people of a voice room. */
+export type IntroductionDto = {
+  bio: string | null
+  occupation: OccupationType | null
+  interests: InterestType[]
+}
+
+export type AccountResponseDto = IntroductionDto & {
   id: string
   email: string
   fullName: string

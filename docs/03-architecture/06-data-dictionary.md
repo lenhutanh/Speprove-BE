@@ -61,6 +61,9 @@ erDiagram
 | `balance`         | number         | Credit balance, changes only with a `CreditLog` row in the same transaction         |
 | `onboardedAt`     | Date or null   | When the survey was answered the first time; `null` opens the survey in the web app |
 | `phone`           | string or null | Optional phone number (8–15 digits, optional leading `+`)                           |
+| `bio`             | string or null | Introduction, up to 150 characters; people of the same voice room read it           |
+| `occupation`      | string or null | `OCCUPATION`: `PUPIL`, `STUDENT`, `WORKING`, `OTHER`                                |
+| `interests`       | string[]       | Up to 3 of `INTEREST`                                                               |
 | `targetBand`      | number or null | Optional target IELTS band (4.0–9.0, step 0.5)                                      |
 | `examDate`        | Date or null   | Optional planned exam date (stored at UTC midnight, returned as `YYYY-MM-DD`)       |
 
@@ -70,7 +73,7 @@ A sign-in method linked to an account (`provider` is `google`). Fields: `account
 
 ### 3.3. `Session`
 
-One refresh session per user. Fields: `userId` (unique), `sid` (unique), `token` (hash of the refresh token, unique), `refreshTokenId` (unique), `expiresAt`, `lastUsedAt`, `revokedAt`, `revokedReason`, `deviceInfo`, `ipAddress`. A TTL index on `expiresAt` removes expired rows. See [authentication](./02-authentication.md).
+One refresh session per user. Fields: `userId` (unique), `sid` (unique), `token` (hash of the refresh token, unique), `refreshTokenId` (unique), `expiresAt`, `signedInAt` (a refresh does not change it), `lastUsedAt`, `revokedAt`, `revokedReason`, `deviceInfo`, `ipAddress`. A TTL index on `expiresAt` removes expired rows. See [authentication](./02-authentication.md).
 
 ### 3.4. `Group`, `Permission`, `PermissionGroup`
 

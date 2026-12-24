@@ -138,11 +138,7 @@ export class AuthService {
     }
 
     const decoded = this.tokenService.verifyRefreshToken(token) as TokenPayload
-    const account = await this.accountService.findAuthAccountByEmail(decoded.email)
-    if (!account) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found')
-    }
-
+    const account = await this.accountService.getAuthAccountById(decoded.id)
     this.ensureAccountCanAuthenticate(account)
 
     const group = account.groupId as any
@@ -338,7 +334,11 @@ export class AuthService {
     }
 
     if (decoded.sid) {
-      await this.sessionService.revokeByUserIdAndSid(decoded.id, decoded.sid, SESSION_REVOKE_REASON.TOKEN_REUSE_DETECTED)
+      await this.sessionService.revokeByUserIdAndSid(
+        decoded.id,
+        decoded.sid,
+        SESSION_REVOKE_REASON.TOKEN_REUSE_DETECTED
+      )
       throw new AppError(ERROR_CODES.TOKEN_REUSED, 'Refresh token reuse detected. Please log in again.')
     }
 

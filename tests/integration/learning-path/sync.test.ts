@@ -62,6 +62,17 @@ describe('sync of the learning path', () => {
       expect(path.session!.points).toBe(30)
     })
 
+    it('[AC20, AC34] a learner without credits still gets a path and can take the free test', async () => {
+      const userId = await newLearner(0)
+      const path = await save(userId, { speakingBand: 5 })
+
+      expect(path).toMatchObject({ stage: 'ACTIVE', balance: 0 })
+      expect(path.week).toMatchObject({ sessionsPlanned: 3 })
+      expect(path.session!.tasks.map(({ part }) => part)).toContain(1)
+      expect(await paths().startTest(userId)).toEqual({ mockTestId: expect.any(String) })
+      expect(await balanceOf(userId)).toBe(0)
+    })
+
     it('[AC4] saves the goal on the account with the path, and nothing when the path cannot be saved', async () => {
       const userId = await newLearner()
       vi.spyOn(LearningWeek, 'findOneAndUpdate').mockImplementationOnce(() => {

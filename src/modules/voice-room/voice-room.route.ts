@@ -7,6 +7,7 @@ import {
   createVoiceRoomSchema,
   getActiveVoiceRoomsSchema,
   getVoiceRoomByIdSchema,
+  introductionSchema,
   joinVoiceRoomSchema,
   leaveVoiceRoomSchema,
   participantActionSchema,
@@ -68,6 +69,14 @@ router
     authMiddleware.isAuthorized,
     validateMiddleware(leaveVoiceRoomSchema),
     bindHandler(VoiceRoomController, 'leaveRoom')
+  )
+
+router
+  .route('/:id/participants/:userId')
+  .get(
+    authMiddleware.isAuthorized,
+    validateMiddleware(introductionSchema),
+    bindHandler(VoiceRoomController, 'getIntroduction')
   )
 
 router

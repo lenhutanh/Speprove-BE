@@ -43,9 +43,9 @@ sequenceDiagram
 
 ## 4. Session and Refresh
 
-4.1. A **session** document (`Session` model) stores, per user, the session id (`sid`), a hash of the refresh token, the refresh token id, `expiresAt`, `lastUsedAt`, `revokedAt` and the device and IP. A TTL index removes expired sessions.
+4.1. A **session** document (`Session` model) stores, per user, the session id (`sid`), a hash of the refresh token, the refresh token id, `expiresAt`, `signedInAt`, `lastUsedAt`, `revokedAt` and the device and IP. A TTL index removes expired sessions.
 4.2. `userId` is unique, so **a user has one session**: signing in elsewhere replaces it, and the older device gets `AUTH_006` (`SESSION_REPLACED`) at its next refresh.
-4.3. `POST /auth/refresh` (rate limited to 10 per 10 seconds) verifies the refresh token, loads the account and its permissions, and **rotates** the refresh token: the new token gets a new `jti`, and the stored session is updated only if the hash of the presented token matches the stored one. When rotation fails the client must sign in again, with one of three answers: `AUTH_006` (`SESSION_REPLACED`) when the session of that `sid` is gone but the user has another active one, `AUTH_005` (`SESSION_EXPIRED`) when there is no session or it is revoked or expired, and `AUTH_013` (`TOKEN_REUSED`) when the session is valid but the presented token is not the current one; in that case the session is also revoked (`TOKEN_REUSE_DETECTED`).
+4.3. `POST /auth/refresh` (rate limited to 10 per 10 seconds) verifies the refresh token, loads the account (by its id, so a changed email does not matter) and its permissions, and **rotates** the refresh token: the new token gets a new `jti`, and the stored session is updated only if the hash of the presented token matches the stored one. When rotation fails the client must sign in again, with one of three answers: `AUTH_006` (`SESSION_REPLACED`) when the session of that `sid` is gone but the user has another active one, `AUTH_005` (`SESSION_EXPIRED`) when there is no session or it is revoked or expired, and `AUTH_013` (`TOKEN_REUSED`) when the session is valid but the presented token is not the current one; in that case the session is also revoked (`TOKEN_REUSE_DETECTED`).
 4.4. The access token is short-lived. When it expires the API answers `401` with `AUTH_004` (`TOKEN_EXPIRED`) and the client refreshes once and retries.
 
 ## 5. Sign-Out
@@ -59,7 +59,10 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Forgot | `POST /auth/forgot-password`, `POST /auth/verify-forgot-password`, `POST /auth/reset-password` | OTP by email; after verifying, a reset token valid for 300 seconds is issued |
 | Change | `PUT /auth/change-password` | Requires sign-in and the current password |
-| Set | `PUT /auth/set-password` | Requires sign-in; takes `password` and `confirmPassword`, without the current password |
+| Set | `PUT /auth/set-password` | For an account without a password; takes `password` and `confirmPassword`, and requires a recent sign-in (6.1) |
+
+6.1. An account without a password proves its owner by a **recent sign-in**: `Session.signedInAt` is at most 15 minutes old (`RECENT_SIGN_IN_MS`). A refresh does not count. Otherwise the answer is `403` with `AUTH_014`, and the client asks to sign in again.
+6.2. **Change of email.** `POST /auth/change-email` takes `{ email, currentPassword? }`: the password, or a recent sign-in when the account has none. It sends an OTP to the new address and keeps the request in Redis for 180 seconds under the user id. `POST /auth/verify-change-email` takes `{ otp }` and saves the address. The sessions stay valid, because every token is matched by the account id. Sending the first request again sends a new code (60 seconds apart).
 
 ## 7. Socket Tickets
 

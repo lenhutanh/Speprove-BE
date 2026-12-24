@@ -155,10 +155,11 @@ The full criteria are in the [learning path spec](../specs/learning-path/require
 
 **US-11.** As a learner, I want to update my profile and avatar, so that my account is mine.
 
-| AC      | Criterion                                                                                                                                         | Evidence                                |
-| :------ | :------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------- |
-| AC-11.1 | `PUT /account/update-profile` updates the allowed fields only                                                                                     | none                                    |
-| AC-11.2 | `POST /file/uploads` and `POST /file/:id/complete` accept a file that passes the purpose, size and content (magic bytes) checks and reject others | `tests/integration/file/upload.test.ts` |
+| AC      | Criterion                                                                                                                                         | Evidence                                      |
+| :------ | :------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------- |
+| AC-11.1 | `PUT /account/update-profile` updates the allowed fields only                                                                                     | none                                          |
+| AC-11.3 | `POST /auth/change-email` and `POST /auth/verify-change-email` in order change the email and keep the session                                     | `tests/integration/auth/change-email.test.ts` |
+| AC-11.2 | `POST /file/uploads` and `POST /file/:id/complete` accept a file that passes the purpose, size and content (magic bytes) checks and reject others | `tests/integration/file/upload.test.ts`       |
 
 **US-12.** As a learner, I want to see every credit change, so that I can check my balance.
 

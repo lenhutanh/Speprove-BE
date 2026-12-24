@@ -58,7 +58,8 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
   public async findAuthById(id: string): Promise<Entity<AccountType> | null> {
     return await this.findById(id, {
       select: '+password',
-      populate: GROUP_WITH_PERMISSIONS_POPULATE
+      populate: GROUP_WITH_PERMISSIONS_POPULATE,
+      includeSoftDeleted: true
     })
   }
 
