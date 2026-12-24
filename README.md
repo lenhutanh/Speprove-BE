@@ -12,7 +12,7 @@ Speprove Backend is a modular monolith backend service for the Speprove IELTS Sp
 
 - Secure authentication utilizing JWT refresh token rotation.
 - Google OAuth2 single-sign-on integration.
-- Secure email registration verification via Brevo OTP.
+- Secure email registration verification via an OTP by email.
 - Profile management: APIs for avatar uploads (direct to S3-compatible storage), profile editing, password updates, and user preferences.
 - Role-based access control (RBAC) with granular permissions.
 
@@ -55,18 +55,18 @@ Speprove Backend is a modular monolith backend service for the Speprove IELTS Sp
 
 ## Tech Stack
 
-| Category                 | Technology                                                                                                 |
-| :----------------------- | :--------------------------------------------------------------------------------------------------------- |
-| **Runtime & Framework**  | Node.js (v24), Express (v5.x)                                                                              |
-| **Language**             | TypeScript (v5.x)                                                                                          |
-| **Database**             | MongoDB with Mongoose (v9.x)                                                                               |
-| **Cache & Queue**        | Redis (`ioredis`), BullMQ, `@bull-board`                                                                   |
-| **Dependency Injection** | `tsyringe`                                                                                                 |
-| **Validation & Schema**  | Zod (v4.x)                                                                                                 |
-| **Logging**              | Winston                                                                                                    |
-| **Realtime**             | Socket.io                                                                                                  |
-| **Integrations**         | Brevo (Email), PayOS (Payment), Cloudflare R2 (Storage), Groq (LLM), Microsoft Speech SDK / Edge TTS (TTS) |
-| **Package Manager**      | `pnpm` (v10+)                                                                                              |
+| Category                 | Technology                                                                                                         |
+| :----------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| **Runtime & Framework**  | Node.js (v24), Express (v5.x)                                                                                      |
+| **Language**             | TypeScript (v5.x)                                                                                                  |
+| **Database**             | MongoDB with Mongoose (v9.x)                                                                                       |
+| **Cache & Queue**        | Redis (`ioredis`), BullMQ, `@bull-board`                                                                           |
+| **Dependency Injection** | `tsyringe`                                                                                                         |
+| **Validation & Schema**  | Zod (v4.x)                                                                                                         |
+| **Logging**              | Winston                                                                                                            |
+| **Realtime**             | Socket.io                                                                                                          |
+| **Integrations**         | Brevo or SMTP (Email), PayOS (Payment), Cloudflare R2 (Storage), Groq (LLM), Microsoft Speech SDK / Edge TTS (TTS) |
+| **Package Manager**      | `pnpm` (v10+)                                                                                                      |
 
 ---
 
@@ -95,7 +95,7 @@ graph TD
     BullQueue -->|Handled by| Worker["Workers"]
     Worker -->|Execute Jobs| Service
 
-    Service -->|Calls Providers| Providers["Object storage / Azure Speech / Groq / PayOS / Brevo"]
+    Service -->|Calls Providers| Providers["Object storage / Azure Speech / Groq / PayOS / Brevo or SMTP"]
 
     %% Error Flow
     Controller -.->|Throws Error| ErrorHandler["Error Handler Middleware"]

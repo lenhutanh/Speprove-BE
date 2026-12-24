@@ -18,7 +18,7 @@ flowchart LR
     AZ["Azure Speech: pronunciation assessment"]
     ET["Edge TTS: question audio"]
     PO["PayOS: payments"]
-    BR["Brevo: email"]
+    BR["Brevo or SMTP: email"]
     CL["Cloudflare R2: files"]
     GO["Google: sign-in"]
     LK["LiveKit: voice rooms"]
@@ -88,7 +88,7 @@ flowchart TB
     subgraph INF["Shared infrastructure"]
         queues["queues and workers (BullMQ)"]
         socket["Socket.io"]
-        providers["providers: Groq, Azure, object storage, Brevo"]
+        providers["providers: Groq, Azure, object storage, Brevo or SMTP"]
         cache["cache, rate limiter (Redis)"]
         logging["logging, request context"]
     end

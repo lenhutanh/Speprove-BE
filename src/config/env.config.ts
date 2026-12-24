@@ -61,7 +61,12 @@ const envSchema = z
     REDIS_KEY_PREFIX: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
 
     // Mail
+    MAIL_PROVIDER: z.enum(['brevo', 'smtp']).default('brevo'),
     BREVO_API_KEY: external,
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
     SENDER_EMAIL: externalEmail,
     SENDER_NAME: external,
 
@@ -120,6 +125,18 @@ const envSchema = z
     ANALYZER_JWT_AUDIENCE: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional())
   })
   .superRefine((data, ctx) => {
+    if (data.MAIL_PROVIDER !== 'smtp') return
+    for (const field of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD'] as const) {
+      if (!data[field]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} is required when MAIL_PROVIDER is smtp`
+        })
+      }
+    }
+  })
+  .superRefine((data, ctx) => {
     const gateEnabled = data.AUDIO_GATE_ENABLED ?? data.NODE_ENV === 'production'
     const needsAnalyzer = gateEnabled || data.PRONUNCIATION_PROVIDER === 'gop'
     if (!needsAnalyzer || isTest) return
@@ -167,7 +184,14 @@ export const env = {
     KEY_PREFIX: parsed.data.REDIS_KEY_PREFIX ?? `speprove:${parsed.data.NODE_ENV}`
   },
   MAIL: {
+    PROVIDER: parsed.data.MAIL_PROVIDER,
     BREVO_API_KEY: parsed.data.BREVO_API_KEY,
+    SMTP: {
+      HOST: parsed.data.SMTP_HOST || '',
+      PORT: parsed.data.SMTP_PORT,
+      USER: parsed.data.SMTP_USER || '',
+      PASSWORD: parsed.data.SMTP_PASSWORD || ''
+    },
     SENDER_EMAIL: parsed.data.SENDER_EMAIL,
     SENDER_NAME: parsed.data.SENDER_NAME
   },

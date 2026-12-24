@@ -27,7 +27,7 @@ The project is a **Modular Monolith** that combines a **Layered Pattern** with *
 - **Authentication**: JWT (`jsonwebtoken`).
 - **Hashing**: Bcrypt.
 - **Third-party integrations**:
-  - Email: Brevo (`@getbrevo/brevo`).
+  - Email: Brevo (`@getbrevo/brevo`) or any SMTP service (`nodemailer`), chosen by `MAIL_PROVIDER`.
   - Payments: PayOS (`@payos/node`).
   - Storage: S3-compatible object storage (Cloudflare R2; SeaweedFS or AWS S3 by configuration).
   - LLM/AI: Groq (`groq-sdk`).
@@ -73,7 +73,7 @@ Eleven business modules. A module with two or more entities has one folder per e
 - `learning-path` (the survey, the level, the weekly sessions and the rewards; the pure rules are in `rules/`). It reads `practice`, `content`, `billing` and `account` through their `public.ts`, and no module imports it.
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
 - `file` (direct upload to object storage with presigned URLs, content checks, cleanup job), `tts` (generated audio cache and the TTS providers).
-- `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo, push via FCM, device tokens, jobs and templates).
+- `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo or SMTP, push via FCM, device tokens, jobs and templates).
 
 ### `src/scripts/` and `src/types/`
 

@@ -64,8 +64,17 @@ export const NOTIFICATION_KEEP_FAILED_JOBS = 500
 
 export const NOTIFICATION_PROVIDER = {
   BREVO: 'Brevo',
+  SMTP: 'SMTP',
   FCM: 'FCM'
 } as const
+
+export const MAIL_PROVIDER = {
+  BREVO: 'brevo',
+  SMTP: 'smtp'
+} as const
+
+/** On these ports TLS starts with the connection; on the others STARTTLS upgrades it. 2465 is the second one of Resend. */
+export const IMPLICIT_TLS_PORTS: ReadonlySet<number> = new Set([465, 2465])
 
 export const FCM_APP_NAME = 'speprove-fcm'
 export const WEB_PUSH_ICON_PATH = '/notification-icon.png'
