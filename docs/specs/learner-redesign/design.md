@@ -50,6 +50,10 @@ Texts of the new screens are written in the component, as in the admin and accou
 
 `GET /attempt/practice-summary?forecastId` answers the counts and best bands of a whole set for the caller (AC11). It is an endpoint of `practice`, not a field of the lists of `content`: `practice` already depends on `content`, so the other direction would close a cycle, and the lists stay the same for guests and learners. The page joins the two by `questionId` and by the id of the topic or cue card. One request serves the whole page, also the filter "Only questions not practiced".
 
+### 2.2. Notes of a Cue Card
+
+`PUT /mock-test/:id/note` keeps the note on the item of the test (`items[].note`, up to 2000 characters), only for a Part 2 item of an open test of the caller. `current-question` gives it back after a reload and the details of the test give it to the result page. The page saves shortly after the last key and once more before the answer is sent.
+
 The details of the other areas are added here with their delivery.
 
 ## 3. Deliveries

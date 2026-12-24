@@ -25,8 +25,8 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 4. `feat/mock-test-redesign` (BE, FE)
 
-- [ ] 4.1. [BE] Notes of a Part 2 question (AC15)
-- [ ] 4.2. [FE] List, speaker and microphone check, room, result (AC8, AC15, AC16)
+- [x] 4.1. [BE] Notes of a Part 2 question (AC15). `test`: `mock-test-flow.test.ts`
+- [x] 4.2. [FE] List, speaker and microphone check, room, result (AC8, AC15, AC16)
 
 ## 5. `feat/voice-room-redesign` (BE, FE)
 
@@ -66,3 +66,12 @@ Listed here for the owner to confirm.
 - 9.12. Only answers from band 6.0 can be put on the leaderboard, because it lists bands 6 to 8. The backend still accepts any answer.
 - 9.13. The AI assistant tab, which was switched off, is removed from the code.
 - 9.14. A vocabulary task of the learning path shows the button to finish it in place of the recorder.
+- 9.15. The check of the speaker and the microphone is shown again after a reload. It also gives the browser the press it needs before it plays a sound.
+- 9.16. The full test is chosen first on the page that starts a mock test; there is no dialog between that page and the room.
+- 9.17. An answer under 10 seconds can be stopped in the room. It is not sent, and the learner is told why and speaks again.
+- 9.18. When the voice of the examiner cannot be played, the room says so with a button to listen; it never records for a question that was not heard. A cue card goes on, because its text is on the screen.
+- 9.19. Without network the room waits and sends the answer by itself. There is no button to connect again.
+- 9.20. The note of a cue card can only be read while the learner speaks.
+- 9.21. The room has no dialog for a short balance: the test is paid when it is created.
+- 9.22. The result no longer shows the name of the examiner's voice. An answer opens in the dialog that the diary uses.
+- 9.23. The list of microphones starts with "Micro mặc định", which follows the computer.

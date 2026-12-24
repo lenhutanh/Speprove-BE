@@ -57,6 +57,8 @@ export const MOCK_TEST_PRICING_KEY: Record<string, PricingKey> = {
   [MOCK_TEST_TYPE.FULL_TEST]: { type: 'MOCK', part: null }
 }
 
+export const MOCK_TEST_NOTE_MAX = 2000
+
 export const MOCK_TEST_QUESTIONS = { part1Topics: 3, part1PerTopic: 3, part3: 4 }
 
 export const LEVEL_TEST_QUESTIONS = { part1: 3, part3: 2 }

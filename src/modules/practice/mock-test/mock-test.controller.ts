@@ -32,6 +32,11 @@ export class MockTestController {
     return ResponseTransformer.success(res, result, 'Get current question successfully')
   }
 
+  public async saveNote(req: AuthenticatedRequest, res: Response) {
+    await this.mockTestService.saveNote(req.user.id, req.validated.params.id, req.validated.body)
+    return ResponseTransformer.successNoData(res, 'Save note successfully')
+  }
+
   public async getList(req: AuthenticatedRequest, res: Response) {
     const result = await this.mockTestService.getList(req.user.id, req.validated.query)
     return ResponseTransformer.page(res, result, 'Get mock test list successfully')

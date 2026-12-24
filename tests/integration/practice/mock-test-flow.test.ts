@@ -28,6 +28,11 @@ const createMock = async (userId: string) => {
   return await mocks().create(userId, { type: MOCK_TEST_TYPE.MOCK_PART_1 } as never)
 }
 
+const createCueCardMock = async (userId: string) => {
+  harness.selection.part2 = { questionId: harness.addQuestion(2) }
+  return await mocks().create(userId, { type: MOCK_TEST_TYPE.MOCK_PART_2 } as never)
+}
+
 const answerAll = async (userId: string, mockTestId: string) => {
   const test = (await stored(mockTestId))!
   for (const item of test.items) {
@@ -107,6 +112,36 @@ describe('mock test flow', () => {
     expect(await stored(created.id)).toMatchObject({ status: 'PROCESSING', currentQuestionIndex: 3 })
     expect(harness.jobs.score).toHaveLength(3)
     expect(await CreditLog.countDocuments({ type: 'minus' })).toBe(1)
+  })
+
+  describe('[learner-redesign AC15] notes of a cue card', () => {
+    it('are kept, given with the question after a reload and shown in the result', async () => {
+      const userId = String((await createAccount(100))._id)
+      const mock = await createCueCardMock(userId)
+      const { questionId } = (await stored(mock.id))!.items[0]
+
+      await mocks().saveNote(userId, mock.id, { questionId: String(questionId), note: 'park, quiet, 2019' })
+
+      expect((await mocks().getCurrentQuestion(userId, mock.id)).question).toMatchObject({ note: 'park, quiet, 2019' })
+      await answerAll(userId, mock.id)
+      expect((await mocks().getDetails(userId, mock.id)).items?.[0].note).toBe('park, quiet, 2019')
+    })
+
+    it('cannot be changed by another user, after the test is sent, or for a question without a cue card', async () => {
+      const userId = String((await createAccount(200))._id)
+      const mock = await createCueCardMock(userId)
+      const body = { questionId: String((await stored(mock.id))!.items[0].questionId), note: 'x' }
+
+      await expect(mocks().saveNote(String(oid()), mock.id, body)).rejects.toMatchObject({ statusCode: 403 })
+      await answerAll(userId, mock.id)
+      await expect(mocks().saveNote(userId, mock.id, body)).rejects.toMatchObject({ statusCode: 400 })
+
+      const partOne = await createMock(userId)
+      const spoken = String((await stored(partOne.id))!.items[0].questionId)
+      await expect(mocks().saveNote(userId, partOne.id, { questionId: spoken, note: 'x' })).rejects.toMatchObject({
+        statusCode: 400
+      })
+    })
   })
 
   it('[AC7] refuses an answer for a question that is not the next one, and from another user', async () => {

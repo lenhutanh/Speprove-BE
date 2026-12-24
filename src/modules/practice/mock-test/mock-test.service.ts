@@ -24,12 +24,13 @@ import {
   MOCK_TEST_PRICING_KEY,
   MOCK_TEST_QUESTIONS,
   MOCK_TEST_STATUS,
-  MOCK_TEST_TYPE
+  MOCK_TEST_TYPE,
+  OPEN_MOCK_TEST_STATUSES
 } from './mock-test.constants'
 import { MockTestMapper } from './mock-test.mapper'
 import type { MockTestItem, MockTestType } from './mock-test.model'
 import type { IMockTestRepository } from './mock-test.repository.interface'
-import type { CreateMockTestBodyType, MockTestQueryType } from './mock-test.type'
+import type { CreateMockTestBodyType, MockTestQueryType, SaveMockTestNoteBodyType } from './mock-test.type'
 import { aggregateResult } from './mock-test.util'
 import { MOCK_TEST_LIST } from './mock-test.validation'
 import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
@@ -217,9 +218,23 @@ export class MockTestService {
         part: current.part,
         content: current.question.content,
         bulletPoints: current.question.bulletPoints?.length ? current.question.bulletPoints : undefined,
-        audioUrl: questionAudio?.audioUrl ?? null
+        audioUrl: questionAudio?.audioUrl ?? null,
+        note: current.part === PART_KIND.TWO ? (current.note ?? '') : undefined
       }
     }
+  }
+
+  public async saveNote(userId: string, mockTestId: string, data: SaveMockTestNoteBodyType): Promise<void> {
+    await this.findOwned(userId, mockTestId)
+    const saved = await this.mockTestRepository.updateOne(
+      {
+        _id: mockTestId,
+        status: { $in: [...OPEN_MOCK_TEST_STATUSES] },
+        items: { $elemMatch: { questionId: data.questionId, part: PART_KIND.TWO } }
+      },
+      { $set: { 'items.$.note': data.note } }
+    )
+    if (!saved) throw new AppError(ERROR_CODES.BAD_REQUEST, 'This question does not take notes')
   }
 
   private transitionKey(current: Item, previous?: Item): ScriptKey | null {

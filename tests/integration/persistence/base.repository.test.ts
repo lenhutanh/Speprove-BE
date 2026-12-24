@@ -93,7 +93,8 @@ describe('base repository', () => {
               bulletPoints: [],
               parentId: null,
               parentContent: null
-            }
+            },
+            note: ''
           }
         ]
       })

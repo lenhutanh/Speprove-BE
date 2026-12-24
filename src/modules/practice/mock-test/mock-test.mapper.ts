@@ -26,7 +26,8 @@ export class MockTestMapper extends BaseMapper<Entity<MockTestType>, MockTestRes
             order: item.order,
             part: item.part,
             questionId: item.questionId,
-            question: toQuestionDto(item.question)
+            question: toQuestionDto(item.question),
+            note: item.note || undefined
           }))
         : undefined,
       result: entity.result ?? undefined,

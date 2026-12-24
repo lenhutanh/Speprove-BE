@@ -1,6 +1,6 @@
 import express from 'express'
 import { validateMiddleware } from '~/core/middlewares/validate.middleware'
-import { createMockTestSchema, mockTestQuerySchema } from './mock-test.validation'
+import { createMockTestSchema, mockTestQuerySchema, saveMockTestNoteSchema } from './mock-test.validation'
 import { authMiddleware } from '~/core/middlewares/auth.middleware'
 import { bindHandler } from '~/core/http/bind-handler'
 import { MockTestController } from './mock-test.controller'
@@ -34,6 +34,14 @@ router
     authMiddleware.isAuthorized,
     validateMiddleware(idParamSchema),
     bindHandler(MockTestController, 'getCurrentQuestion')
+  )
+
+router
+  .route('/:id/note')
+  .put(
+    authMiddleware.isAuthorized,
+    validateMiddleware(saveMockTestNoteSchema),
+    bindHandler(MockTestController, 'saveNote')
   )
 
 router

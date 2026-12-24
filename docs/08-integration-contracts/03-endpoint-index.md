@@ -200,9 +200,12 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | GET    | `/mock-test/active-session`       | required | -            | -     |     |
 | GET    | `/mock-test/:id/current-question` | required | -            | -     |     |
 | GET    | `/mock-test/:id`                  | required | -            | -     |     |
+| PUT    | `/mock-test/:id/note`             | required | -            | -     |     |
 | GET    | `/mock-test/stats`                | required | ATTEMPT:LIST | -     |     |
 
 2.16.1. `POST /attempt` takes `{ questionId, audioFileId, mockTestId? }` and an optional `Idempotency-Key` header (1 to 128 characters). A repeated key of the same user returns the first attempt, charges nothing and queues nothing. For a mock test the answer must be the next item (`400` otherwise, `403` for another user's test). `GET /attempt` lists practice attempts only (`mockTestId: null`). `GET /attempt/leaderboard` is grouped by `questionId` (`404` when the question is hidden). `GET /attempt/practice-summary?forecastId` answers `{ total, practiced, units: [{ unitId, total, practiced }], questions: [{ questionId, attempts, best }] }` for the set: only scored practice answers of the caller count, and `questions` holds only the practiced ones. `POST /attempt/:id/rescore` and `POST /mock-test/:id/rescore` re-run a `FAILED` attempt or test from the failed stage, once; any other state answers `400`, another user's resource `403`. The flow is in [AI scoring](../04-business-logic/01-ai-scoring.md).
+
+2.16.2. `PUT /mock-test/:id/note` takes `{ questionId, note }` (up to 2000 characters) for a cue card of the caller's open test, answered or not, and answers no data (`400` for another part or a test that was sent, `403` for another user's test). `current-question` gives the `note` of a Part 2 question, and `GET /mock-test/:id` gives it with its item.
 
 ### 2.17. `/topic`
 
