@@ -105,6 +105,12 @@ export const harness = {
     featuresError: null as null | (() => Error | null),
     llmRaw: VALID_JUDGE_ANSWER,
     llmError: null as null | (() => Error | null),
+    judgeOverride: null as null | {
+      providerName: 'groq' | 'gemini'
+      model: string
+      supportsAudio: boolean
+      evaluate: (request: unknown) => Promise<unknown>
+    },
     enqueueError: null as null | Error
   },
   jobs: { score: [] as Record<string, unknown>[], aggregate: [] as Record<string, unknown>[] },
@@ -128,6 +134,7 @@ export const harness = {
     this.behavior.featuresError = null
     this.behavior.llmRaw = VALID_JUDGE_ANSWER
     this.behavior.llmError = null
+    this.behavior.judgeOverride = null
     this.behavior.enqueueError = null
     this.jobs = { score: [], aggregate: [] }
     this.emits = []
@@ -215,6 +222,31 @@ export function registerPracticeFakes() {
       const error = harness.behavior.llmError?.()
       if (error) throw error
       return harness.behavior.llmRaw
+    }
+  } as never)
+  container.registerInstance(ASSESSMENT_TOKENS.IJudgeProvider, {
+    get providerName() {
+      return harness.behavior.judgeOverride?.providerName ?? 'groq'
+    },
+    get model() {
+      return harness.behavior.judgeOverride?.model ?? 'openai/gpt-oss-120b'
+    },
+    get supportsAudio() {
+      return harness.behavior.judgeOverride?.supportsAudio ?? false
+    },
+    evaluate: async (request: unknown) => {
+      if (harness.behavior.judgeOverride) {
+        harness.calls.llm++
+        return await harness.behavior.judgeOverride.evaluate(request)
+      }
+      harness.calls.llm++
+      const error = harness.behavior.llmError?.()
+      if (error) throw error
+      return {
+        rawText: harness.behavior.llmRaw,
+        provider: 'groq',
+        model: 'openai/gpt-oss-120b'
+      }
     }
   } as never)
   container.registerInstance(ASSESSMENT_TOKENS.IAudioUrlProvider, {

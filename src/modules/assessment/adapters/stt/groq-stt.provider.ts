@@ -71,9 +71,10 @@ export const summarizeGroqSegments = (
 export class GroqSTTProvider implements ISTTProvider {
   private readonly client: Groq
   private readonly resilience: ResilienceClient
-  private readonly model = 'whisper-large-v3'
+  private readonly model: string
 
   constructor(resilienceRegistry: ResilienceRegistry) {
+    this.model = env.SCORING.STT_MODEL
     this.client = new Groq({
       apiKey: env.GROQ_API_KEY,
       timeout: env.AI_TIMEOUT_MS,

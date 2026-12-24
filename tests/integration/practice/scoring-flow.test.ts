@@ -1,7 +1,8 @@
 import { container } from 'tsyringe'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
 import { AttemptEvidence } from '~/modules/assessment/analysis/attempt-evidence.model'
+import { AssessmentService } from '~/modules/assessment/public'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
 import { AttemptService } from '~/modules/practice/attempt/attempt.service'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
@@ -332,5 +333,124 @@ describe('scoring flow', () => {
       npviVowel: 58.1,
       gopMean: -1.1
     })
+  })
+
+  it('runs audio-native Gemini judge end-to-end, reconciles delivery scores and word errors, and records tokenUsage', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(Buffer.from('webm-audio'), { status: 200, headers: { 'content-type': 'audio/webm' } })
+      )
+
+    const geminiFake = {
+      providerName: 'gemini' as const,
+      model: 'gemini-3.5-flash-lite',
+      supportsAudio: true,
+      evaluate: vi.fn().mockResolvedValue({
+        rawText: JSON.stringify({
+          scores: { accuracy: 84, fluency: 87, prosody: 81 },
+          fluency: { band: 7, confidence: 0.88, strengths: ['Mạch nói ổn định'], limitations: [] },
+          pronunciation: {
+            band: 7,
+            confidence: 0.86,
+            strengths: ['Ngữ điệu tự nhiên'],
+            limitations: ['Thỉnh thoảng nuốt âm cuối']
+          },
+          lexical: { band: 7, confidence: 0.85, strengths: ['Từ vựng tự nhiên'], limitations: [], issues: [] },
+          grammar: { band: 7, confidence: 0.84, strengths: ['Cấu trúc rõ ràng'], limitations: [], issues: [] },
+          verifiedPronunciationErrors: [
+            {
+              wordIndex: 1,
+              word: 'think',
+              status: 'confirmed',
+              errorCategory: 'phone_substitution',
+              expectedIpa: 'θɪŋk',
+              heardDetail: 'tink',
+              reasonVi: 'Âm đầu /θ/ đọc thành /t/.'
+            }
+          ],
+          additionalAudibleErrors: []
+        }),
+        provider: 'gemini' as const,
+        model: 'gemini-3.5-flash-lite',
+        tokenUsage: { audioTokens: 100, textTokens: 1850, cachedTokens: 0, outputTokens: 480, thoughtsTokens: 0 }
+      })
+    }
+
+    try {
+      harness.behavior.judgeOverride = geminiFake
+      const account = await createAccount(100)
+      const { attemptId } = await submitPractice(account._id)
+      harness.behavior.transcript = 'I think that music is really helpful for relaxing after a busy working day.'
+      harness.behavior.pronunciationResult = {
+        ...AZURE_RESULT,
+        source: 'GOP',
+        accentMatched: 'EN_US',
+        npviVowel: 52.4,
+        gopMean: -1.4,
+        fluencyScore: undefined,
+        prosody: { rhythm: 52.4 },
+        words: [
+          'I',
+          'think',
+          'that',
+          'music',
+          'is',
+          'really',
+          'helpful',
+          'for',
+          'relaxing',
+          'after',
+          'a',
+          'busy',
+          'working',
+          'day'
+        ].map((text, idx) => ({
+          wordIndex: idx,
+          word: text,
+          accuracyScore: idx === 1 ? 45 : idx === 2 ? 40 : 90,
+          errorType: idx === 1 || idx === 2 ? 'Mispronunciation' : 'None',
+          expectedIpa: idx === 1 ? 'θɪŋk' : text,
+          offset: idx * 0.3,
+          duration: 0.25,
+          syllables: [],
+          phonemes: []
+        }))
+      }
+
+      await runLastJob()
+
+      const stored = await statusOf(attemptId)
+      expect(stored?.status).toBe('DONE')
+      expect(stored?.summary).toMatchObject({ overall: 7, fluency: 7, pronunciation: 7, lexical: 7, grammar: 7 })
+
+      const analysis = await analysisOf(attemptId)
+      expect(analysis?.versions.judge).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite' })
+      expect(analysis?.judgements[0].tokenUsage).toEqual({
+        audioTokens: 100,
+        textTokens: 1850,
+        cachedTokens: 0,
+        outputTokens: 480,
+        thoughtsTokens: 0
+      })
+
+      const result = await container.resolve(AssessmentService).getResult(attemptId)
+      expect(result?.pronunciationScores).toMatchObject({
+        accuracyScore: 84,
+        fluencyScore: 87,
+        prosodyScore: 81
+      })
+      expect(result?.evaluation?.pronunciation).toMatchObject({
+        band: 7,
+        strengths: ['Ngữ điệu tự nhiên'],
+        limitations: ['Thỉnh thoảng nuốt âm cuối']
+      })
+      expect(result?.wordAssessments?.[1]).toMatchObject({ word: 'think', errorType: 'Mispronunciation' })
+      expect(result?.wordAssessments?.[2]).toMatchObject({ word: 'that', errorType: 'None' })
+      expect(result?.wordAssessments?.[2].accuracyScore).toBeGreaterThanOrEqual(80)
+    } finally {
+      harness.behavior.judgeOverride = null
+      fetchSpy.mockRestore()
+    }
   })
 })

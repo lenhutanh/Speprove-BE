@@ -29,6 +29,12 @@ const envSchema = z
     SCORING_RATE_MAX: z.coerce.number().int().positive().optional(),
     SCORING_RATE_DURATION_MS: z.coerce.number().int().positive().optional(),
     PRONUNCIATION_PROVIDER: z.enum(['azure', 'gop']).default('azure'),
+    GROQ_STT_MODEL: z.string().min(1).default('whisper-large-v3-turbo'),
+    JUDGE_PROVIDER: z.enum(['groq', 'gemini']).default('groq'),
+    GEMINI_API_KEY: z.preprocess((val) => (val === '' ? undefined : val), z.string().min(1).optional()),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    GEMINI_THINKING_LEVEL: z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']).default('LOW'),
+    GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
     RECONCILE_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
     RECONCILE_PENDING_AFTER_MS: z.coerce
       .number()
@@ -157,6 +163,16 @@ const envSchema = z
       }
     }
   })
+  .superRefine((data, ctx) => {
+    if (data.JUDGE_PROVIDER !== 'gemini' || isTest) return
+    if (!data.GEMINI_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['GEMINI_API_KEY'],
+        message: 'GEMINI_API_KEY is required when JUDGE_PROVIDER is gemini'
+      })
+    }
+  })
 
 const parsed = envSchema.safeParse(process.env)
 
@@ -209,7 +225,15 @@ export const env = {
     CONCURRENCY: parsed.data.SCORING_CONCURRENCY,
     RATE_MAX: parsed.data.SCORING_RATE_MAX,
     RATE_DURATION_MS: parsed.data.SCORING_RATE_DURATION_MS,
-    PRONUNCIATION_PROVIDER: parsed.data.PRONUNCIATION_PROVIDER
+    PRONUNCIATION_PROVIDER: parsed.data.PRONUNCIATION_PROVIDER,
+    STT_MODEL: parsed.data.GROQ_STT_MODEL,
+    JUDGE_PROVIDER: parsed.data.JUDGE_PROVIDER
+  },
+  GEMINI: {
+    API_KEY: parsed.data.GEMINI_API_KEY || '',
+    MODEL: parsed.data.GEMINI_MODEL,
+    THINKING_LEVEL: parsed.data.GEMINI_THINKING_LEVEL,
+    TIMEOUT_MS: parsed.data.GEMINI_TIMEOUT_MS
   },
   RECONCILE: {
     INTERVAL_MS: parsed.data.RECONCILE_INTERVAL_MS,

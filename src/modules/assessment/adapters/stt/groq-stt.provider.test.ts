@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { env } from '~/config/env.config'
 import { summarizeGroqSegments } from './groq-stt.provider'
 
 describe('summarizeGroqSegments', () => {
@@ -16,5 +17,9 @@ describe('summarizeGroqSegments', () => {
   it('returns empty object when segments are missing or empty', () => {
     expect(summarizeGroqSegments(undefined)).toEqual({})
     expect(summarizeGroqSegments([])).toEqual({})
+  })
+
+  it('defaults STT model to whisper-large-v3-turbo', () => {
+    expect(env.SCORING.STT_MODEL).toBe('whisper-large-v3-turbo')
   })
 })

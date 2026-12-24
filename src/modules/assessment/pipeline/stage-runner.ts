@@ -172,7 +172,7 @@ export class StageRunner {
       lexical: judgement.lexical?.band ?? null,
       grammar: judgement.grammar?.band ?? null,
       confidence: judgement.confidence ?? null,
-      estimated: false,
+      estimated: Boolean(judgement.estimated),
       scoringVersion: SCORING_VERSION,
       transcriptPreview,
       durationSec

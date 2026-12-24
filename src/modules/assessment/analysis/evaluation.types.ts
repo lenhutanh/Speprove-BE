@@ -1,4 +1,9 @@
 import type { FluencyMetrics } from '../features/fluency-metrics.util'
+import type {
+  JudgementDeliveryScores,
+  JudgementPronunciationVerification,
+  JudgeTokenUsage
+} from './attempt-analysis.model'
 
 export type AnalysisToken = {
   index: number
@@ -44,12 +49,16 @@ export type IssueCriterionEvaluation = {
 
 export type Evaluation = {
   fluency?: SimpleCriterionEvaluation | null
-  pronunciation?: SimpleCriterionEvaluation | null
+  pronunciation?: (SimpleCriterionEvaluation & { issues?: AssessmentIssue[] }) | null
   lexical?: IssueCriterionEvaluation | null
   grammar?: IssueCriterionEvaluation | null
   overall?: number | null
   confidence?: number
   alignmentConfidence?: number
+  estimated?: boolean
+  deliveryScores?: JudgementDeliveryScores
+  pronunciationVerifications?: JudgementPronunciationVerification[]
+  tokenUsage?: JudgeTokenUsage
 }
 
 export type PronunciationCandidates = {

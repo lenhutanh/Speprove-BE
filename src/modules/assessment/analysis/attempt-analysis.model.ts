@@ -72,13 +72,55 @@ const criterionSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const deliveryScoresSchema = new mongoose.Schema(
+  {
+    accuracy: { type: Number },
+    fluency: { type: Number },
+    prosody: { type: Number }
+  },
+  { _id: false }
+)
+
+const pronunciationVerificationSchema = new mongoose.Schema(
+  {
+    wordIndex: { type: Number },
+    word: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['confirmed', 'rejected_clear_or_linked', 'rejected_asr_or_proper_noun'],
+      required: true
+    },
+    errorCategory: { type: String, required: true },
+    expectedIpa: { type: String },
+    heardDetail: { type: String },
+    reasonVi: { type: String }
+  },
+  { _id: false }
+)
+
+const tokenUsageSchema = new mongoose.Schema(
+  {
+    audioTokens: { type: Number },
+    textTokens: { type: Number },
+    cachedTokens: { type: Number },
+    outputTokens: { type: Number },
+    thoughtsTokens: { type: Number }
+  },
+  { _id: false }
+)
+
 const judgementSchema = new mongoose.Schema(
   {
     source: { type: String, enum: ['LLM'], required: true },
+    provider: { type: String, enum: ['groq', 'gemini'] },
     overall: { type: Number, default: null },
     confidence: { type: Number },
     alignmentConfidence: { type: Number },
+    estimated: { type: Boolean, default: false },
     warnings: { type: [String], default: [] },
+    deliveryScores: { type: deliveryScoresSchema, default: undefined },
+    pronunciationVerifications: { type: [pronunciationVerificationSchema], default: undefined },
+    tokenUsage: { type: tokenUsageSchema, default: undefined },
     fluency: { type: criterionSchema, default: null },
     pronunciation: { type: criterionSchema, default: null },
     lexical: { type: criterionSchema, default: null },
@@ -140,12 +182,43 @@ export type JudgementCriterion = {
   issues?: JudgementIssue[]
 }
 
+export type JudgementDeliveryScores = {
+  accuracy?: number
+  fluency?: number
+  prosody?: number
+}
+
+export type PronunciationVerificationStatus = 'confirmed' | 'rejected_clear_or_linked' | 'rejected_asr_or_proper_noun'
+
+export type JudgementPronunciationVerification = {
+  wordIndex?: number
+  word: string
+  status: PronunciationVerificationStatus
+  errorCategory: string
+  expectedIpa?: string
+  heardDetail?: string
+  reasonVi?: string
+}
+
+export type JudgeTokenUsage = {
+  audioTokens?: number
+  textTokens?: number
+  cachedTokens?: number
+  outputTokens?: number
+  thoughtsTokens?: number
+}
+
 export type Judgement = {
   source: 'LLM'
+  provider?: 'groq' | 'gemini'
   overall: number | null
   confidence?: number
   alignmentConfidence?: number
+  estimated?: boolean
   warnings: string[]
+  deliveryScores?: JudgementDeliveryScores
+  pronunciationVerifications?: JudgementPronunciationVerification[]
+  tokenUsage?: JudgeTokenUsage
   fluency?: JudgementCriterion | null
   pronunciation?: JudgementCriterion | null
   lexical?: JudgementCriterion | null
