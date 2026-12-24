@@ -101,6 +101,7 @@ describe('level test', () => {
     const { overall, average } = test!.result!
     expect(Math.abs(average! - overall!)).toBeLessThanOrEqual(0.25)
     expect(await Attempt.distinct('kind')).toEqual(['LEVEL_TEST'])
+    expect(harness.notifications.completed).toEqual([{ userId, mockTestId: id, isLevelTest: true }])
     expect(await CreditLog.countDocuments()).toBe(0)
   })
 
@@ -127,7 +128,7 @@ describe('level test', () => {
     expect(await mocks().getActiveSession(userId)).toBeNull()
   })
 
-  it('[AC9] a failed one writes no ledger row, is not marked as refunded and sends no refund message', async () => {
+  it('[AC9] a failed one writes no ledger row, is not marked as refunded, and says it can be retaken instead of refunded', async () => {
     const userId = await newLearner(30)
     harness.addUnit(1)
     harness.addUnit(2)
@@ -140,6 +141,7 @@ describe('level test', () => {
     expect(await CreditLog.countDocuments()).toBe(0)
     expect((await Account.findById(userId))?.balance).toBe(30)
     expect(harness.notifications.refunded).toEqual([])
+    expect(harness.notifications.levelTestFailed).toEqual([{ userId, mockTestId: id }])
     expect(harness.emits.at(-1)).toMatchObject({ event: 'mock-test:updated', data: { status: 'FAILED' } })
   })
 })

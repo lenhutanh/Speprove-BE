@@ -9,6 +9,7 @@ export {
 export type { DevicePlatform, NotificationRefType, NotificationKind } from './notification.constants'
 export type {
   AssessmentRefundedInput,
+  LevelTestFailedInput,
   MockTestCompletedInput,
   NotificationResponseDto,
   NotifyUserInput

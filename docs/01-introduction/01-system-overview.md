@@ -74,6 +74,7 @@ Eleven business modules. A module with two or more entities has one folder per e
 - `billing` (sub-folders `payment/`, `package/`, `wallet/`).
 - `file` (direct upload to object storage with presigned URLs, content checks, cleanup job), `tts` (generated audio cache and the TTS providers).
 - `voice-room` (rooms and the LiveKit adapter) and `notification` (in-app notifications, email via Brevo or SMTP, push via FCM, device tokens, jobs and templates).
+- `staff-alert` (a repeating check that notifies staff about what waits for them). It reads the other modules through their `public.ts`, and no module imports it.
 
 ### `src/scripts/` and `src/types/`
 

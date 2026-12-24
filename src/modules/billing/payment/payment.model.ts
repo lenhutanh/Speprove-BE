@@ -7,25 +7,26 @@ const paymentSchema = createBaseSchema({
   orderCode: { type: Number, unique: true, required: true },
   externalId: { type: String, required: true },
 
-    packageId: { type: mongoose.Types.ObjectId, ref: 'CreditPackage', required: true },
-    amount: { type: Number, required: true },
-    points: { type: Number, required: true },
+  packageId: { type: mongoose.Types.ObjectId, ref: 'CreditPackage', required: true },
+  amount: { type: Number, required: true },
+  points: { type: Number, required: true },
 
-    method: { type: String, enum: Object.values(PAYMENT_METHOD) as [string, ...string[]], required: true },
+  method: { type: String, enum: Object.values(PAYMENT_METHOD) as [string, ...string[]], required: true },
 
-    status: { type: String, enum: Object.values(PAYMENT_STATUS), default: PAYMENT_STATUS.PENDING },
-    expiresAt: { type: Date, required: true },
+  status: { type: String, enum: Object.values(PAYMENT_STATUS), default: PAYMENT_STATUS.PENDING },
+  expiresAt: { type: Date, required: true },
 
-    qrCode: { type: String, required: true },
-    accountName: { type: String, required: true },
-    accountNumber: { type: String, required: true },
-    bin: { type: String, required: true },
-    description: { type: String, required: true },
+  qrCode: { type: String, required: true },
+  accountName: { type: String, required: true },
+  accountNumber: { type: String, required: true },
+  bin: { type: String, required: true },
+  description: { type: String, required: true },
 
   paidAt: { type: Date },
+  /** Set only while PayOS holds less than the amount */
+  amountPaid: { type: Number },
   bankReferences: { type: [String], default: undefined }
 })
-
 
 paymentSchema.index({ userId: 1, createdAt: -1 })
 paymentSchema.index({ createdAt: -1, _id: -1 })

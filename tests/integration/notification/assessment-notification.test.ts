@@ -24,13 +24,30 @@ describe('assessment notifications', () => {
     const userId = String(oid())
     const mockTestId = String(oid())
 
-    await service.notifyMockTestCompleted({ userId, mockTestId })
-    await service.notifyMockTestCompleted({ userId, mockTestId })
+    await service.notifyMockTestCompleted({ userId, mockTestId, isLevelTest: false })
+    await service.notifyMockTestCompleted({ userId, mockTestId, isLevelTest: false })
 
     const rows = await Notification.find({ userId }).lean()
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED, refType: 'mock_test' })
     expect(String(rows[0].refId)).toBe(mockTestId)
+  })
+
+  it('[AC8] a level test has its own words, scored or failed', async () => {
+    const userId = String(oid())
+
+    await service.notifyMockTestCompleted({ userId, mockTestId: String(oid()), isLevelTest: true })
+    await service.notifyLevelTestFailed({ userId, mockTestId: String(oid()) })
+
+    const rows = await Notification.find({ userId }).sort({ createdAt: 1 }).lean()
+    expect(rows.map(({ type, title, refType }) => ({ type, title, refType }))).toEqual([
+      {
+        type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED,
+        title: 'Bài kiểm tra của bạn đã có kết quả',
+        refType: 'mock_test'
+      },
+      { type: NOTIFICATION_KIND.LEVEL_TEST_FAILED, title: 'Bài kiểm tra bị lỗi khi chấm', refType: 'mock_test' }
+    ])
   })
 
   it('[AC22a] a refund notifies once per attempt and once per mock test', async () => {

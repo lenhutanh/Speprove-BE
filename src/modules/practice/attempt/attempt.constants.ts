@@ -29,6 +29,8 @@ export const ATTEMPT_ALLOWED_FROM: Record<AttemptStatus, readonly AttemptStatus[
 export const LEADERBOARD_SIZE = 10
 export const IDEMPOTENCY_KEY_MAX = 128
 
+export const FAILURE_STREAK = { MIN: 5, READ: 100 } as const
+
 export const CONTENT_STATS = { ROWS: 5, MIN_SCORED: 10 } as const
 
 export const LEARNER_LEVELS = [

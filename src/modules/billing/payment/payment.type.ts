@@ -1,6 +1,8 @@
 import z from 'zod'
 import { ProviderPaymentStatus } from './payment.constants'
+import { Entity } from '~/core/persistence/entity.util'
 import { ListQuery } from '~/core/persistence/list'
+import type { PaymentType } from './payment.model'
 import { createPaymentSchema, PAYMENT_LIST, paymentSummarySchema } from './payment.validation'
 
 export type CreatePaymentLinkParams = {
@@ -39,5 +41,7 @@ export type PaymentMatch = {
   to?: Date
   found?: { userIds: string[]; orderDigits?: string }
 }
+
+export type PaymentsToHandle = { overdue: Entity<PaymentType>[]; underpaid: Entity<PaymentType>[] }
 
 export type DayRevenue = { date: string; amount: number }

@@ -109,7 +109,7 @@ export const harness = {
   },
   jobs: { score: [] as Record<string, unknown>[], aggregate: [] as Record<string, unknown>[] },
   emits: [] as { userId: string; event: string; data: Record<string, unknown> }[],
-  notifications: { completed: [] as unknown[], refunded: [] as unknown[] },
+  notifications: { completed: [] as unknown[], levelTestFailed: [] as unknown[], refunded: [] as unknown[] },
   catalog: new Map() as Catalog,
   units: [] as CatalogUnitDto[],
   removedLinks: [] as string[],
@@ -131,7 +131,7 @@ export const harness = {
     this.behavior.enqueueError = null
     this.jobs = { score: [], aggregate: [] }
     this.emits = []
-    this.notifications = { completed: [], refunded: [] }
+    this.notifications = { completed: [], levelTestFailed: [], refunded: [] }
     this.catalog = new Map()
     this.units = []
     this.removedLinks = []
@@ -241,6 +241,7 @@ export function registerPracticeFakes() {
   } as never)
   container.registerInstance(NotificationService, {
     notifyMockTestCompleted: async (input: unknown) => void harness.notifications.completed.push(input),
+    notifyLevelTestFailed: async (input: unknown) => void harness.notifications.levelTestFailed.push(input),
     notifyAssessmentRefunded: async (input: unknown) => void harness.notifications.refunded.push(input)
   } as never)
   container.registerInstance(ScoringProducer, {

@@ -8,6 +8,7 @@ import { InAppChannel } from './channels/in-app/in-app.channel'
 import { NOTIFICATION_KIND, NOTIFICATION_REF_TYPE, NOTIFICATION_TOKENS } from './notification.constants'
 import {
   AssessmentRefundedInput,
+  LevelTestFailedInput,
   MockTestCompletedInput,
   NotificationResponseDto,
   NotifyUserInput,
@@ -20,6 +21,8 @@ import { NotificationProducer } from './jobs/notification.producer'
 import { registerOtpTemplate } from './templates/mail-template.builder'
 import {
   assessmentRefundedTemplate,
+  levelTestCompletedTemplate,
+  levelTestFailedTemplate,
   mockTestCompletedTemplate,
   paymentSucceededTemplate
 } from './templates/notification-template.builder'
@@ -59,6 +62,7 @@ export class NotificationService {
         body: input.body,
         refType: input.refType,
         refId: input.refId,
+        refCode: input.refCode,
         readAt: null,
         ...(input.idempotencyKey && { idempotencyKey: input.idempotencyKey })
       })
@@ -104,10 +108,21 @@ export class NotificationService {
     await this.notifyUser({
       userId: input.userId,
       type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED,
-      ...mockTestCompletedTemplate(),
+      ...(input.isLevelTest ? levelTestCompletedTemplate() : mockTestCompletedTemplate()),
       refType: NOTIFICATION_REF_TYPE.MOCK_TEST,
       refId: input.mockTestId,
       idempotencyKey: `mock-test-completed:${input.mockTestId}`
+    })
+  }
+
+  public async notifyLevelTestFailed(input: LevelTestFailedInput): Promise<void> {
+    await this.notifyUser({
+      userId: input.userId,
+      type: NOTIFICATION_KIND.LEVEL_TEST_FAILED,
+      ...levelTestFailedTemplate(),
+      refType: NOTIFICATION_REF_TYPE.MOCK_TEST,
+      refId: input.mockTestId,
+      idempotencyKey: `level-test-failed:${input.mockTestId}`
     })
   }
 
@@ -130,7 +145,8 @@ export class NotificationService {
       title: notification.title,
       body: notification.body,
       refType: notification.refType,
-      refId: notification.refId
+      refId: notification.refId,
+      refCode: notification.refCode
     })
   }
 

@@ -17,7 +17,7 @@ Speprove backend: a Node.js + Express 5 + TypeScript modular monolith for an IEL
 
 ## Architecture
 
-Request flow: Express router → middlewares (rate limiter, auth, Zod `validateMiddleware`) → controller → service → repository → Mongoose. Services push long-running work onto BullMQ queues (`src/core/queue`). Workers (the consumers in `src/modules/assessment/jobs/`, `src/modules/practice/jobs/` and `src/modules/notification/jobs/`, built on `src/core/queue/base.consumer.ts`) process those jobs and send progress to clients through Socket.io (`src/core/realtime`). `src/index.ts` boots in this order: queues first, then Bull Board, workers, HTTP. Shutdown stops the workers first.
+Request flow: Express router → middlewares (rate limiter, auth, Zod `validateMiddleware`) → controller → service → repository → Mongoose. Services push long-running work onto BullMQ queues (`src/core/queue`). Workers (the consumers in `src/modules/assessment/jobs/`, `src/modules/practice/jobs/`, `src/modules/notification/jobs/` and `src/modules/staff-alert/jobs/`, built on `src/core/queue/base.consumer.ts`) process those jobs and send progress to clients through Socket.io (`src/core/realtime`). `src/index.ts` boots in this order: queues first, then Bull Board, workers, HTTP. Shutdown stops the workers first.
 
 Each `src/modules/<name>/` packages its own model, repository, service, controller, route, validation, DTO, mapper and DI file. The duties of each layer, dependency injection and how to add a module are in `docs/07-development-guides/02-layers-and-modules.md`. Import alias: `~/*` → `src/*`.
 

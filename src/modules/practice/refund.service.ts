@@ -52,7 +52,7 @@ export class RefundService {
 
     if (failed) {
       this.notifier.attempt(failed)
-      await this.safeNotify('attempt', failed.id, failed.userId)
+      await this.safeNotify(failed.id, () => this.notifier.refunded('attempt', failed.id, failed.userId))
     }
     return failed
   }
@@ -101,16 +101,20 @@ export class RefundService {
 
     if (stopped) {
       this.notifier.mockTest(stopped)
-      if (stopped.refundedAt) await this.safeNotify('mock_test', stopped.id, stopped.userId)
+      await this.safeNotify(stopped.id, () =>
+        isLevelTest(stopped.type)
+          ? this.notifier.levelTestFailed(stopped)
+          : this.notifier.refunded('mock_test', stopped.id, stopped.userId)
+      )
     }
     return stopped
   }
 
-  private async safeNotify(refType: 'attempt' | 'mock_test', refId: string, userId: string): Promise<void> {
+  private async safeNotify(refId: string, notify: () => Promise<void>): Promise<void> {
     try {
-      await this.notifier.refunded(refType, refId, userId)
+      await notify()
     } catch (error) {
-      logger.warn(`[refund] notification failed for ${refType} ${refId}`, error)
+      logger.warn(`[refund] notification failed for ${refId}`, error)
     }
   }
 }

@@ -37,6 +37,11 @@ export class GroupRepository extends BaseRepository<GroupType> implements IGroup
     return new Map(rows.map((row) => [String(row._id), row.count]))
   }
 
+  public async findIdsByPermission(permissionId: string): Promise<string[]> {
+    const groups = await this.findMany({ permissionIds: permissionId }, { select: '_id', limit: MAX_READ })
+    return groups.map((group) => group.id)
+  }
+
   public async findByName(name: string, excludeId?: string): Promise<Entity<GroupType> | null> {
     const filter: QueryFilter<GroupType> = excludeId ? { name, _id: { $ne: excludeId } } : { name }
     return await this.findOne(filter)

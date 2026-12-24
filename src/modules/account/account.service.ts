@@ -103,6 +103,11 @@ export class AccountService {
     return ids
   }
 
+  /** The accounts that can sign in and hold the permission. */
+  public async findStaffIds(permission: string): Promise<string[]> {
+    return await this.accountRepository.findStaffIds(await this.groupService.findIdsByPermission(permission))
+  }
+
   public async findByEmail(email: string): Promise<Entity<AccountType> | null> {
     return await this.accountRepository.findByEmail(email)
   }

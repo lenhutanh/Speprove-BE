@@ -1,6 +1,6 @@
 # Notification: Tasks (Backend)
 
-> Repository: `speprove-be`. Requirements: [requirements.md](./requirements.md) (AC1–AC7). Design: [design.md](./design.md).
+> Repository: `speprove-be`. Requirements: [requirements.md](./requirements.md) (AC1–AC12). Design: [design.md](./design.md).
 > Status: **Implemented**. Section 4 of the design lists what changed after review.
 
 ---
@@ -14,3 +14,5 @@
 | [x]  | 5   | Implement `NotificationService` (`sendOtp`, `notifyUser`, list/unreadCount/markRead/markAllRead, register/remove device token), `NotificationController`, `notification.route.ts`, `notification.di.ts`, and `src/modules/notification/public.ts`; mount `/notification` in `src/main/routes.ts`, register DI & consumer in `src/main/container.ts` / `src/main/workers.ts`                             | AC1, AC3, AC4, AC5 |
 | [x]  | 6   | Update `auth.service.ts` and `auth-password.service.ts` to call `NotificationService.sendOtp` via `~/modules/notification/public`, remove legacy `mail.*` files and `TOKENS.IMailService` from `src/core/di/di.constants.ts`, and wire `NotificationService.notifyUser` into `PaymentService` on confirmed payment success                                                                              | AC1, AC3           |
 | [x]  | 7   | Add unit & integration tests (Notification CRUD/pagination, anti-IDOR `404` on other user's `:id`, `idempotencyKey`, `device-token` upsert/rotation/delete, `NotificationConsumer` dead-token cleanup & `UnrecoverableError`, timeout/circuit breaker/`BrokenCircuitError` retry, `notifyUser` fallback, `auth` OTP via `NotificationService`); run `pnpm lint`, `pnpm build`, `pnpm deps`, `pnpm test` | AC1–AC7            |
+
+Later additions: AC8 to AC12 (words for level tests, staff alerts) are implemented; tests in `tests/integration/staff-alert/` and `tests/integration/notification/assessment-notification.test.ts`.

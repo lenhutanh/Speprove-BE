@@ -107,6 +107,24 @@ describe('billing payment reconcile job', () => {
     expect((await Payment.findById(waiting._id))?.status).toBe(PAYMENT_STATUS.PENDING)
   })
 
+  it('keeps what PayOS received while it is less than the price, and drops it once the payment is paid', async () => {
+    const account = await createAccount(0)
+    const payment = await pendingPayment(account._id, 1700000000105, 2 * 60 * SECOND)
+    provider.answers.set(1700000000105, remote(PROVIDER_PAYMENT_STATUS.PENDING, 20000))
+
+    await payments.reconcilePending(clock)
+    expect(await Payment.findById(payment._id).lean()).toMatchObject({
+      status: PAYMENT_STATUS.PENDING,
+      amountPaid: 20000
+    })
+
+    provider.answers.set(1700000000105, remote(PROVIDER_PAYMENT_STATUS.PAID))
+    await payments.reconcilePending(clock)
+    const paid = await Payment.findById(payment._id).lean()
+    expect(paid).toMatchObject({ status: PAYMENT_STATUS.SUCCESS, bankReferences: ['bank-1700000000105'] })
+    expect(paid).not.toHaveProperty('amountPaid')
+  })
+
   it('[AC4] reads at most 20 payments in a run, the oldest first', async () => {
     const account = await createAccount(0)
     for (let index = 0; index < RECONCILE.BATCH_SIZE + 5; index++) {

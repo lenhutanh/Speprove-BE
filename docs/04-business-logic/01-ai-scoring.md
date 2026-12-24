@@ -79,7 +79,7 @@ sequenceDiagram
 | `mock-test:updated` | The test became `COMPLETED` or `FAILED`                             | `mockTestId`, `status`                                                     | `account/_components/mock-test-history-tab.tsx`   |
 
 4.1. Events go to the `userId` room. `Notifier` (`src/modules/practice/notifier.service.ts`) is the only user of `SocketService` in `practice`. The constants are `SOCKET_EVENTS` in `src/modules/practice/practice.constants.ts`, and the FE keeps a copy in `src/constants/constants.ts`. The two must stay in sync.
-4.2. Two persistent notifications (module `notification`, no email): `MOCK_TEST_COMPLETED` when a test becomes `COMPLETED`, and `ASSESSMENT_FAILED_REFUNDED` when a refund is paid. Their idempotency keys (`mock-test-completed:<id>`, `refund:<refType>:<id>`) make a repeated job or reconciler run notify once. A failing notification never undoes a status or a refund. A finished practice attempt and a single mock answer create none.
+4.2. Three persistent notifications (module `notification`, no email): `MOCK_TEST_COMPLETED` when a test becomes `COMPLETED` (a level test has its own words), `ASSESSMENT_FAILED_REFUNDED` when a refund is paid, and `LEVEL_TEST_FAILED` when a free level test fails, which can be taken again. Their idempotency keys (`mock-test-completed:<id>`, `refund:<refType>:<id>`, `level-test-failed:<id>`) make a repeated job or reconciler run notify once. A failing notification never undoes a status or a refund. A finished practice attempt and a single mock answer create none.
 
 ## 5. Failures, retries and refunds
 

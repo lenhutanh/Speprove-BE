@@ -72,9 +72,15 @@ Refactor `src/modules/notification/` into a clean multi-channel notification mod
 - **AC5.** Device Tokens & FCM Push: `POST /notification/device-token` validates `platform` (`ANDROID` | `WEB`) and upserts cleanly (handling `deviceId` rotation and account switch); `DELETE /notification/device-token` removes the token for the current user. `SEND_PUSH` delivers via `FcmPushProvider`, deletes unregistered/invalid tokens from DB without retrying, and no-ops safely when Firebase env vars are absent.
 - **AC6.** Resilience: External provider calls enforce explicit timeouts, classify permanent vs transient errors via `UnrecoverableError`, and trip a circuit breaker on repeated transient outages without crashing the API or worker process.
 - **AC7.** Quality Gates: `pnpm lint`, `pnpm build`, `pnpm deps`, and `pnpm test` pass.
+- **AC8.** WHEN a level test (placement or milestone) is scored or its scoring fails, THEN the learner is notified in words of its own; a failed one says that it can be taken again for free.
+- **AC9.** WHEN a payment is still pending 1 hour after its expiry, or has expired while PayOS received less than the price, THEN every active account with `PAYMENT:LIST` is notified, with the order code, the learner and the money.
+- **AC10.** WHEN 5 scorings fail in a row, THEN every active account with `ATTEMPT:LIST` is notified once for that row; the answers of one mock test count once, and a scored answer ends the row.
+- **AC11.** WHEN the running quarter has no published set, THEN every active account with `FORECAST:LIST` is notified once per quarter.
+- **AC12.** A staff alert is checked every 5 minutes; a failing check does not stop the others, and nobody gets the same alert twice.
 
 ## 4. Out of Scope
 
 - Frontend UI components (notification bell/list on `speprove-fe`).
 - Cross-process Socket.io emitter (`@socket.io/redis-emitter` for `ROLE=worker`, tracked separately).
-- Per-user notification preference settings and admin broadcast APIs.
+- Per-user notification preference settings and admin broadcast APIs (`system_announcement` stays unused).
+- A notification for a scored practice answer: there are many a day, and the open page already gets the socket event.

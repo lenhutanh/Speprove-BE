@@ -75,6 +75,9 @@ export type AttemptLeaderboardDto = {
   createdAt: Date
 }
 
+/** Failed scorings in a row; `startId` stays the same for as long as the row lasts */
+export type FailureStreakDto = { startId: string; count: number }
+
 export type AttemptStatsDto = {
   learners: Compared
   returnRate: { current: number | null; previous: number | null }

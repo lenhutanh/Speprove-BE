@@ -134,6 +134,11 @@ export class GroupService {
     return await this.groupRepository.count({ permissionIds: permissionId })
   }
 
+  public async findIdsByPermission(code: string): Promise<string[]> {
+    const permission = await this.permissionRepository.findOne({ code })
+    return permission ? await this.groupRepository.findIdsByPermission(permission.id) : []
+  }
+
   public async grantToAdmin(permissionId: string): Promise<void> {
     await this.groupRepository.updateOne({ name: GROUP_NAME.ADMIN }, { $addToSet: { permissionIds: permissionId } })
   }

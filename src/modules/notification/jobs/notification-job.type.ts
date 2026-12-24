@@ -14,5 +14,6 @@ export interface SendPushJobData {
   body: string
   refType?: NotificationRefType
   refId?: string
+  refCode?: string
   fids?: string[]
 }

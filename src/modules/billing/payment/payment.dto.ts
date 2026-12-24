@@ -43,4 +43,8 @@ export type PaymentRecheckDto = {
   provider: { status: ProviderPaymentStatus; amountPaid: number } | null
 }
 
+export type OpenPaymentDto = { id: string; userId: string; orderCode: number; amount: number; amountPaid: number }
+
+export type PaymentsToHandleDto = { overdue: OpenPaymentDto[]; underpaid: OpenPaymentDto[] }
+
 export type PaymentStatsDto = { revenue: Compared; days: DayRevenue[]; overdue: number }

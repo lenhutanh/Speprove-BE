@@ -1,10 +1,12 @@
 import { QueryFilter, Types } from 'mongoose'
 import { countIf } from '~/core/persistence/aggregation.util'
 import { BaseRepository } from '~/core/persistence/base.repository'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page, searchCondition } from '~/core/persistence/list'
 import { Compared, Period } from '~/core/utils/period.util'
 import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
+import { ACCOUNT_STATUS } from './account.constants'
 import { Account, AccountType } from './account.model'
 import { IAccountRepository } from './account.repository.interface'
 import { AccountListQuery } from './account.type'
@@ -85,6 +87,14 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
     const filter = searchCondition(ACCOUNT_LIST, search) as QueryFilter<AccountType> | null
     if (!filter) return []
     const accounts = await this.findMany(filter, { select: '_id', limit, includeSoftDeleted: true })
+    return accounts.map((account) => account.id)
+  }
+
+  public async findStaffIds(groupIds: string[]): Promise<string[]> {
+    const accounts = await this.findMany(
+      { status: ACCOUNT_STATUS.ACTIVE, $or: [{ groupId: { $in: groupIds } }, { isSuperAdmin: true }] },
+      { select: '_id', limit: MAX_READ }
+    )
     return accounts.map((account) => account.id)
   }
 

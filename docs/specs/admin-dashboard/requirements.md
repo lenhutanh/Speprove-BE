@@ -48,7 +48,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 
 ### 5.1. Both pages
 
-- **AC1.** [FE] On Dashboard, the period is 7, 30 or 90 days, 30 by default, and is held in the address; any other value falls back to 30. On Phân tích học tập, the scope is a published or archived forecast (defaulting to the latest published forecast) and is held in the address.
+- **AC1.** [FE] On Dashboard, the period is 7, 30 or 90 days, 7 by default, and is held in the address; any other value falls back to 7. On Phân tích học tập, the scope is a published or archived forecast (defaulting to the latest published forecast) and is held in the address.
 - **AC2.** [BE] A day starts and ends at midnight in Vietnam time, for the edges of a period and for the days of the chart.
 - **AC3.** [BE][FE] The backend answers the value of the period and of the previous one, and the page shows the change: in percent for amounts and counts, in points for the return rate. WHEN the previous value is 0 THEN there is no change, not an infinite one.
 - **AC4.** [FE] Each block has its own loading, empty and error state with a retry. A block that fails does not hide the others.
