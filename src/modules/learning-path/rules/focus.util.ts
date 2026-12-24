@@ -1,11 +1,11 @@
 import type { PartKind } from '~/modules/content/public'
 import { CRITERIA, Criterion, roundToHalf, ScoredAnswerDto } from '~/modules/practice/public'
 import { BAND_GAP_TO_SUGGEST, FOCUS_WEEKS_MAX, LEVEL_SOURCE, RECENT_ANSWERS } from '../learning-path.constants'
-import type { Focus, Level } from '../learning-path.type'
+import type { Criteria, Focus, Level } from '../learning-path.type'
 
 const PARTS: readonly PartKind[] = [1, 2, 3]
 
-const averageOf = (values: (number | null)[]): number | null => {
+export const averageOf = (values: (number | null)[]): number | null => {
   const known = values.filter((value): value is number => value !== null)
   return known.length > 0 ? known.reduce((sum, value) => sum + value, 0) / known.length : null
 }
@@ -15,6 +15,11 @@ const lowest = <T extends { average: number }>(items: T[]): T | undefined =>
 
 export const averageBand = (answers: ScoredAnswerDto[]): number | null =>
   averageOf(answers.map((answer) => answer.summary.overall))
+
+export const averageCriteria = (answers: ScoredAnswerDto[]): Criteria =>
+  Object.fromEntries(
+    CRITERIA.map((criterion) => [criterion, averageOf(answers.map((answer) => answer.summary[criterion]))])
+  ) as Criteria
 
 /** `lastFocuses` are the focus criteria of the weeks before, newest first. */
 export const pickFocus = (

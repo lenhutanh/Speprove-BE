@@ -3,6 +3,7 @@ import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { logger } from '~/core/logging/logger'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import type { Entity } from '~/core/persistence/entity.util'
 import type { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
@@ -29,7 +30,7 @@ import type {
   GetTopAttemptQueryType,
   GetWordAudioQueryType
 } from './attempt.type'
-import { buildQuestionPrompt, toSnapshot } from './attempt.util'
+import { buildQuestionPrompt, isWordless, toSnapshot } from './attempt.util'
 import { ATTEMPT_LIST } from './attempt.validation'
 import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
@@ -246,6 +247,18 @@ export class AttemptService {
 
   public async findByMockTestId(mockTestId: string) {
     return await this.attemptRepository.findMany({ mockTestId }, { sort: { order: 1 }, limit: 50 })
+  }
+
+  public async countWordless(mockTestIds: string[]): Promise<Map<string, number>> {
+    const attempts = await this.attemptRepository.findMany(
+      { mockTestId: { $in: mockTestIds } },
+      { select: 'mockTestId summary.transcriptPreview', limit: MAX_READ }
+    )
+    const counts = new Map(mockTestIds.map((id) => [id, 0]))
+    for (const { mockTestId, summary } of attempts) {
+      if (mockTestId && isWordless(summary)) counts.set(mockTestId, (counts.get(mockTestId) ?? 0) + 1)
+    }
+    return counts
   }
 
   public async getAttemptsByMockTestId(mockTestId: string): Promise<AttemptResponseDto[]> {

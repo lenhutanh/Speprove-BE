@@ -1,5 +1,8 @@
+import { vietnamDate } from '~/core/utils/period.util'
 import {
   aggregateResult,
+  CRITERIA,
+  Criterion,
   LEVEL_TEST_TYPE,
   LevelTestDto,
   LevelTestKind,
@@ -9,13 +12,19 @@ import {
 } from '~/modules/practice/public'
 import {
   BAND,
+  DAYS_PER_WEEK,
   LEVEL_SOURCE,
   LevelSource,
+  NEWS_TYPE,
+  REWARD_POINTS,
   SILENT_TESTS_MAX,
   TEST_OUTCOME,
   TestOutcome
 } from '../learning-path.constants'
-import type { Level, PathState } from '../learning-path.type'
+import type { Level, MilestoneReward, PathNews, PathState } from '../learning-path.type'
+import { daysBetween } from './day.util'
+import { bandsBetween, isMilestoneTestOpen } from './milestone.util'
+import { addNews } from './progress.util'
 import { missingSampleParts } from './week.util'
 
 type Measured = Pick<MockTestResultDto, 'overall' | 'average' | 'fluency' | 'pronunciation' | 'lexical' | 'grammar'>
@@ -61,7 +70,7 @@ export const readSample = (answers: ScoredAnswerDto[], now: Date) => {
   return { missing, level }
 }
 
-const isSilent = (test: LevelTestDto): boolean => test.wordless * 2 >= test.answers
+export const isSilent = (test: LevelTestDto): boolean => test.wordless * 2 >= test.answers
 
 const closeTest = (path: PathState, test: LevelTestDto, outcome: TestOutcome, at: Date): PathState => ({
   ...path,
@@ -71,29 +80,84 @@ const closeTest = (path: PathState, test: LevelTestDto, outcome: TestOutcome, at
   placementDone: path.placementDone || (outcome === TEST_OUTCOME.COUNTED && test.kind === LEVEL_TEST_TYPE.PLACEMENT)
 })
 
-/** Reads the open test. `level` is set when a placement test has measured one. */
-export const settleTest = (
-  path: PathState,
-  test: LevelTestDto | null,
-  now: Date
-): { path: PathState; level: Level | null } => {
-  if (!path.activeTestId) return { path, level: null }
-  if (!test) return { path: { ...path, activeTestId: null }, level: null }
+type Settled = { path: PathState; level: Level | null; reward: MilestoneReward | null }
 
-  const at = test.finishedAt ?? now
-  if (test.status === MOCK_TEST_STATUS.FAILED) {
-    return { path: closeTest(path, test, TEST_OUTCOME.FAILED, now), level: null }
+const grownMost = (before: Level, after: Level): Criterion | null => {
+  const gains = CRITERIA.flatMap((criterion) => {
+    const [from, to] = [before[criterion], after[criterion]]
+    return from === null || to === null ? [] : [{ criterion, gain: to - from }]
+  })
+  const [best] = gains.sort((a, b) => b.gain - a.gain)
+  return best && best.gain > 0 ? best.criterion : null
+}
+
+const passMilestone = (path: PathState, before: Level, level: Level, testId: string): Settled => {
+  const { rewardedBands, current } = path
+  const isReached = (band: number) => band > before.overall && band <= level.overall
+  const reached = bandsBetween(before.overall, level.overall)
+  const isRewarded = reached.some((band) => !rewardedBands.includes(band))
+  const day = vietnamDate(level.at)
+  const news: PathNews = {
+    key: testId,
+    type: NEWS_TYPE.MILESTONE_PASSED,
+    points: isRewarded ? REWARD_POINTS.MILESTONE : 0,
+    at: level.at,
+    passed: {
+      from: before.overall,
+      to: level.overall,
+      weeks: Math.max(1, Math.round(daysBetween(current?.startedAt ?? day, day) / DAYS_PER_WEEK)),
+      sessions: current?.sessionsDone ?? 0,
+      criterion: grownMost(before, level)
+    }
   }
-  if (test.status !== MOCK_TEST_STATUS.COMPLETED || !test.result) return { path, level: null }
-  if (isSilent(test)) return { path: closeTest(path, test, TEST_OUTCOME.SILENT, at), level: null }
   return {
-    path: closeTest(path, test, TEST_OUTCOME.COUNTED, at),
-    level: measuredLevel(test.result, LEVEL_SOURCE.PLACEMENT, at)
+    level,
+    reward: isRewarded ? { testId, band: level.overall } : null,
+    path: {
+      ...path,
+      milestones: path.milestones.map((milestone) =>
+        !milestone.passedAt && isReached(milestone.band) ? { ...milestone, passedAt: level.at } : milestone
+      ),
+      rewardedBands: [...new Set([...rewardedBands, ...reached])],
+      news: addNews(path.news, news)
+    }
   }
 }
 
+/** A lower result never takes the learner down: the milestone goes on and a new test opens later. */
+const settleMilestone = (path: PathState, level: Level, testId: string): Settled => {
+  if (path.level && level.overall > path.level.overall) return passMilestone(path, path.level, level, testId)
+  const current = path.current && { ...path.current, waitFrom: vietnamDate(level.at), minutesDone: 0 }
+  return { path: { ...path, current }, level: null, reward: null }
+}
+
+/** Reads the open test. `level` is set when the test has measured a new one. */
+export const settleTest = (path: PathState, test: LevelTestDto | null, now: Date): Settled => {
+  const nothing = { level: null, reward: null }
+  if (!path.activeTestId) return { path, ...nothing }
+  if (!test) return { path: { ...path, activeTestId: null }, ...nothing }
+
+  const at = test.finishedAt ?? now
+  if (test.status === MOCK_TEST_STATUS.FAILED) {
+    return { path: closeTest(path, test, TEST_OUTCOME.FAILED, now), ...nothing }
+  }
+  if (test.status !== MOCK_TEST_STATUS.COMPLETED || !test.result) return { path, ...nothing }
+  if (isSilent(test) && path.silentTests < SILENT_TESTS_MAX) {
+    return { path: closeTest(path, test, TEST_OUTCOME.SILENT, at), ...nothing }
+  }
+
+  const closed = closeTest(path, test, TEST_OUTCOME.COUNTED, at)
+  if (test.kind === LEVEL_TEST_TYPE.MILESTONE) {
+    return settleMilestone(closed, measuredLevel(test.result, LEVEL_SOURCE.MILESTONE, at), test.id)
+  }
+  return { path: closed, level: measuredLevel(test.result, LEVEL_SOURCE.PLACEMENT, at), reward: null }
+}
+
+type OfferInput = { path: PathState; recentAnswers: ScoredAnswerDto[]; today: string }
+
 /** The free test the learner can start now. */
-export const testToOffer = (path: PathState): LevelTestKind | null => {
+export const testToOffer = ({ path, recentAnswers, today }: OfferInput): LevelTestKind | null => {
+  if (isMilestoneTestOpen(path, recentAnswers, today)) return LEVEL_TEST_TYPE.MILESTONE
   const canPlace =
     !path.placementDone && path.level?.source !== LEVEL_SOURCE.MILESTONE && path.silentTests < SILENT_TESTS_MAX
   return canPlace ? LEVEL_TEST_TYPE.PLACEMENT : null

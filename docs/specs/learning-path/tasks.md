@@ -68,20 +68,20 @@
 
 ### 8. Backend
 
-- [ ] 8.1. `rules/milestone.util.ts`: opening by date and study time, early opening, wait after a lower result (AC25, AC39, AC40). `test`: next to the file
-- [ ] 8.2. Sync and `POST /test` for the milestone test: passed, lower, several milestones at once, target reached, reward once per band (AC41, AC43, AC44). `test`: `tests/integration/learning-path/milestone-test.test.ts`
-- [ ] 8.3. `AssessmentService.getFluencyMetrics` and `GET /progress` (AC30). `test`: `tests/integration/learning-path/progress.test.ts`
-- [ ] 8.4. `GET /week` in pages (AC50). `test`: `tests/integration/learning-path/history.test.ts`
+- [x] 8.1. `rules/milestone.util.ts`: opening by date and study time, early opening, wait after a lower result (AC25, AC39, AC40). `test`: next to the file
+- [x] 8.2. Sync and `POST /test` for the milestone test: passed, lower, several milestones at once, target reached, reward once per band (AC41, AC43, AC44). `test`: `tests/integration/learning-path/milestone-test.test.ts`
+- [x] 8.3. `AssessmentService.getFluencyMetrics` and `GET /progress` (AC30). `test`: `tests/integration/learning-path/progress.test.ts`
+- [x] 8.4. `GET /week` in pages (AC50). `test`: `tests/integration/learning-path/history.test.ts`
 
 ### 9. Frontend
 
-- [ ] 9.1. Open test notice, milestones on the journey, congratulation screen (AC40, AC41, AC45). `test`: `open-test-card.test.tsx`
-- [ ] 9.2. Progress tab (AC30). `test`: `progress-view.test.tsx`, with too little data
-- [ ] 9.3. History tab, with the link to the detail of an answer (AC50). `test`: `history-view.test.tsx`
+- [x] 9.1. Open test notice, milestones on the journey, congratulation screen (AC40, AC41, AC45). `test`: `learning-path-view.test.tsx`
+- [x] 9.2. Progress tab (AC30). `test`: `progress-view.test.tsx` and `progress.util.test.ts`, with too little data
+- [x] 9.3. History tab, with the link to the detail of an answer (AC50). `test`: `progress-view.test.tsx`
 
 ### 10. Check of Delivery 3
 
-- [ ] 10.1. Gates of section 12. Documents: test plan, endpoint index, index (AC36)
+- [x] 10.1. Gates of section 12. Documents: test plan, endpoint index, index (AC36)
 - [ ] 10.2. `manual`: pass and miss a milestone test (dates moved in a local database), read the progress and an old week
 
 ## 11. Owner
@@ -92,8 +92,8 @@
 
 ## 12. Gates
 
-- [ ] 12.1. BE: `pnpm check`, `pnpm test`, `pnpm deps`, `pnpm build`
-- [ ] 12.2. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
+- [x] 12.1. BE: `pnpm check`, `pnpm test`, `pnpm deps`, `pnpm build`
+- [x] 12.2. FE: `pnpm lint`, `pnpm type-check`, `pnpm test:run`, `pnpm build`
 - [ ] 12.3. All cases of AC34 have a test; final summary mapped to the acceptance criteria
 
 ## 13. Decisions Made During the Run
@@ -109,3 +109,8 @@ Listed here for the owner to confirm.
 - 13.7. A level test is drafted first and saved after that, because MongoDB does not allow parallel reads in a transaction (design 2.5.2).
 - 13.8. While a placement test is open, its own answers do not count for the level sample, so the level does not change twice.
 - 13.9. The first week is shortened to the balance also when the learner changes the goal in that week.
+- 13.10. A milestone test counts as passed when its result is above the current level. One without words does not count, up to 3 times; after that it counts as a lower result.
+- 13.11. A test that passes several milestones at once pays one reward of 50 credits, and all those bands count as rewarded.
+- 13.12. The history leaves out the starter sessions that were not done, because the real path took their place.
+- 13.13. The average of the last 10 scored answers is the last column of the table on the progress page; the drawing had no place for it.
+- 13.14. A result in the history opens the answer in a dialog, so it also works when the question has left the forecast.

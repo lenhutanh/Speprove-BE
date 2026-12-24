@@ -1,4 +1,5 @@
 import { singleton } from 'tsyringe'
+import type { Entity } from '~/core/persistence/entity.util'
 import { MOCK_TEST_STATUS } from '~/modules/practice/public'
 import {
   DAY_STATE,
@@ -8,14 +9,25 @@ import {
   PATH_PHASE,
   PATH_STAGE,
   REWARD_POINTS,
+  SESSION_STATE,
+  SessionState,
   TASK_TYPE,
   TEST_OUTCOME,
-  TEST_STATE
+  TEST_STATE,
+  WEEK_KIND
 } from './learning-path.constants'
-import type { LearningPathDto, PathLevelDto, PathSessionDto, PathTaskDto, PathWeekDto } from './learning-path.dto'
+import type {
+  LearningPathDto,
+  PathLevelDto,
+  PathSessionDto,
+  PathTaskDto,
+  PathWeekDto,
+  WeekHistoryDto
+} from './learning-path.dto'
 import type { Level, PathPrices, PathSession, PathTask, WeekState } from './learning-path.type'
+import type { LearningWeekType } from './learning-week.model'
 import type { SyncedPath } from './path-sync.service'
-import { addDays } from './rules/day.util'
+import { addDays, daysBetween } from './rules/day.util'
 import { suggestBand } from './rules/focus.util'
 import { rangeOf, testToOffer } from './rules/level-test.util'
 import { bandsBeforeExam } from './rules/milestone.util'
@@ -87,6 +99,32 @@ export class LearningPathMapper {
     }
   }
 
+  public toHistory(week: Entity<LearningWeekType>, prices: PathPrices, { path, today }: SyncedPath): WeekHistoryDto {
+    const { id, kind, startDate, band, focus, sessions } = week
+    const endDate = addDays(startDate, DAYS_PER_WEEK - 1)
+    const isOver = endDate < today
+    const isStarter = kind === WEEK_KIND.STARTER
+    return {
+      id,
+      kind,
+      number: isStarter ? null : daysBetween(path.startDate, startDate) / DAYS_PER_WEEK + 1,
+      startDate,
+      endDate,
+      band,
+      focus,
+      sessions: sessions
+        .map((session) => ({ ...this.toSession(session, prices), state: this.toSessionState(session, isOver) }))
+        // The real path took the place of the starter sessions that were left
+        .filter(({ state }) => !isStarter || state === SESSION_STATE.DONE || state === SESSION_STATE.STARTED)
+    }
+  }
+
+  private toSessionState({ doneAt, tasks }: PathSession, isOver: boolean): SessionState {
+    if (doneAt) return SESSION_STATE.DONE
+    if (tasks.some((task) => task.doneAt)) return SESSION_STATE.STARTED
+    return isOver ? SESSION_STATE.MISSED : SESSION_STATE.OPEN
+  }
+
   private toLevel({ overall, average, source, fluency, pronunciation, lexical, grammar }: Level): PathLevelDto {
     const isMeasured = average !== null
     return {
@@ -110,7 +148,8 @@ export class LearningPathMapper {
     }
   }
 
-  private toTest({ path, openTest }: SyncedPath): LearningPathDto['test'] {
+  private toTest(synced: SyncedPath): LearningPathDto['test'] {
+    const { path, openTest } = synced
     if (openTest) {
       const isScoring = openTest.status === MOCK_TEST_STATUS.PROCESSING
       return {
@@ -119,10 +158,11 @@ export class LearningPathMapper {
         mockTestId: openTest.id
       }
     }
-    const kind = testToOffer(path)
+    const kind = testToOffer(synced)
     if (!kind) return null
 
-    const last = path.lastTest?.outcome === TEST_OUTCOME.COUNTED ? null : path.lastTest
+    const isRepeat = path.lastTest?.kind === kind && path.lastTest.outcome !== TEST_OUTCOME.COUNTED
+    const last = isRepeat ? path.lastTest : null
     const state = last?.outcome === TEST_OUTCOME.FAILED ? TEST_STATE.FAILED : TEST_STATE.SILENT
     return { kind, state: last ? state : TEST_STATE.AVAILABLE, mockTestId: last?.id ?? null }
   }

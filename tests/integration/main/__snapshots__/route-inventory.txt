@@ -42,6 +42,8 @@ GET /api/v1/group
 GET /api/v1/group/:id
 GET /api/v1/learning-path/me
 GET /api/v1/learning-path/pace-options
+GET /api/v1/learning-path/progress
+GET /api/v1/learning-path/week
 GET /api/v1/mock-test
 GET /api/v1/mock-test/:id
 GET /api/v1/mock-test/:id/current-question

@@ -4,6 +4,8 @@ import { vietnamDate } from '~/core/utils/period.util'
 import type { SaveGoalBodyType } from '~/modules/learning-path/learning-path.type'
 import { LearningPathService } from '~/modules/learning-path/learning-path.service'
 import type { LearningPathDto, PathTaskDto } from '~/modules/learning-path/learning-path.dto'
+import { Account } from '~/modules/account/account.model'
+import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { createAccount } from '../billing/billing.fixtures'
 import { addAnswer } from '../../support/attempts'
 import { harness } from '../../support/practice-harness'
@@ -13,6 +15,10 @@ export const GOAL: SaveGoalBodyType = { targetBand: 6.5, examDate: null, studyDa
 
 export const paths = () => container.resolve(LearningPathService)
 export const newLearner = async (balance = 100) => String((await createAccount(balance))._id)
+
+export const save = (userId: string, overrides: Partial<SaveGoalBodyType> = {}) =>
+  paths().saveGoal(userId, { ...GOAL, ...overrides })
+export const balanceOf = async (userId: string) => (await Account.findById(userId).lean())!.balance
 
 /** Moves the clock to a time of a day in Vietnam. */
 export const travelTo = (day: string, time = '09:00:00') =>
@@ -46,4 +52,25 @@ export const finishSession = async (userId: string, summary: object = {}): Promi
   }
   path = await paths().getMine(userId)
   return path
+}
+
+export const finishTest = async (mockTestId: string, status: 'COMPLETED' | 'FAILED', overall = 5.5) => {
+  const bands = { overall, average: overall, fluency: 5, pronunciation: 6, lexical: 5.5, grammar: 5.5 }
+  const result = status === 'COMPLETED' ? { ...bands, confidence: 0.8, estimated: false, byPart: [] } : undefined
+  await MockTest.updateOne({ _id: mockTestId }, { $set: { status, finishedAt: new Date(), ...(result && { result }) } })
+}
+
+export const answerTest = async (userId: string, mockTestId: string, wordless: number) => {
+  const { items } = (await MockTest.findById(mockTestId).lean())!
+  for (const [index, { part, questionId }] of items.entries()) {
+    minutesLater(1)
+    await addAnswer(userId, new Date(), {
+      part,
+      questionId,
+      mockTestId,
+      order: index,
+      kind: 'LEVEL_TEST',
+      summary: { transcriptPreview: index < wordless ? '' : 'I do' }
+    })
+  }
 }

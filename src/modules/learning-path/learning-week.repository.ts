@@ -2,8 +2,10 @@ import { UpdateQuery } from 'mongoose'
 import { singleton } from 'tsyringe'
 import { BaseRepository } from '~/core/persistence/base.repository'
 import type { Entity } from '~/core/persistence/entity.util'
-import type { WeekKind } from './learning-path.constants'
+import type { ListRequest, Page } from '~/core/persistence/list'
+import { WEEK_KIND, WeekKind } from './learning-path.constants'
 import type { PathSession, WeekState } from './learning-path.type'
+import { LEARNING_WEEK_LIST } from './learning-path.validation'
 import { LearningWeek, LearningWeekType } from './learning-week.model'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
 
@@ -15,6 +17,11 @@ export class LearningWeekRepository extends BaseRepository<LearningWeekType> imp
 
   public async findLatest(userId: string, kind: WeekKind, limit: number): Promise<Entity<LearningWeekType>[]> {
     return await this.findMany({ userId, kind }, { sort: { startDate: -1 }, limit })
+  }
+
+  public async listHistory(userId: string, query: ListRequest): Promise<Page<Entity<LearningWeekType>>> {
+    const hasDoneTask = { sessions: { $elemMatch: { tasks: { $elemMatch: { doneAt: { $ne: null } } } } } }
+    return await this.list(LEARNING_WEEK_LIST, query, { userId, $or: [{ kind: WEEK_KIND.PATH }, hasDoneTask] })
   }
 
   public async findDoneSessions(userId: string, limit: number): Promise<PathSession[]> {

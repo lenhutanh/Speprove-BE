@@ -141,13 +141,15 @@ What Speprove must do, for whom, and how each statement is checked. Every user s
 
 The full criteria are in the [learning path spec](../specs/learning-path/requirements.md); the main ones are:
 
-| AC      | Criterion                                                                                                   | Evidence                                       |
-| :------ | :---------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| AC-17.1 | `PUT /learning-path/goal` saves the survey in one request; an invalid value answers `422` and saves nothing | `tests/integration/learning-path/api.test.ts`  |
-| AC-17.2 | A known level gives a path with half-band milestones and a first week that the balance can pay              | `tests/integration/learning-path/sync.test.ts` |
-| AC-17.3 | An unknown level gives a starter week; 5 scored answers or a free placement test turn it into the real path | `tests/integration/learning-path/sync.test.ts` |
-| AC-17.4 | A scored answer does its task without any action; a missed session waits until the week ends                | `tests/integration/learning-path/sync.test.ts` |
-| AC-17.5 | A finished step gives 20 credits once, also for parallel requests                                           | `tests/integration/learning-path/sync.test.ts` |
+| AC      | Criterion                                                                                                                | Evidence                                                                                              |
+| :------ | :----------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| AC-17.1 | `PUT /learning-path/goal` saves the survey in one request; an invalid value answers `422` and saves nothing              | `tests/integration/learning-path/api.test.ts`                                                         |
+| AC-17.2 | A known level gives a path with half-band milestones and a first week that the balance can pay                           | `tests/integration/learning-path/sync.test.ts`                                                        |
+| AC-17.3 | An unknown level gives a starter week; 5 scored answers or a free placement test turn it into the real path              | `tests/integration/learning-path/sync.test.ts`                                                        |
+| AC-17.4 | A scored answer does its task without any action; a missed session waits until the week ends                             | `tests/integration/learning-path/sync.test.ts`                                                        |
+| AC-17.5 | A finished step gives 20 credits once, also for parallel requests                                                        | `tests/integration/learning-path/sync.test.ts`                                                        |
+| AC-17.6 | A milestone test at or above the band moves the path on and gives 50 credits, once per band; a lower one keeps the level | `tests/integration/learning-path/milestone-test.test.ts`                                              |
+| AC-17.7 | The learner reads their averages by week and the sessions of every past week                                             | `tests/integration/learning-path/progress.test.ts`, `tests/integration/learning-path/history.test.ts` |
 
 ### 4.4. Account and Credit
 

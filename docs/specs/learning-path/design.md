@@ -52,7 +52,7 @@ New folder `src/modules/learning-path/`, registered in `src/main/container.ts` (
 | `week-planner.service.ts`                                                            | Reads the content and builds the week of today                                                                              |
 | `path-sync.service.ts`                                                               | `sync(userId, request?)`: load, apply the rules, save (2.3)                                                                 |
 | `learning-path.service.ts`                                                           | `getMine`, `saveGoal`, `startTest`, `completeTask`, `getPaceOptions`, `getWeeks`                                            |
-| `learning-progress.service.ts`                                                       | Figures of AC30                                                                                                             |
+| `path-progress.service.ts`                                                           | Figures of AC30                                                                                                             |
 | controller, route, validation, DTO, mapper, DI                                       | As in the other modules                                                                                                     |
 
 The files in `rules/` are pure: they receive the date and a random function, and import no service. They hold every number of the requirements and are tested without a database.
@@ -95,7 +95,7 @@ Order of the steps. Each one works on the state left by the one before.
 1. **Load** the path, the current week, the goal and balance of the account, the last 10 scored answers, and the scored answers since the week was built (since 30 days in `STARTER`).
 2. **Test result.** When `activeTestId` is completed:
    - Placement: at least half of the answers without words → `SILENT`, nothing else changes (AC10). Otherwise its result becomes the level and step 6 builds the path from it.
-   - Milestone: `overall` at or above the band → level, reward (2.6), next milestone. Below → same milestone, `waitFrom` = day of the test, `minutesDone` = 0 (AC41).
+   - Milestone: `overall` above the level (at or above the band) → level, reward (2.6), next milestone. Not above → same milestone, `waitFrom` = day of the test, `minutesDone` = 0 (AC41). A test without words does not count and can be taken again, until there were 3 of them; from then on it counts as a lower result.
    - Failed by the system → `FAILED`, a new test can start (AC9).
 3. **Tasks.** For each question of the week, its scored answers submitted since the week was built are given in time order to its `ANSWER` and `REDO` tasks. A completed mock test of the right type does the `MOCK` task. A session is done when all its tasks are; it adds its minutes to the milestone and one session to the step.
 4. **Step.** Finished → 20 credits and a new step (AC46).
@@ -114,7 +114,7 @@ Order of the steps. Each one works on the state left by the one before.
 - `wait = max(4, ceil(weeks / 2))` weeks.
 - The test opens by date at the start of the last planned week (`startedAt + weeks - 1`), or at `waitFrom + wait` after a lower result.
 - It also needs `minutesDone ≥ ceil(period x studyDays / 2) x minutes`, where the period is `weeks`, or `wait` after a lower result.
-- It opens early when the last 10 scored answers all belong to the milestone, are later than its last test, average at least its band, and 4 weeks have passed since the last test or the start of the path.
+- It opens early when the last 10 scored answers all belong to the milestone, are later than the last test that counted, average at least its band, and 4 weeks have passed since that test or the start of the path.
 - Nothing of this is stored except `startedAt`, `waitFrom` and `minutesDone`, so a new pace needs no correction of stored dates.
 
 2.4.2. **Blocks (AC16, AC17).** A week has `studyDays x blocks of the pace` blocks. Their parts go round 1, 2, 3, starting at the focus part, so every week trains the three parts and the focus part comes first and gets any extra block.
@@ -199,15 +199,15 @@ A question without words gets no `VOCAB` task. With no scored answer yet the foc
 
 All routes need a signed-in learner; none needs a permission.
 
-| Route                                  | Request                                                                                            | Answer                                                                                                                                               |
-| :------------------------------------- | :------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /learning-path/me`                |                                                                                                    | `LearningPathDto`, after a sync                                                                                                                      |
-| `PUT /learning-path/goal`              | `{ targetBand, examDate: 'YYYY-MM-DD' \| null, studyDays: number[], pace, speakingBand?: number }` | `LearningPathDto`. Without `speakingBand` the level does not change                                                                                  |
-| `GET /learning-path/pace-options`      | `?from&target` (bands, optional)                                                                   | `[{ pace, minutes, byDays: { '3': { credits, weeks, totalWeeks }, ... '7': {} } }]`; `totalWeeks` is `null` without `target`                         |
-| `POST /learning-path/test`             |                                                                                                    | `{ mockTestId }`. The server decides the kind: an open milestone test first, else the placement test                                                 |
-| `PUT /learning-path/task/:id/complete` |                                                                                                    | `LearningPathDto`. `409` when the task is not `VOCAB`                                                                                                |
-| `GET /learning-path/progress`          |                                                                                                    | `{ tests[], last10, weeks: [{ startDate, criteria, speechRateWpm, pausesPerMinute }] }`, last 12 weeks                                               |
-| `GET /learning-path/week`              | `?page&limit`                                                                                      | Page of `{ id, kind, startDate, endDate, band, focus, sessions: [{ date, state: 'DONE' \| 'STARTED' \| 'MISSED' \| 'OPEN', tasks }] }`, newest first |
+| Route                                  | Request                                                                                            | Answer                                                                                                                                                         |
+| :------------------------------------- | :------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /learning-path/me`                |                                                                                                    | `LearningPathDto`, after a sync                                                                                                                                |
+| `PUT /learning-path/goal`              | `{ targetBand, examDate: 'YYYY-MM-DD' \| null, studyDays: number[], pace, speakingBand?: number }` | `LearningPathDto`. Without `speakingBand` the level does not change                                                                                            |
+| `GET /learning-path/pace-options`      | `?from&target` (bands, optional)                                                                   | `[{ pace, minutes, byDays: { '3': { credits, weeks, totalWeeks }, ... '7': {} } }]`; `totalWeeks` is `null` without `target`                                   |
+| `POST /learning-path/test`             |                                                                                                    | `{ mockTestId }`. The server decides the kind: an open milestone test first, else the placement test                                                           |
+| `PUT /learning-path/task/:id/complete` |                                                                                                    | `LearningPathDto`. `409` when the task is not `VOCAB`                                                                                                          |
+| `GET /learning-path/progress`          |                                                                                                    | `ProgressDto`, described below                                                                                                                                 |
+| `GET /learning-path/week`              | `?page&limit`                                                                                      | Page of `{ id, kind, number, startDate, endDate, band, focus, sessions: (SessionDto & { state: 'DONE' \| 'STARTED' \| 'MISSED' \| 'OPEN' })[] }`, newest first |
 
 ```ts
 type LearningPathDto = {
@@ -245,7 +245,6 @@ type LearningPathDto = {
   } | null
   journey: {
     milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[]
-    sessionsUntilTest: number | null // delivery 3
   } | null
   tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: string; passed: PassedDto | null }[]
@@ -260,6 +259,10 @@ A finished stop of the road carries its `session`, so a press on it shows the re
 `TaskDto` has the type, part, current price, `done`, the number of words of a `VOCAB` task, the question with the ids the practice page needs, the `attemptId` and the result. A `REDO` also carries the result of its `ANSWER`: the session card shows both. The full comparison of AC31 is in the history tab of the practice page and reads the two newest scored answers to the question, so it also works for the last task of a step and for free practice.
 
 Speech rate and pauses come from a new `AssessmentService.getFluencyMetrics(attemptIds)`, which reads `features.fluency` of the stored analysis (`speechRateWpm`, `pauseRatePerMin`). Answers without them are left out.
+
+`GET /progress` answers `{ tests: [{ id, kind, overall, at }], recent: { answers, criteria } | null, weeks: [{ number, startDate, criteria, speechRateWpm, pausesPerMinute }] }`: the tests that counted, oldest first; the last 10 scored answers with words; the last 12 weeks, counted from the start of the path. A week without data has `null`, never 0. Averages have one decimal.
+
+`GET /week` gives a session the same fields as in `LearningPathDto`, plus `state`. `number` counts from the first week of the path and is `null` for a starter week. A starter week shows only what was done in it, because the real path took the place of the rest; one in which nothing was done is left out.
 
 ## 3. Frontend Changes [FE]
 
@@ -279,8 +282,8 @@ All three are added to `src/routes` and to `privatePaths` in `src/proxy.ts`. "Le
 
 - `onboarding/`: `survey-wizard` (progress bar, back, defaults of AC3, one request at the end), one component per screen, `test-offer`.
 - `home/`: `road` (stops of the step) and `journey-road` (milestones), which share `road-stop`; `today-session`, `week-card`, `goal-card`, `path-notices` (tight exam, open test, suggested level), `starter-view`.
-- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `milestone-passed`, `progress/`, `history/`.
-- `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, `milestone-passed` for a milestone.
+- `goal-dialog` (the fields of the survey in one form, with the figures of `pace-options`), `level-test-result`, `redo-comparison`, `progress/` (`progress-view` with the tabs, `progress-figures`, `path-diary`).
+- `path-news`: shows the news not seen on this device (keys kept in `localStorage`): a message for a step, the full screen `milestone-passed` for a milestone.
 
 The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey and the goal dialog.
 

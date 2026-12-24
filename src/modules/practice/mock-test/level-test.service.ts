@@ -1,6 +1,7 @@
 import { inject, singleton } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import type { CreateInput, Entity } from '~/core/persistence/entity.util'
 import { shuffle } from '~/core/utils/random.util'
 import {
@@ -13,10 +14,11 @@ import {
 } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { AttemptService } from '../attempt/attempt.service'
-import { isWordless, toSnapshot } from '../attempt/attempt.util'
+import { toSnapshot } from '../attempt/attempt.util'
 import {
   isLevelTest,
   LEVEL_TEST_QUESTIONS,
+  LEVEL_TEST_TYPE,
   LevelTestKind,
   MOCK_TEST_STATUS,
   MOCK_TEST_TOKENS
@@ -70,10 +72,23 @@ export class LevelTestService {
   public async getById(id: string): Promise<LevelTestDto | null> {
     const test = await this.mockTestRepository.findById(id)
     if (!test) return null
-    if (test.status !== MOCK_TEST_STATUS.COMPLETED) return this.toDto(test, 0)
+    const [dto] = await this.toDtos([test])
+    return dto
+  }
 
-    const answers = await this.attemptService.findByMockTestId(id)
-    return this.toDto(test, answers.filter((answer) => isWordless(answer.summary)).length)
+  /** The finished tests of a learner, oldest first. */
+  public async listCompleted(userId: string): Promise<LevelTestDto[]> {
+    const tests = await this.mockTestRepository.findMany(
+      { userId, type: { $in: Object.values(LEVEL_TEST_TYPE) }, status: MOCK_TEST_STATUS.COMPLETED },
+      { sort: { finishedAt: 1 }, limit: MAX_READ }
+    )
+    return await this.toDtos(tests)
+  }
+
+  private async toDtos(tests: Entity<MockTestType>[]): Promise<LevelTestDto[]> {
+    const completed = tests.filter((test) => test.status === MOCK_TEST_STATUS.COMPLETED).map((test) => test.id)
+    const wordless = await this.attemptService.countWordless(completed)
+    return tests.map((test) => this.toDto(test, wordless.get(test.id) ?? 0))
   }
 
   private pickQuestionIds(units: CatalogUnitDto[], avoidUnitIds: string[]): string[] {

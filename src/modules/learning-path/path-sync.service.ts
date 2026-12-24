@@ -21,10 +21,18 @@ import {
   WEEK_KIND
 } from './learning-path.constants'
 import type { ILearningPathRepository } from './learning-path.repository.interface'
-import type { Goal, Level, PathState, PathStep, SaveGoalBodyType, WeekState } from './learning-path.type'
+import type {
+  Goal,
+  Level,
+  MilestoneReward,
+  PathState,
+  PathStep,
+  SaveGoalBodyType,
+  WeekState
+} from './learning-path.type'
 import { changedWeeks, toPathState, toWeekState } from './learning-path.util'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
-import { addDays } from './rules/day.util'
+import { addDays, startOfDay } from './rules/day.util'
 import { isSameGoal, isSameSchedule, newPath, replan } from './rules/goal.util'
 import { enteredLevel, readSample, settleTest } from './rules/level-test.util'
 import { applyResults, closeSessions, completeTask, countSessions, finishSteps, newlyDone } from './rules/progress.util'
@@ -49,7 +57,9 @@ type Draft = {
   balance: number
 }
 
-type Changes = { weeks: WeekState[]; finishedSteps: PathStep[] }
+type Changes = { weeks: WeekState[]; finishedSteps: PathStep[]; milestone: MilestoneReward | null }
+
+type Reward = { points: number; refId: string; note: ReturnType<typeof LEDGER_NOTE.stepReward> }
 
 export type SyncedPath = Version & Draft
 
@@ -151,9 +161,10 @@ export class PathSyncService {
         openTest: path.activeTestId ? openTest : null,
         recentAnswers,
         missingParts,
-        balance: account.balance + finishedSteps.length * REWARD_POINTS.STEP
+        balance:
+          account.balance + finishedSteps.length * REWARD_POINTS.STEP + (settled.reward ? REWARD_POINTS.MILESTONE : 0)
       },
-      changes: { weeks: changedWeeks(stored?.week ?? null, recorded, week), finishedSteps }
+      changes: { weeks: changedWeeks(stored?.week ?? null, recorded, week), finishedSteps, milestone: settled.reward }
     }
   }
 
@@ -172,7 +183,7 @@ export class PathSyncService {
   }
 
   private async readLevelSample(userId: string, { activeTestId }: PathState, now: Date) {
-    const since = new Date(`${addDays(vietnamDate(now), -LEVEL_SAMPLE_DAYS)}T00:00:00+07:00`)
+    const since = startOfDay(addDays(vietnamDate(now), -LEVEL_SAMPLE_DAYS))
     const answers = await this.learnerResultService.listScored(userId, { since, withWords: true })
     // The answers of an open test wait for its result, which is a better measure
     return readSample(
@@ -186,7 +197,7 @@ export class PathSyncService {
     userId: string,
     stored: Stored | null,
     { path }: Draft,
-    { weeks, finishedSteps }: Changes,
+    { weeks, finishedSteps, milestone }: Changes,
     { goal }: SyncRequest
   ): Promise<Version | null> {
     const isUnchanged = weeks.length === 0 && isDeepStrictEqual(stored?.path, path)
@@ -197,7 +208,13 @@ export class PathSyncService {
         const version = await this.savePath(userId, stored, path)
         if (!version) return null
         for (const week of weeks) await this.weekRepository.save(userId, week)
-        for (const step of finishedSteps) await this.payStep(userId, step)
+        for (const { id, number } of finishedSteps) {
+          await this.pay(userId, { points: REWARD_POINTS.STEP, refId: id, note: LEDGER_NOTE.stepReward(number) })
+        }
+        if (milestone) {
+          const note = LEDGER_NOTE.milestoneReward(milestone.band)
+          await this.pay(userId, { points: REWARD_POINTS.MILESTONE, refId: milestone.testId, note })
+        }
         if (goal) await this.accountService.updateGoal(userId, goal)
         return version
       })
@@ -216,13 +233,7 @@ export class PathSyncService {
     return isSaved ? { id: stored.id, revision: stored.revision + 1 } : null
   }
 
-  private async payStep(userId: string, step: PathStep): Promise<void> {
-    await this.walletService.grant({
-      userId,
-      points: REWARD_POINTS.STEP,
-      refType: CREDIT_LOG_REF_TYPE.REWARD,
-      refId: step.id,
-      ...LEDGER_NOTE.stepReward(step.number)
-    })
+  private async pay(userId: string, { points, refId, note }: Reward): Promise<void> {
+    await this.walletService.grant({ userId, points, refType: CREDIT_LOG_REF_TYPE.REWARD, refId, ...note })
   }
 }

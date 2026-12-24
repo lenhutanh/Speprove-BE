@@ -7,8 +7,10 @@ import type {
   NewsType,
   Pace,
   PathStage,
+  SessionState,
   TaskType,
-  TestState
+  TestState,
+  WeekKind
 } from './learning-path.constants'
 import type { Criteria, Focus, Goal, PassedMilestone, Schedule, TaskResult } from './learning-path.type'
 import type { RoadStop } from './rules/road.util'
@@ -80,6 +82,35 @@ export type PaceOptionDto = {
   pace: Pace
   minutes: number
   byDays: Record<string, { credits: number; weeks: number; totalWeeks: number | null }>
+}
+
+export type ProgressWeekDto = {
+  /** 1 is the first week of the path */
+  number: number
+  startDate: string
+  /** Null in a week without a scored answer */
+  criteria: Criteria | null
+  speechRateWpm: number | null
+  pausesPerMinute: number | null
+}
+
+export type ProgressDto = {
+  tests: { id: string; kind: LevelTestKind; overall: number; at: Date }[]
+  /** The average of the last 10 scored answers */
+  recent: { answers: number; criteria: Criteria } | null
+  weeks: ProgressWeekDto[]
+}
+
+export type WeekHistoryDto = {
+  id: string
+  kind: WeekKind
+  /** Null for a starter week, which comes before the first week of the path */
+  number: number | null
+  startDate: string
+  endDate: string
+  band: number | null
+  focus: Focus | null
+  sessions: (PathSessionDto & { state: SessionState })[]
 }
 
 export type StartedTestDto = { mockTestId: string }

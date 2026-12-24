@@ -6,6 +6,7 @@ import type { IAttemptAnalysisRepository } from './analysis/attempt-analysis.rep
 import type { IAttemptEvidenceRepository } from './analysis/attempt-evidence.repository.interface'
 import type { AssessmentIssue, Evaluation } from './analysis/evaluation.types'
 import { computeFluencyMetrics } from './features/fluency-metrics.util'
+import type { SpeechFeaturesRecord, TemporalFluencyMetrics } from './features/speech-features.type'
 import type { AssessmentListener, AssessmentResultDto, AssessmentSubmitInput, WordResultDto } from './assessment.dto'
 import { STAGE_STATUS } from './assessment.constants'
 import { ScoringJobData } from './jobs/scoring-job.type'
@@ -88,6 +89,21 @@ export class AssessmentService {
         }
       })
     }
+  }
+
+  /** Answers whose speech could not be measured are left out. */
+  public async getFluencyMetrics(attemptIds: string[]): Promise<Map<string, TemporalFluencyMetrics>> {
+    if (attemptIds.length === 0) return new Map()
+    const analyses = await this.analysisRepository.findMany(
+      { attemptId: { $in: attemptIds } },
+      { select: 'attemptId features.fluency', limit: attemptIds.length }
+    )
+    return new Map(
+      analyses.flatMap(({ attemptId, features }) => {
+        const { fluency } = features as Partial<SpeechFeaturesRecord>
+        return fluency ? [[attemptId, fluency] as const] : []
+      })
+    )
   }
 
   public async getResult(attemptId: string): Promise<AssessmentResultDto | null> {
