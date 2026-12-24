@@ -110,10 +110,17 @@ type ForecastPeriodStatusDto = {
   published: { quarter: number; year: number } | null
 }
 
-type MockTestStatsDto = { type: string; tests: number; completed: number; abandoned: number; failed: number }[]
+type MockTestStatsDto = {
+  type: string
+  tests: number
+  completed: number
+  abandoned: number
+  failed: number
+  averageBand: number | null
+}[]
 ```
 
-`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. `mostUsed`, `leastUsed`, and `coverage` reflect practice attempts (where learners choose the unit), while `lowest`, `average`, `levels`, and `criteria` include both practice and mock attempts of the chosen forecast. A criterion is `null` when no answer has it, as `average` is: an answer can be scored without a pronunciation band. `GET /mock-test/stats` always answers the four types, with zeros.
+`date` is `YYYY-MM-DD` in Vietnam time, one entry for each day of the period, zeros included. `returnRate` is a share from 0 to 1. `mostUsed`, `leastUsed`, and `coverage` reflect practice attempts (where learners choose the unit), while `lowest`, `average`, `levels`, and `criteria` include both practice and mock attempts of the chosen forecast. A criterion is `null` when no answer has it, as `average` is: an answer can be scored without a pronunciation band. `GET /mock-test/stats` always answers the four types, with zeros; `averageBand` is the average of the completed tests that have a band.
 
 ### 2.4. Period
 
@@ -204,40 +211,40 @@ type MockTestStatsDto = { type: string; tests: number; completed: number; abando
 | `/admin`           | None (every admin) | Dashboard         |
 | `/admin/analytics` | `ATTEMPT:LIST`     | Phân tích học tập |
 
-3.1.1. **Dashboard.** The header with the period, the time of the last read and "Làm mới". Then the four cards, the chart with "Cần chú ý" beside it, and "Giao dịch gần đây", which reuses `GET /payment/all`, the columns and the dialog of the payment screen (AC25). A card is a `Card` with the label, the number and a `Badge` with the change, as in `dashboard-01`, without its gradient and footer text.
+3.1.1. **Dashboard.** The header with the time of the last read, "Làm mới số liệu" and the period. Then the four cards, the chart with "Việc cần xem" beside it, and "Giao dịch mới nhất", which reuses `GET /payment/all`, the columns and the dialog of the payment screen (AC25). "Việc cần xem" is `useAttentionItems`, the same list as the bell.
 
-| Block                                                                | Permission     |
-| :------------------------------------------------------------------- | :------------- |
-| Doanh thu, its chart, overdue and recent payments                    | `PAYMENT:LIST` |
-| Tài khoản mới                                                        | `ACCOUNT:LIST` |
-| Người học, Tỷ lệ quay lại, the answers of the chart, failed attempts | `ATTEMPT:LIST` |
+| Block                                                                   | Permission     |
+| :---------------------------------------------------------------------- | :------------- |
+| Doanh thu, its chart, overdue and latest payments                       | `PAYMENT:LIST` |
+| Tài khoản mới                                                           | `ACCOUNT:LIST` |
+| Người đã luyện, Quay lại học, the answers of the chart, failed attempts | `ATTEMPT:LIST` |
 
 The chart starts on revenue, or on answers without `PAYMENT:LIST`; the switch is hidden when only one is allowed.
 
-3.1.2. **Phân tích học tập.** Single-screen 3-tier layout scoped by a Forecast selector in the header (`forecast` and `part` held in the address).
+3.1.2. **Phân tích học tập.** One screen for one forecast, chosen in the header (`forecast`, `part` and `order` are held in the address).
 
-- **Tier 1 (2 columns):** `Trình độ người học` (6-bucket `BarChart` with overall band average and delta vs previous quarter) beside `Kết quả thi thử` (4-type table by test count with colored completion/abandon/failure shares).
-- **Tier 2 (Full width):** `4 tiêu chí chấm điểm` rendered as a 4-axis `RadarChart` (current forecast overlaid against the previous quarter) beside a 4-row numeric breakdown with deltas and the weakest criterion highlighted.
-- **Tier 3 (Per-part content):** Compact `Part 1 | Part 2 | Part 3` toggle beside the heading, followed by 3 side-by-side ranking cards (`Điểm thấp nhất` with delta and weakest criterion, `Luyện nhiều nhất`, and `Luyện ít nhất` with forecast coverage).
+- **Two cards side by side:** "Người học theo band trung bình" (a bar for each of the 6 levels, with the average and its change in a sentence) and "Điểm trung bình bốn tiêu chí" (a bar, the band and the change for each criterion).
+- **"Kết quả thi thử":** a table with counts for each type and the average band.
+- **"Nội dung theo từng part":** a table with the part as tabs and the order as a select. The three orders are the three lists of the route, so changing the order asks nothing.
 
-3.1.3. **Colors and motion.** Practice and mock test use two chart tokens of the theme, with a legend and a tooltip, so color is never the only sign. Practice takes another token in dark mode, because the blue one has too little contrast there (2.6 to 1). The chart is the smooth area of `dashboard-01`, with its animation, and two changes: the areas are not stacked, because the top line of a stack is the total and lay on the practice line on a day without mock tests; and the curve is `monotone`, because `natural` dips below 0 between days with few answers. An increase is green and a decrease red, always with an arrow and a sign.
+3.1.3. **Colors.** The days are one measure, so they have one color. A level or a criterion takes the color of its band (`BAND_SCORE_FILL`), checked for color blindness and contrast in light and dark, and the number always stands beside the bar. A change is said in words ("Tăng", "Giảm", "Như cũ"), so its color is never the only sign.
 
 ### 3.2. Files
 
-| File                                                                                                                                                            | Change                                                                                                          |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| `app/[locale]/admin/page.tsx`, `app/[locale]/admin/analytics/page.tsx`                                                                                          | The two pages                                                                                                   |
-| `admin/_components/admin-nav.ts`, `routes/index.ts`, `constants/permission.ts`                                                                                  | The menu item, `adminAnalytics`, `ATTEMPT.LIST`                                                                 |
-| `features/analytics/analytics.{type,api,query,constants}.ts`                                                                                                    | Types, requests, hooks, labels                                                                                  |
-| `features/analytics/hooks/use-analytics-params.ts`                                                                                                              | `days` (Dashboard), `forecast` and `part` (Analytics) in the address (AC1, AC9)                                 |
-| `features/analytics/analytics.util.ts`                                                                                                                          | The change of AC3                                                                                               |
-| `features/analytics/components/dashboard-view.tsx`, `stat-card.tsx`, `trend-card.tsx`, `daily-chart.tsx`, `attention-card.tsx`, `recent-payments.tsx`           | Dashboard                                                                                                       |
-| `features/forecast/forecast.{api,queries,types,constants}.ts`                                                                                                   | The period status and its hook                                                                                  |
-| `utils/number.util.ts`                                                                                                                                          | `formatNumber` and `formatVnd`, used by the billing and account screens too                                     |
-| `features/analytics/components/analytics-view.tsx`, `level-chart.tsx`, `mock-result-table.tsx`, `content-section.tsx`, `criteria-strip.tsx`, `unit-ranking.tsx` | Phân tích học tập                                                                                               |
-| `features/analytics/components/stats-toolbar.tsx`, `stats-block.tsx`                                                                                            | Shared by both pages: the period, the time and "Làm mới"; a card with its loading, empty and error states (AC4) |
+| File                                                                                                                                                  | Change                                                                                                          |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| `app/[locale]/admin/page.tsx`, `app/[locale]/admin/analytics/page.tsx`                                                                                | The two pages                                                                                                   |
+| `admin/_components/admin-nav.ts`, `routes/index.ts`, `constants/permission.ts`                                                                        | The menu item, `adminAnalytics`, `ATTEMPT.LIST`                                                                 |
+| `features/analytics/analytics.{type,api,query,constants}.ts`                                                                                          | Types, requests, hooks, labels                                                                                  |
+| `features/analytics/hooks/use-analytics-params.ts`                                                                                                    | `days` (Dashboard), `forecast`, `part` and `order` (Analytics) in the address (AC1, AC9)                        |
+| `features/analytics/analytics.util.ts`                                                                                                                | The change of AC3                                                                                               |
+| `features/analytics/components/dashboard-view.tsx`, `stat-card.tsx`, `trend-card.tsx`, `daily-chart.tsx`, `attention-card.tsx`, `recent-payments.tsx` | Dashboard                                                                                                       |
+| `features/forecast/forecast.{api,queries,types,constants}.ts`                                                                                         | The period status and its hook                                                                                  |
+| `utils/number.util.ts`                                                                                                                                | `formatNumber` and `formatVnd`, used by the billing and account screens too                                     |
+| `features/analytics/components/analytics-view.tsx`, `level-chart.tsx`, `mock-result-table.tsx`, `criteria-bars.tsx`, `content-block.tsx`              | Phân tích học tập                                                                                               |
+| `features/analytics/components/stats-toolbar.tsx`, `stats-block.tsx`                                                                                  | Shared by both pages: the period, the time and "Làm mới"; a card with its loading, empty and error states (AC4) |
 
-Reused: `Card`, `Badge`, `ChartContainer`, `Select`, `ToggleGroup`, `Skeleton`, `PageHeader`, `ErrorState`, `EmptyState`, `DataTable`, `HasPermission`, `PermissionGuard`. `unit-ranking.tsx` serves the three lists, where a whole row opens its unit; `level-chart.tsx` renders the 6-bucket learner distribution; and `criteria-strip.tsx` renders the 4 criteria compared against the previous forecast. The feature is a folder of its own because the pages join billing, accounts and practice.
+Reused: `ChartContainer`, `ChoiceSelect`, `Tabs`, `DataTable`, `RowLink`, `BandScore`, `PageHeader`, `EmptyState`, `PermissionGuard`. The feature is a folder of its own because the pages join billing, accounts and practice.
 
 ### 3.3. Data
 
@@ -248,8 +255,8 @@ Reused: `Card`, `Badge`, `ChartContainer`, `Select`, `ToggleGroup`, `Skeleton`, 
 
 ## 4. Edge Cases
 
-- **Today is not over.** The period holds a part of today, the previous one only full days, so a change read in the morning is a little low. The tooltip of the change says that today is included.
-- **No data at all**: numbers are 0, the return rate is "-", and the lists show their empty state.
+- **Today is not over.** The period holds a part of today, the previous one only full days, so a change read in the morning is a little low. The line under the title says that today is included.
+- **No data at all**: numbers are 0, the return rate is "Chưa có", and the lists show their empty state.
 - **A topic was renamed**: the list shows its name of today.
 - **An old attempt without a topic or a parent in its snapshot** is left out of the lists and stays in the criteria and the counts.
 - **The same learner in practice and mock tests** is one learner on the dashboard.
@@ -258,7 +265,7 @@ Reused: `Card`, `Badge`, `ChartContainer`, `Select`, `ToggleGroup`, `Skeleton`, 
 ## 5. Risks and Migration
 
 - Building the index of `attempts` reads the whole collection once. It took 2.7 seconds together with the other indexes in the trial; on the server it is run at a quiet hour.
-- The code depends on `admin-payment` (`ErrorState`, the status filter in the address). The branch starts from `feat/admin-payment` until that is merged.
+- The code depends on `admin-payment` (the status filter in the address). The branch starts from `feat/admin-payment` until that is merged.
 - The backend is deployed before the frontend.
 
 ## 6. Tests

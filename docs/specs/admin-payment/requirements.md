@@ -38,7 +38,7 @@ Let an authorized admin see every payment and find the one a learner asks about,
 
 - **AC1.** [BE] An admin with `PAYMENT:LIST` gets the payments of every learner, paginated, newest first. Each row has `id`, `orderCode`, `user` (`id`, `email`, `fullName`), `amount`, `points`, `method`, `status`, `createdAt`, `expiresAt`, `paidAt`, `bankReferences`, `description` and the PayOS link id. It has no QR code and no receiving account.
 - **AC2.** [BE] The list is filtered by `status` and by a range of the creation date (both ends included, each optional). A range whose start is after its end answers `422`.
-- **AC3.** [BE] WHEN `search` is given THEN it matches any part of the order code (the digits alone, or a pasted transfer note that holds `SP` and the digits), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
+- **AC3.** [BE] WHEN `search` is given THEN it matches any part of the order code (the digits alone, or a pasted transfer note that holds `SP` and the digits; an email in the search is not read as a note), or part of the email or name of the learner. A search that matches nothing answers an empty page. A search that matches 500 learners or more answers `400` and asks for a longer one, so that a list or a count is never silently incomplete.
 - **AC4.** [BE] WHEN the account of a payment is deleted THEN the payment is still listed. The row carries what is known of the account, and `user` is `null` when nothing is.
 - **AC5.** [BE] `GET /payment/:id` does not change: it answers the owner only, and `404` to anyone else, admins included.
 
@@ -57,10 +57,10 @@ Let an authorized admin see every payment and find the one a learner asks about,
 ### 4.4. Screen
 
 - **AC12.** [FE] "Giao dịch" in the menu is enabled for `PAYMENT:LIST` and opens `/admin/payments`. Without the permission the item is hidden and the page is refused, as for the other admin screens.
-- **AC13.** [FE] The table shows order code, learner (name and email), amount in VND, credit, status, creation date and the time the credit was granted, labelled "Ghi nhận lúc". The creation dates are one control: its placeholder is "Từ ngày – đến ngày", it opens a calendar to choose the first and the last day, and it shows the chosen range. Search, filters and page are held in the address. Loading, empty, empty after a filter, and error with a retry each have their own state.
-- **AC14.** [FE] The status filter is a row of tabs above the table, each with its number of AC6: Tất cả, Thành công, Đang chờ, Đã hủy, Hết hạn. The numbers follow the search and the dates.
-- **AC15.** [FE] A row opens a detail dialog with every field of AC1; the order code, the bank references and the PayOS link id can be copied. The learner is plain text: there is no page to open (D11).
-- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`. It is disabled while it runs. The result is told in words, in a coloured alert with an icon: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
+- **AC13.** [FE] The table shows order code (as in the transfer note, "SP…"), account, amount in VND, credit, creation date and status. The creation dates are one control: its placeholder is "Từ ngày – đến ngày", it opens a calendar to choose the first and the last day, and it shows the chosen range. Search, filters and page are held in the address. Loading, empty, empty after a filter, a search that is too broad, and error with a retry each have their own state.
+- **AC14.** [FE] The status filter is a select above the table, each status with its number of AC6, such as "Đang chờ (3)". The numbers follow the search and the dates.
+- **AC15.** [FE] The order code opens a detail dialog with every field of AC1; the transfer note, the bank references and the PayOS link id can be copied. The account is plain text: there is no page to open (D11).
+- **AC16.** [FE] "Kiểm tra lại" is offered only with `PAYMENT:UPDATE` and only on a payment that is not `success`, with a sentence that says what it does. It is disabled while it runs. The result is told in words, in a coloured alert in the place of that sentence: credit granted, closed, not paid yet, or underpaid with the amount received against the price. The list and the counts are then refreshed.
 
 ### 4.5. Ledger of a learner
 
@@ -88,7 +88,7 @@ Let an authorized admin see every payment and find the one a learner asks about,
 ## 6. Decisions
 
 - **D1 (Q1).** An admin can check a payment again with PayOS. It closes the gap of 2.3 and adds no new way to grant credit.
-- **D2 (Q2).** The screen shows counts by status, as tabs, and no money total. Revenue needs a clear period and a comparison, and here it would change with every search, so it belongs to the dashboard, a later feature.
+- **D2 (Q2).** The screen shows counts by status, in the status filter, and no money total. Revenue needs a clear period and a comparison, and here it would change with every search, so it belongs to the dashboard. The counts were tabs until 2026-12-24; every admin list now has its filters in one row.
 - **D3 (Q3).** The date filter uses the creation date, because every payment has one. Cost: a payment created before midnight and paid after it counts for the day before. `paidAt` would not be better: it is the time the backend granted the credit, so a payment checked days later would count for the wrong day. The statement of PayOS stays the source for accounting.
 - **D4 (Q4).** No export to CSV now.
 - **D5.** Replaced by D11.

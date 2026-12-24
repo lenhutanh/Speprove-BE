@@ -308,12 +308,13 @@ describe('analytics stats', () => {
   })
 
   describe('mock tests', () => {
-    it('[AC15] counts the results of each type for the selected forecast, and open tests as abandoned after 24h', async () => {
+    it('[AC15] counts the results of each type with the average band, and open tests as abandoned after 24h', async () => {
       await addForecast(Q3, 3, 2026, 'PUBLISHED')
       await addForecast(Q2, 2, 2026, 'ARCHIVED')
       await MockTest.collection.insertMany([
-        mockTest(1, 'full_test', 'COMPLETED'),
-        mockTest(1, 'full_test', 'COMPLETED', TODAY),
+        mockTest(1, 'full_test', 'COMPLETED', TODAY, { summary: scores(6.5) }),
+        mockTest(1, 'full_test', 'COMPLETED', TODAY, { summary: scores(5.5) }),
+        mockTest(1, 'full_test', 'COMPLETED', TODAY, { summary: null }),
         mockTest(1, 'full_test', 'FAILED'),
         mockTest(2, 'full_test', 'IN_PROGRESS', '2026-12-22T11:59:59'),
         mockTest(3, 'full_test', 'NOT_STARTED', '2026-12-22T12:00:01'),
@@ -324,17 +325,17 @@ describe('analytics stats', () => {
       ])
 
       expect(await read(MOCK_TESTS)).toEqual([
-        { type: 'mock_p1', tests: 0, completed: 0, abandoned: 0, failed: 0 },
-        { type: 'mock_p2', tests: 1, completed: 0, abandoned: 1, failed: 0 },
-        { type: 'mock_p3', tests: 0, completed: 0, abandoned: 0, failed: 0 },
-        { type: 'full_test', tests: 6, completed: 2, abandoned: 1, failed: 1 }
+        { type: 'mock_p1', tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null },
+        { type: 'mock_p2', tests: 1, completed: 0, abandoned: 1, failed: 0, averageBand: null },
+        { type: 'mock_p3', tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null },
+        { type: 'full_test', tests: 7, completed: 3, abandoned: 1, failed: 1, averageBand: 6 }
       ])
 
       expect(await read(MOCK_TESTS, { forecastId: String(Q2) })).toEqual([
-        { type: 'mock_p1', tests: 1, completed: 1, abandoned: 0, failed: 0 },
-        { type: 'mock_p2', tests: 0, completed: 0, abandoned: 0, failed: 0 },
-        { type: 'mock_p3', tests: 0, completed: 0, abandoned: 0, failed: 0 },
-        { type: 'full_test', tests: 0, completed: 0, abandoned: 0, failed: 0 }
+        { type: 'mock_p1', tests: 1, completed: 1, abandoned: 0, failed: 0, averageBand: null },
+        { type: 'mock_p2', tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null },
+        { type: 'mock_p3', tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null },
+        { type: 'full_test', tests: 0, completed: 0, abandoned: 0, failed: 0, averageBand: null }
       ])
     })
   })

@@ -17,6 +17,11 @@ import { PaymentListQuery, PaymentMatch, PaymentSummaryQuery } from './payment.t
 
 const ORDER_DIGITS_ONLY = /^(\d+)$/
 const ORDER_DIGITS_IN_NOTE = /SP(\d+)/i
+/** An address such as sp4@example.com is not a transfer note */
+const EMAIL = /\S*@\S*/g
+
+const readOrderDigits = (search: string) =>
+  (ORDER_DIGITS_ONLY.exec(search) ?? ORDER_DIGITS_IN_NOTE.exec(search.replace(EMAIL, '')))?.[1]
 
 @singleton()
 export class PaymentAdminService {
@@ -70,7 +75,6 @@ export class PaymentAdminService {
   private async toMatch({ search, from, to }: PaymentSummaryQuery): Promise<PaymentMatch> {
     if (!search) return { from, to }
     const userIds = await this.accountService.findIdsBySearch(search)
-    const orderDigits = (ORDER_DIGITS_ONLY.exec(search) ?? ORDER_DIGITS_IN_NOTE.exec(search))?.[1]
-    return { from, to, found: { userIds, orderDigits } }
+    return { from, to, found: { userIds, orderDigits: readOrderDigits(search) } }
   }
 }
