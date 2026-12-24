@@ -128,4 +128,173 @@ describe('EvaluatorResponseParser.parse', () => {
 
     expect(evaluation.grammar?.issues?.[0].severity).toBe('major')
   })
+
+  it('parses audio-native 4-criterion output, delivery scores, verified errors, and rejects hallucinated words', () => {
+    const audioInput: EvaluateInput = {
+      transcript: 'Yesterday I worked very hard and visited Hanoi with my close friends every weekend',
+      question: 'Describe your weekend.',
+      part: 1,
+      mode: 'audio-native',
+      speechAnalysis: { fluencyMetrics: { wordCount: 14 } },
+      assessmentWords: [
+        word(0, 'Yesterday'),
+        word(1, 'I'),
+        word(2, 'worked'),
+        word(3, 'very'),
+        word(4, 'hard'),
+        word(5, 'and'),
+        word(6, 'visited'),
+        word(7, 'Hanoi'),
+        word(8, 'with'),
+        word(9, 'my'),
+        word(10, 'close'),
+        word(11, 'friends'),
+        word(12, 'every'),
+        word(13, 'weekend')
+      ]
+    }
+
+    const audioRaw = JSON.stringify({
+      scores: { accuracy: 78, fluency: 84, prosody: 76 },
+      fluency: { band: 7, confidence: 0.85, strengths: ['Mạch nói liền lạc'], limitations: [] },
+      pronunciation: {
+        band: 6,
+        confidence: 0.82,
+        strengths: ['Ngữ điệu tự nhiên'],
+        limitations: ['Hay nuốt âm cuối /t/ ở thì quá khứ']
+      },
+      lexical: {
+        band: 7,
+        confidence: 0.8,
+        strengths: ['Dùng cụm close friends tự nhiên'],
+        limitations: [],
+        issues: []
+      },
+      grammar: { band: 7, confidence: 0.8, strengths: ['Chia đúng thì quá khứ'], limitations: [], issues: [] },
+      verifiedPronunciationErrors: [
+        {
+          wordIndex: 2,
+          word: 'worked',
+          status: 'confirmed',
+          errorCategory: 'ending_sound_omission',
+          expectedIpa: 'wɜːkt',
+          heardDetail: 'work',
+          reasonVi: 'Thiếu âm cuối /t/ của thì quá khứ.'
+        },
+        {
+          wordIndex: 7,
+          word: 'Hanoi',
+          status: 'rejected_asr_or_proper_noun',
+          errorCategory: 'none',
+          reasonVi: 'Tên riêng tiếng Việt.'
+        },
+        {
+          wordIndex: 99,
+          word: 'banana',
+          status: 'confirmed',
+          errorCategory: 'phone_substitution',
+          reasonVi: 'Hallucinated word not in transcript'
+        }
+      ],
+      additionalAudibleErrors: []
+    })
+
+    const { evaluation, isValid, warnings } = parser.parse(audioRaw, audioInput)
+
+    expect(isValid).toBe(true)
+    expect(evaluation.deliveryScores).toEqual({ accuracy: 78, fluency: 84, prosody: 76 })
+    expect(evaluation.pronunciation).toMatchObject({
+      band: 6,
+      confidence: 0.82,
+      strengths: ['Ngữ điệu tự nhiên'],
+      limitations: ['Hay nuốt âm cuối /t/ ở thì quá khứ']
+    })
+    expect(evaluation.pronunciation?.issues).toHaveLength(1)
+    expect(evaluation.pronunciation?.issues?.[0]).toMatchObject({
+      spanText: 'worked',
+      suggestion: '/wɜːkt/',
+      severity: 'major',
+      startWordIndex: 2,
+      endWordIndex: 2
+    })
+    expect(evaluation.overall).toBe(7)
+    expect(warnings).toContain('PRONUNCIATION_VERIFICATION_UNMATCHED_banana')
+  })
+
+  it('prefers targetSuggestion for misheard pronunciation errors and deduplicates overlapping lexical issues', () => {
+    const audioInput: EvaluateInput = {
+      transcript: 'It taught me the importance of debit checking and being very good organized',
+      question: 'Have you forgotten something important?',
+      part: 1,
+      mode: 'audio-native',
+      speechAnalysis: { fluencyMetrics: { wordCount: 13 } },
+      assessmentWords: [
+        word(0, 'It'),
+        word(1, 'taught'),
+        word(2, 'me'),
+        word(3, 'the'),
+        word(4, 'importance'),
+        word(5, 'of'),
+        word(6, 'debit'),
+        word(7, 'checking'),
+        word(8, 'and'),
+        word(9, 'being'),
+        word(10, 'very'),
+        word(11, 'good'),
+        word(12, 'organized')
+      ]
+    }
+
+    const raw = JSON.stringify({
+      scores: { accuracy: 75, fluency: 72, prosody: 70 },
+      fluency: { band: 6, confidence: 0.85, strengths: [], limitations: [] },
+      pronunciation: { band: 6, confidence: 0.85, strengths: [], limitations: [] },
+      lexical: {
+        band: 6,
+        confidence: 0.85,
+        strengths: [],
+        limitations: [],
+        issues: [
+          {
+            spanText: 'debit checking',
+            suggestion: 'double-checking',
+            reason: 'Dùng sai từ.',
+            severity: 'minor'
+          },
+          {
+            spanText: 'very good organized',
+            suggestion: 'well-organized',
+            reason: 'Collocation chưa tự nhiên.',
+            severity: 'minor'
+          }
+        ]
+      },
+      grammar: { band: 7, confidence: 0.85, strengths: [], limitations: [], issues: [] },
+      verifiedPronunciationErrors: [
+        {
+          wordIndex: 6,
+          word: 'debit',
+          status: 'confirmed',
+          errorCategory: 'phone_substitution',
+          expectedIpa: 'ˈdɛbɪt',
+          targetSuggestion: 'double /ˈdʌb.əl/',
+          heardDetail: 'debit',
+          reasonVi: "Phát âm thành 'debit' thay vì 'double'."
+        }
+      ],
+      additionalAudibleErrors: []
+    })
+
+    const { evaluation, isValid } = parser.parse(raw, audioInput)
+
+    expect(isValid).toBe(true)
+    expect(evaluation.pronunciation?.issues?.[0]).toMatchObject({
+      spanText: 'debit',
+      suggestion: 'double /ˈdʌb.əl/',
+      startWordIndex: 6,
+      endWordIndex: 6
+    })
+    expect(evaluation.lexical?.issues).toHaveLength(1)
+    expect(evaluation.lexical?.issues?.[0].spanText).toBe('very good organized')
+  })
 })

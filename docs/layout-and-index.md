@@ -51,6 +51,7 @@ docs/
 │   ├── speech-features/                 # Stage 3 objective acoustic, prosodic, fluency, and lexical features
 │   ├── admin-vocabulary/                # Admin screens for the word bank and the words of a question
 │   ├── gop-pronunciation/               # Stage 2 self-hosted CTC-GOP pronunciation assessment & provider switch
+│   ├── evidence-based-scoring/          # Stage 4 audio-native evidence-based judge, spontaneous pre-filter & Prompt v2
 │   ├── measure-baseline/                # task list of the baseline measurement (tasks only, with results)
 │   ├── ci-quality-gates/                # task list of the CI quality gates (tasks only, with results)
 │   ├── module-layout/                   # move into core, config, main and ten modules without changing behavior
@@ -101,6 +102,7 @@ docs/
 | The audio quality gate (S1, BE and analyzer)                                                              | [`specs/audio-quality-gate/design.md`](./specs/audio-quality-gate/design.md)                               |
 | Speech features extraction (Stage 3, BE and analyzer)                                                     | [`specs/speech-features/design.md`](./specs/speech-features/design.md)                                     |
 | GOP pronunciation assessment (Stage 2, analyzer, BE, FE, infra)                                           | [`specs/gop-pronunciation/design.md`](./specs/gop-pronunciation/design.md)                                 |
+| Evidence-based audio-native scoring (Stage 4 judge, Prompt v2, guardrails, STT turbo)                     | [`specs/evidence-based-scoring/design.md`](./specs/evidence-based-scoring/design.md)                       |
 | Admin vocabulary (word bank, words of a question, API)                                                    | [`specs/admin-vocabulary/design.md`](./specs/admin-vocabulary/design.md)                                   |
 | Prices of practice and mock tests, editable by an admin (BE and FE)                                       | [`specs/pricing/design.md`](./specs/pricing/design.md)                                                     |
 | Credit packages managed by an admin: price, bonus percentage, status (BE and FE)                          | [`specs/admin-credit-package/design.md`](./specs/admin-credit-package/design.md)                           |

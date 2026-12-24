@@ -38,7 +38,9 @@ const pronunciationWordSchema = new mongoose.Schema(
   {
     wordIndex: { type: Number, required: true },
     score: { type: Number },
+    rawScore: { type: Number },
     errorType: { type: String },
+    rawErrorType: { type: String },
     expectedIpa: { type: String },
     spokenIpa: { type: String },
     phonemes: { type: [phonemeSchema], default: [] }
@@ -57,6 +59,15 @@ const pronunciationScoresSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const rawPronunciationScoresSchema = new mongoose.Schema(
+  {
+    pron: { type: Number },
+    accuracy: { type: Number },
+    contentAccuracy: { type: Number }
+  },
+  { _id: false }
+)
+
 const pronunciationSchema = new mongoose.Schema(
   {
     source: { type: String, enum: Object.values(PRONUNCIATION_SOURCE), required: true },
@@ -64,6 +75,7 @@ const pronunciationSchema = new mongoose.Schema(
     gopMean: { type: Number, default: null },
     npviVowel: { type: Number, default: null },
     scores: { type: pronunciationScoresSchema, default: {} },
+    rawScores: { type: rawPronunciationScoresSchema, default: undefined },
     words: { type: [pronunciationWordSchema], default: [] }
   },
   { _id: false }
@@ -109,7 +121,9 @@ export type EvidencePhoneme = {
 export type EvidencePronunciationWord = {
   wordIndex: number
   score?: number
+  rawScore?: number
   errorType?: string
+  rawErrorType?: string
   expectedIpa?: string
   spokenIpa?: string
   phonemes: EvidencePhoneme[]
@@ -123,12 +137,19 @@ export type EvidencePronunciationScores = {
   prosody?: number
 }
 
+export type EvidenceRawPronunciationScores = {
+  pron?: number
+  accuracy?: number
+  contentAccuracy?: number
+}
+
 export type EvidencePronunciation = {
   source: PronunciationSource
   accentMatched?: PronunciationAccent
   gopMean?: number | null
   npviVowel?: number | null
   scores: EvidencePronunciationScores
+  rawScores?: EvidenceRawPronunciationScores
   words: EvidencePronunciationWord[]
 }
 

@@ -1,7 +1,14 @@
 import { singleton } from 'tsyringe'
+import type {
+  JudgementDeliveryScores,
+  JudgementPronunciationVerification,
+  PronunciationVerificationStatus
+} from '../../analysis/attempt-analysis.model'
 import type { AnalysisToken, AssessmentIssue, AssessmentWord, Evaluation } from '../../analysis/evaluation.types'
-import { EvaluateInput, EvaluatorOutput } from './llm-evaluator.service'
+import { GEMINI_JUDGE_LIMITS } from '../../assessment.constants'
+import type { EvaluateInput, EvaluatorOutput } from './llm-evaluator.service'
 import { RuleBasedScorer } from './rule-based-scorer.service'
+import { applyScoringGuardrails, computeOverallBand } from './scoring-guardrail.util'
 
 type NormalizedToken = AnalysisToken & {
   normalizedText: string
@@ -22,6 +29,12 @@ type ParsedCriterion = {
   confidence?: number
 }
 
+const VALID_VERIFICATION_STATUSES = new Set<PronunciationVerificationStatus>([
+  'confirmed',
+  'rejected_clear_or_linked',
+  'rejected_asr_or_proper_noun'
+])
+
 @singleton()
 export class EvaluatorResponseParser {
   constructor(private readonly ruleBasedScorer: RuleBasedScorer) {}
@@ -30,33 +43,66 @@ export class EvaluatorResponseParser {
     const parsed = this._parseJson(raw)
     const root = this._asRecord(parsed)
     const warnings: string[] = []
+    const isAudioNative = input.mode === 'audio-native'
 
     if (!root) warnings.push('LLM_EVALUATOR_INVALID_JSON')
 
     const fluency = this._parseCriterion(root?.fluency, 0)
     const lexical = this._parseCriterion(root?.lexical, 4)
     const grammar = this._parseCriterion(root?.grammar, 4)
+    const llmPronunciation = root?.pronunciation ? this._parseCriterion(root.pronunciation, 4) : null
 
     if (fluency.band == null) warnings.push('LLM_EVALUATOR_MISSING_FLUENCY_BAND')
     if (lexical.band == null) warnings.push('LLM_EVALUATOR_MISSING_LEXICAL_BAND')
     if (grammar.band == null) warnings.push('LLM_EVALUATOR_MISSING_GRAMMAR_BAND')
 
-    const pronunciation = this.ruleBasedScorer.pronunciation(input)
-    const pronunciationBand = pronunciation.band
-    const fluencyBand = fluency.band
+    let pronunciationBand: number | null
+    let pronunciationConfidence: number | undefined
+    let pronunciationStrengths: string[] | undefined
+    let pronunciationLimitations: string[] | undefined
 
-    if (pronunciationBand == null) warnings.push('RULE_BASED_PRONUNCIATION_BAND_UNAVAILABLE')
+    if (llmPronunciation && llmPronunciation.band != null) {
+      pronunciationBand = llmPronunciation.band
+      pronunciationConfidence = llmPronunciation.confidence
+      pronunciationStrengths = llmPronunciation.strengths
+      pronunciationLimitations = llmPronunciation.limitations
+    } else if (isAudioNative) {
+      pronunciationBand = null
+      warnings.push('LLM_EVALUATOR_MISSING_PRONUNCIATION_BAND')
+    } else {
+      const rulePron = this.ruleBasedScorer.pronunciation(input)
+      pronunciationBand = rulePron.band
+      pronunciationConfidence = rulePron.confidence
+      if (pronunciationBand == null) warnings.push('RULE_BASED_PRONUNCIATION_BAND_UNAVAILABLE')
+    }
+
+    const deliveryScores = this._parseDeliveryScores(root?.scores)
+    const alignmentTokens = this._tokensFromWords(input.assessmentWords)
+    const normalizedTokens = this._normalizeTokens(alignmentTokens ?? [])
+
+    const { verifications, pronunciationIssues, misheardWordIndexes, verificationWarnings } = isAudioNative
+      ? this._parsePronunciationVerifications(root, normalizedTokens)
+      : {
+          verifications: undefined,
+          pronunciationIssues: undefined,
+          misheardWordIndexes: new Set<number>(),
+          verificationWarnings: []
+        }
+    warnings.push(...verificationWarnings)
 
     const evaluation: Evaluation = {
       fluency: {
-        band: fluencyBand,
+        band: fluency.band,
         strengths: fluency.strengths,
         limitations: fluency.limitations,
         confidence: fluency.confidence
       },
       pronunciation: {
         band: pronunciationBand,
-        confidence: pronunciation.confidence
+        confidence: pronunciationConfidence,
+        ...(pronunciationStrengths !== undefined ? { strengths: pronunciationStrengths } : {}),
+        ...(pronunciationLimitations !== undefined ? { limitations: pronunciationLimitations } : {}),
+        ...(pronunciationIssues !== undefined ? { issues: pronunciationIssues } : {})
       },
       lexical: {
         band: lexical.band,
@@ -71,15 +117,34 @@ export class EvaluatorResponseParser {
         strengths: grammar.strengths,
         limitations: grammar.limitations,
         confidence: grammar.confidence
-      }
+      },
+      ...(deliveryScores ? { deliveryScores } : {}),
+      ...(verifications ? { pronunciationVerifications: verifications } : {})
     }
 
-    evaluation.overall = this._calculateOverall(evaluation)
+    evaluation.overall = computeOverallBand(evaluation)
     evaluation.confidence = this._averageConfidence(evaluation)
 
-    const alignmentTokens = this._tokensFromWords(input.assessmentWords)
     const alignmentWarnings = this._alignEvaluation(evaluation, alignmentTokens)
     warnings.push(...alignmentWarnings)
+
+    if (isAudioNative && misheardWordIndexes.size > 0 && evaluation.lexical?.issues?.length) {
+      evaluation.lexical.issues = evaluation.lexical.issues.filter((issue) => {
+        if (issue.startWordIndex == null || issue.endWordIndex == null) return true
+        for (const index of misheardWordIndexes) {
+          if (index >= issue.startWordIndex && index <= issue.endWordIndex) return false
+        }
+        return true
+      })
+    }
+
+    if (isAudioNative) {
+      const guardrailWarnings = applyScoringGuardrails(evaluation, {
+        wordCount: input.speechAnalysis.fluencyMetrics?.wordCount,
+        features: input.features
+      })
+      warnings.push(...guardrailWarnings)
+    }
 
     const isValid =
       evaluation.fluency?.band != null &&
@@ -92,6 +157,146 @@ export class EvaluatorResponseParser {
       warnings,
       isValid
     }
+  }
+
+  private _parseDeliveryScores(value: unknown): JudgementDeliveryScores | undefined {
+    const record = this._asRecord(value)
+    if (!record) return undefined
+    const accuracy = this._score100(record.accuracy)
+    const fluency = this._score100(record.fluency)
+    const prosody = this._score100(record.prosody)
+    if (accuracy === undefined && fluency === undefined && prosody === undefined) return undefined
+    return {
+      ...(accuracy !== undefined ? { accuracy } : {}),
+      ...(fluency !== undefined ? { fluency } : {}),
+      ...(prosody !== undefined ? { prosody } : {})
+    }
+  }
+
+  private _parsePronunciationVerifications(
+    root: Record<string, unknown> | null,
+    normalizedTokens: NormalizedToken[]
+  ): {
+    verifications: JudgementPronunciationVerification[]
+    pronunciationIssues: AssessmentIssue[]
+    misheardWordIndexes: Set<number>
+    verificationWarnings: string[]
+  } {
+    const verifications: JudgementPronunciationVerification[] = []
+    const pronunciationIssues: AssessmentIssue[] = []
+    const misheardWordIndexes = new Set<number>()
+    const verificationWarnings: string[] = []
+    const seenWordIndexes = new Set<number>()
+
+    const rawVerified = Array.isArray(root?.verifiedPronunciationErrors) ? root.verifiedPronunciationErrors : []
+    for (const rawItem of rawVerified) {
+      const record = this._asRecord(rawItem)
+      if (!record) continue
+      const word = this._cleanString(record.word)
+      const status = record.status as PronunciationVerificationStatus
+      if (!word || !VALID_VERIFICATION_STATUSES.has(status)) continue
+
+      const matchedIndex = this._resolveWordIndex(record.wordIndex, word, normalizedTokens)
+      if (matchedIndex === undefined) {
+        verificationWarnings.push(`PRONUNCIATION_VERIFICATION_UNMATCHED_${word}`)
+        continue
+      }
+
+      const errorCategory = this._cleanString(record.errorCategory) ?? 'other'
+      const expectedIpa = this._cleanString(record.expectedIpa)
+      const targetSuggestion = this._cleanString(record.targetSuggestion)
+      const heardDetail = this._cleanString(record.heardDetail)
+      const reasonVi = this._cleanString(record.reasonVi)
+
+      verifications.push({
+        wordIndex: matchedIndex,
+        word,
+        status,
+        errorCategory,
+        ...(expectedIpa ? { expectedIpa } : {}),
+        ...(heardDetail ? { heardDetail } : {}),
+        ...(reasonVi ? { reasonVi } : {})
+      })
+
+      if (status === 'confirmed' && !seenWordIndexes.has(matchedIndex)) {
+        seenWordIndexes.add(matchedIndex)
+        if (targetSuggestion) misheardWordIndexes.add(matchedIndex)
+        const suggestion = targetSuggestion ?? (expectedIpa ? `/${expectedIpa}/` : undefined)
+        pronunciationIssues.push({
+          spanText: word,
+          ...(suggestion ? { suggestion } : {}),
+          reason: reasonVi ?? 'Phát âm chưa rõ, cần luyện lại từ này.',
+          severity:
+            errorCategory === 'ending_sound_omission' ||
+            errorCategory === 'phone_substitution' ||
+            errorCategory === 'word_omission'
+              ? 'major'
+              : 'minor',
+          startWordIndex: matchedIndex,
+          endWordIndex: matchedIndex,
+          alignmentStatus: 'aligned',
+          alignmentConfidence: 0.95
+        })
+      }
+    }
+
+    const rawAdditional = Array.isArray(root?.additionalAudibleErrors)
+      ? root.additionalAudibleErrors.slice(0, GEMINI_JUDGE_LIMITS.MAX_ADDITIONAL_PRONUNCIATION_ERRORS)
+      : []
+    for (const rawItem of rawAdditional) {
+      const record = this._asRecord(rawItem)
+      if (!record) continue
+      const word = this._cleanString(record.word)
+      const reasonVi = this._cleanString(record.reasonVi)
+      if (!word || !reasonVi) continue
+
+      const matchedIndex = this._resolveWordIndex(undefined, word, normalizedTokens)
+      if (matchedIndex === undefined) {
+        verificationWarnings.push(`PRONUNCIATION_ADDITIONAL_UNMATCHED_${word}`)
+        continue
+      }
+      if (seenWordIndexes.has(matchedIndex)) continue
+      seenWordIndexes.add(matchedIndex)
+
+      const errorCategory = this._cleanString(record.errorCategory) ?? 'other'
+      const targetSuggestion = this._cleanString(record.targetSuggestion)
+      const heardDetail = this._cleanString(record.heardDetail)
+      if (targetSuggestion) misheardWordIndexes.add(matchedIndex)
+      verifications.push({
+        wordIndex: matchedIndex,
+        word,
+        status: 'confirmed',
+        errorCategory,
+        ...(heardDetail ? { heardDetail } : {}),
+        reasonVi
+      })
+      pronunciationIssues.push({
+        spanText: word,
+        ...(targetSuggestion ? { suggestion: targetSuggestion } : {}),
+        reason: reasonVi,
+        severity:
+          errorCategory === 'ending_sound_omission' || errorCategory === 'phone_substitution' ? 'major' : 'minor',
+        startWordIndex: matchedIndex,
+        endWordIndex: matchedIndex,
+        alignmentStatus: 'aligned',
+        alignmentConfidence: 0.9
+      })
+    }
+
+    return { verifications, pronunciationIssues, misheardWordIndexes, verificationWarnings }
+  }
+
+  private _resolveWordIndex(rawIndex: unknown, word: string, normalizedTokens: NormalizedToken[]): number | undefined {
+    const target = this._tokenize(word)[0]
+    if (!target || normalizedTokens.length === 0) return undefined
+
+    if (typeof rawIndex === 'number' && Number.isInteger(rawIndex)) {
+      const exact = normalizedTokens.find((token) => token.index === rawIndex && token.normalizedText === target)
+      if (exact) return exact.index
+    }
+
+    const byText = normalizedTokens.find((token) => token.normalizedText === target)
+    return byText?.index
   }
 
   private _parseCriterion(value: unknown, maxIssues: number): ParsedCriterion {
@@ -187,17 +392,6 @@ export class EvaluatorResponseParser {
     return { status: 'unmatched', confidence: 0 }
   }
 
-  private _calculateOverall(evaluation: Evaluation): number | null {
-    const bands = [
-      evaluation.fluency?.band,
-      evaluation.pronunciation?.band,
-      evaluation.lexical?.band,
-      evaluation.grammar?.band
-    ].filter((band): band is number => band != null)
-
-    return bands.length === 4 ? this._snapOverallBand(bands.reduce((sum, band) => sum + band, 0) / bands.length) : null
-  }
-
   private _averageConfidence(evaluation: Evaluation): number | undefined {
     const values = [
       evaluation.fluency?.confidence,
@@ -277,10 +471,7 @@ export class EvaluatorResponseParser {
         normalizedText: this._tokenize(word.word)[0] ?? '',
         startTime: word.offset,
         endTime:
-          typeof word.offset === 'number' && typeof word.duration === 'number'
-            ? word.offset + word.duration
-            : undefined,
-        source: 'azure' as const
+          typeof word.offset === 'number' && typeof word.duration === 'number' ? word.offset + word.duration : undefined
       }))
   }
 
@@ -327,10 +518,11 @@ export class EvaluatorResponseParser {
     return Math.min(9, Math.max(1, Math.round(n)))
   }
 
-  private _snapOverallBand(v: unknown): number | null {
+  private _score100(v: unknown): number | undefined {
+    if (v === null || v === undefined || v === '') return undefined
     const n = Number(v)
-    if (Number.isNaN(n)) return null
-    return Math.min(9, Math.max(1, Math.round(n * 2) / 2))
+    if (!Number.isFinite(n)) return undefined
+    return Math.min(100, Math.max(0, Math.round(n)))
   }
 
   private _confidence(v: unknown): number | undefined {

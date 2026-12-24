@@ -5,8 +5,16 @@ export const ASSESSMENT_TOKENS = {
   IAttemptEvidenceRepository: Symbol('IAttemptEvidenceRepository'),
   IAudioUrlProvider: Symbol('IAudioUrlProvider'),
   ISTTProvider: Symbol('ISTTProvider'),
-  ILLMProvider: Symbol('ILLMProvider')
+  ILLMProvider: Symbol('ILLMProvider'),
+  IJudgeProvider: Symbol('IJudgeProvider')
 } as const
+
+export const JUDGE_PROVIDER = {
+  GROQ: 'groq',
+  GEMINI: 'gemini'
+} as const
+
+export type JudgeProviderName = (typeof JUDGE_PROVIDER)[keyof typeof JUDGE_PROVIDER]
 
 export const PRONUNCIATION_PROVIDER = {
   AZURE: 'azure',
@@ -112,10 +120,41 @@ export const SCORING_JOB_ATTEMPTS = Object.values(STAGE).length * (STAGE_MAX_TRI
 export const ASSESSMENT_RESILIENCE = {
   STT: 'groq-stt',
   LLM: 'groq-llm',
+  GEMINI_JUDGE: 'gemini-audio-judge',
   PRONUNCIATION: 'azure-speech',
   ANALYZER: 'speprove-analyzer',
   ANALYZER_FEATURES: 'speprove-analyzer-features',
   ANALYZER_PRONUNCIATION: 'speprove-analyzer-pronunciation'
+} as const
+
+export const GEMINI_JUDGE_LIMITS = {
+  TEMPERATURE: 0,
+  MAX_OUTPUT_TOKENS: 2048,
+  CIRCUIT_FAILURE_THRESHOLD: 5,
+  CIRCUIT_HALF_OPEN_AFTER_MS: 30_000,
+  MAX_SUSPECT_WORDS: 8,
+  SUSPECT_WORD_SCORE_THRESHOLD: 58,
+  SUSPECT_PHONE_GOP_THRESHOLD: -5.5,
+  SUSPECT_EDIT_PHONE_GOP_THRESHOLD: -4.5,
+  TRIMMED_MEAN_DROP_RATIO: 0.1,
+  RECONCILED_CLEAN_MIN_SCORE: 82,
+  RECONCILED_MINOR_SCORE: 70,
+  RECONCILED_MAJOR_SCORE: 50,
+  SHORT_ANSWER_CAP_WORD_COUNT: 12,
+  SHORT_ANSWER_MAX_BAND: 4,
+  SEVERE_FLUENCY_MIN_DURATION_SEC: 20,
+  SEVERE_FLUENCY_MIN_LONG_PAUSES: 4,
+  SEVERE_FLUENCY_MAX_MLR_WORDS: 4.5,
+  SEVERE_FLUENCY_MAX_BAND: 6,
+  DEGRADED_QUALITY_MAX_CONFIDENCE: 0.6,
+  LOW_BAND_NO_STRENGTHS_MAX: 5,
+  MAX_ADDITIONAL_PRONUNCIATION_ERRORS: 3,
+  DELIVERY_SCORE_WEIGHTS: {
+    ACCURACY: 0.5,
+    FLUENCY: 0.25,
+    PROSODY: 0.25
+  },
+  PROMPT_VERSION: 'evidence-audio-v1'
 } as const
 
 export const SCORING_VERSION = 'v1'
