@@ -107,3 +107,4 @@ These replace the statements above where they differ.
 4.20. The row of failed scorings needs no stored state: its key is the id of the first failure after the last scored answer, which stays the same until scoring works again.
 4.21. An underpaid payment is announced only after it expired, because until then the learner can still transfer the rest. `Payment.amountPaid` keeps what PayOS reported.
 4.22. The learner texts say "credit", as the interface does.
+4.23. A payment alert also carries `refCode` (`SP<orderCode>`), in the record, the socket event and the push data. The payment list searches by order code, not by id, so a click can open the right order without a new endpoint.
