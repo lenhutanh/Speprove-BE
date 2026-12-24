@@ -8,6 +8,7 @@ import { isDuplicateKeyError } from '~/core/persistence/database-error.util'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { generateSlug } from '~/modules/content/slugify.util'
+import { difficultyFilter } from '../content-difficulty.util'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
 import { assertCanChangeStatus } from '../content-status.util'
 import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'
@@ -31,7 +32,7 @@ export class TopicService {
     await this.assertSlugFree(slug)
 
     try {
-      const topic = await this.topicRepository.create({ name: data.name, slug, status: TOPIC_STATUS.DRAFT })
+      const topic = await this.topicRepository.create({ ...data, slug, status: TOPIC_STATUS.DRAFT })
       return this.topicMapper.toResponse(topic)
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, TOPIC_MESSAGES.TAKEN)
@@ -45,11 +46,11 @@ export class TopicService {
     const existed = await this.topicRepository.findOne({ slug })
     if (existed) return existed
 
-    return await this.topicRepository.create({ name: data.name, slug })
+    return await this.topicRepository.create({ ...data, slug })
   }
 
-  public async findOrCreateMany(names: string[]): Promise<Entity<TopicType>[]> {
-    const { topics } = await this.resolveMany(names)
+  public async findOrCreateMany(items: CreateTopicBodyType[]): Promise<Entity<TopicType>[]> {
+    const { topics } = await this.resolveMany(items)
     if (topics.some((topic) => topic.status === TOPIC_STATUS.DRAFT)) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, TOPIC_MESSAGES.DRAFT_IN_IMPORT)
     }
@@ -57,31 +58,32 @@ export class TopicService {
   }
 
   public async importNames(userId: string, data: ImportTopicsBodyType): Promise<ImportTopicsReportDto> {
-    const { created } = await this.transactionRunner.run(() => this.resolveMany(data.names, TOPIC_STATUS.DRAFT))
+    const items = data.names.map((name) => ({ name, difficulty: data.difficulty }))
+    const { created } = await this.transactionRunner.run(() => this.resolveMany(items, TOPIC_STATUS.DRAFT))
     const report = { created, reused: data.names.length - created }
     logger.info(`Topic import by ${userId}: ${report.created} created, ${report.reused} reused`)
     return report
   }
 
   private async resolveMany(
-    names: string[],
+    items: CreateTopicBodyType[],
     status?: TopicStatus
   ): Promise<{ topics: Entity<TopicType>[]; created: number }> {
-    if (names.length === 0) return { topics: [], created: 0 }
-    const nameBySlug = new Map<string, string>()
-    for (const name of names) {
-      const slug = generateSlug(name)
-      if (!nameBySlug.has(slug)) nameBySlug.set(slug, name)
+    if (items.length === 0) return { topics: [], created: 0 }
+    const itemBySlug = new Map<string, CreateTopicBodyType>()
+    for (const item of items) {
+      const slug = generateSlug(item.name)
+      if (!itemBySlug.has(slug)) itemBySlug.set(slug, item)
     }
 
-    const existing = await this.topicRepository.findBySlugs([...nameBySlug.keys()])
+    const existing = await this.topicRepository.findBySlugs([...itemBySlug.keys()])
     const topicBySlug = new Map(existing.map((topic) => [topic.slug, topic]))
 
-    const missing = [...nameBySlug.keys()].filter((slug) => !topicBySlug.has(slug))
+    const missing = [...itemBySlug.keys()].filter((slug) => !topicBySlug.has(slug))
     if (missing.length > 0) {
       await this.topicRepository.bulkWrite(
         missing.map((slug) => ({
-          insertOne: { document: { name: nameBySlug.get(slug), slug, ...(status && { status }) } }
+          insertOne: { document: { ...itemBySlug.get(slug), slug, ...(status && { status }) } }
         }))
       )
       const created = await this.topicRepository.findBySlugs(missing)
@@ -89,7 +91,7 @@ export class TopicService {
     }
 
     return {
-      topics: names.map((name) => topicBySlug.get(generateSlug(name)) as Entity<TopicType>),
+      topics: items.map((item) => topicBySlug.get(generateSlug(item.name)) as Entity<TopicType>),
       created: missing.length
     }
   }
@@ -100,7 +102,7 @@ export class TopicService {
 
     let topic: Entity<TopicType> | null
     try {
-      topic = await this.topicRepository.updateById(id, { name: data.name, slug })
+      topic = await this.topicRepository.updateById(id, { ...data, slug })
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, TOPIC_MESSAGES.TAKEN)
       throw error
@@ -129,8 +131,9 @@ export class TopicService {
     return this.topicMapper.toResponse(await this.findExisting(id))
   }
 
-  public async getList(query: TopicsQueryType): Promise<Page<TopicResponseDto>> {
-    const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query)
+  public async getList({ difficulty, ...query }: TopicsQueryType): Promise<Page<TopicResponseDto>> {
+    const where = difficulty ? { difficulty: difficultyFilter(difficulty) } : {}
+    const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query, where)
     return { data: this.topicMapper.toResponseList(data), meta }
   }
 

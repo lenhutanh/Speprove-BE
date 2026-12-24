@@ -1,9 +1,11 @@
+import type { ContentDifficulty } from '../content-difficulty.constants'
 import type { TopicStatus } from './topic.constants'
 
 export type TopicResponseDto = {
   id: string
   name: string
   slug: string
+  difficulty: ContentDifficulty
   status: TopicStatus
 }
 

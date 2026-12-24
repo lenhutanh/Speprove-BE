@@ -1,3 +1,4 @@
+import type { ContentDifficulty } from '../content-difficulty.constants'
 import type { QuestionStatus } from './question.constants'
 
 export type QuestionSummaryDto = {
@@ -28,6 +29,7 @@ export type QuestionResponseDto = {
   status: QuestionStatus
   topicId?: string
   category?: string
+  difficulty?: ContentDifficulty
   bulletPoints?: string[]
   parentId?: string
   topicName?: string

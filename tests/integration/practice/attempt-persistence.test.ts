@@ -8,6 +8,7 @@ import { oid, registerPracticeFakes } from '../../support/practice-harness'
 
 const base = (overrides: Record<string, unknown> = {}) => ({
   userId: oid(),
+  kind: 'PRACTICE',
   questionId: oid(),
   audioFileId: oid(),
   part: 1,
@@ -88,6 +89,23 @@ describe('attempt persistence', () => {
     await Attempt.create(base({ userId }))
     await Attempt.create(base({ userId }))
     expect(await Attempt.countDocuments({})).toBe(4)
+  })
+
+  it('[learning-path AC35] needs a known kind', async () => {
+    await expect(Attempt.create(base({ kind: undefined }))).rejects.toThrow(/kind/)
+    await expect(Attempt.create(base({ kind: 'OTHER' }))).rejects.toThrow(/kind/)
+    await Attempt.create(base({ kind: 'LEVEL_TEST' }))
+  })
+
+  it('[learning-path AC35] the count of answers per day reads the index only', async () => {
+    await Attempt.create(base())
+    const { executionStats } = (await Attempt.find({ createdAt: { $gte: new Date(0) } })
+      .select({ _id: 0, createdAt: 1, kind: 1 })
+      .explain('executionStats')) as unknown as {
+      executionStats: { nReturned: number; totalDocsExamined: number }
+    }
+
+    expect([executionStats.nReturned, executionStats.totalDocsExamined]).toEqual([1, 0])
   })
 
   it('[AC8] the history, leaderboard and reconciler queries use an index', async () => {

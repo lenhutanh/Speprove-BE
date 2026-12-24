@@ -41,8 +41,12 @@ export class AuthController {
   }
 
   public async verifyRegister(req: Request, res: Response) {
-    await this.authService.verifyRegister(req.validated.body)
-    return ResponseTransformer.successNoData(res, 'Create account successfully.')
+    const metadata = {
+      ipAddress: req.ip,
+      deviceInfo: req.headers['user-agent']
+    }
+    const result = await this.authService.verifyRegister(req.validated.body, metadata)
+    return this.respondWithAuthTokens(req, res, result, 'Create account successfully.')
   }
 
   public async logout(req: Request, res: Response) {

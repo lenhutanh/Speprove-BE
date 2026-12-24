@@ -169,7 +169,9 @@ export class ForecastService {
         { upsert: true }
       )) as Entity<ForecastType>
 
-      const topics = await this.topicService.findOrCreateMany(part1.map((item) => item.topicName))
+      const topics = await this.topicService.findOrCreateMany(
+        part1.map((item) => ({ name: item.topicName, difficulty: item.difficulty }))
+      )
       const topicLinkIds = await this.syncTopicLinks(
         forecast.id,
         topics.map((topic) => topic.id)
@@ -187,6 +189,7 @@ export class ForecastService {
           part: PART_KIND.TWO,
           content: item.cueCard,
           category: item.category,
+          difficulty: item.difficulty,
           bulletPoints: item.bullets
         }))
       )

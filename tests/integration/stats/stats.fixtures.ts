@@ -9,6 +9,7 @@ export const id = (n: number) => new mongoose.Types.ObjectId(n.toString(16).padS
 export const attempt = (user: number, at: string, overrides: Record<string, unknown> = {}) => ({
   userId: id(user),
   mockTestId: null,
+  kind: overrides.mockTestId ? 'MOCK_TEST' : 'PRACTICE',
   part: 1,
   status: 'DONE',
   createdAt: vn(at),

@@ -13,6 +13,7 @@ import { GoogleService } from '~/modules/auth/google.service'
 import { SessionService } from '~/modules/auth/session/session.service'
 import { SocketService } from '~/core/realtime/socket.service'
 import { NotificationProducer } from '~/modules/notification/jobs/notification.producer'
+import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { Voice } from '~/modules/content/voice/voice.model'
 import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
@@ -110,6 +111,41 @@ describe('Auth security, OTP lifecycle, Google mobile & session revocation', () 
       otp: capturedOtp
     })
     expect(afterMax.status).toBe(400)
+  })
+
+  describe('[learning-path AC1, AC42] a right OTP', () => {
+    const verify = async (headers: Record<string, string> = {}) => {
+      const body = { email: 'new@example.com', fullName: 'New User', password: PASSWORD, confirmPassword: PASSWORD }
+      await request(app).post('/api/v1/auth/register').send(body)
+      return await request(app)
+        .post('/api/v1/auth/verify-register')
+        .set(headers)
+        .send({ email: body.email, otp: capturedOtp })
+    }
+
+    it('creates the account with 100 credits and signs the browser in', async () => {
+      const res = await verify()
+
+      expect([res.status, res.body.data]).toEqual([200, undefined])
+      const cookies = res.get('Set-Cookie') ?? []
+      expect(cookies.map((cookie) => cookie.split('=')[0]).sort()).toEqual(['accessToken', 'refreshToken'])
+      expect(cookies.every((cookie) => cookie.includes('HttpOnly'))).toBe(true)
+
+      const me = await request(app).get('/api/v1/account/me').set('Cookie', cookies)
+      expect([me.status, me.body.data.email, me.body.data.balance]).toEqual([200, 'new@example.com', 100])
+      const rows = await CreditLog.find({ userId: me.body.data.id }).lean()
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ amount: 100, balanceBefore: 0, balanceAfter: 100 })
+      expect((await request(app).post('/api/v1/auth/refresh').set('Cookie', cookies)).status).toBe(200)
+    })
+
+    it('gives the tokens to a mobile client in the body', async () => {
+      const res = await verify({ 'x-client-type': 'mobile' })
+
+      expect(res.body.data.accessToken).toBeTypeOf('string')
+      expect(res.body.data.refreshToken).toBeTypeOf('string')
+      expect(res.get('Set-Cookie')).toBeUndefined()
+    })
   })
 
   it('authenticates mobile Google idToken via POST /api/v1/auth/google/mobile', async () => {

@@ -34,7 +34,7 @@ What is tested, at which level, by which test, and what must be added. The user 
 
 | User story | Existing | To add | Priority |
 | :--- | :--- | :--- | :--- |
-| US-01 Register | Playwright register spec (`speprove-testing`) | `auth-register.test.ts`: existing email 409, OTP right, wrong, expired, free credits and credit log (AC-01.1 to 01.5) | High |
+| US-01 Register | Playwright register spec (`speprove-testing`); `tests/integration/auth/security.test.ts` (right OTP, session, free credits) | `auth-register.test.ts`: existing email 409, OTP right, wrong, expired, free credits and credit log (AC-01.1 to 01.5) | High |
 | US-02 Sign in | `tests/integration/auth/login.test.ts` (3 cases) | `auth-session.test.ts`: locked account, refresh rotation, token reuse revokes the session, logout (AC-02.4 to 02.7); the limiter is tested with the real limiter and a fake Redis | High |
 | US-03 Google sign-in | none | `auth-google.test.ts` with a fake Google service: bad state, unverified email, first sign-in creates the account | Medium |
 | US-04 Password | none | `auth-password.test.ts`: forgot and reset flow, change password | Medium |

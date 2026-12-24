@@ -3,6 +3,7 @@ import { BaseRepository } from '~/core/persistence/base.repository'
 import { CreateInput, Entity, toEntity } from '~/core/persistence/entity.util'
 import { Part2QuestionType, Part3QuestionType, Question, QuestionType } from './question.model'
 import { IQuestionRepository } from './question.repository.interface'
+import { difficultyFilter } from '../content-difficulty.util'
 import { PART_KIND } from './question.constants'
 import type { QuestionContentScope, QuestionsQueryType } from './question.type'
 import { QUESTION_LIST } from './question.validation'
@@ -14,12 +15,13 @@ export class QuestionRepository extends BaseRepository<QuestionType> implements 
   }
 
   public async listByQuery(
-    { parentId, ...query }: QuestionsQueryType,
+    { parentId, difficulty, ...query }: QuestionsQueryType,
     ids?: string[]
   ): Promise<Page<Entity<QuestionType>>> {
     // Cast here: the base model has no parentId path, so Mongoose would compare it as a string
     const where = {
       ...(parentId && { parentId: new Types.ObjectId(parentId) }),
+      ...(difficulty && { $and: [{ part: PART_KIND.TWO }, { difficulty: difficultyFilter(difficulty) }] }),
       ...(ids && { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } })
     }
     return await this.list(QUESTION_LIST, query, where)

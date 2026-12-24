@@ -419,6 +419,29 @@ describe('forecast', () => {
       expect(await ForecastQuestion.findOne({ questionId: existing._id }).lean()).not.toBeNull()
     })
 
+    it('[learning-path AC28, AC29] gives a difficulty to new topics and cue cards only, and never shows it to a learner', async () => {
+      const harder = (difficulty: string) => ({
+        ...file,
+        part1: [{ ...file.part1[0], difficulty }, file.part1[1]],
+        part23: [{ ...file.part23[0], difficulty }]
+      })
+      const forecastId = (await importFile(harder('HARD'))).body.data.id
+      await importFile(harder('EASY'))
+
+      const topics = await Topic.find().sort({ slug: 1 }).lean<{ difficulty: string }[]>()
+      expect(topics.map((topic) => topic.difficulty)).toEqual(['HARD', 'MEDIUM'])
+      expect(await Question.findOne({ part: 2 }).lean()).toMatchObject({ difficulty: 'HARD' })
+      expect(await Question.findOne({ part: 1 }).lean()).not.toHaveProperty('difficulty')
+      expect((await importFile(harder('NOPE'))).status).toBe(422)
+
+      await Forecast.updateOne({ _id: forecastId }, { status: FORECAST_STATUS.PUBLISHED })
+      for (const path of [`topic?forecastId=${forecastId}`, `question?forecastId=${forecastId}&part=2`]) {
+        const res = await request(app).get(`/api/v1/forecast-${path}`)
+        expect([path, res.status, res.body.data?.length > 0]).toEqual([path, 200, true])
+        expect(JSON.stringify(res.body)).not.toContain('difficulty')
+      }
+    })
+
     it('[AC5] a second import keeps the links that stay, deletes the ones that left, and never edits the bank', async () => {
       const forecastId = (await importFile(file)).body.data.id
       const before = await linksOf(forecastId)

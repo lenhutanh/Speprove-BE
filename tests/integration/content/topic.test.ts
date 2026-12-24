@@ -112,7 +112,13 @@ describe('topic', () => {
 
     const renamed = await put(`/topic/${id}`, { name: 'Sound of music' })
 
-    expect(renamed.body.data).toEqual({ id, name: 'Sound of music', slug: 'sound-of-music', status: 'DRAFT' })
+    expect(renamed.body.data).toEqual({
+      id,
+      name: 'Sound of music',
+      slug: 'sound-of-music',
+      difficulty: 'MEDIUM',
+      status: 'DRAFT'
+    })
     expect((await put(`/topic/${id}`, { name: 'Travel' })).body.errorCode).toBe('RES_002')
     expect((await post('/topic', { name: 'Travel' })).status).toBe(409)
     expect((await put(`/topic/${id}`, {})).status).toBe(422)
@@ -130,6 +136,49 @@ describe('topic', () => {
     expect(byStatus.body.data.map((topic: { id: string }) => topic.id)).toEqual([id])
     expect(byStatus.body.meta.total).toBe(1)
     expect((await get('/topic?search=trav')).body.data).toHaveLength(1)
+  })
+
+  describe('[learning-path AC27, AC28] difficulty', () => {
+    it('is MEDIUM unless it is sent, and an update without it keeps it', async () => {
+      const easy = await post('/topic', { name: 'Hometown', difficulty: 'EASY' })
+      expect((await post('/topic', { name: 'Music' })).body.data.difficulty).toBe('MEDIUM')
+      expect(easy.body.data.difficulty).toBe('EASY')
+
+      const path = `/topic/${easy.body.data.id}`
+      expect((await put(path, { name: 'My hometown' })).body.data.difficulty).toBe('EASY')
+      expect((await put(path, { name: 'My hometown', difficulty: 'HARD' })).body.data.difficulty).toBe('HARD')
+      expect((await put(path, { name: 'My hometown', difficulty: 'hard' })).status).toBe(422)
+      expect((await post('/topic', { name: 'Travel', difficulty: 'NOPE' })).status).toBe(422)
+    })
+
+    it('goes to the new topics of an import and not to the ones it reuses', async () => {
+      await post('/topic', { name: 'Hometown', difficulty: 'EASY' })
+
+      await post('/topic/import', { names: ['Hometown', 'Music'], difficulty: 'HARD' })
+      await post('/topic/import', { names: ['Travel'] })
+
+      const stored = await Topic.find().sort({ slug: 1 }).lean<{ slug: string; difficulty: string }[]>()
+      expect(stored.map((topic) => [topic.slug, topic.difficulty])).toEqual([
+        ['hometown', 'EASY'],
+        ['music', 'HARD'],
+        ['travel', 'MEDIUM']
+      ])
+      expect((await post('/topic/import', { names: ['Books'], difficulty: 'NOPE' })).status).toBe(422)
+    })
+
+    it('filters the list, and a topic stored without it counts as MEDIUM', async () => {
+      await post('/topic', { name: 'Hometown', difficulty: 'EASY' })
+      await newTopic('Music')
+      await Topic.collection.insertOne({ name: 'Old', slug: 'old', status: 'ACTIVE', createdAt: new Date(0) })
+      const names = async (difficulty: string) =>
+        (await get(`/topic?difficulty=${difficulty}`)).body.data.map((topic: { name: string }) => topic.name)
+
+      expect(await names('EASY')).toEqual(['Hometown'])
+      expect(await names('MEDIUM')).toEqual(['Music', 'Old'])
+      expect(await names('HARD')).toEqual([])
+      expect((await get('/topic?search=old')).body.data[0].difficulty).toBe('MEDIUM')
+      expect((await get('/topic?difficulty=NOPE')).status).toBe(422)
+    })
   })
 
   it('[AC35] reads one topic by id, and answers 404 or 422 for a missing or malformed id', async () => {

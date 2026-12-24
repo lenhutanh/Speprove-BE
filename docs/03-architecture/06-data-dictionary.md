@@ -87,7 +87,7 @@ A predicted exam period. Fields: `name`, `slug` (unique), `description`, `thumbn
 
 ### 4.2. `Topic`
 
-A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen starts as `DRAFT`).
+A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen starts as `DRAFT`), `difficulty` (`CONTENT_DIFFICULTY`: `EASY`, `MEDIUM`, `HARD`; default `MEDIUM`, and a document without it counts as `MEDIUM`). Its Part 1 questions have the difficulty of the topic. Only admin responses contain it.
 
 ### 4.3. `Question`
 
@@ -97,7 +97,7 @@ One collection for the three IELTS parts, split by the discriminator `part` (1, 
 | :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Common            | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen or its import starts as `DRAFT`, one made by the forecast import as `ACTIVE`) |
 | Part 1            | `topicId` (required)                                                                                                                                                                                                                  |
-| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300)                                                                                                                                                           |
+| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300), `difficulty` (as in `Topic`; its Part 3 questions have the same)                                                                                         |
 | Part 3            | `parentId` (ref to another `Question`, required)                                                                                                                                                                                      |
 
 Unique: `(part, topicId, parentId, normalizedContent)`. Index: `(part, status)`.
@@ -148,6 +148,7 @@ One recorded answer, to a practice question or to an item of a mock test.
 | Field                                 | Notes                                                                                                                                                                |
 | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `userId`, `questionId`, `audioFileId` | Owner, the question bank id, the recording                                                                                                                           |
+| `kind`                                | `PRACTICE`, `MOCK_TEST`, `LEVEL_TEST` (`ATTEMPT_KIND`), set by the server. Answers from before the field get it from `pnpm db:backfill-attempt-kind`                 |
 | `mockTestId`, `forecastId`, `order`   | `mockTestId` is `null` for a practice attempt; `forecastId` links the forecast practiced or tested in (`null` on older records); `order` is the position in the test |
 | `part`                                | 1, 2 or 3                                                                                                                                                            |
 | `question`                            | Snapshot of the question at answer time (same shape as a test item)                                                                                                  |
@@ -159,7 +160,7 @@ One recorded answer, to a practice question or to an item of a mock test.
 | `isPublic`                            | Shared result link on or off                                                                                                                                         |
 | `idempotencyKey`                      | From the `Idempotency-Key` header, at most 128 characters                                                                                                            |
 
-Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, `(createdAt, userId, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard, and `(forecastId, userId, mockTestId, part, status, summary.overall)` for forecast learning analytics.
+Unique: `(mockTestId, order)` and `(mockTestId, questionId)` (only when `mockTestId` is set), and `(userId, idempotencyKey)` (only when a key is set). Other indexes: `(userId, questionId, mockTestId, createdAt)` for history, `(questionId, status, isPublic, summary.overall)` for the public leaderboard, `(status, updatedAt)` for the reconciler, `(createdAt, userId, kind, mockTestId, part, status, summary.overall)` for the numbers of the admin dashboard, and `(forecastId, userId, mockTestId, part, status, summary.overall)` for forecast learning analytics.
 
 ### 5.3. `AttemptAnalysis`
 

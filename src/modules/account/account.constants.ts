@@ -22,4 +22,4 @@ export const ACCOUNT_LIMITS = {
 export const PHONE_PATTERN = /^\+?\d{8,15}$/
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-export const FREE_SIGNUP_BALANCE = 50
+export const FREE_SIGNUP_BALANCE = 100

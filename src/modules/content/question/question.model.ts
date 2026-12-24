@@ -1,5 +1,6 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
+import { CONTENT_DIFFICULTY } from '../content-difficulty.constants'
 import { PART2_CATEGORY, PART_KIND, QUESTION_LIMITS, QUESTION_STATUS } from './question.constants'
 
 const questionSchema = createBaseSchema(
@@ -53,6 +54,12 @@ const part2Schema = new Schema({
     enum: Object.values(PART2_CATEGORY),
     required: true,
     index: true
+  },
+
+  difficulty: {
+    type: String,
+    enum: Object.values(CONTENT_DIFFICULTY),
+    default: CONTENT_DIFFICULTY.MEDIUM
   },
 
   bulletPoints: {

@@ -157,6 +157,18 @@ describe('dashboard stats', () => {
     expect(stats.failed).toBe(1)
   })
 
+  it('[learning-path AC35] counts a level test as an active learner, not as practice or a mock test', async () => {
+    await Attempt.collection.insertMany([
+      attempt(1, '2026-12-23T09:00:00', { mockTestId: id(900), order: 1 }),
+      attempt(2, '2026-12-23T09:00:00', { mockTestId: id(901), order: 1, kind: 'LEVEL_TEST' })
+    ])
+
+    const stats = await read('/api/v1/attempt/stats', 7)
+
+    expect(stats.days.at(-1)).toEqual({ date: '2026-12-23', practice: 0, mock: 1 })
+    expect(stats.learners.current).toBe(2)
+  })
+
   it('answers zeros, and no return rate, without any data', async () => {
     const [payments, accounts, attempts] = await Promise.all(ROUTES.map(([path]) => read(path)))
 

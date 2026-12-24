@@ -1,6 +1,7 @@
 import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
 import { Entity } from '~/core/persistence/entity.util'
+import { readDifficulty } from '../content-difficulty.util'
 import type { Part2QuestionType, Part3QuestionType, QuestionType } from './question.model'
 import { QuestionResponseDto } from './question.dto'
 
@@ -20,6 +21,7 @@ export class QuestionMapper extends BaseMapper<Entity<QuestionType>, QuestionRes
     if (entity.part === 2) {
       const p2 = entity as Entity<Part2QuestionType>
       response.category = p2.category
+      response.difficulty = readDifficulty(p2.difficulty)
       response.bulletPoints = p2.bulletPoints || []
     }
 

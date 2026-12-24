@@ -6,6 +6,7 @@ import { generateSlug } from '~/modules/content/slugify.util'
 import { normalizeQuestionContent } from '~/modules/content/question/question.util'
 import { duplicateIndexes, objectIdSchema } from '~/core/utils/validators.util'
 import { PART2_CATEGORY } from '~/modules/content/question/question.constants'
+import { CONTENT_DIFFICULTY } from '~/modules/content/content-difficulty.constants'
 import { bulletPointsSchema, questionContentSchema } from '~/modules/content/question/question.validation'
 import { topicNameSchema } from '~/modules/content/topic/topic.validation'
 
@@ -88,6 +89,7 @@ export const importForecastSchema = createBodySchema({
     .array(
       z.object({
         topicName: topicNameSchema,
+        difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
         questions: z
           .array(questionContentSchema)
           .min(FORECAST_LIMITS.QUESTIONS_PER_TOPIC_MIN)
@@ -101,6 +103,7 @@ export const importForecastSchema = createBodySchema({
       z.object({
         cueCard: questionContentSchema,
         category: z.enum(PART2_CATEGORY),
+        difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
         bullets: bulletPointsSchema.default([]),
         part3Questions: z
           .array(questionContentSchema)
