@@ -8,7 +8,7 @@ export interface CreateVoiceRoomBody {
   level?: VoiceRoomLevelType
   maxParticipants?: number
   isPrivate?: boolean
-  pinCode?: string | null
+  welcomeMessage?: string | null
 }
 
 export interface UpdateVoiceRoomBody {
@@ -17,7 +17,6 @@ export interface UpdateVoiceRoomBody {
   level?: VoiceRoomLevelType
   maxParticipants?: number
   isPrivate?: boolean
-  pinCode?: string | null
   speakingPolicy?: VoiceRoomPolicyType
   questionPinPolicy?: VoiceRoomPolicyType
   welcomeMessage?: string | null
@@ -40,7 +39,11 @@ export interface PinnedQuestionDto {
 }
 
 export interface JoinVoiceRoomBody {
-  pinCode?: string
+  inviteCode?: string
+}
+
+export interface InviteCodeDto {
+  inviteCode: string
 }
 
 export type GetActiveVoiceRoomsQuery = ListQuery<typeof VOICE_ROOM_LIST>
@@ -64,7 +67,8 @@ export interface VoiceRoomResponseDto {
   level: VoiceRoomLevelType
   maxParticipants: number
   isPrivate: boolean
-  pinCode?: string | null
+  /** Only for the host of a private room */
+  inviteCode?: string
   host: VoiceRoomHostDto
   status: string
   currentParticipants: number

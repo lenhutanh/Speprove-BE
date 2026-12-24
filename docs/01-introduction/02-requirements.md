@@ -182,12 +182,12 @@ The full criteria are in the [learning path spec](../specs/learning-path/require
 
 **US-14.** As a learner, I want to join a voice room with other learners, so that I practice speaking with people.
 
-| AC      | Criterion                                                                                                                                                | Evidence                        |
-| :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
-| AC-14.1 | `GET /voice-room` lists active rooms without a token; creating, joining and leaving need a token                                                         | none                            |
-| AC-14.2 | A room holds between 2 and 10 participants; a private room needs its PIN                                                                                 | none                            |
-| AC-14.3 | Closing a room is refused with `403` to a user who is not the host; pinning a question, mute, unmute, kick and transfer of the host role are host routes | none (code for the close check) |
-| AC-14.4 | Room and chat changes reach the lobby or room members through Socket.io                                                                                  | none                            |
+| AC      | Criterion                                                                                                                                                | Evidence                                          |
+| :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| AC-14.1 | `GET /voice-room` lists active rooms without a token; creating, joining and leaving need a token                                                         | none                                              |
+| AC-14.2 | A room holds between 2 and 10 participants; a private room is hidden from the list and needs its invite link; a removed person cannot come back          | `tests/integration/voice-room/voice-room.test.ts` |
+| AC-14.3 | Closing a room is refused with `403` to a user who is not the host; pinning a question, mute, unmute, kick and transfer of the host role are host routes | none (code for the close check)                   |
+| AC-14.4 | Room and chat changes reach the lobby or room members through Socket.io                                                                                  | none                                              |
 
 ### 4.6. Administration
 

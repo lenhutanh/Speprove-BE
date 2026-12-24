@@ -255,7 +255,7 @@ The cache of text-to-speech audio, owned by `tts`. Fields: `cacheKey` (unique: S
 
 ### 8.1. `VoiceRoom`
 
-A practice room for several speakers. Fields: `title` (at most 100), `topicType`, `level`, `maxParticipants` (2 to 10), `isPrivate`, `pinCode` (plain text, finding F7), `hostId`, `status`, `startedAt`, `endedAt`, `speakingPolicy`, `questionPinPolicy`, `welcomeMessage`, `pinnedQuestionId`. Indexes: `(status, createdAt)`, `(hostId, status)`.
+A practice room for several speakers. Fields: `title` (at most 100), `topicType`, `level`, `maxParticipants` (2 to 10), `isPrivate`, `inviteCode` (only of a private room), `hostId`, `memberIds` (people who were let in), `removedUserIds` (people the host removed, who cannot come back), `status`, `startedAt`, `endedAt`, `speakingPolicy`, `questionPinPolicy`, `welcomeMessage`, `pinnedQuestionId`. Indexes: `(status, createdAt)`, `(hostId, status)`.
 
 ## 9. Notifications
 

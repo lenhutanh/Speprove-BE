@@ -121,6 +121,7 @@ POST /api/v1/vocabulary/import
 POST /api/v1/vocabulary/links
 POST /api/v1/voice
 POST /api/v1/voice-room
+POST /api/v1/voice-room/:id/invite-code
 POST /api/v1/voice-room/:id/join
 POST /api/v1/voice-room/:id/kick-participant
 POST /api/v1/voice-room/:id/leave

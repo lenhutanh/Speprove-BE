@@ -41,15 +41,22 @@ const voiceRoomSchema = createBaseSchema({
     type: Boolean,
     default: false
   },
-  pinCode: {
+  inviteCode: {
     type: String,
-    default: null,
-    trim: true
+    default: null
   },
   hostId: {
     type: Schema.Types.ObjectId,
     ref: 'Account',
     required: true
+  },
+  memberIds: {
+    type: [{ type: Schema.Types.ObjectId, ref: 'Account' }],
+    default: []
+  },
+  removedUserIds: {
+    type: [{ type: Schema.Types.ObjectId, ref: 'Account' }],
+    default: []
   },
   status: {
     type: String,

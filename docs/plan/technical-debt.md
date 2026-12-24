@@ -20,7 +20,7 @@ Known weaknesses of the code and the process, how bad each one is, and what is p
 | F2 | The PayOS webhook controller returns `200` for every outcome, so a failed or forged webhook is never retried and is visible only in logs | High | Open (checked) | `fix/webhook-and-http-errors` |
 | F13 | Routes that change or list data without a permission check: credit package creation (the vocabulary routes check a permission since `feat/question-bank`; forecast question import and forecast topic import need `FORECAST:UPDATE` since `feat/forecast-catalog`) (`PUT /voice/:id` needs `VOICE:UPDATE` since `feat/voice-catalog`); other checks are commented out (`GET /account/me`, forecast list). See the [endpoint index](../08-integration-contracts/03-endpoint-index.md) | High | Open (checked) | `fix/route-permissions` |
 | F6 | A foreign resource answers `403` with an explicit message instead of `404`, so a caller can learn which ids exist | Medium | Open | `fix/route-permissions` (`assertOwner`) |
-| F7 | Room PIN stored in plain text, compared with `!==`, no limit on attempts | Medium | Open | `refactor/voice-room` |
+| F7 | Room PIN stored in plain text, compared with `!==`, no limit on attempts | Medium | Fixed: a random invite code of 128 bits replaced the PIN | `feat/voice-room-redesign` |
 | F12 | The access token cookie uses `sameSite=none` in production and there is no CSRF defence | Medium | Open (checked) | `refactor/account-auth` |
 | F11 | One session per user: signing in on a second device logs out the first | Medium | Open (checked) | `refactor/account-auth` (only if multi-device is wanted) |
 | F19 | JWT signed with HS256 and a shared secret | Low | Open | After defense |

@@ -65,7 +65,7 @@ flowchart LR
 | `attempt:updated` | `SOCKET_EVENTS.ATTEMPT_UPDATED` | One attempt changed stage or status |
 | `mock-test:updated` | `SOCKET_EVENTS.MOCK_TEST_UPDATED` | A mock test changed status or got its score |
 
-4.5. Voice-room events (`VOICE_ROOM_SOCKET_EVENTS` in `voice-room.constants.ts`) cover the lobby, joining and leaving a room, chat messages, member changes and room updates. A client sends `lobby:join`, `lobby:leave`, `room:join`, `room:leave` and `chat:send`; the server broadcasts the rest to the lobby or the room.
+4.5. Voice-room events (`VOICE_ROOM_SOCKET_EVENTS` in `voice-room.constants.ts`) cover the lobby, joining and leaving a room, chat messages, member changes and room updates. A client sends `lobby:join`, `lobby:leave`, `room:join`, `room:leave` and `chat:send`; the server broadcasts the rest to the lobby or the room. A socket gets into a room only when its user may be there (`VoiceRoomService.canListen`), and a removed person leaves it at once. Lobby events carry only the id: the client reads the list again.
 4.6. Notification event: `notification:new` (`SOCKET_NOTIFICATION_EVENTS.NEW` in `notification.constants.ts`) is emitted to `user:<userId>` when a persistent notification is created.
 4.6. An event carries the minimum the client needs to update the screen (ids, status, stage), not whole documents.
 
