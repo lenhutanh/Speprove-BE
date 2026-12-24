@@ -31,8 +31,8 @@ The forecast panels only add topics, cue cards and questions from the bank; noth
 - [x] 3.1.2. [BE] `ForecastTopicService.remove(id)`, and `ForecastQuestionService.removeTopic(forecastTopicId)` and `removeQuestion(id)` (one transaction, the cascades of design 2.2.3, `{ removedQuestions }`, `404` when missing); routes `DELETE /forecast-question/topic-links/:id` and `DELETE /forecast-question/:id` with `FORECAST:UPDATE`; unit and integration tests (a topic with Part 1 links, a cue card with Part 3 links, a single Part 1 or Part 3 link, a published forecast, `404`, `401`, `403`) (6.10).
 - [x] 3.1.3. [BE] Update `03-endpoint-index.md` and the forecast catalog spec. Run `pnpm check`, `pnpm test` and `pnpm build`.
 
-### 3.2. Frontend (`feat/forecast-links`)
+### 3.2. Frontend (`feat/admin-content`)
 
-- [ ] 3.2.1. [FE] Create the branch from `main`. Add the two requests and mutations (invalidating the forecast admin lists and the forecast topic and question lists) with tests.
-- [ ] 3.2.2. [FE] A remove action on every row of the topic list, the Part 1 list, the cue card list and the Part 3 list of the forecast admin panels, through `useConfirmAction`, with the count of links that go and a warning for a published forecast; the pickers stay add-only; tests for each panel (AC19a, 6.10).
+- [x] 3.2.1. [FE] Add the two requests and mutations (invalidating the forecast admin lists and the forecast topic and question lists) with tests.
+- [x] 3.2.2. [FE] A remove action on every row of the topic list, the Part 1 list, the cue card list and the Part 3 list of the forecast admin pages, through `useConfirmAction`, with the count of links that go and a warning for a published forecast; the pickers stay add-only; tests for each list (AC19a, 6.10). An old link of a learner to a removed question says that the question left the set.
 - [ ] 3.2.3. [FE] Run the frontend checks, then a manual check on a draft and on a published forecast.
