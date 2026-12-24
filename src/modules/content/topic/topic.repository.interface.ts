@@ -4,4 +4,5 @@ import type { TopicType } from './topic.model'
 
 export interface ITopicRepository extends IBaseRepository<TopicType> {
   findBySlugs(slugs: string[]): Promise<Entity<TopicType>[]>
+  countActiveQuestions(ids: string[]): Promise<Map<string, number>>
 }

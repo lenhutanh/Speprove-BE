@@ -92,7 +92,9 @@ const questionChanges = updateBodySchema({
   content: questionContentSchema.optional(),
   category: z.enum(PART2_CATEGORY).optional(),
   difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
-  bulletPoints: bulletPointsSchema.optional()
+  bulletPoints: bulletPointsSchema.optional(),
+  topicId: objectIdSchema.optional(),
+  parentId: objectIdSchema.optional()
 })
 
 export const updateQuestionSchema = questionChanges.extend({

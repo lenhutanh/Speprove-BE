@@ -1,13 +1,16 @@
 import { IBaseRepository } from '~/core/persistence/base.repository.interface'
 import type { ForecastQuestionType } from './forecast-question.model'
-import { ForecastQuestionQueryType, OfferedQuestionRow } from './forecast-question.type'
+import type { PartKind } from '../question/question.constants'
+import {
+  ForecastContentRow,
+  ForecastQuestionQueryType,
+  OfferedQuestionRow,
+  OrderScopes
+} from './forecast-question.type'
 
 export interface IForecastQuestionRepository extends IBaseRepository<ForecastQuestionType> {
-  orderStats(
-    forecastId: string,
-    part: number,
-    scope: { forecastTopicId?: string; parentIds?: string[] }
-  ): Promise<Map<string, { count: number; lastOrder: number }>>
+  orderStats(forecastId: string, part: PartKind, scopeIds?: string[]): Promise<OrderScopes>
+  countContent(forecastIds: string[]): Promise<Map<string, ForecastContentRow>>
   findNeighbours(
     link: {
       forecastId: string

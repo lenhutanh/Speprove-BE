@@ -17,7 +17,7 @@ import {
   hasDoneTask,
   isExamMonth,
   openParts,
-  openQuestionIds,
+  openQuestions,
   replaceHidden
 } from './rules/week.util'
 
@@ -124,7 +124,15 @@ export class WeekPlanner {
 
   private async findHidden(week: WeekState): Promise<string[]> {
     const shown = nextSession(week)
-    return shown ? await this.questionService.findHiddenIds(openQuestionIds(shown)) : []
+    if (!shown) return []
+
+    const questions = openQuestions(shown)
+    const [hidden, removedLinks] = await Promise.all([
+      this.questionService.findHiddenIds([...questions.keys()]),
+      this.contentUnitService.findRemovedLinkIds([...questions.values()].filter((id) => id !== null))
+    ])
+    const removed = [...questions].filter(([, linkId]) => linkId !== null && removedLinks.includes(linkId))
+    return [...hidden, ...removed.map(([questionId]) => questionId)]
   }
 
   private async createChoice({ userId, path, today }: PlanInput, inWeek: WeekState['sessions']) {

@@ -44,7 +44,7 @@ New folder `src/modules/learning-path/`, registered in `src/main/container.ts` (
 | `rules/focus.util.ts`                                                                | Focus criterion and part (AC16), suggestion of AC49                                                                         |
 | `rules/recipe.util.ts`                                                               | Tasks of a block and prices (AC17, AC47)                                                                                    |
 | `rules/content-choice.util.ts`                                                       | Which topic or cue card comes next (AC18)                                                                                   |
-| `rules/week.util.ts`                                                                 | Sessions of a week, budget, exam month, starter week, hidden questions (AC16 to AC20, AC37)                                 |
+| `rules/week.util.ts`                                                                 | Sessions of a week, budget, exam month, starter week, hidden or removed questions (AC16 to AC20, AC37)                      |
 | `rules/progress.util.ts`                                                             | Match answers to tasks, finished sessions, steps (AC22, AC23, AC46)                                                         |
 | `rules/level-test.util.ts`                                                           | Result of a test, level sample, which test is open (AC7, AC9, AC10, AC37)                                                   |
 | `rules/goal.util.ts`                                                                 | What stays and what is built again after a change (AC26)                                                                    |
@@ -293,16 +293,16 @@ The fields (`band-picker`, `day-picker`, `pace-picker`) are shared by the survey
 
 ### 3.4. Changes to Existing Screens
 
-| Screen                           | Change                                                                                                                                                                               |
-| :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verify-otp`                     | After success: load the profile, `setUser`, go to `/onboarding`                                                                                                                      |
-| `auth/callback`, `login`         | Without `returnUrl` and without admin permission: `/learning-path` instead of home (AC21). The gate handles the survey                                                               |
-| Mock test room                   | Labels for the two new types; the text "free, about 7 minutes" before the start. The room itself is reused                                                                           |
-| Mock test result                 | For a level test: `level-test-result` on top, no refund text, a free retry when it failed (AC9, AC11)                                                                                |
-| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab shows the two newest scored answers side by side (AC31), above the list |
-| Profile                          | Target band and exam date leave the form (AC26); done with the redesign of the account page                                                                                          |
-| Ledger                           | Texts of the two reward keys                                                                                                                                                         |
-| Admin topics, questions, imports | Difficulty field, column and filter (AC28)                                                                                                                                           |
+| Screen                           | Change                                                                                                                                                                                                           |
+| :------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify-otp`                     | After success: load the profile, `setUser`, go to `/onboarding`                                                                                                                                                  |
+| `auth/callback`, `login`         | Without `returnUrl`: `/learning-path`, or `/admin` for an account whose group has a permission (AC21). The landing page is for guests: anyone with a session goes to the same place. The gate handles the survey |
+| Mock test room                   | Labels for the two new types; the text "free, about 7 minutes" before the start. The room itself is reused                                                                                                       |
+| Mock test result                 | For a level test: `level-test-result` on top, no refund text, a free retry when it failed (AC9, AC11)                                                                                                            |
+| Practice page                    | `?from=learning-path` shows "Back to today's session"; `?tab=vocabulary` opens the word tab. The history tab shows the two newest scored answers side by side (AC31), above the list                             |
+| Profile                          | Target band and exam date leave the form (AC26); done with the redesign of the account page                                                                                                                      |
+| Ledger                           | Texts of the two reward keys                                                                                                                                                                                     |
+| Admin topics, questions, imports | Difficulty field, column and filter (AC28)                                                                                                                                                                       |
 
 The query `['learning-path']` is refreshed on the existing socket events `ATTEMPT_UPDATED` and `MOCK_TEST_UPDATED`, so a finished task and a reward appear without reloading.
 

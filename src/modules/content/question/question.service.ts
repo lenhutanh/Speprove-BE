@@ -7,6 +7,8 @@ import { logger } from '~/core/logging/logger'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
+import { FORECAST_QUESTION_TOKENS } from '../forecast-question/forecast-question.constants'
+import { IForecastQuestionRepository } from '../forecast-question/forecast-question.repository.interface'
 import { TopicService } from '../topic/topic.service'
 import { VoiceService } from '../voice/voice.service'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
@@ -45,7 +47,9 @@ export class QuestionService {
     private readonly questionMapper: QuestionMapper,
     private readonly topicService: TopicService,
     private readonly voiceService: VoiceService,
-    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
+    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
+    @inject(FORECAST_QUESTION_TOKENS.IForecastQuestionRepository)
+    private readonly forecastQuestionRepository: IForecastQuestionRepository
   ) {}
 
   public async createNew(data: CreateQuestionBodyType): Promise<QuestionResponseDto> {
@@ -128,11 +132,12 @@ export class QuestionService {
     if (changesCard && question.part !== PART_KIND.TWO) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART2_ONLY)
     }
+    const isMoved = await this.checkMove(question, data)
 
     const content = data.content === undefined ? undefined : cleanQuestionContent(data.content)
-    if (content !== undefined && content !== question.content) {
-      const scope = { part: question.part, topicId: question.topicId, parentId: question.parentId }
-      await this.assertContentFree(scope, content, question.id)
+    if (isMoved || (content !== undefined && content !== question.content)) {
+      const { topicId = question.topicId, parentId = question.parentId } = data
+      await this.assertContentFree({ part: question.part, topicId, parentId }, content ?? question.content, question.id)
     }
 
     // The part in the filter makes Mongoose cast with the discriminator, which owns the fields of a cue card
@@ -379,6 +384,26 @@ export class QuestionService {
 
     const isCueCard = await this.questionRepository.count({ _id: data.parentId, part: PART_KIND.TWO })
     if (!isCueCard) throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.CUE_CARD_MISSING)
+  }
+
+  /** Returns whether the question goes to another topic or cue card. The links of a forecast would no longer fit it. */
+  private async checkMove(question: Entity<Part3QuestionType>, data: UpdateQuestionBodyType): Promise<boolean> {
+    const { id, part } = question
+    if (data.topicId && part !== PART_KIND.ONE) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART1_ONLY)
+    }
+    if (data.parentId && part !== PART_KIND.THREE) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART3_ONLY)
+    }
+    const current = String(part === PART_KIND.ONE ? question.topicId : question.parentId)
+    const target = data.topicId ?? data.parentId
+    if (!target || target === current) return false
+
+    await this.assertReferences({ ...data, part, content: question.content } as CreateQuestionBodyType)
+    if ((await this.forecastQuestionRepository.count({ questionId: id })) > 0) {
+      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.IN_FORECAST)
+    }
+    return true
   }
 
   private async assertContentFree(scope: object, content: string, ownId?: string): Promise<void> {

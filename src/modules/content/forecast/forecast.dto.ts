@@ -14,6 +14,11 @@ export type ForecastResponseDto = {
   createdAt: string
 }
 
+/** A topic without a question, or a cue card without a Part 3 question, is an empty place of the forecast */
+export type ForecastContentDto = { topics: number; cueCards: number; emptyTopics: number; emptyCueCards: number }
+
+export type AdminForecastDto = ForecastResponseDto & { content: ForecastContentDto }
+
 export type ForecastSummaryDto = {
   id: string
   name: string

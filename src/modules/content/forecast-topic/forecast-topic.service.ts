@@ -52,10 +52,25 @@ export class ForecastTopicService {
     return String(link.topicId)
   }
 
+  public async findForecastId(id: string): Promise<string> {
+    const link = await this.forecastTopicRepository.findById(id)
+    if (!link) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.TOPIC_LINK_NOT_FOUND)
+    return String(link.forecastId)
+  }
+
+  public async remove(id: string): Promise<void> {
+    await this.forecastTopicRepository.hardDeleteMany({ _id: id })
+  }
+
   public async getList(query: ForecastTopicQueryType, asAdmin: boolean) {
     await this.forecastService.assertReadable(query.forecastId, asAdmin)
     const result = await this.forecastTopicRepository.getList(query, !asAdmin)
-    return { data: this.forecastTopicMapper.toResponseList(result.data), meta: result.meta }
+    return {
+      data: asAdmin
+        ? result.data.map((link: any) => this.forecastTopicMapper.toAdminResponse(link))
+        : this.forecastTopicMapper.toResponseList(result.data),
+      meta: result.meta
+    }
   }
 
   public async getDetails(id: string, asAdmin: boolean) {

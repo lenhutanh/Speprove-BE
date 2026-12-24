@@ -1,5 +1,7 @@
 DELETE /api/v1/account/:id
 DELETE /api/v1/credit-package/:id
+DELETE /api/v1/forecast-question/:id
+DELETE /api/v1/forecast-question/topic-links/:id
 DELETE /api/v1/forecast/:id
 DELETE /api/v1/group/:id
 DELETE /api/v1/notification/device-token

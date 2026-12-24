@@ -3,8 +3,14 @@ import { ForecastQuestion, ForecastQuestionType } from './forecast-question.mode
 import { IForecastQuestionRepository } from './forecast-question.repository.interface'
 import { singleton } from 'tsyringe'
 import { PipelineStage, Types } from 'mongoose'
-import { ForecastQuestionQueryType, OfferedQuestionRow } from './forecast-question.type'
-import { PART_KIND, QUESTION_STATUS } from '../question/question.constants'
+import {
+  ForecastContentRow,
+  ForecastQuestionQueryType,
+  OfferedQuestionRow,
+  OrderScopes
+} from './forecast-question.type'
+import { difficultyFilter } from '../content-difficulty.util'
+import { PART_KIND, PartKind, QUESTION_STATUS } from '../question/question.constants'
 import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
 import { FORECAST_QUESTION_LIST } from './forecast-question.validation'
@@ -21,6 +27,12 @@ const offeredQuestion = (): PipelineStage.FacetPipelineStage[] => [
   },
   { $match: { offered: { $ne: [] } } }
 ]
+
+const SCOPE_FIELD: Record<PartKind, string | null> = {
+  [PART_KIND.ONE]: 'forecastTopicId',
+  [PART_KIND.TWO]: null,
+  [PART_KIND.THREE]: 'parentId'
+}
 
 const withQuestion = (row: any) => ({ ...toEntity(row), q: toEntity(row.q) })
 
@@ -110,25 +122,40 @@ export class ForecastQuestionRepository
     return rows.length > 0 ? toEntity(rows[0]) : null
   }
 
-  public async orderStats(
-    forecastId: string,
-    part: number,
-    scope: { forecastTopicId?: string; parentIds?: string[] }
-  ): Promise<Map<string, { count: number; lastOrder: number }>> {
+  public async orderStats(forecastId: string, part: PartKind, scopeIds?: string[]): Promise<OrderScopes> {
+    const scopeField = SCOPE_FIELD[part]
     const match: Record<string, unknown> = { forecastId: new Types.ObjectId(forecastId), part }
-    if (scope.forecastTopicId) match.forecastTopicId = new Types.ObjectId(scope.forecastTopicId)
-    if (scope.parentIds) match.parentId = { $in: scope.parentIds.map((id) => new Types.ObjectId(id)) }
+    if (scopeField && scopeIds) match[scopeField] = { $in: scopeIds.map((id) => new Types.ObjectId(id)) }
     const rows = await this.aggregate<{ _id: Types.ObjectId | null; count: number; lastOrder: number }>([
       { $match: match },
       {
-        $group: {
-          _id: part === PART_KIND.THREE ? '$parentId' : null,
-          count: { $sum: 1 },
-          lastOrder: { $max: '$order' }
-        }
+        $group: { _id: scopeField ? `$${scopeField}` : null, count: { $sum: 1 }, lastOrder: { $max: '$order' } }
       }
     ])
     return new Map(rows.map((row) => [row._id ? String(row._id) : '', { count: row.count, lastOrder: row.lastOrder }]))
+  }
+
+  public async countContent(forecastIds: string[]): Promise<Map<string, ForecastContentRow>> {
+    const parentOf = (part: PartKind, field: string) => ({ $cond: [{ $eq: ['$part', part] }, field, null] })
+    const rows = await this.aggregate<ForecastContentRow & { _id: Types.ObjectId }>([
+      { $match: { forecastId: { $in: forecastIds.map((id) => new Types.ObjectId(id)) } } },
+      {
+        $group: {
+          _id: '$forecastId',
+          cueCards: { $sum: { $cond: [{ $eq: ['$part', PART_KIND.TWO] }, 1, 0] } },
+          topics: { $addToSet: parentOf(PART_KIND.ONE, '$forecastTopicId') },
+          parents: { $addToSet: parentOf(PART_KIND.THREE, '$parentId') }
+        }
+      },
+      {
+        $project: {
+          cueCards: 1,
+          filledTopics: { $size: { $setDifference: ['$topics', [null]] } },
+          filledCueCards: { $size: { $setDifference: ['$parents', [null]] } }
+        }
+      }
+    ])
+    return new Map(rows.map(({ _id, ...counts }) => [String(_id), counts]))
   }
 
   public async findNeighbours(
@@ -188,7 +215,7 @@ export class ForecastQuestionRepository
     onlyActive: boolean,
     hiddenTopicLinkIds: string[]
   ): Promise<any> {
-    const { page, limit, search, forecastId, forecastTopicId, part, parentId, category } = query
+    const { page, limit, search, forecastId, forecastTopicId, part, parentId, category, difficulty } = query
 
     const pipeline: PipelineStage[] = []
 
@@ -232,6 +259,9 @@ export class ForecastQuestionRepository
     }
 
     if (category) pipeline.push({ $match: { 'q.category': category } })
+    if (difficulty && !onlyActive) {
+      pipeline.push({ $match: { 'q.part': PART_KIND.TWO, 'q.difficulty': difficultyFilter(difficulty) } })
+    }
     const searchMatch = searchCondition(FORECAST_QUESTION_LIST, search)
     if (searchMatch) pipeline.push({ $match: searchMatch })
 

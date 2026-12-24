@@ -12,7 +12,7 @@ import { difficultyFilter, readDifficulty } from '../content-difficulty.util'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
 import { assertCanChangeStatus } from '../content-status.util'
 import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'
-import { ImportTopicsReportDto, TopicDifficultyDto, TopicResponseDto } from './topic.dto'
+import { ImportTopicsReportDto, TopicDifficultyDto, TopicListItemDto, TopicResponseDto } from './topic.dto'
 import { TopicMapper } from './topic.mapper'
 import type { TopicType } from './topic.model'
 import { ITopicRepository } from './topic.repository.interface'
@@ -131,10 +131,14 @@ export class TopicService {
     return this.topicMapper.toResponse(await this.findExisting(id))
   }
 
-  public async getList({ difficulty, ...query }: TopicsQueryType): Promise<Page<TopicResponseDto>> {
+  public async getList({ difficulty, ...query }: TopicsQueryType): Promise<Page<TopicListItemDto>> {
     const where = difficulty ? { difficulty: difficultyFilter(difficulty) } : {}
     const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query, where)
-    return { data: this.topicMapper.toResponseList(data), meta }
+    const counts = await this.topicRepository.countActiveQuestions(data.map((topic) => topic.id))
+    return {
+      data: data.map((topic) => ({ ...this.topicMapper.toResponse(topic), questionCount: counts.get(topic.id) ?? 0 })),
+      meta
+    }
   }
 
   public async assertAllLinkable(ids: string[]): Promise<void> {

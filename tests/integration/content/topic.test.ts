@@ -2,6 +2,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
 import { Topic } from '~/modules/content/topic/topic.model'
+import { addTopic, createForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
@@ -136,6 +137,19 @@ describe('topic', () => {
     expect(byStatus.body.data.map((topic: { id: string }) => topic.id)).toEqual([id])
     expect(byStatus.body.meta.total).toBe(1)
     expect((await get('/topic?search=trav')).body.data).toHaveLength(1)
+  })
+
+  it('gives the number of active questions of each topic in the list', async () => {
+    const { id: forecastId } = await createForecast()
+    const full = await addTopic(forecastId, { questions: 2, hidden: 1 })
+    const empty = await addTopic(forecastId, { questions: 0 })
+
+    const { data } = (await get('/topic')).body
+
+    const counts = Object.fromEntries(
+      data.map((topic: { id: string; questionCount: number }) => [topic.id, topic.questionCount])
+    )
+    expect(counts).toEqual({ [full.id]: 2, [empty.id]: 0 })
   })
 
   describe('[learning-path AC27, AC28] difficulty', () => {

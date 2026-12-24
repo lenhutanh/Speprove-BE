@@ -25,4 +25,14 @@ export class ForecastQuestionController {
     await this.forecastQuestionService.importQuestions(req.validated.body)
     return ResponseTransformer.successNoData(res, 'Questions added successfully')
   }
+
+  public async removeTopic(req: Request, res: Response) {
+    const report = await this.forecastQuestionService.removeTopic(req.validated.params.id)
+    return ResponseTransformer.success(res, report, 'Topic removed from the forecast')
+  }
+
+  public async removeQuestion(req: Request, res: Response) {
+    const report = await this.forecastQuestionService.removeQuestion(req.validated.params.id)
+    return ResponseTransformer.success(res, report, 'Question removed from the forecast')
+  }
 }

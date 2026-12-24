@@ -96,11 +96,16 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.7. `/forecast-question`
 
-| Method | Path                        | Auth     | Permission                                 | Limit | Gap |
-| :----- | :-------------------------- | :------- | :----------------------------------------- | :---- | :-- |
-| GET    | `/forecast-question`        | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
-| GET    | `/forecast-question/:id`    | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
-| POST   | `/forecast-question/import` | required | FORECAST:UPDATE                            | -     |     |
+| Method | Path                                 | Auth     | Permission                                 | Limit | Gap |
+| :----- | :----------------------------------- | :------- | :----------------------------------------- | :---- | :-- |
+| GET    | `/forecast-question`                 | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
+| GET    | `/forecast-question/:id`             | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
+| POST   | `/forecast-question/import`          | required | FORECAST:UPDATE                            | -     |     |
+| DELETE | `/forecast-question/:id`             | required | FORECAST:UPDATE                            | -     |     |
+| DELETE | `/forecast-question/topic-links/:id` | required | FORECAST:UPDATE                            | -     |     |
+
+2.7.1. The two `DELETE` routes take the id of a link and remove links only: the topic, cue card or question stays in the bank and in the other forecasts. `topic-links/:id` takes the id of `GET /forecast-topic` and removes the topic with its Part 1 questions. `:id` takes the id of `GET /forecast-question`; a cue card goes with its Part 3 questions, any other question alone. Both answer `{ removedQuestions }`, `404` for a link that is not there, and `400` when a `PUBLISHED` forecast would keep no question. Any status is allowed.
+2.7.2. For a caller with `FORECAST:LIST`, `GET /forecast-question?part=2` also gives the `difficulty` of each cue card and filters by `difficulty`. For any other caller the filter is ignored and the field is left out.
 
 ### 2.8. `/forecast-topic`
 
@@ -108,6 +113,8 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | :----- | :-------------------- | :------- | :----------------------------------------- | :---- | :-- |
 | GET    | `/forecast-topic`     | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
 | GET    | `/forecast-topic/:id` | optional | - (a `DRAFT` forecast needs FORECAST:LIST) | -     |     |
+
+2.8.1. For a caller with `FORECAST:LIST`, `GET /forecast-topic` also gives `difficulty` and `questionCount` (the questions of the topic in this forecast) and filters by `difficulty`.
 
 ### 2.9. `/forecast`
 
@@ -123,6 +130,9 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | DELETE | `/forecast/:id`               | required | FORECAST:DELETE                   | -     |     |
 | PUT    | `/forecast/:id/status`        | required | FORECAST:UPDATE                   | -     |     |
 | POST   | `/forecast/:id/import-topics` | required | FORECAST:UPDATE                   | -     |     |
+
+2.9.1. `GET /forecast/all`, and `GET /forecast/:id` for a caller with `FORECAST:LIST`, give `content: { topics, cueCards, emptyTopics, emptyCueCards }`. An empty topic has no question in the forecast, an empty cue card no Part 3 question.
+2.9.2. `POST /forecast/import` creates the forecast of the quarter or adds to it. What is already in the forecast stays as it is, and new items go after the last one of their topic or cue card.
 
 ### 2.10. `/group`
 
@@ -191,7 +201,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 2.15.1. `GET /question/:id` answers one question in the same shape as a list item (`404` for a missing id). `GET /question` answers each Part 1 question with `topicName` and each Part 3 question with `parentContent`, read for the whole page in a fixed number of queries. `POST /question/import` takes `{ part: 1, topicId, contents }`, `{ part: 3, parentId, contents }` (`contents`: 1 to 100 texts of 1 to 1000 characters, none repeated after normalisation) or `{ part: 2, cueCards: [{ content, category, difficulty?, bulletPoints? }] }` and answers `201` with `{ created, reused }`. A text that already exists in the topic or cue card (or a cue card that exists) is reused and keeps its status and fields; the others are created as `DRAFT`; the list is written in one transaction. A missing topic or cue card answers `404`, a draft topic, a Part 3 parent that is not a Part 2 question and a repeated text answer `422`, and more than 10 imports a minute per account answer `429`.
 
-2.15.2. A question made from the admin screens starts as `DRAFT`; one made by the forecast import is `ACTIVE`. `PUT /question/:id/status` takes `ACTIVE` or `INACTIVE`: a draft goes to `ACTIVE`, an active one to `INACTIVE` and back; any other change answers `400`. `DELETE /question/:id` removes a draft only (`409` for the other statuses and for a cue card that still has Part 3 questions; `404` for a missing id). A Part 1 question cannot be added to a draft topic (`400`). `PUT /question/activate-drafts` takes `{ part: 1, topicId }` or `{ part: 3, parentId }`, activates only the drafts of that parent and answers `{ activated }`. A draft is never linked to a forecast or a word, and its audio is not served.
+2.15.2. A question made from the admin screens starts as `DRAFT`; one made by the forecast import is `ACTIVE`. `PUT /question/:id/status` takes `ACTIVE` or `INACTIVE`: a draft goes to `ACTIVE`, an active one to `INACTIVE` and back; any other change answers `400`. `DELETE /question/:id` removes a draft only (`409` for the other statuses and for a cue card that still has Part 3 questions; `404` for a missing id). A Part 1 question cannot be added to a draft topic (`400`). `PUT /question/:id` also takes `topicId` (Part 1) or `parentId` (Part 3) and moves the question there; a question that is in a forecast answers `400`, because its links would no longer fit, and a target that already has the same text `409`. `PUT /question/activate-drafts` takes `{ part: 1, topicId }` or `{ part: 3, parentId }`, activates only the drafts of that parent and answers `{ activated }`. A draft is never linked to a forecast or a word, and its audio is not served.
 
 ### 2.16. `/mock-test`
 
@@ -221,7 +231,7 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 | PUT    | `/topic/:id/status` | required | TOPIC:UPDATE | -                                |     |
 | DELETE | `/topic/:id`        | required | TOPIC:DELETE | -                                |     |
 
-2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `POST /topic/import` takes `{ names, difficulty? }` (one difficulty for the new topics of the list; 1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
+2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `GET /topic` gives the `questionCount` of each topic: its active questions, the ones a forecast can use. `POST /topic/import` takes `{ names, difficulty? }` (one difficulty for the new topics of the list; 1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
 2.17.2. Topics and cue cards have a `difficulty` (`EASY`, `MEDIUM`, `HARD`), optional in every create, update and import, `part1[]` and `part23[]` of `POST /forecast/import` included; the default is `MEDIUM`. An import never changes the difficulty of content that exists. `GET /topic` and `GET /question` filter by `difficulty`; on `GET /question` the filter finds cue cards only. Learner routes do not return it.
 
 ### 2.18. `/vocabulary`

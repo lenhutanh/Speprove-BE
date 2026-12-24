@@ -5,13 +5,15 @@ import { IForecastQuestionRepository } from './forecast-question.repository.inte
 import { isEntity } from '~/core/persistence/entity.util'
 import { ForecastQuestionMapper } from './forecast-question.mapper'
 import { AppError } from '~/core/errors/app.error'
+import type { RemovedLinksDto } from './forecast-question.dto'
 import { ForecastQuestionQueryType, ImportQuestionType } from './forecast-question.type'
+import { appendInOrder } from './forecast-question.util'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { PART_KIND, QUESTION_MESSAGES, QUESTION_STATUS, QUESTION_TOKENS } from '../question/question.constants'
 import { IQuestionRepository } from '../question/question.repository.interface'
 import { ForecastService } from '../forecast/forecast.service'
 import { ForecastTopicService } from '../forecast-topic/forecast-topic.service'
-import { FORECAST_MESSAGES, FORECAST_QUESTIONS_PER_SCOPE_MAX } from '../forecast/forecast.constants'
+import { FORECAST_MESSAGES } from '../forecast/forecast.constants'
 import { TOPIC_STATUS } from '../topic/topic.constants'
 import { FORECAST_QUESTION_TOKENS } from '~/modules/content/forecast-question/forecast-question.constants'
 
@@ -62,22 +64,47 @@ export class ForecastQuestionService {
       }
     }
 
-    const scopes = await this.forecastQuestionRepository.orderStats(forecastId, part, {
-      forecastTopicId: topicLinkId,
-      parentIds
-    })
-    const documents = questionIds.map((questionId) => {
-      const parentId = parentIds ? parentOf.get(questionId) : undefined
-      const scope = scopes.get(parentId ?? '') ?? { count: 0, lastOrder: 0 }
-      scopes.set(parentId ?? '', { count: scope.count + 1, lastOrder: scope.lastOrder + 1 })
-      return { forecastId, questionId, part, order: scope.lastOrder + 1, forecastTopicId: topicLinkId, parentId }
-    })
-    if ([...scopes.values()].some((scope) => scope.count > FORECAST_QUESTIONS_PER_SCOPE_MAX[part])) {
-      throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.TOO_MANY_QUESTIONS)
-    }
+    const scopeIds = parentIds ?? (topicLinkId ? [topicLinkId] : undefined)
+    const documents = appendInOrder(
+      questionIds.map((questionId) => ({
+        forecastId,
+        questionId,
+        part,
+        forecastTopicId: topicLinkId,
+        parentId: parentIds && parentOf.get(questionId)
+      })),
+      await this.forecastQuestionRepository.orderStats(forecastId, part, scopeIds)
+    )
 
     await this.transactionRunner.run(async () => {
       await this.forecastQuestionRepository.bulkWrite(documents.map((document) => ({ insertOne: { document } })))
+    })
+  }
+
+  /** The topic stays in the bank and in the other forecasts. Its questions leave this forecast with it. */
+  public async removeTopic(forecastTopicId: string): Promise<RemovedLinksDto> {
+    const forecastId = await this.forecastTopicService.findForecastId(forecastTopicId)
+    return await this.transactionRunner.run(async () => {
+      const removedQuestions = await this.forecastQuestionRepository.hardDeleteMany({ forecastTopicId })
+      await this.forecastTopicService.remove(forecastTopicId)
+      await this.forecastService.assertKeepsContent(forecastId)
+      return { removedQuestions }
+    })
+  }
+
+  /** A cue card takes its Part 3 questions out of the forecast with it. */
+  public async removeQuestion(id: string): Promise<RemovedLinksDto> {
+    const link = await this.forecastQuestionRepository.findById(id)
+    if (!link) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.QUESTION_NOT_FOUND)
+    const forecastId = String(link.forecastId)
+    return await this.transactionRunner.run(async () => {
+      const removedChildren =
+        link.part === PART_KIND.TWO
+          ? await this.forecastQuestionRepository.hardDeleteMany({ forecastId, parentId: String(link.questionId) })
+          : 0
+      const removed = await this.forecastQuestionRepository.hardDeleteMany({ _id: id })
+      await this.forecastService.assertKeepsContent(forecastId)
+      return { removedQuestions: removed + removedChildren }
     })
   }
 
@@ -88,7 +115,12 @@ export class ForecastQuestionService {
       throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.TOPIC_LINK_NOT_FOUND)
     }
     const { data, meta } = await this.forecastQuestionRepository.getList(query, !asAdmin, hiddenTopicLinkIds)
-    return { data: this.forecastQuestionMapper.toResponseList(data), meta }
+    return {
+      data: asAdmin
+        ? data.map((link: unknown) => this.forecastQuestionMapper.toAdminResponse(link))
+        : this.forecastQuestionMapper.toResponseList(data),
+      meta
+    }
   }
 
   public async getReadableDetails(id: string, asAdmin: boolean) {

@@ -103,6 +103,17 @@ export class ContentUnitService {
     return [...units.values()].filter((unit) => unit.questions.length > 0)
   }
 
+  /** The given links that an administrator took out of their forecast. */
+  public async findRemovedLinkIds(linkIds: string[]): Promise<string[]> {
+    if (linkIds.length === 0) return []
+    const links = await this.forecastQuestionRepository.findMany(
+      { _id: { $in: linkIds } },
+      { limit: linkIds.length, select: '_id' }
+    )
+    const existing = new Set(links.map((link) => link.id))
+    return linkIds.filter((id) => !existing.has(id))
+  }
+
   private async findLinkedIds(part: PartKind, forecastId: string): Promise<string[]> {
     switch (part) {
       case PART_KIND.ONE: {
@@ -117,7 +128,7 @@ export class ContentUnitService {
         return links.map((link) => String(link.questionId))
       }
       case PART_KIND.THREE:
-        return [...(await this.forecastQuestionRepository.orderStats(forecastId, part, {})).keys()]
+        return [...(await this.forecastQuestionRepository.orderStats(forecastId, part)).keys()]
     }
   }
 }

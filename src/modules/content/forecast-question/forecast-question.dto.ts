@@ -1,3 +1,4 @@
+import type { ContentDifficulty } from '../content-difficulty.constants'
 import { ForecastSummaryDto } from '../forecast/forecast.dto'
 import { TopicSummaryDto } from '../topic/topic.dto'
 
@@ -31,3 +32,8 @@ export type ForecastQuestionResponseDto = {
   next?: NeighborDto | null
   part3Count?: number
 }
+
+/** What a learner must not see: the difficulty of a cue card */
+export type AdminForecastQuestionDto = ForecastQuestionResponseDto & { difficulty?: ContentDifficulty }
+
+export type RemovedLinksDto = { removedQuestions: number }

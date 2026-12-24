@@ -2,10 +2,17 @@ import { singleton } from 'tsyringe'
 import { BaseMapper } from '~/core/persistence/base.mapper'
 import { Entity, isEntity } from '~/core/persistence/entity.util'
 import type { ForecastQuestionType } from './forecast-question.model'
-import { ForecastQuestionResponseDto } from './forecast-question.dto'
+import { readDifficulty } from '../content-difficulty.util'
+import { PART_KIND } from '../question/question.constants'
+import { AdminForecastQuestionDto, ForecastQuestionResponseDto } from './forecast-question.dto'
 
 @singleton()
 export class ForecastQuestionMapper extends BaseMapper<Entity<ForecastQuestionType>, ForecastQuestionResponseDto> {
+  toAdminResponse(entity: any): AdminForecastQuestionDto {
+    const response = this.toResponse(entity)
+    return entity.q.part === PART_KIND.TWO ? { ...response, difficulty: readDifficulty(entity.q.difficulty) } : response
+  }
+
   toResponse(entity: any): ForecastQuestionResponseDto {
     const q = entity.q || entity.questionId
     if (!q) return {} as any

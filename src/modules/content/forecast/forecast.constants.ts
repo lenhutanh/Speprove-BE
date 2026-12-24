@@ -52,6 +52,7 @@ export const FORECAST_MESSAGES = {
   PERIOD_TAKEN: 'A forecast for this quarter and year already exists',
   STATUS_CHANGE: 'This status change is not allowed',
   PUBLISH_EMPTY: 'A forecast needs at least one question to be published',
+  LAST_CONTENT: 'A published forecast keeps at least one question, archive it instead',
   DELETE_DRAFT_ONLY: 'Only a draft forecast can be deleted',
   EMPTY_IMPORT: 'Add at least one topic or cue card',
   DUPLICATE_TOPIC: 'This topic is already in the list',

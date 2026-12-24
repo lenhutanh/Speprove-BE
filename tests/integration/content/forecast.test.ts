@@ -15,6 +15,7 @@ import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-q
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { Question } from '~/modules/content/question/question.model'
 import { Topic } from '~/modules/content/topic/topic.model'
+import { addCueCard, addTopic, createForecast as addForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor, accessTokenForUser } from '../../support/tokens'
@@ -442,27 +443,39 @@ describe('forecast', () => {
       }
     })
 
-    it('[AC5] a second import keeps the links that stay, deletes the ones that left, and never edits the bank', async () => {
+    it('[AC5] a second import only adds: every link stays, new ones come after them, and the bank is not edited', async () => {
       const forecastId = (await importFile(file)).body.data.id
       const before = await linksOf(forecastId)
       const kept = before.questions.find((link) => link.part === 2)
 
-      const second = {
+      const res = await importFile({
         ...file,
-        part1: [{ topicName: 'Travel', questions: ['Do you like travelling?', 'Where would you go?'] }],
-        part23: [{ ...file.part23[0], bullets: ['changed'], part3Questions: ['Is tourism good?'] }]
-      }
-      const res = await importFile(second)
+        part1: [
+          { topicName: 'Travel', questions: ['Do you like travelling?', 'Where would you go?'] },
+          { topicName: 'Weather', questions: ['Do you like rainy days?'] }
+        ],
+        part23: [{ ...file.part23[0], bullets: ['changed'], part3Questions: ['Is tourism always good?'] }]
+      })
 
       expect(res.body.data.id).toBe(forecastId)
       const after = await linksOf(forecastId)
-      expect(after.topics).toHaveLength(1)
-      expect(after.questions).toHaveLength(4)
-      expect(after.questions.find((link) => link.part === 2)?._id).toEqual(kept?._id)
-      const tourism = await Question.findOne({ content: 'Is tourism good?' }).lean()
-      expect(after.questions.find((link) => String(link.questionId) === String(tourism?._id))?.order).toBe(1)
-      expect(await Question.countDocuments()).toBe(7)
+      const ids = (links: { _id: unknown }[]) => links.map((link) => String(link._id))
+      expect(ids(after.topics)).toEqual(expect.arrayContaining(ids(before.topics)))
+      expect(ids(after.questions)).toEqual(expect.arrayContaining(ids(before.questions)))
+      expect(after.topics).toHaveLength(before.topics.length + 1)
+      const added = await Question.findOne({ content: 'Is tourism always good?' }).lean()
+      const lastPart3 = Math.max(...before.questions.filter((link) => link.part === 3).map((link) => link.order))
+      expect(after.questions.find((link) => String(link.questionId) === String(added?._id))?.order).toBe(lastPart3 + 1)
       expect((await Question.findById(kept?.questionId).lean())?.bulletPoints).toEqual(['where it is'])
+    })
+
+    it('[AC5] a second import of the same file changes nothing', async () => {
+      const forecastId = (await importFile(file)).body.data.id
+      const before = await linksOf(forecastId)
+
+      await importFile(file)
+
+      expect(await linksOf(forecastId)).toEqual(before)
     })
 
     it('[AC5] fills the existing forecast of the same quarter and keeps its status', async () => {
@@ -530,7 +543,7 @@ describe('forecast', () => {
       const forecastId = (await importFile(file)).body.data.id
       const before = await linksOf(forecastId)
       const questionCount = await Question.countDocuments()
-      vi.spyOn(ForecastQuestion, 'deleteMany').mockRejectedValueOnce(new Error('write failed'))
+      vi.spyOn(ForecastQuestion, 'bulkWrite').mockRejectedValueOnce(new Error('write failed'))
 
       const res = await importFile({ ...file, part1: [{ topicName: 'Sport', questions: ['Do you play sport?'] }] })
 
@@ -929,6 +942,127 @@ describe('forecast', () => {
 
       expect([linked.status, repeated.status, tooMany.status]).toEqual([409, 422, 400])
       expect(await ForecastQuestion.countDocuments({ forecastId })).toBe(1)
+    })
+  })
+
+  describe('[forecast-links] remove from a forecast', () => {
+    const editor = { Authorization: `Bearer ${accessTokenFor(['FORECAST:UPDATE'])}` }
+    const remove = (path: string, headers = editor) =>
+      request(app).delete(`/api/v1/forecast-question/${path}`).set(headers)
+    const topicLinkOf = async (topicId: string) => String((await ForecastTopic.findOne({ topicId }).lean())!._id)
+
+    it('takes a topic out with its Part 1 questions, and keeps the bank and the other forecasts', async () => {
+      const { id: forecastId } = await addForecast({ quarter: 1 })
+      const { id: other } = await addForecast({ quarter: 2 })
+      const topic = await addTopic(forecastId, { questions: 3 })
+      const stays = await addTopic(forecastId, { questions: 1 })
+      const otherLink = await ForecastTopic.create({ forecastId: other, topicId: topic.id })
+      await ForecastQuestion.create({
+        forecastId: other,
+        questionId: topic.questions[0].questionId,
+        part: 1,
+        forecastTopicId: otherLink._id
+      })
+      const link = String((await ForecastTopic.findOne({ forecastId, topicId: topic.id }).lean())!._id)
+
+      const res = await remove(`topic-links/${link}`)
+
+      expect([res.status, res.body.data]).toEqual([200, { removedQuestions: 3 }])
+      expect((await ForecastTopic.find({ forecastId }).lean()).map((item) => String(item.topicId))).toEqual([stays.id])
+      expect(await ForecastQuestion.countDocuments({ forecastId })).toBe(1)
+      expect(await ForecastQuestion.countDocuments({ forecastId: other })).toBe(1)
+      expect(await Question.countDocuments({ topicId: topic.id })).toBe(3)
+    })
+
+    it('takes a cue card out with its Part 3 questions, and a single question alone', async () => {
+      const { id: forecastId } = await addForecast({ status: FORECAST_STATUS.DRAFT })
+      const card = await addCueCard(forecastId, { part3: 2 })
+      const other = await addCueCard(forecastId, { part3: 2 })
+
+      const removedCard = await remove(card.linkId)
+      const removedQuestion = await remove(other.questions[0].linkId)
+
+      expect(removedCard.body.data).toEqual({ removedQuestions: 3 })
+      expect(removedQuestion.body.data).toEqual({ removedQuestions: 1 })
+      const left = (await ForecastQuestion.find({ forecastId }).lean()).map((link) => String(link._id))
+      expect(left.sort()).toEqual([other.linkId, other.questions[1].linkId].sort())
+      expect(await Question.countDocuments()).toBe(6)
+    })
+
+    it('never empties a published forecast, and empties a draft', async () => {
+      const { id: published } = await addForecast({ quarter: 1 })
+      const { id: draft } = await addForecast({ quarter: 2, status: FORECAST_STATUS.DRAFT })
+      const [kept, removed] = [await addTopic(published), await addTopic(draft)]
+
+      const refused = await remove(`topic-links/${await topicLinkOf(kept.id)}`)
+      const accepted = await remove(`topic-links/${await topicLinkOf(removed.id)}`)
+
+      expect([refused.status, accepted.status]).toEqual([400, 200])
+      expect(await ForecastQuestion.countDocuments({ forecastId: published })).toBe(3)
+      expect(await ForecastTopic.countDocuments({ forecastId: published })).toBe(1)
+      expect(await ForecastTopic.countDocuments({ forecastId: draft })).toBe(0)
+    })
+
+    it('answers 401 without a login, 403 without FORECAST:UPDATE and 404 for a link that is not there', async () => {
+      const missing = String(new Types.ObjectId())
+      for (const path of [`topic-links/${missing}`, missing]) {
+        const guest = await request(app).delete(`/api/v1/forecast-question/${path}`)
+        const reader = await remove(path, { Authorization: `Bearer ${accessTokenFor(['FORECAST:LIST'])}` })
+        const unknown = await remove(path)
+        expect([path, guest.status, reader.status, unknown.status]).toEqual([path, 401, 403, 404])
+      }
+    })
+  })
+
+  describe('admin view of the content', () => {
+    const admin = { Authorization: `Bearer ${accessTokenFor(['FORECAST:LIST'])}` }
+    const read = async (path: string, headers: Record<string, string> = admin) =>
+      (await request(app).get(`/api/v1/${path}`).set(headers)).body.data
+
+    it('counts topics and cue cards, and the ones without a question', async () => {
+      const { id } = await addForecast({ quarter: 1 })
+      const { id: empty } = await addForecast({ quarter: 2, status: FORECAST_STATUS.DRAFT })
+      await addTopic(id, { questions: 2 })
+      await addTopic(id, { questions: 0 })
+      await addCueCard(id, { part3: 1 })
+      await addCueCard(id, { part3: 0 })
+      await addCueCard(id, { part3: 0 })
+      const content = { topics: 2, cueCards: 3, emptyTopics: 1, emptyCueCards: 2 }
+
+      const list = await read('forecast/all')
+
+      expect(list.find((item: { id: string }) => item.id === id).content).toEqual(content)
+      expect(list.find((item: { id: string }) => item.id === empty).content).toEqual({
+        topics: 0,
+        cueCards: 0,
+        emptyTopics: 0,
+        emptyCueCards: 0
+      })
+      expect((await read(`forecast/${id}`)).content).toEqual(content)
+      expect(await read(`forecast/${id}`, {})).not.toHaveProperty('content')
+    })
+
+    it('shows and filters the difficulty for an admin only', async () => {
+      const { id } = await addForecast()
+      const easy = await addTopic(id, { questions: 2, difficulty: 'EASY' })
+      const old = await addTopic(id, { questions: 1, difficulty: null })
+      const hard = await addCueCard(id, { part3: 1, difficulty: 'HARD' })
+      await addCueCard(id, { part3: 1, difficulty: 'EASY' })
+      const topics = `forecast-topic?forecastId=${id}`
+      const cards = `forecast-question?forecastId=${id}&part=2`
+
+      expect(await read(`${topics}&difficulty=EASY`)).toMatchObject([
+        { name: easy.name, difficulty: 'EASY', questionCount: 2 }
+      ])
+      expect(await read(`${topics}&difficulty=MEDIUM`)).toMatchObject([
+        { name: old.name, difficulty: 'MEDIUM', questionCount: 1 }
+      ])
+      expect(await read(`${cards}&difficulty=HARD`)).toMatchObject([{ id: hard.linkId, difficulty: 'HARD' }])
+      for (const path of [`${topics}&difficulty=EASY`, `${cards}&difficulty=HARD`]) {
+        const shown = await read(path, {})
+        expect(shown).toHaveLength(2)
+        expect(JSON.stringify(shown)).not.toMatch(/difficulty|questionCount/)
+      }
     })
   })
 

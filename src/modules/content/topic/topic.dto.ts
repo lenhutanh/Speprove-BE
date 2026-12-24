@@ -9,6 +9,9 @@ export type TopicResponseDto = {
   status: TopicStatus
 }
 
+/** `questionCount` counts the active questions: the ones a forecast can use */
+export type TopicListItemDto = TopicResponseDto & { questionCount: number }
+
 export type TopicSummaryDto = {
   id: string
   name: string

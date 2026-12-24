@@ -112,6 +112,7 @@ export const harness = {
   notifications: { completed: [] as unknown[], refunded: [] as unknown[] },
   catalog: new Map() as Catalog,
   units: [] as CatalogUnitDto[],
+  removedLinks: [] as string[],
   selection: {
     topics: [] as { id: string }[],
     part1: {} as Record<string, { questionId: string }[]>,
@@ -133,6 +134,7 @@ export const harness = {
     this.notifications = { completed: [], refunded: [] }
     this.catalog = new Map()
     this.units = []
+    this.removedLinks = []
     this.selection = { topics: [], part1: {}, part2: null, part3: [] }
   },
   addQuestion(part: number, id = String(oid())) {
@@ -263,7 +265,8 @@ export function registerPracticeFakes() {
   } as never)
   container.registerInstance(ContentUnitService, {
     getCatalog: async () =>
-      harness.units.length > 0 ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', units: harness.units } : null
+      harness.units.length > 0 ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', units: harness.units } : null,
+    findRemovedLinkIds: async (ids: string[]) => ids.filter((id) => harness.removedLinks.includes(id))
   } as never)
   container.registerInstance(ForecastTopicService, {
     getRandomTopics: async () => harness.selection.topics

@@ -47,7 +47,7 @@ Checked in the code at `f83d09b`.
 - **AC5. Import.** When an admin imports a forecast with `quarter`, `year`, `part1` and `part23`:
   - the forecast of that `(quarter, year)` is created as `DRAFT` if missing; an existing forecast keeps its status (owner, 2026-12-15: publishing is done by AC8 only);
   - topics are matched by slug, and questions by normalized content in their scope (topic for Part 1, all cue cards for Part 2, cue card for Part 3). Matches are reused; missing ones are created in the bank;
-  - existing links are updated in place (same id) with their new `order`; links not in the payload are deleted;
+  - it only adds (owner, 2026-12-24): existing links keep their id and `order`, new ones go after the last one of their scope, and nothing is removed. Removing is done link by link (spec `forecast-links`);
   - every write runs in one transaction, so on any error nothing is written;
   - the bank is read and written in a fixed number of round trips, whatever the size of the payload, not one call per item.
 - **AC6. Thumbnail.** Forecast reads return the public URL of the thumbnail file in `thumbnail`, or `null`.
