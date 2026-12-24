@@ -63,6 +63,7 @@ A list over an aggregation (`forecast-question`, `forecast-topic`) builds its pi
 | `register:<email>` | Pending registration (email, hashed password) | 300 s |
 | `verify:<email>` | OTP | 180 s |
 | `reset-password-token:<token>` | Email allowed to reset the password | 300 s |
+| `change-email:<userId>` | New address waiting for its OTP | 180 s |
 | `google-oauth-state:<state>` | Google sign-in state | 300 s |
 | `socket-ticket:<ticket>` | User id for a socket handshake | 30 s |
 | `rl:str:*`, `rl:fst:*` | Rate-limit state (strict and fast limiters) | twice the window |

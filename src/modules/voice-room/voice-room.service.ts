@@ -2,13 +2,13 @@ import { Entity } from '~/core/persistence/entity.util'
 import { inject, singleton } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
-import { AccountService } from '~/modules/account/public'
+import { AccountService, type IntroductionDto } from '~/modules/account/public'
 import { PUBLIC_FILE_URL_SELECT } from '~/modules/file/public'
 import { SocketService } from '~/core/realtime/socket.service'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { IVoiceRoomRepository } from './voice-room.repository.interface'
 import type { VoiceRoomType } from './voice-room.model'
-import { isHostOf, isRemovedFrom, matchesInvite, mayEnter, newInviteCode } from './voice-room.access'
+import { hasJoined, isHostOf, isRemovedFrom, matchesInvite, mayEnter, newInviteCode } from './voice-room.access'
 import { VOICE_ROOM_LIST } from './voice-room.validation'
 import { Page } from '~/core/persistence/list'
 import { VoiceRoomMapper } from './voice-room.mapper'
@@ -314,6 +314,15 @@ export class VoiceRoomService {
   public async canListen(roomId: string, userId: string): Promise<boolean> {
     const room = await this.voiceRoomRepository.findById(roomId)
     return room?.status === VOICE_ROOM_STATUS.ACTIVE && mayEnter(room, userId)
+  }
+
+  /** Only people of the same room read what a person says about themselves. */
+  public async getIntroduction(roomId: string, readerId: string, userId: string): Promise<IntroductionDto> {
+    const room = await this.voiceRoomRepository.findById(roomId)
+    if (!room || !hasJoined(room, readerId) || !hasJoined(room, userId)) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'This person is not in your room')
+    }
+    return await this.accountService.getIntroduction(userId)
   }
 
   public async updateRoom(roomId: string, userId: string, body: UpdateVoiceRoomBody): Promise<VoiceRoomResponseDto> {

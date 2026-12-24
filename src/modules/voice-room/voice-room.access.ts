@@ -23,6 +23,9 @@ export const isHostOf = (room: Room, userId?: string): boolean => {
 
 export const isRemovedFrom = (room: Room, userId?: string): boolean => hasId(room.removedUserIds, userId)
 
+export const hasJoined = (room: Room, userId: string): boolean =>
+  !isRemovedFrom(room, userId) && hasId(room.memberIds, userId)
+
 /** Whether the person may be in the room without showing an invite: a public room, its host, or someone let in before. */
 export const mayEnter = (room: Room, userId?: string): boolean =>
   !isRemovedFrom(room, userId) && (!room.isPrivate || isHostOf(room, userId) || hasId(room.memberIds, userId))

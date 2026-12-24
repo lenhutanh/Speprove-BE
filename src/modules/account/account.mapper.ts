@@ -2,7 +2,7 @@ import { BaseMapper } from '~/core/persistence/base.mapper'
 import { asPopulated, Entity } from '~/core/persistence/entity.util'
 import type { AccountType } from './account.model'
 import type { GroupType } from './group/group.model'
-import { AccountResponseDto, StudyGoalDto } from './account.dto'
+import { AccountResponseDto, IntroductionDto, StudyGoalDto } from './account.dto'
 import { singleton } from 'tsyringe'
 import { buildPublicFileUrl } from '~/modules/file/public'
 import { GroupMapper } from './group/group.mapper'
@@ -34,8 +34,13 @@ export class AccountMapper extends BaseMapper<Entity<AccountType>, AccountRespon
       phone: entity.phone ?? null,
       targetBand: entity.targetBand ?? null,
       examDate: toIsoDate(entity.examDate),
-      onboardedAt: entity.onboardedAt?.toISOString() ?? null
+      onboardedAt: entity.onboardedAt?.toISOString() ?? null,
+      ...this.toIntroduction(entity)
     }
+  }
+
+  toIntroduction({ bio, occupation, interests }: Entity<AccountType>): IntroductionDto {
+    return { bio: bio || null, occupation: occupation ?? null, interests: interests ?? [] }
   }
 
   toStudyGoal({ targetBand, examDate, balance }: Entity<AccountType>): StudyGoalDto {

@@ -79,6 +79,15 @@ export const setPasswordSchema = createBodySchema({
   }
 )
 
+export const changeEmailSchema = createBodySchema({
+  email: emailSchema,
+  currentPassword: passwordSchema.optional()
+})
+
+export const verifyChangeEmailSchema = createBodySchema({
+  otp: otpSchema
+})
+
 export const resendOtpSchema = createBodySchema({
   email: emailSchema,
   type: z.enum([OTP_TYPE.REGISTER, OTP_TYPE.FORGOT_PASSWORD])

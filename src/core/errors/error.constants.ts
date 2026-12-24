@@ -139,6 +139,11 @@ export const ERROR_CODES = {
     status: StatusCodes.UNAUTHORIZED,
     message: 'Refresh token reuse detected'
   },
+  RECENT_SIGN_IN_REQUIRED: {
+    code: 'AUTH_014',
+    status: StatusCodes.FORBIDDEN,
+    message: 'Please sign in again to do this'
+  },
 
   // PERMISSION
   PERMISSION_DENIED: {

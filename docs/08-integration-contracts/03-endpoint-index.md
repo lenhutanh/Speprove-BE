@@ -48,23 +48,25 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.3. `/auth`
 
-| Method | Path                           | Auth     | Permission | Limit                               | Gap |
-| :----- | :----------------------------- | :------- | :--------- | :---------------------------------- | :-- |
-| POST   | `/auth/login`                  | public   | -          | 3, 10000, 'auth:login', true        |     |
-| POST   | `/auth/register`               | public   | -          | -                                   |     |
-| POST   | `/auth/resend-otp`             | public   | -          | `RESEND_OTP_IP`, `RESEND_OTP_EMAIL` |     |
-| POST   | `/auth/verify-register`        | public   | -          | -                                   |     |
-| POST   | `/auth/refresh`                | public   | -          | 10, 10000, 'auth:refresh'           |     |
-| POST   | `/auth/logout`                 | optional | -          | -                                   |     |
-| POST   | `/auth/forgot-password`        | public   | -          | -                                   |     |
-| POST   | `/auth/verify-forgot-password` | public   | -          | -                                   |     |
-| POST   | `/auth/reset-password`         | public   | -          | -                                   |     |
-| GET    | `/auth/google`                 | public   | -          | -                                   |     |
-| GET    | `/auth/google/callback`        | public   | -          | -                                   |     |
-| POST   | `/auth/google/mobile`          | public   | -          | `GOOGLE_MOBILE`                     |     |
-| PUT    | `/auth/change-password`        | required | -          | -                                   |     |
-| PUT    | `/auth/set-password`           | required | -          | -                                   |     |
-| POST   | `/auth/socket-ticket`          | required | -          | -                                   |     |
+| Method | Path                           | Auth     | Permission | Limit                                  | Gap |
+| :----- | :----------------------------- | :------- | :--------- | :------------------------------------- | :-- |
+| POST   | `/auth/login`                  | public   | -          | 3, 10000, 'auth:login', true           |     |
+| POST   | `/auth/register`               | public   | -          | -                                      |     |
+| POST   | `/auth/resend-otp`             | public   | -          | `RESEND_OTP_IP`, `RESEND_OTP_EMAIL`    |     |
+| POST   | `/auth/verify-register`        | public   | -          | -                                      |     |
+| POST   | `/auth/refresh`                | public   | -          | 10, 10000, 'auth:refresh'              |     |
+| POST   | `/auth/logout`                 | optional | -          | -                                      |     |
+| POST   | `/auth/forgot-password`        | public   | -          | -                                      |     |
+| POST   | `/auth/verify-forgot-password` | public   | -          | -                                      |     |
+| POST   | `/auth/reset-password`         | public   | -          | -                                      |     |
+| GET    | `/auth/google`                 | public   | -          | -                                      |     |
+| GET    | `/auth/google/callback`        | public   | -          | -                                      |     |
+| POST   | `/auth/google/mobile`          | public   | -          | `GOOGLE_MOBILE`                        |     |
+| PUT    | `/auth/change-password`        | required | -          | -                                      |     |
+| PUT    | `/auth/set-password`           | required | -          | -                                      |     |
+| POST   | `/auth/change-email`           | required | -          | `CHANGE_EMAIL`, `CHANGE_EMAIL_ADDRESS` |     |
+| POST   | `/auth/verify-change-email`    | required | -          | `VERIFY_CHANGE_EMAIL`                  |     |
+| POST   | `/auth/socket-ticket`          | required | -          | -                                      |     |
 
 ### 2.4. `/credit-log`
 
@@ -242,26 +244,28 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.19. `/voice-room`
 
-| Method | Path                                 | Auth     | Permission | Limit | Gap |
-| :----- | :----------------------------------- | :------- | :--------- | :---- | :-- |
-| POST   | `/voice-room/webhook`                | public   | -          | -     |     |
-| GET    | `/voice-room`                        | optional | -          | -     |     |
-| POST   | `/voice-room`                        | required | -          | -     |     |
-| GET    | `/voice-room/:id`                    | optional | -          | -     |     |
-| DELETE | `/voice-room/:id`                    | required | -          | -     |     |
-| PATCH  | `/voice-room/:id`                    | required | -          | -     |     |
-| POST   | `/voice-room/:id/join`               | required | -          | -     |     |
-| POST   | `/voice-room/:id/leave`              | required | -          | -     |     |
-| POST   | `/voice-room/:id/invite-code`        | required | -          | -     |     |
-| PUT    | `/voice-room/:id/pin-question`       | required | -          | -     |     |
-| DELETE | `/voice-room/:id/pin-question`       | required | -          | -     |     |
-| POST   | `/voice-room/:id/transfer-host`      | required | -          | -     |     |
-| POST   | `/voice-room/:id/mute-participant`   | required | -          | -     |     |
-| POST   | `/voice-room/:id/unmute-participant` | required | -          | -     |     |
-| POST   | `/voice-room/:id/kick-participant`   | required | -          | -     |     |
+| Method | Path                                   | Auth     | Permission | Limit | Gap |
+| :----- | :------------------------------------- | :------- | :--------- | :---- | :-- |
+| POST   | `/voice-room/webhook`                  | public   | -          | -     |     |
+| GET    | `/voice-room`                          | optional | -          | -     |     |
+| POST   | `/voice-room`                          | required | -          | -     |     |
+| GET    | `/voice-room/:id`                      | optional | -          | -     |     |
+| DELETE | `/voice-room/:id`                      | required | -          | -     |     |
+| PATCH  | `/voice-room/:id`                      | required | -          | -     |     |
+| POST   | `/voice-room/:id/join`                 | required | -          | -     |     |
+| POST   | `/voice-room/:id/leave`                | required | -          | -     |     |
+| GET    | `/voice-room/:id/participants/:userId` | required | -          | -     |     |
+| POST   | `/voice-room/:id/invite-code`          | required | -          | -     |     |
+| PUT    | `/voice-room/:id/pin-question`         | required | -          | -     |     |
+| DELETE | `/voice-room/:id/pin-question`         | required | -          | -     |     |
+| POST   | `/voice-room/:id/transfer-host`        | required | -          | -     |     |
+| POST   | `/voice-room/:id/mute-participant`     | required | -          | -     |     |
+| POST   | `/voice-room/:id/unmute-participant`   | required | -          | -     |     |
+| POST   | `/voice-room/:id/kick-participant`     | required | -          | -     |     |
 
 2.19.1. A private room has an `inviteCode` (128 random bits), returned only to its host by the create, read and update routes. `POST /voice-room/:id/invite-code` makes a new one, which ends the old one. `POST /voice-room/:id/join` takes `{ inviteCode? }`; it answers `BUS_006` (full), `BUS_007` (removed by the host) or `BUS_008` (no valid invite). A person who was let in once comes back without the code.
 2.19.2. The list shows a private room only to its host; reading one answers `404` to a person who was not let in. A removed person cannot join, read the room or receive its socket events.
+2.19.3. `GET /voice-room/:id/participants/:userId` returns the introduction of a person (`bio`, `occupation`, `interests`). It answers `404` unless both people were let into the room.
 
 ### 2.20. `/voice`
 

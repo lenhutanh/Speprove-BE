@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { SocketService } from '~/core/realtime/socket.service'
 import { createApp } from '~/main/app'
+import { Account } from '~/modules/account/account.model'
 import { LiveKitProvider } from '~/modules/voice-room/adapters/livekit.provider'
 import { LIVEKIT_WEBHOOK_EVENTS, VOICE_ROOM_SOCKET_EVENTS } from '~/modules/voice-room/voice-room.constants'
 import { VoiceRoom } from '~/modules/voice-room/voice-room.model'
@@ -95,6 +96,26 @@ describe('voice rooms', () => {
     expect(joined.status).toBe(200)
     expect(joined.body.data.token).toBe('live-token')
     expect(joined.body.data.room.inviteCode).toBeUndefined()
+  })
+
+  it('[learner-redesign AC23] shows an introduction to the people of the same room only', async () => {
+    const room = await openRoom()
+    await Account.updateOne({ _id: friendId }, { bio: 'I am shy', occupation: 'STUDENT', interests: ['TRAVEL'] })
+    const readFriend = (readerId: string) =>
+      request(app).get(`/api/v1/voice-room/${room.id}/participants/${friendId}`).set(as(readerId))
+    await join(room.id, friendId)
+    expect((await readFriend(hostId)).status).toBe(404)
+
+    await join(room.id, hostId)
+    expect((await readFriend(hostId)).body.data).toEqual({
+      bio: 'I am shy',
+      occupation: 'STUDENT',
+      interests: ['TRAVEL']
+    })
+
+    await act(room.id, 'kick-participant', friendId)
+    expect((await readFriend(hostId)).status).toBe(404)
+    expect((await readFriend(friendId)).status).toBe(404)
   })
 
   it('[learner-redesign AC17] shows the link and the private room to its host only', async () => {

@@ -4,6 +4,7 @@ import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { injectable } from 'tsyringe'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 import { AuthService } from './auth.service'
+import { AuthEmailService } from './auth-email.service'
 import { AuthPasswordService } from './auth-password.service'
 import { AuthOAuthService } from './auth-oauth.service'
 import { AppError } from '~/core/errors/app.error'
@@ -18,6 +19,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly authPasswordService: AuthPasswordService,
+    private readonly authEmailService: AuthEmailService,
     private readonly authOAuthService: AuthOAuthService
   ) {}
 
@@ -192,8 +194,18 @@ export class AuthController {
   }
 
   public async setPassword(req: AuthenticatedRequest, res: Response) {
-    await this.authPasswordService.setPassword(req.user.id, req.validated.body)
+    await this.authPasswordService.setPassword(req.user, req.validated.body)
     return ResponseTransformer.successNoData(res, 'Set password successfully')
+  }
+
+  public async changeEmail(req: AuthenticatedRequest, res: Response) {
+    const result = await this.authEmailService.changeEmail(req.user, req.validated.body)
+    return ResponseTransformer.success(res, result, 'OTP sent to your new email.')
+  }
+
+  public async verifyChangeEmail(req: AuthenticatedRequest, res: Response) {
+    await this.authEmailService.verifyChangeEmail(req.user.id, req.validated.body)
+    return ResponseTransformer.successNoData(res, 'Change email successfully')
   }
 
   public async generateSocketTicket(req: AuthenticatedRequest, res: Response) {

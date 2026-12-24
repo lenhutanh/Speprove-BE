@@ -16,8 +16,32 @@ export const ACCOUNT_LIMITS = {
   PHONE_MAX_DIGITS: 15,
   TARGET_BAND_MIN: 4,
   TARGET_BAND_MAX: 9,
-  TARGET_BAND_STEP: 0.5
+  TARGET_BAND_STEP: 0.5,
+  BIO_MAX: 200,
+  INTERESTS_MAX: 3
 } as const
+
+export const OCCUPATION = {
+  PUPIL: 'PUPIL',
+  STUDENT: 'STUDENT',
+  WORKING: 'WORKING',
+  OTHER: 'OTHER'
+} as const
+
+export type OccupationType = (typeof OCCUPATION)[keyof typeof OCCUPATION]
+
+export const INTEREST = {
+  TRAVEL: 'TRAVEL',
+  MOVIES: 'MOVIES',
+  MUSIC: 'MUSIC',
+  SPORTS: 'SPORTS',
+  READING: 'READING',
+  COOKING: 'COOKING',
+  TECHNOLOGY: 'TECHNOLOGY',
+  GAMES: 'GAMES'
+} as const
+
+export type InterestType = (typeof INTEREST)[keyof typeof INTEREST]
 
 export const PHONE_PATTERN = /^\+?\d{8,15}$/
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/

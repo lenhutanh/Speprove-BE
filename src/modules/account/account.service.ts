@@ -10,7 +10,7 @@ import { AppError } from '~/core/errors/app.error'
 import { VoiceService } from '../content/voice/voice.service'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { AccountMapper } from './account.mapper'
-import { AccountResponseDto, AccountSummaryDto, StudyGoalDto } from './account.dto'
+import { AccountResponseDto, AccountSummaryDto, IntroductionDto, StudyGoalDto } from './account.dto'
 import {
   AccountListQuery,
   CreateAccountInput,
@@ -139,6 +139,17 @@ export class AccountService {
     const updated = await this.accountRepository.updateById(userId, { password })
     if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
     return updated
+  }
+
+  public async updateEmail(userId: string, email: string): Promise<void> {
+    const updated = await this.accountRepository.updateById(userId, { email })
+    if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+  }
+
+  public async getIntroduction(userId: string): Promise<IntroductionDto> {
+    const account = await this.accountRepository.findById(userId, { select: 'bio occupation interests' })
+    if (!account) throw new AppError(ERROR_CODES.NOT_FOUND, 'Account not found')
+    return this.accountMapper.toIntroduction(account)
   }
 
   public async updateProfile(userId: string, data: UpdateProfileBodyType) {

@@ -73,6 +73,7 @@ GET /api/v1/vocabulary/counts
 GET /api/v1/voice
 GET /api/v1/voice-room
 GET /api/v1/voice-room/:id
+GET /api/v1/voice-room/:id/participants/:userId
 GET /api/v1/voice/:id/sample-audio
 GET /api/v1/voice/all
 GET /api/v1/voice/default
@@ -85,6 +86,7 @@ PATCH /api/v1/notification/:id/read
 PATCH /api/v1/notification/read-all
 PATCH /api/v1/voice-room/:id
 POST /api/v1/attempt
+POST /api/v1/auth/change-email
 POST /api/v1/auth/forgot-password
 POST /api/v1/auth/google/mobile
 POST /api/v1/auth/login
@@ -94,6 +96,7 @@ POST /api/v1/auth/register
 POST /api/v1/auth/resend-otp
 POST /api/v1/auth/reset-password
 POST /api/v1/auth/socket-ticket
+POST /api/v1/auth/verify-change-email
 POST /api/v1/auth/verify-forgot-password
 POST /api/v1/auth/verify-register
 POST /api/v1/credit-package

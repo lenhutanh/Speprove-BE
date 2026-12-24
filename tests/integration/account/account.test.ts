@@ -466,6 +466,44 @@ describe('Account & Admin API', () => {
     }
   })
 
+  it('[learner-redesign AC23] saves, keeps and clears the introduction of a learner', async () => {
+    const user = await Account.create({
+      fullName: 'An',
+      email: 'an@example.com',
+      groupId: defaultGroupId,
+      status: ACCOUNT_STATUS.ACTIVE
+    })
+    const save = (body: object) =>
+      request(app)
+        .put('/api/v1/account/update-profile')
+        .set({ Authorization: `Bearer ${accessTokenForUser(user.id)}` })
+        .send(body)
+    const introduction = {
+      bio: 'I like telling travel stories',
+      occupation: 'STUDENT',
+      interests: ['TRAVEL', 'MOVIES']
+    }
+
+    expect((await save({ fullName: 'An' })).body.data).toMatchObject({ bio: null, occupation: null, interests: [] })
+    expect((await save(introduction)).body.data).toMatchObject(introduction)
+    expect((await save({ fullName: 'An Le' })).body.data).toMatchObject(introduction)
+    expect((await save({ bio: '', occupation: null, interests: [] })).body.data).toMatchObject({
+      bio: null,
+      occupation: null,
+      interests: []
+    })
+
+    for (const invalid of [
+      { bio: 'a'.repeat(201) },
+      { occupation: 'ASTRONAUT' },
+      { interests: ['TRAVEL', 'MOVIES', 'MUSIC', 'SPORTS'] },
+      { interests: ['TRAVEL', 'TRAVEL'] },
+      { interests: ['POLITICS'] }
+    ]) {
+      expect((await save(invalid)).status).toBe(422)
+    }
+  })
+
   it('[learning-path AC2, AC4] updateGoal saves the target and the exam date, and marks the survey as answered once', async () => {
     const user = await Account.create({
       fullName: 'Goal Learner',

@@ -1,6 +1,6 @@
 import { InferSchemaType, model, models, Schema, Types } from 'mongoose'
 import { createBaseSchema, SOFT_DELETE_FIELDS } from '~/core/persistence/base.schema'
-import { ACCOUNT_LIMITS, ACCOUNT_STATUS } from './account.constants'
+import { ACCOUNT_LIMITS, ACCOUNT_STATUS, INTEREST, OCCUPATION } from './account.constants'
 
 const accountSchema = createBaseSchema({
   ...SOFT_DELETE_FIELDS,
@@ -28,6 +28,9 @@ const accountSchema = createBaseSchema({
   selectedVoiceId: { type: Schema.Types.ObjectId, ref: 'Voice' },
   balance: { type: Schema.Types.Number, default: 0, required: true },
   phone: { type: String, default: null, trim: true },
+  bio: { type: String, default: null, trim: true, maxlength: ACCOUNT_LIMITS.BIO_MAX },
+  occupation: { type: String, enum: [...Object.values(OCCUPATION), null], default: null },
+  interests: { type: [{ type: String, enum: Object.values(INTEREST) }], default: [] },
   targetBand: {
     type: Number,
     default: null,

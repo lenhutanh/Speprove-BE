@@ -7,6 +7,7 @@ const sessionSchema = createBaseSchema({
   token: { type: String, required: true, unique: true },
   refreshTokenId: { type: String, required: true, unique: true, sparse: true },
   expiresAt: { type: Date, required: true },
+  signedInAt: { type: Date },
   lastUsedAt: { type: Date, default: Date.now },
   revokedAt: { type: Date, default: null },
   revokedReason: { type: String, default: null },

@@ -35,6 +35,12 @@ export class VoiceRoomController {
     return ResponseTransformer.success(res, result, 'Join voice room successfully')
   }
 
+  public async getIntroduction(req: AuthenticatedRequest, res: Response) {
+    const { id, userId } = req.validated.params
+    const introduction = await this.voiceRoomService.getIntroduction(id, req.user.id, userId)
+    return ResponseTransformer.success(res, introduction, 'Get introduction successfully')
+  }
+
   public async leaveRoom(req: AuthenticatedRequest, res: Response) {
     const userId = req.user.id
     await this.voiceRoomService.leaveRoom(req.validated.params.id, userId)
