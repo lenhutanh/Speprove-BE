@@ -51,7 +51,7 @@ const withNewSessions = (
     .filter(({ tasks }) => tasks.length > 0)
     .slice(0, free.length)
     .map(({ tasks, minutes }) => ({ tasks: tasks.map(openTask), minutes }))
-  const usedDates = free.slice(0, added.length).sort()
+  const usedDates = free.slice(0, added.length).sort((a, b) => a.localeCompare(b))
   return inOrder([
     ...kept,
     ...added.map((session, index) => ({
@@ -162,7 +162,9 @@ export const answeredSessions = (sessions: PathSession[], now: Date): PathSessio
 const doneTasks = (session: PathSession): PathTask[] => session.tasks.filter((task) => task.doneAt)
 
 export const openParts = (week: WeekState): PartKind[] =>
-  week.sessions.flatMap((session) => session.tasks.flatMap((task) => (task.doneAt ? [] : [task.part]))).sort()
+  week.sessions
+    .flatMap((session) => session.tasks.flatMap((task) => (task.doneAt ? [] : [task.part])))
+    .sort((a, b) => a - b)
 
 export const openQuestionIds = (session: PathSession): string[] => [
   ...new Set(session.tasks.flatMap((task) => (task.questionId && !task.doneAt ? [task.questionId] : [])))

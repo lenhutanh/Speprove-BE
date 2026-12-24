@@ -143,13 +143,11 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
       {
         $group: {
           _id: {
-            $switch: {
-              branches: [
-                { case: { $eq: ['$part', PART_KIND.ONE] }, then: UNIT_PATH[PART_KIND.ONE] },
-                { case: { $eq: ['$part', PART_KIND.TWO] }, then: UNIT_PATH[PART_KIND.TWO] }
-              ],
-              default: UNIT_PATH[PART_KIND.THREE]
-            }
+            $cond: [
+              { $eq: ['$part', PART_KIND.ONE] },
+              UNIT_PATH[PART_KIND.ONE],
+              { $cond: [{ $eq: ['$part', PART_KIND.TWO] }, UNIT_PATH[PART_KIND.TWO], UNIT_PATH[PART_KIND.THREE]] }
+            ]
           },
           lastAt: { $max: '$createdAt' }
         }
