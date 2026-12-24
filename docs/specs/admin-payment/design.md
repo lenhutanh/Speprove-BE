@@ -154,35 +154,35 @@ There is no `PAYMENT:VIEW`: no route would check it, and the seed lists only cod
 
 ### 3.1. Screens
 
-| Route             | Permission     | Screen                                                                |
-| :---------------- | :------------- | :-------------------------------------------------------------------- |
-| `/admin/payments` | `PAYMENT:LIST` | Status tabs with counts, filters, table, detail dialog (AC12 to AC16) |
+| Route             | Permission     | Screen                                                   |
+| :---------------- | :------------- | :------------------------------------------------------- |
+| `/admin/payments` | `PAYMENT:LIST` | Filters with counts, table, detail dialog (AC12 to AC16) |
 
-3.1.1. **Giao dịch.** The status tabs with their counts, then the filter bar: search and one control for the creation dates. It is `components/shared/date-range-picker.tsx`, the date range picker of shadcn: a `Button` that opens a `Calendar` of two months (one on a phone) and "Xóa ngày". The first click filters from that day, the second one closes the range; days after today cannot be chosen. It adds the package `react-day-picker`, on which the calendar of shadcn is built (owner's choice). Columns: order code, learner, amount, credit, status, created, "Ghi nhận lúc". On a narrow screen the two dates and the credit are hidden; the dialog has them.
+3.1.1. **Giao dịch.** The filter bar: search, the status with its counts, and one control for the creation dates. The control is `components/shared/date-range-picker.tsx`, the date range picker of shadcn: a `Button` that opens a `Calendar` of two months (one on a phone) and "Xóa ngày". The first click filters from that day, the second one closes the range; days after today cannot be chosen. It adds the package `react-day-picker`, on which the calendar of shadcn is built (owner's choice). Columns: order code, account, amount, credit, created, status. A phone keeps the order code, the amount and the status; the dialog has the rest.
 
-3.1.2. **Payment dialog.** Opens from a click on the row and from "Xem chi tiết" in the row menu. It shows the fields in one list, the copy buttons, and the button "Kiểm tra lại". The result is an `Alert` inside the dialog (`payment-recheck-alert.tsx`), so it stays readable: green when the credit is granted, amber when the money is missing or short, blue when the payment is closed, red for an error:
+3.1.2. **Payment dialog.** Opens from the order code. It shows the fields in one list, the copy buttons, and the button "Kiểm tra lại". Above the button an `Alert` (`payment-recheck-note.tsx`) says what the check does, then what it found, so the answer stays readable: green when the credit is granted, amber when the money is missing or short or the payment is closed, red for an error. After the credit is granted the button is "Xong":
 
-| Result                                    | Text                                                  |
-| :---------------------------------------- | :---------------------------------------------------- |
-| `settled`                                 | Đã cộng {points} credit cho tài khoản                 |
-| `closed`                                  | Giao dịch đã hủy hoặc hết hạn, đã cập nhật trạng thái |
-| `unchanged`, `amountPaid` is 0            | Cổng thanh toán chưa ghi nhận tiền cho giao dịch này  |
-| `unchanged`, `amountPaid` below the price | Chuyển thiếu: đã nhận {amountPaid} / {amount}         |
-| `unchanged`, payment is `success`         | Giao dịch đã được cộng credit trước đó                |
-| `502`, `504`                              | Không kết nối được cổng thanh toán, thử lại sau       |
+| Result                                    | Text                                                         |
+| :---------------------------------------- | :----------------------------------------------------------- |
+| `settled`                                 | Tiền đã tới. Đã cộng {points} credit cho {fullName}.         |
+| `closed`                                  | Đơn này đã hủy hoặc hết hạn. Trạng thái vừa được cập nhật.   |
+| `unchanged`, `amountPaid` is 0            | Cổng thanh toán chưa nhận được tiền cho đơn này.             |
+| `unchanged`, `amountPaid` below the price | Người học chuyển thiếu: mới nhận {amountPaid} trên {amount}. |
+| `unchanged`, payment is `success`         | Đơn này đã được cộng credit từ trước.                        |
+| `502`, `504`                              | Chưa kết nối được cổng thanh toán. Lát nữa bạn thử lại nhé.  |
 
 ### 3.2. Files
 
-| File                                                                                                     | Change                                                                                                                |
-| :------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `src/constants/permission.ts`                                                                            | `PAYMENT.LIST`, `PAYMENT.UPDATE`                                                                                      |
-| `admin/_components/admin-nav.ts`                                                                         | "Giao dịch" enabled with its permission                                                                               |
-| `app/[locale]/admin/payments/page.tsx`                                                                   | New page with `PermissionGuard`                                                                                       |
-| `features/billing/payment.{type,api,query}.ts`                                                           | `AdminPayment`, summary and recheck types; list, summary and recheck requests; the hooks                              |
-| `features/billing/hooks/use-payment-filters.ts`                                                          | Filters held in the address; turns the two days into the start and the end of the day in the time zone of the browser |
-| `features/billing/components/admin/payment-{list-view,columns,filter-bar,status-tabs,detail-dialog}.tsx` | The payment screen.                                                                                                   |
+| File                                                                                           | Change                                                                                                                |
+| :--------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| `src/constants/permission.ts`                                                                  | `PAYMENT.LIST`, `PAYMENT.UPDATE`                                                                                      |
+| `admin/_components/admin-nav.ts`                                                               | "Giao dịch" enabled with its permission                                                                               |
+| `app/[locale]/admin/payments/page.tsx`                                                         | New page with `PermissionGuard`                                                                                       |
+| `features/billing/payment.{type,api,query}.ts`                                                 | `AdminPayment`, summary and recheck types; list, summary and recheck requests; the hooks                              |
+| `features/billing/hooks/use-payment-filters.ts`                                                | Filters held in the address; turns the two days into the start and the end of the day in the time zone of the browser |
+| `features/billing/components/admin/payment-{list-view,columns,detail-dialog,recheck-note}.tsx` | The payment screen.                                                                                                   |
 
-Reused: `DataTable`, `FilterBar`, `RowActions`, `StatusBadge` (it has the four payment statuses), `PageHeader`, `EmptyState`, `Dialog`, `Popover`. Shared and used by more than one screen: `ErrorState` (error with a retry), `InfoRow` (taken out of the QR dialog of the learner), and `AccountIdentity` in `features/account/components/admin/account-identity.tsx` (the name and email of an account). The screens say "Tài khoản", never "Học viên". The learner's own `CreditLogTab` does not change: it is a list of cards with translated texts, the admin view is a table.
+Reused: `DataTable`, `FilterBar`, `FormDialog`, `StatusBadge` (it has the four payment statuses), `Credit`, `PageHeader`, `EmptyState`, and `InfoRow` (shared with the QR dialog of the learner). The dashboard shows the same columns and dialog. The learner's own `CreditLogTab` does not change: it is a list of cards with translated texts, the admin view is a table.
 
 ### 3.3. Data
 

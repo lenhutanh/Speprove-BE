@@ -2,7 +2,7 @@
 
 > Repositories: `speprove-be` (modules `billing`, `account`, `practice`, `content`) and `speprove-fe` (routes `/admin` and `/admin/analytics`). One spec for both; each criterion is marked [BE] or [FE].
 > Status: **Approved** (2026-12-23).
-> Depends on `admin-payment`, which must be merged first (`ErrorState`, the payment filters, the status tabs).
+> Depends on `admin-payment`, which must be merged first (the payment filters, the columns and the dialog of a payment).
 
 ---
 
@@ -56,24 +56,24 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 
 ### 5.2. Dashboard
 
-- **AC6.** [BE][FE] Four cards: revenue (the sum of `success` payments by `paidAt`), new accounts, learners, return rate. Each shows one number and its change. The return rate shows "-" when the previous period has no learner.
-- **AC7.** [FE] One chart by day, switched between revenue and answers. Answers are in two colors, practice and mock test. A day without data is shown as 0.
-- **AC8.** [BE][FE] "Cần chú ý" shows the number of overdue payments now, which opens the payment screen on the pending status, and the number of failed attempts in the period. Every line stays, with 0 when there is nothing to handle, so that the block keeps its shape.
-- **AC26.** [BE][FE] With `FORECAST:LIST`, "Cần chú ý" also has a line for the forecast that mock tests use, the `PUBLISHED` one with the latest year and quarter. It says "Đang mở" when that forecast is of the current quarter in Vietnam time or later, and "Chưa đăng" when there is none or it is older. The line opens the forecast screen. A quarter is 4 months, as on the forecast form.
+- **AC6.** [BE][FE] Four cards: revenue (the sum of `success` payments by `paidAt`), new accounts, learners, return rate. Each shows one number and its change in words ("Tăng 12%", "Giảm 3 điểm", "Như cũ"). The return rate shows "Chưa có" when the previous period has no learner.
+- **AC7.** [FE] One bar chart by day, switched between revenue and answers, with the highest day named. Answers are practice and mock tests together; the split is in the tooltip of a day and in a sentence under the chart. A day without data is shown as 0.
+- **AC8.** [BE][FE] "Việc cần xem" is the list of the bell: the overdue payments now, which open the payment screen on the pending status, and the failed attempts of the period. A line shows only when there is something to look at; otherwise the card says that nothing waits.
+- **AC26.** [BE][FE] With `FORECAST:LIST`, "Việc cần xem" also has a line when no `PUBLISHED` forecast is of the current quarter in Vietnam time or later. It names the quarter that waits and the one learners use, and opens the forecast screen. A quarter is 4 months, as on the forecast form.
 - **AC27.** [FE] After a payment is checked again, or a forecast changes, the dashboard reads their numbers again without waiting for the 10 minutes of AC18.
 
-- **AC25.** [FE] With `PAYMENT:LIST`, "Giao dịch gần đây" lists the 5 newest payments, whatever the period is, with the columns and the detail dialog of the payment screen, and links to that screen.
+- **AC25.** [FE] With `PAYMENT:LIST`, "Giao dịch mới nhất" lists the 5 newest payments, whatever the period is, with the columns and the detail dialog of the payment screen, and links to that screen.
 
 ### 5.3. Phân tích học tập
 
 - **AC9.** [FE] The page analyzes one forecast at a time (defaulting to the latest `PUBLISHED` forecast, selectable among `PUBLISHED` and `ARCHIVED` forecasts) with `forecast` and `part` (`1`, `2`, `3`) held in the address.
 - **AC10.** [BE][FE] Every block on the page scopes its data to the chosen forecast, and average scores (overall band and the four criteria) are compared against the previous published/archived forecast quarter when one exists.
-- **AC11.** [BE][FE] For the chosen part (`Part 1`, `Part 2`, `Part 3`), two separate cards show the 5 most used content units (by practice attempts) and the 5 least used content units linked to the chosen forecast (including units with 0 attempts, with forecast coverage `practiced/total`).
-- **AC12.** [BE][FE] A separate card shows the 5 units of the chosen part with the lowest average band in the chosen forecast, each beside its delta against the part average and its weakest criterion when distinct. A unit needs at least 10 scored attempts; WHEN no unit has them THEN the block says there is not enough data.
-- **AC13.** [BE][FE] A horizontal strip shows the average of the four criteria across the chosen forecast, each with its change against the previous forecast quarter and highlighting the weakest criterion.
+- **AC11.** [BE][FE] For the chosen part, one table shows 5 content units in the order chosen in a select: lowest average first (default), most used first (by practice attempts), or least used first (units linked to the chosen forecast, including those with 0 attempts). Each row has the attempts, the weakest criterion and the average. A sentence gives the forecast coverage (`practiced/total`). The order is held in the address.
+- **AC12.** [BE][FE] A unit needs at least 10 scored attempts to be in the order "lowest first"; WHEN no unit has them THEN the block says there is not enough data.
+- **AC13.** [BE][FE] A card shows the average of the four criteria across the chosen forecast as bars coloured by band, each with its change against the previous forecast quarter.
 - **AC14.** [BE][FE] A bar chart shows the number of learners in the chosen forecast at each level across both practice and mock tests: `< 4.0`, `4.0 – 4.5`, `5.0 – 5.5`, `6.0 – 6.5`, `7.0 – 7.5`, and `Từ 8.0`, with the forecast average band and its change against the previous quarter in the description. A learner is counted once, by their average band rounded to the nearest 0.5.
-- **AC15.** [BE][FE] A table beside the level chart shows for each mock test type in the chosen forecast the number of tests and the numbers of completed, abandoned and failed, and the average band of the completed tests. A test that is still open within 24 hours, or is being scored, is not in the shares.
-- **AC16.** [FE] A content unit opens its page: the topic, or the cue card, with a chevron cue. Without the permission of that page it is plain text.
+- **AC15.** [BE][FE] A table shows for each mock test type in the chosen forecast the number of tests, the numbers of completed, abandoned and failed, and the average band of the completed tests. A test that is still open within 24 hours, or is being scored, is counted only in the number of tests.
+- **AC16.** [FE] The name of a content unit opens its page: the topic, or the cue card. Without the permission of that page it is plain text.
 
 ### 5.4. Speed and safety
 
@@ -87,7 +87,7 @@ Give an admin two pages. **Dashboard** answers "how is the system doing, and wha
 - **AC21.** [BE] Revenue and overdue payments need `PAYMENT:LIST`. New accounts need `ACCOUNT:LIST`. The warning about the forecast needs `FORECAST:LIST`. Every number from attempts and mock tests needs `ATTEMPT:LIST`, a new code in its own group "Quản lý Lượt trả lời" in the seed, named after the model as the other codes are. Each route answers `401` without a token and `403` without its permission.
 - **AC22.** [FE] The menu item "Phân tích học tập" is under "Tổng quan" and needs `ATTEMPT:LIST`. "Dashboard" stays open to every admin; WHEN an admin has none of the permissions of AC21 THEN it shows a short welcome instead of empty space.
 - **AC23.** [BE] Integration tests cover each number against known data, both sides of midnight in Vietnam, and AC17 and AC21. [FE] Component tests cover the states, the permissions, the tabs and the switches.
-- **AC24.** [FE] The pages follow the card and chart layout of shadcn `dashboard-01` with the components the project already has. No package is added. They work in light and dark, narrow and wide.
+- **AC24.** [FE] The pages use the shared parts of the admin pages (`docs/04-ui-and-design-system/01-components-and-shadcn.md` of the frontend, section 4). No package is added. They work in light and dark, narrow and wide.
 
 ## 6. Out of Scope
 
