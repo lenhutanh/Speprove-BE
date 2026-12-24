@@ -1,6 +1,6 @@
 export const paymentSucceededTemplate = (credits: number) => ({
   title: 'Thanh toán thành công',
-  body: `Bạn đã được cộng ${credits} điểm vào tài khoản.`
+  body: `Bạn đã được cộng ${credits} credit vào tài khoản.`
 })
 
 export const mockTestCompletedTemplate = () => ({
@@ -8,7 +8,17 @@ export const mockTestCompletedTemplate = () => ({
   body: 'Bài thi thử Speaking của bạn đã được chấm xong. Mở để xem điểm của từng phần.'
 })
 
+export const levelTestCompletedTemplate = () => ({
+  title: 'Bài kiểm tra của bạn đã có kết quả',
+  body: 'Mở để xem trình độ hiện tại và chặng tiếp theo của bạn.'
+})
+
+export const levelTestFailedTemplate = () => ({
+  title: 'Bài kiểm tra bị lỗi khi chấm',
+  body: 'Lỗi này là do hệ thống. Bạn làm lại miễn phí nhé.'
+})
+
 export const assessmentRefundedTemplate = () => ({
-  title: 'Đã hoàn điểm cho bài chấm lỗi',
-  body: 'Hệ thống không chấm được bài của bạn. Số điểm đã trừ cho bài này đã được hoàn vào tài khoản.'
+  title: 'Đã hoàn credit cho bài chấm lỗi',
+  body: 'Hệ thống không chấm được bài của bạn. Số credit đã trừ cho bài này đã về lại tài khoản.'
 })

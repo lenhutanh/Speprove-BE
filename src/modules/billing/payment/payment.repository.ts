@@ -1,13 +1,14 @@
 import { QueryFilter, Types } from 'mongoose'
 import { vietnamDay } from '~/core/persistence/aggregation.util'
 import { BaseRepository } from '~/core/persistence/base.repository'
+import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import { Entity } from '~/core/persistence/entity.util'
 import { Page } from '~/core/persistence/list'
 import { Payment, PaymentType } from './payment.model'
 import { singleton } from 'tsyringe'
-import { ORDER_CODE_LENGTH, PAYMENT_STATUS, PaymentStatusType } from './payment.constants'
+import { ORDER_CODE_LENGTH, OVERDUE_AFTER_MS, PAYMENT_STATUS, PaymentStatusType, RECONCILE } from './payment.constants'
 import { IPaymentRepository } from './payment.repository.interface'
-import { DayRevenue, PaymentListQuery, PaymentMatch } from './payment.type'
+import { DayRevenue, PaymentListQuery, PaymentMatch, PaymentsToHandle } from './payment.type'
 import { PAYMENT_LIST } from './payment.validation'
 
 const orderCodeHolds = (digits: string): QueryFilter<PaymentType> =>
@@ -54,6 +55,29 @@ export class PaymentRepository extends BaseRepository<PaymentType> implements IP
 
   public async countOverdue(expiredBefore: Date): Promise<number> {
     return await this.count({ status: PAYMENT_STATUS.PENDING, expiresAt: { $lt: expiredBefore } })
+  }
+
+  public async findToHandle(now: Date): Promise<PaymentsToHandle> {
+    const windowStart = new Date(now.getTime() - RECONCILE.WINDOW_MS)
+    const [overdue, underpaid] = await Promise.all([
+      this.findMany(
+        {
+          status: PAYMENT_STATUS.PENDING,
+          expiresAt: { $gte: windowStart, $lt: new Date(now.getTime() - OVERDUE_AFTER_MS) },
+          amountPaid: null
+        },
+        { sort: { expiresAt: 1 }, limit: MAX_READ }
+      ),
+      this.findMany(
+        {
+          status: { $ne: PAYMENT_STATUS.SUCCESS },
+          expiresAt: { $gte: windowStart, $lt: now },
+          amountPaid: { $gt: 0 }
+        },
+        { sort: { expiresAt: 1 }, limit: MAX_READ }
+      )
+    ])
+    return { overdue, underpaid }
   }
 
   private matchFilter({ from, to, found }: PaymentMatch): QueryFilter<PaymentType> {

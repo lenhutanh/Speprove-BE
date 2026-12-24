@@ -1,3 +1,4 @@
+export { AttemptStatsService } from './attempt/attempt-stats.service'
 export { LearnerResultService } from './learner-result.service'
 export type { CompletedMockTestDto, ScoredAnswerDto } from './learner-result.dto'
 export { LevelTestService } from './mock-test/level-test.service'

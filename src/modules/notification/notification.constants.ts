@@ -9,6 +9,11 @@ export const NOTIFICATION_KIND = {
   PAYMENT_SUCCEEDED: 'payment_succeeded',
   MOCK_TEST_COMPLETED: 'mock_test_completed',
   ASSESSMENT_FAILED_REFUNDED: 'assessment_failed_refunded',
+  LEVEL_TEST_FAILED: 'level_test_failed',
+  PAYMENT_OVERDUE: 'payment_overdue',
+  PAYMENT_UNDERPAID: 'payment_underpaid',
+  SCORING_FAILING: 'scoring_failing',
+  FORECAST_MISSING: 'forecast_missing',
   SYSTEM_ANNOUNCEMENT: 'system_announcement'
 } as const
 

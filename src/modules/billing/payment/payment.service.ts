@@ -128,9 +128,12 @@ export class PaymentService {
     remote: ProviderPayment,
     source: SettleSource
   ): Promise<SettleResult> {
+    const isShort = remote.amountPaid < payment.amount
+    if (isShort && remote.amountPaid > 0) await this.recordShortPayment(payment, remote.amountPaid)
+
     switch (remote.status) {
       case PROVIDER_PAYMENT_STATUS.PAID:
-        if (remote.amountPaid < payment.amount) {
+        if (isShort) {
           logger.warn('[Payment] amount not covered', {
             orderCode: payment.orderCode,
             amount: payment.amount,
@@ -146,6 +149,14 @@ export class PaymentService {
       default:
         return SETTLE_RESULT.UNCHANGED
     }
+  }
+
+  private async recordShortPayment(payment: Entity<PaymentType>, amountPaid: number): Promise<void> {
+    if (payment.amountPaid === amountPaid) return
+    await this.paymentRepository.updateOne(
+      { _id: payment.id, status: { $ne: PAYMENT_STATUS.SUCCESS } },
+      { $set: { amountPaid } }
+    )
   }
 
   public async getDetails(userId: string, paymentId: string): Promise<PaymentResponseDto> {
@@ -223,9 +234,12 @@ export class PaymentService {
       const updated = await this.paymentRepository.updateOne(
         { _id: payment.id, status: { $in: ALLOWED_PREVIOUS_STATUS[PAYMENT_STATUS.SUCCESS] } },
         {
-          status: PAYMENT_STATUS.SUCCESS,
-          paidAt: new Date(),
-          ...(references.length > 0 ? { bankReferences: references } : {})
+          $set: {
+            status: PAYMENT_STATUS.SUCCESS,
+            paidAt: new Date(),
+            ...(references.length > 0 ? { bankReferences: references } : {})
+          },
+          $unset: { amountPaid: 1 }
         }
       )
       if (!updated) return false

@@ -66,7 +66,8 @@ export class NotificationConsumer extends BaseConsumer {
         type: data.type,
         notificationId: data.notificationId,
         ...(data.refType && { refType: data.refType }),
-        ...(data.refId && { refId: data.refId })
+        ...(data.refId && { refId: data.refId }),
+        ...(data.refCode && { refCode: data.refCode })
       }
     })
 

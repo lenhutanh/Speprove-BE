@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import { LEVEL_TEST_TYPE, MOCK_TEST_TYPE } from './mock-test/mock-test.constants'
 import { Notifier } from './notifier.service'
 import { SOCKET_EVENTS } from './practice.constants'
 
 const build = () => {
   const socket = { emit: vi.fn() }
-  const notifications = { notifyMockTestCompleted: vi.fn(), notifyAssessmentRefunded: vi.fn() }
+  const notifications = {
+    notifyMockTestCompleted: vi.fn(),
+    notifyLevelTestFailed: vi.fn(),
+    notifyAssessmentRefunded: vi.fn()
+  }
   return { socket, notifications, notifier: new Notifier(socket as never, notifications as never) }
 }
 
@@ -52,13 +57,19 @@ describe('Notifier', () => {
     })
   })
 
-  it('[AC22a] hands the two persistent notifications to the notification module', async () => {
+  it('[AC22a] hands the persistent notifications to the notification module', async () => {
     const { notifications, notifier } = build()
 
-    await notifier.mockTestCompleted({ id: 'm1', userId: 'u1' })
+    await notifier.mockTestCompleted({ id: 'm1', userId: 'u1', type: MOCK_TEST_TYPE.FULL_TEST })
+    await notifier.mockTestCompleted({ id: 'm2', userId: 'u1', type: LEVEL_TEST_TYPE.PLACEMENT })
+    await notifier.levelTestFailed({ id: 'm3', userId: 'u1' })
     await notifier.refunded('attempt', 'a1', 'u1')
 
-    expect(notifications.notifyMockTestCompleted).toHaveBeenCalledWith({ userId: 'u1', mockTestId: 'm1' })
+    expect(notifications.notifyMockTestCompleted.mock.calls).toEqual([
+      [{ userId: 'u1', mockTestId: 'm1', isLevelTest: false }],
+      [{ userId: 'u1', mockTestId: 'm2', isLevelTest: true }]
+    ])
+    expect(notifications.notifyLevelTestFailed).toHaveBeenCalledWith({ userId: 'u1', mockTestId: 'm3' })
     expect(notifications.notifyAssessmentRefunded).toHaveBeenCalledWith({
       userId: 'u1',
       refType: 'attempt',

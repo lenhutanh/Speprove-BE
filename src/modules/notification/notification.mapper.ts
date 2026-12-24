@@ -15,6 +15,7 @@ export class NotificationMapper extends BaseMapper<Entity<NotificationType>, Not
       body: entity.body,
       refType: (entity.refType as NotificationRefType | undefined) ?? undefined,
       refId: entity.refId ?? undefined,
+      refCode: entity.refCode ?? undefined,
       readAt: entity.readAt ?? null,
       createdAt: entity.createdAt
     }

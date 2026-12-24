@@ -23,6 +23,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `notification-queue` | `notification:send-otp`, `notification:send-push` | Sends OTP/notification emails through Brevo or SMTP (`MAIL_PROVIDER`) and push notifications through FCM (`concurrency: 10`) |
 | `billing-queue` | `billing:reconcile-payments` | Repeating job (every 60 s, `upsertJobScheduler`) that settles pending payments whose webhook did not come and closes abandoned ones |
+| `staff-alert-queue` | `staff-alert:check` | Repeating job (every 5 minutes, `upsertJobScheduler`) that looks for work that waits for staff and notifies them (section 7.4) |
 | `speaking-queue` | `scoring:attempt` | The whole scoring run of one attempt (stages ASR, AZURE, JUDGE inside one job) |
 | `practice-queue` | `practice:aggregate-mock-test`, `practice:reconcile` | Mock test aggregation; the repeating reconciler (every `RECONCILE_INTERVAL_MS`, `upsertJobScheduler`) |
 
@@ -44,6 +45,7 @@ flowchart LR
 | `practice:aggregate-mock-test` | id `aggregate-<mockTestId>` | `PracticeProducer` |
 | `practice:reconcile` | 1 attempt, scheduler id `practice-reconcile` | `PracticeProducer.scheduleReconcile()` at start |
 | `billing:reconcile-payments` | 1 attempt (the next run is the retry); every 60 s | `PaymentReconcileProducer.schedule()` at start |
+| `staff-alert:check` | 1 attempt (the next run is the retry); every 5 minutes, scheduler id `staff-alert-check` | `StaffAlertProducer.schedule()` at start |
 | `notification:send-otp` | 5 attempts, exponential backoff (5000 ms), priority 1; removed on failure because it holds the code | `NotificationProducer` |
 | `notification:send-push` | 5 attempts, exponential backoff (5000 ms), priority 5; the last 500 failed jobs are kept; `UnrecoverableError` skips retries on permanent 4xx / dead FCM tokens | `NotificationProducer`, `NotificationConsumer` |
 | Queue fallback | 5 attempts, backoff 2000 ms, keep the last 100 completed and 500 failed | `QueueRegistry` |
@@ -67,7 +69,7 @@ flowchart LR
 
 4.5. Voice-room events (`VOICE_ROOM_SOCKET_EVENTS` in `voice-room.constants.ts`) cover the lobby, joining and leaving a room, chat messages, member changes and room updates. A client sends `lobby:join`, `lobby:leave`, `room:join`, `room:leave` and `chat:send`; the server broadcasts the rest to the lobby or the room. A socket gets into a room only when its user may be there (`VoiceRoomService.canListen`), and a removed person leaves it at once. Lobby events carry only the id: the client reads the list again.
 4.6. Notification event: `notification:new` (`SOCKET_NOTIFICATION_EVENTS.NEW` in `notification.constants.ts`) is emitted to `user:<userId>` when a persistent notification is created.
-4.6. An event carries the minimum the client needs to update the screen (ids, status, stage), not whole documents.
+4.7. An event carries the minimum the client needs to update the screen (ids, status, stage), not whole documents.
 
 ## 5. Monitoring
 
@@ -83,4 +85,5 @@ flowchart LR
 
 7.1. `SocketService.emit` does nothing when the Socket.io server does not exist in the current process. Workers therefore cannot run in a separate process yet: they would lose every progress event. Splitting them needs the Socket.io Redis adapter or `redis-emitter` first.
 7.2. The scoring queue runs with concurrency 1 by default (`SCORING_CONCURRENCY`), so a long job delays the others (finding F10).
-7.3. A scoring job that is lost (Redis flushed, process killed) is found by the reconciler after `RECONCILE_PENDING_AFTER_MS`; a job that never finishes is failed and refunded by the reconciler after `RECONCILE_SCORING_AFTER_MS`. Nobody is alerted besides the learner's notification.
+7.3. A scoring job that is lost (Redis flushed, process killed) is found by the reconciler after `RECONCILE_PENDING_AFTER_MS`; a job that never finishes is failed and refunded by the reconciler after `RECONCILE_SCORING_AFTER_MS`. The learner gets a notification; staff get one when failures come in a row (7.4).
+7.4. `StaffAlertService` (`src/modules/staff-alert/`) reads `billing`, `practice`, `content` and `account` through their `public.ts`, and no module imports it. It notifies every active account that holds the permission of the area (and the super admin) about: a payment pending more than 1 hour after its expiry, an expired payment for which PayOS received less than the price, 5 failed scorings in a row (the answers of one mock test count once), and a running quarter without a published set. The idempotency key is `<alert>:<id>:<userId>`, so a run every 5 minutes tells each person once, and a person who gets the permission later is told on the next run.

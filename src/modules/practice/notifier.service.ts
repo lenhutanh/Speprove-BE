@@ -2,6 +2,7 @@ import { singleton } from 'tsyringe'
 import { SocketService } from '~/core/realtime/socket.service'
 import { NotificationService } from '../notification/public'
 import type { StageView } from '../assessment/public'
+import { isLevelTest, type LevelTestKind, type MockTestKind } from './mock-test/mock-test.constants'
 import { SOCKET_EVENTS } from './practice.constants'
 
 type AttemptEvent = {
@@ -11,6 +12,8 @@ type AttemptEvent = {
   mockTestId?: string | null
   status: string
 }
+
+type TestOwner = { id: string; userId: string }
 
 @singleton()
 export class Notifier {
@@ -29,15 +32,23 @@ export class Notifier {
     })
   }
 
-  public mockTest(test: { id: string; userId: string; status: string }): void {
+  public mockTest(test: TestOwner & { status: string }): void {
     this.socketService.emit(test.userId, SOCKET_EVENTS.MOCK_TEST_UPDATED, {
       mockTestId: test.id,
       status: test.status
     })
   }
 
-  public async mockTestCompleted(test: { id: string; userId: string }): Promise<void> {
-    await this.notificationService.notifyMockTestCompleted({ userId: test.userId, mockTestId: test.id })
+  public async mockTestCompleted(test: TestOwner & { type: MockTestKind | LevelTestKind }): Promise<void> {
+    await this.notificationService.notifyMockTestCompleted({
+      userId: test.userId,
+      mockTestId: test.id,
+      isLevelTest: isLevelTest(test.type)
+    })
+  }
+
+  public async levelTestFailed(test: TestOwner): Promise<void> {
+    await this.notificationService.notifyLevelTestFailed({ userId: test.userId, mockTestId: test.id })
   }
 
   public async refunded(refType: 'attempt' | 'mock_test', refId: string, userId: string): Promise<void> {

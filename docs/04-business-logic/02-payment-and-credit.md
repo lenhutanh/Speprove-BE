@@ -61,6 +61,7 @@ sequenceDiagram
 2. Ask PayOS (`getPayment`) **before and outside** the transaction, so a transaction retry never calls the network.
 3. `paid` and `amountPaid >= amount`: one transaction updates the payment to `success` and grants the stored points with a ledger row. A second settle finds nothing to update and changes nothing.
 4. `canceled` or `expired`: conditional update.
+   Whatever the status, an `amountPaid` above 0 and below `amount` is kept on the payment. Once the payment has expired, staff are notified about it ([queues](../03-architecture/05-queues-and-realtime.md), section 7.4).
 5. After the commit the user gets the socket event `payment:updated`; losing the event loses no state.
 
 The amount of the webhook is not used: it is the amount of one bank transfer.

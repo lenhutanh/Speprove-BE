@@ -3,12 +3,13 @@ import { fillDays, periodOf, StatsDays } from '~/core/utils/period.util'
 import { watchSlow } from '~/core/utils/slow-read.util'
 import { ContentUnitService } from '../../content/public'
 import { CRITERIA } from '../practice.constants'
-import { ATTEMPT_TOKENS, CONTENT_STATS, LEARNER_LEVELS } from './attempt.constants'
+import { ATTEMPT_STATUS, ATTEMPT_TOKENS, CONTENT_STATS, FAILURE_STREAK, LEARNER_LEVELS } from './attempt.constants'
 import {
   AttemptStatsDto,
   ComparedBandDto,
   ContentStatsDto,
   ContentUnitDto,
+  FailureStreakDto,
   LearnerOverviewDto,
   WeakestCriterionDto
 } from './attempt.dto'
@@ -99,6 +100,20 @@ export class AttemptStatsService {
       days: fillDays(period, rows, (date) => ({ date, practice: 0, mock: 0 })),
       failed
     }
+  }
+
+  /** Null while scoring works: a scored answer ends the row. The answers of one mock test fail together, so they count once. */
+  public async findFailureStreak(): Promise<FailureStreakDto | null> {
+    const [lastScored] = await this.attemptRepository.findMany(
+      { status: ATTEMPT_STATUS.DONE },
+      { select: 'createdAt', sort: { createdAt: -1 }, limit: 1 }
+    )
+    const failures = await this.attemptRepository.findMany(
+      { status: ATTEMPT_STATUS.FAILED, ...(lastScored && { createdAt: { $gt: lastScored.createdAt } }) },
+      { select: 'mockTestId', sort: { createdAt: 1 }, limit: FAILURE_STREAK.READ }
+    )
+    const count = new Set(failures.map((attempt) => attempt.mockTestId ?? attempt.id)).size
+    return count >= FAILURE_STREAK.MIN ? { startId: failures[0].id, count } : null
   }
 
   public async getOverview(forecastId?: string): Promise<LearnerOverviewDto> {

@@ -9,6 +9,7 @@ const notificationSchema = createBaseSchema({
   body: { type: String, required: true, trim: true },
   refType: { type: String, enum: Object.values(NOTIFICATION_REF_TYPE) },
   refId: { type: mongoose.Schema.Types.ObjectId },
+  refCode: { type: String },
   readAt: { type: Date, default: null },
   idempotencyKey: { type: String, trim: true }
 })

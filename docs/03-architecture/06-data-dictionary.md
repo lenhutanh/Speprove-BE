@@ -212,7 +212,7 @@ The points charged for one action (module `billing`). Fields: `type` (`PRACTICE`
 
 ### 6.3. `Payment`
 
-A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS link id), `packageId`, `amount`, `points`, `method`, `status` (`pending`, `success`, `canceled`, `expired`), `expiresAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `paidAt` (when the backend granted the credit), `bankReferences`. Indexes: `(userId, createdAt)`, `(createdAt, _id)` for the admin list, `(status, expiresAt)`, `(status, paidAt, amount)` for the revenue of the admin dashboard, one pending payment per `(userId, packageId, method)`, and `bankReferences` (unique when set).
+A PayOS payment. Fields: `userId`, `orderCode` (unique), `externalId` (the PayOS link id), `packageId`, `amount`, `points`, `method`, `status` (`pending`, `success`, `canceled`, `expired`), `expiresAt`, the bank transfer data (`qrCode`, `accountName`, `accountNumber`, `bin`, `description`), `paidAt` (when the backend granted the credit), `amountPaid` (only while PayOS received something but less than `amount`; removed when the payment is settled), `bankReferences`. Indexes: `(userId, createdAt)`, `(createdAt, _id)` for the admin list, `(status, expiresAt)`, `(status, paidAt, amount)` for the revenue of the admin dashboard, one pending payment per `(userId, packageId, method)`, and `bankReferences` (unique when set).
 
 ## 7. Files and Audio
 
@@ -266,14 +266,15 @@ A practice room for several speakers. Fields: `title` (at most 100), `topicType`
 
 In-app and push notification records (`notifications` collection).
 
-| Field              | Notes                                                                                           |
-| :----------------- | :---------------------------------------------------------------------------------------------- |
-| `userId`           | `Account` reference (required)                                                                  |
-| `type`             | `payment_succeeded`, `mock_test_completed`, `assessment_failed_refunded`, `system_announcement` |
-| `title`, `body`    | Display title and message body                                                                  |
-| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`)                 |
-| `readAt`           | `Date \| null` (default `null`)                                                                 |
-| `idempotencyKey`   | Optional unique sparse key preventing duplicate records/pushes on retries                       |
+| Field              | Notes                                                                                                                                                                                                                                                          |
+| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`           | `Account` reference (required)                                                                                                                                                                                                                                 |
+| `type`             | For learners: `payment_succeeded`, `mock_test_completed` (also a level test), `assessment_failed_refunded`, `level_test_failed`. For staff: `payment_overdue`, `payment_underpaid`, `scoring_failing`, `forecast_missing`. Nothing creates `system_announcement` |
+| `title`, `body`    | Display title and message body                                                                                                                                                                                                                                 |
+| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`)                                                                                                                                                                                |
+| `refCode`          | Optional: what people call the linked thing (`SP<orderCode>` of a payment), so that a click can search for it                                                                                                                                                  |
+| `readAt`           | `Date \| null` (default `null`)                                                                                                                                                                                                                                |
+| `idempotencyKey`   | Optional unique sparse key preventing duplicate records/pushes on retries                                                                                                                                                                                      |
 
 Indexes: `(userId, createdAt desc)`, `(userId, readAt)`, `createdAt` TTL (90 days).
 

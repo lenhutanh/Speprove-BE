@@ -1,4 +1,6 @@
 export { WalletService } from './wallet/wallet.service'
+export { PaymentStatsService } from './payment/payment-stats.service'
+export type { OpenPaymentDto } from './payment/payment.dto'
 export { PricingService } from './pricing/pricing.service'
 export { PRICING_TYPE } from './pricing/pricing.constants'
 export type { PricingKey } from './pricing/pricing.type'

@@ -1,5 +1,7 @@
 export { PART2_CATEGORY, PART_KIND, QUESTION_LIMITS } from './question/question.constants'
 export type { PartKind } from './question/question.constants'
+export { FORECAST_PERIOD_STATUS } from './forecast/forecast.constants'
+export { ForecastService } from './forecast/forecast.service'
 export { FORECAST_MESSAGES } from './forecast/forecast.constants'
 export type { ForecastStatusType } from './forecast/forecast.constants'
 export type { CatalogDto, CatalogQuestionDto, CatalogUnitDto, ForecastOptionDto } from './unit/content-unit.dto'
