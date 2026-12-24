@@ -7,6 +7,7 @@ import { IStorageProvider, StorageObjectMetadata } from './adapters/storage/stor
 import {
   FILE_HTTP_HEADERS,
   FILE_LIMITS,
+  FILE_PURPOSE,
   FILE_PURPOSE_RULES,
   FILE_REJECT_REASON,
   FILE_STATUS,
@@ -218,6 +219,9 @@ export class FileService {
     const file = await this.fileRepository.findByIdAndOwner(fileId, ownerId)
     if (!file || file.status !== FILE_STATUS.READY) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'File not found')
+    }
+    if (file.purpose !== FILE_PURPOSE.SPEAKING_AUDIO) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'File purpose mismatch')
     }
 
     const url = await this.resolveUrl(file)

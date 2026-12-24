@@ -254,7 +254,10 @@ export function registerPracticeFakes() {
   } as never)
   container.registerInstance(FileService, {
     getAudioForOwner: async (fileId: string) => ({ fileId, url: `https://files/${fileId}`, mimeType: 'audio/wav' }),
-    getDownloadUrl: async (fileId: string) => `https://files/${fileId}`
+    getDownloadUrl: async (fileId: string) => `https://files/${fileId}`,
+    claimFiles: async (_ownerId: string, purpose: string, fileIds: string[]) =>
+      fileIds.map((fileId) => ({ fileId, purpose })),
+    markDeleted: async (fileIds: string[]) => fileIds.length
   } as never)
   container.registerInstance(QuestionService, {
     getSummaries: async (ids: string[]) => {

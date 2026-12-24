@@ -97,6 +97,14 @@ describe('file service', () => {
         code: ERROR_CODES.NOT_FOUND.code
       })
     })
+
+    it('[AC4] refuses non-speaking-audio files in getAudioForOwner', async () => {
+      const avatarId = await uploadReady(OWNER, AVATAR)
+
+      await expect(fileService.getAudioForOwner(avatarId, OWNER)).rejects.toMatchObject({
+        code: ERROR_CODES.VALIDATION_ERROR.code
+      })
+    })
   })
 
   describe('storeBuffer', () => {

@@ -16,7 +16,7 @@ import {
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~/modules/billing/public'
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
-import { FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
+import { FILE_PURPOSE, FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
 import { isLevelTest, MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
 import { ATTEMPT_KIND, ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
@@ -69,6 +69,11 @@ export class AttemptService {
       fileId: audio.fileId
     })
     if (gate.decision === AUDIO_GATE_DECISION.REJECT) {
+      try {
+        await this.fileService.markDeleted([audio.fileId])
+      } catch (error) {
+        logger.warn({ err: error, fileId: audio.fileId }, 'Failed to mark rejected audio file as deleted')
+      }
       throw new AppError(
         gate.reason === AUDIO_GATE_REJECT_REASON.UNREADABLE_AUDIO
           ? ERROR_CODES.UNREADABLE_AUDIO
@@ -79,6 +84,8 @@ export class AttemptService {
     let attempt: Entity<AttemptType>
     try {
       attempt = await this.transactionRunner.run(async () => {
+        await this.fileService.claimFiles(userId, FILE_PURPOSE.SPEAKING_AUDIO, [data.audioFileId])
+
         const created = await this.attemptRepository.create({
           userId,
           kind: target.kind,
