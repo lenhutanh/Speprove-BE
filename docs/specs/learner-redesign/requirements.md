@@ -37,7 +37,7 @@ A signed-in learner works in an application of their own, not on the marketing s
 ### 3.3. Practice
 
 - **AC10.** [FE] `/forecast` lists the sets by quarter; a set shows Part 1 topics and cue cards with their questions, a search and "Only questions not practiced".
-- **AC11.** [BE] For a signed-in learner, the topics and questions of a set carry the number of scored practice answers of that learner and the best band. A guest gets neither.
+- **AC11.** [BE] A signed-in learner gets, for the topics and questions of a set, the number of their scored practice answers and the best band. A guest gets neither.
 - **AC12.** [FE] A practiced question shows "Best 5.5" and a pale "Practice again"; one not practiced shows "Practice".
 - **AC13.** [FE] Playing back an answer lights and enlarges the word being heard. The vocabulary is laid out like a dictionary: word, level, type, IPA, meaning, example.
 - **AC14.** [FE] An entry of the leaderboard opens the player, the four scores and the transcript.

@@ -9,6 +9,7 @@ import {
   createAttemptSchema,
   getLeaderboardSchema,
   getWordAudioSchema,
+  practiceSummarySchema,
   shareAttemptSchema
 } from './attempt.validation'
 import { forecastStatsQuerySchema, idParamSchema, statsQuerySchema } from '~/core/persistence/base.validation'
@@ -49,6 +50,14 @@ router
     authMiddleware.hasPermission('ATTEMPT:LIST'),
     validateMiddleware(contentStatsSchema),
     bindHandler(AttemptController, 'getContentStats')
+  )
+
+router
+  .route('/practice-summary')
+  .get(
+    authMiddleware.isAuthorized,
+    validateMiddleware(practiceSummarySchema),
+    bindHandler(AttemptController, 'getPracticeSummary')
   )
 
 router

@@ -46,7 +46,11 @@ Texts of the new screens are written in the component, as in the admin and accou
 | `account`    | `bio`, `occupation`, `interests` (AC23)                                                                                                                                                          |
 | `auth`       | Change of email (AC24). `refresh` finds the account by the id of the token instead of its email, because the token still holds the old address                                                   |
 
-The details of each area are added here with its delivery.
+### 2.1. Practice Summary
+
+`GET /attempt/practice-summary?forecastId` answers the counts and best bands of a whole set for the caller (AC11). It is an endpoint of `practice`, not a field of the lists of `content`: `practice` already depends on `content`, so the other direction would close a cycle, and the lists stay the same for guests and learners. The page joins the two by `questionId` and by the id of the topic or cue card. One request serves the whole page, also the filter "Only questions not practiced".
+
+The details of the other areas are added here with their delivery.
 
 ## 3. Deliveries
 

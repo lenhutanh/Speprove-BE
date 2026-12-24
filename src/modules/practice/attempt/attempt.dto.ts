@@ -128,3 +128,12 @@ export type ContentStatsDto = {
   lowest: ContentUnitDto[]
   average: number | null
 }
+
+export type PracticeSummaryDto = {
+  total: number
+  practiced: number
+  /** Every topic and cue card of the set; a cue card counts its Part 3 questions too */
+  units: { unitId: string; total: number; practiced: number }[]
+  /** Only the questions this learner practiced */
+  questions: { questionId: string; attempts: number; best: number | null }[]
+}

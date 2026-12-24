@@ -20,6 +20,7 @@ GET /api/v1/attempt
 GET /api/v1/attempt/:id
 GET /api/v1/attempt/:id/word-audio
 GET /api/v1/attempt/leaderboard
+GET /api/v1/attempt/practice-summary
 GET /api/v1/attempt/stats
 GET /api/v1/attempt/stats/content
 GET /api/v1/attempt/stats/overview

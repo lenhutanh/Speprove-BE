@@ -6,7 +6,8 @@ import {
   contentStatsSchema,
   createAttemptSchema,
   getLeaderboardSchema,
-  getWordAudioSchema
+  getWordAudioSchema,
+  practiceSummarySchema
 } from './attempt.validation'
 
 export type CreateAttemptBodyType = z.infer<typeof createAttemptSchema>['body']
@@ -16,6 +17,8 @@ export type AttemptQueryType = ListQuery<typeof ATTEMPT_LIST>
 export type GetTopAttemptQueryType = z.infer<typeof getLeaderboardSchema>['query']
 
 export type GetWordAudioQueryType = z.infer<typeof getWordAudioSchema>['query']
+
+export type PracticeSummaryQueryType = z.infer<typeof practiceSummarySchema>['query']
 
 export type ContentStatsQueryType = z.infer<typeof contentStatsSchema>['query']
 
@@ -41,6 +44,8 @@ export type ForecastSummary = {
   levels: BandCount[]
   scores: ForecastScoreTotals[]
 }
+
+export type PracticedQuestion = { questionId: string; attempts: number; best: number | null }
 
 export type PracticedUnit = { unitId: string; lastAt: Date }
 

@@ -67,8 +67,16 @@ export class ContentUnitService {
   public async getCatalog(): Promise<CatalogDto | null> {
     const forecast = await this.forecastService.findLatestPublished()
     if (!forecast) return null
+    return { forecastId: forecast.id, forecastSlug: forecast.slug, units: await this.getOfferedUnits(forecast.id) }
+  }
 
-    const rows = await this.forecastQuestionRepository.listOffered(forecast.id)
+  public async getReadableUnits(forecastId: string): Promise<CatalogUnitDto[]> {
+    await this.forecastService.assertReadable(forecastId, false)
+    return await this.getOfferedUnits(forecastId)
+  }
+
+  private async getOfferedUnits(forecastId: string): Promise<CatalogUnitDto[]> {
+    const rows = await this.forecastQuestionRepository.listOffered(forecastId)
     const [topics, wordCounts] = await Promise.all([
       this.topicService.getActiveDifficulties([...new Set(rows.flatMap((row) => row.topicId ?? []))]),
       this.vocabularyService.countActiveWords(rows.map((row) => row.questionId))
@@ -92,12 +100,7 @@ export class ContentUnitService {
       }
       units.get(topicId ?? parentId ?? questionId)?.questions.push(question)
     }
-
-    return {
-      forecastId: forecast.id,
-      forecastSlug: forecast.slug,
-      units: [...units.values()].filter((unit) => unit.questions.length > 0)
-    }
+    return [...units.values()].filter((unit) => unit.questions.length > 0)
   }
 
   private async findLinkedIds(part: PartKind, forecastId: string): Promise<string[]> {

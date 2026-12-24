@@ -18,10 +18,10 @@ See [learning-path/tasks.md](../learning-path/tasks.md).
 
 ## 3. `feat/practice-redesign` (BE, FE)
 
-- [ ] 3.1. [BE] Practice summary of the caller on topics and questions (AC11)
-- [ ] 3.2. [FE] Question sets, set page, search and filter (AC10, AC12)
-- [ ] 3.3. [FE] Player, recorder, practice screen, vocabulary, my answers, leaderboard (AC8, AC12 to AC14)
-- [ ] 3.4. [FE] Answer detail (AC13)
+- [x] 3.1. [BE] Practice summary of the caller on topics and questions (AC11). `test`: `tests/integration/practice/practice-summary.test.ts`
+- [x] 3.2. [FE] Question sets, set page, search and filter (AC10, AC12). `test`: `set-list-view.test.tsx`, `set-view.test.tsx`
+- [x] 3.3. [FE] Player, recorder, practice screen, vocabulary, my answers, leaderboard (AC8, AC12 to AC14). `test`: `audio-player.test.tsx`, `question-practice.test.tsx`
+- [x] 3.4. [FE] Answer detail (AC13). `test`: `answer-page.test.tsx`, `answer-marks.test.ts`
 
 ## 4. `feat/mock-test-redesign` (BE, FE)
 
@@ -57,3 +57,12 @@ Listed here for the owner to confirm.
 - 9.3. New screens hold their Vietnamese text in the component, as the admin and account screens do, instead of `vi.json`.
 - 9.4. The admin pages take the new colours too, because they share the palette. Their layout does not change.
 - 9.5. The Geist font was declared but never applied; it is now, with Vietnamese letters.
+- 9.6. A set is titled by its quarter ("Quý 3, 2026"). The name, picture and description that administrators enter are no longer shown to learners. All sets are on one page, newest first, without the filters by year.
+- 9.7. The pages of a topic, a cue card and a category redirect to the set page, which holds the choice, the search and the filters in its address.
+- 9.8. A scored answer has its own page, `/forecast/:set/practice/:question/answer/:attempt`. It compares with the scored answer just before it, also outside the learning path. The diary and the mock test result show the same parts in place.
+- 9.9. The bottom of the practice page shows one thing at a time. After sending, the learner stays on the question and sees the three steps, then the band and the way to the result.
+- 9.10. The learner can stop a recording before 10 seconds; it is then not sent and nothing is charged. Before, the stop button was locked.
+- 9.11. Missing credits are told before the recording when the balance is known, and again if the server refuses.
+- 9.12. Only answers from band 6.0 can be put on the leaderboard, because it lists bands 6 to 8. The backend still accepts any answer.
+- 9.13. The AI assistant tab, which was switched off, is removed from the code.
+- 9.14. A vocabulary task of the learning path shows the button to finish it in place of the recorder.
