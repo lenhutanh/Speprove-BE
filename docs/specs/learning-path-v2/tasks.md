@@ -61,15 +61,15 @@ Short names: `LP` = `src/modules/learning-path`, `T` = `tests/integration` (BE);
 
 ### 7. Frontend
 
-- [ ] 7.1. [FE] Types, api and queries for the new answer; `finish-words-button.tsx` and its mutation removed (AC17). `test`: `learning-path.query.test.tsx`
-- [ ] 7.2. [FE] Road and session card: both levels, themes, focus sentence, kinds of session, price; `learning-path-view.tsx`, `step-road.tsx`, `road.tsx`, `session-card.tsx` (AC6, AC42). `test`: `learning-path-view.test.tsx`
-- [ ] 7.3. [FE] `review-session.tsx`, `review-card.tsx`, page `learning-path/review`: suggested questions, ✓ with old and new score, "Xong buổi ôn", empty list (AC52, AC53). `test`: next to each file
-- [ ] 7.4. [FE] Practice page: last result and suggested words above the recorder; way back to the review; one question to repeat after a session; `question-practice.tsx`, `path-next-step.tsx` (AC16, AC52). `test`: `question-practice.test.tsx`
+- [x] 7.1. [FE] Types, api and queries for the new answer; `finish-words-button.tsx` and its mutation removed (AC17). `test`: `learning-path.query.test.tsx`
+- [x] 7.2. [FE] Road and session card: both levels, themes, focus sentence, kinds of session, price; `learning-path-view.tsx`, `step-road.tsx`, `road.tsx`, `session-card.tsx` (AC6, AC42). `test`: `learning-path-view.test.tsx`
+- [x] 7.3. [FE] `review-session.tsx`, `review-card.tsx`, page `learning-path/review`: suggested questions, ✓ with old and new score, "Xong buổi ôn", empty list (AC52, AC53). `test`: next to each file
+- [x] 7.4. [FE] Practice page: last result and suggested words above the recorder; way back to the review; one question to repeat after a session; `question-practice.tsx`, `path-next-step.tsx` (AC16, AC52). `test`: `question-practice.test.tsx`
 
 ### 8. Check of Part 2
 
-- [ ] 8.1. Gates of section 15; data dictionary, endpoint index, business rules (AC47)
-- [ ] 8.2. `GET /learning-path/me` with 500 answered questions, before and after: at most 50 ms slower (design 7). `test`: `tests/benchmark/`
+- [x] 8.1. Gates of section 15; data dictionary, endpoint index, business rules (AC47)
+- [x] 8.2. `GET /learning-path/me` with 500 answered questions, before and after: at most 50 ms slower (design 7). `test`: `tests/benchmark/`
 
 ## Part 3: Mini Test, Milestone Test, Bands
 

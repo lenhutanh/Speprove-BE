@@ -78,6 +78,25 @@ export class AnalysisStore {
     ])
   }
 
+  /** Forgets everything about an answer that is recorded again. The next run has a new number, so it gets its own job. */
+  public async restart(attemptId: string): Promise<void> {
+    await this.analysisRepository.updateOne(
+      { attemptId },
+      {
+        $set: { attemptId, stages: freshStages(), asr: null, features: {}, judgements: [], versions: {} },
+        $inc: { runs: 1 }
+      },
+      { upsert: true }
+    )
+    await this.evidenceRepository.hardDeleteMany({ attemptId })
+  }
+
+  /** False for a job of an answer that was recorded again after the job was queued. */
+  public async isCurrentRun(attemptId: string, runs: number): Promise<boolean> {
+    const analysis = await this.analysisRepository.findOne({ attemptId })
+    return !analysis || analysis.runs === runs
+  }
+
   public async startRun(attemptId: string): Promise<number> {
     const analysis = await this.analysisRepository.findOne({ attemptId })
     if (!analysis) {

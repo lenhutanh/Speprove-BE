@@ -20,7 +20,8 @@ export const ATTEMPT_KIND = {
 export type AttemptKind = (typeof ATTEMPT_KIND)[keyof typeof ATTEMPT_KIND]
 
 export const ATTEMPT_ALLOWED_FROM: Record<AttemptStatus, readonly AttemptStatus[]> = {
-  [ATTEMPT_STATUS.PENDING]: [],
+  // Only an answer of a level test can be recorded again
+  [ATTEMPT_STATUS.PENDING]: [ATTEMPT_STATUS.FAILED],
   [ATTEMPT_STATUS.SCORING]: [ATTEMPT_STATUS.PENDING],
   [ATTEMPT_STATUS.DONE]: [ATTEMPT_STATUS.SCORING],
   [ATTEMPT_STATUS.FAILED]: [ATTEMPT_STATUS.PENDING, ATTEMPT_STATUS.SCORING]

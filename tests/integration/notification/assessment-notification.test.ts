@@ -46,7 +46,7 @@ describe('assessment notifications', () => {
         title: 'Bài kiểm tra của bạn đã có kết quả',
         refType: 'mock_test'
       },
-      { type: NOTIFICATION_KIND.LEVEL_TEST_FAILED, title: 'Bài kiểm tra bị lỗi khi chấm', refType: 'mock_test' }
+      { type: NOTIFICATION_KIND.LEVEL_TEST_FAILED, title: 'Có câu cần thu lại', refType: 'mock_test' }
     ])
   })
 

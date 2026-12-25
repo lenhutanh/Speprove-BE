@@ -15,7 +15,6 @@ import {
   LatestAnswer,
   LearnerCounts,
   PracticedQuestion,
-  PracticedUnit,
   ScoreField,
   UnitTotals
 } from './attempt.type'
@@ -169,14 +168,14 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
   }
 
   /** The newest scored answer with words to each question, the newest first. */
-  public async listLatestAnswers(userId: string, before?: Date): Promise<LatestAnswer[]> {
+  public async listLatestAnswers(userId: string, exceptTestId?: string): Promise<LatestAnswer[]> {
     return await this.aggregate<LatestAnswer>([
       {
         $match: {
           userId: new Types.ObjectId(userId),
           status: ATTEMPT_STATUS.DONE,
           'summary.transcriptPreview': { $ne: '' },
-          ...(before && { createdAt: { $lt: before } })
+          ...(exceptTestId && { mockTestId: { $ne: new Types.ObjectId(exceptTestId) } })
         }
       },
       { $sort: { createdAt: -1, _id: -1 } },
@@ -207,20 +206,6 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
           submittedAt: '$createdAt'
         }
       }
-    ])
-  }
-
-  public async listPracticedUnits(userId: string): Promise<PracticedUnit[]> {
-    return await this.aggregate<PracticedUnit>([
-      { $match: { userId: new Types.ObjectId(userId), status: { $ne: ATTEMPT_STATUS.FAILED } } },
-      {
-        $group: {
-          _id: UNIT_ID,
-          lastAt: { $max: '$createdAt' }
-        }
-      },
-      { $match: { _id: { $ne: null } } },
-      { $project: { _id: 0, unitId: { $toString: '$_id' }, lastAt: 1 } }
     ])
   }
 

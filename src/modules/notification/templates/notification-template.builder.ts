@@ -14,8 +14,8 @@ export const levelTestCompletedTemplate = () => ({
 })
 
 export const levelTestFailedTemplate = () => ({
-  title: 'Bài kiểm tra bị lỗi khi chấm',
-  body: 'Lỗi này là do hệ thống. Bạn làm lại miễn phí nhé.'
+  title: 'Có câu cần thu lại',
+  body: 'Hệ thống chưa chấm được vài câu trong bài kiểm tra của bạn. Bạn chỉ cần thu lại mấy câu đó, miễn phí.'
 })
 
 export const assessmentRefundedTemplate = () => ({

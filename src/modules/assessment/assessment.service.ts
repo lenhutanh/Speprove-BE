@@ -77,9 +77,18 @@ export class AssessmentService {
     await this.producer.score({ ...input, runs })
   }
 
+  /** Clears the result of an answer that is recorded again. Call it in the transaction that saves the new recording. */
+  public async restart(attemptId: string): Promise<void> {
+    await this.store.restart(attemptId)
+  }
+
   public async process(data: ScoringJobData): Promise<void> {
     if (!this.listener) throw new Error('No assessment listener is registered')
-    const { runs: _runs, ...input } = data
+    const { runs, ...input } = data
+    if (!(await this.store.isCurrentRun(input.attemptId, runs))) {
+      logger.info(`[scoring] run ${runs} of attempt ${input.attemptId} is out of date and is skipped`)
+      return
+    }
     try {
       await this.runner.run(input, this.listener)
     } catch (error) {

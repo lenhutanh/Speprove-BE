@@ -37,9 +37,15 @@ export class LearnerResultService {
     )
   }
 
-  /** One answer for each question the learner has spoken, however often it was repeated. The newest first. */
-  public async listLatestAnswers(userId: string, { before }: { before?: Date } = {}): Promise<LatestAnswerDto[]> {
-    const answers = await this.attemptRepository.listLatestAnswers(userId, before)
+  /**
+   * One answer for each question the learner has spoken, however often it was repeated. The newest first.
+   * `exceptTestId` leaves out the answers of one test, so what was spoken before it is seen again.
+   */
+  public async listLatestAnswers(
+    userId: string,
+    { exceptTestId }: { exceptTestId?: string } = {}
+  ): Promise<LatestAnswerDto[]> {
+    const answers = await this.attemptRepository.listLatestAnswers(userId, exceptTestId)
     return answers.map((answer) => ({ ...answer, summary: toBands(answer.summary), isWordless: false }))
   }
 
@@ -65,19 +71,15 @@ export class LearnerResultService {
         status: MOCK_TEST_STATUS.COMPLETED,
         finishedAt: { $gte: since }
       },
-      { sort: { finishedAt: 1 }, limit: MAX_READ, select: 'type result.overall finishedAt' }
+      { sort: { finishedAt: 1 }, limit: MAX_READ, select: 'type result.overall finishedAt items.order' }
     )
     return tests.map((test) => ({
       id: test.id,
       type: test.type as MockTestKind,
       overall: test.result?.overall ?? null,
+      answers: test.items.length,
       finishedAt: test.finishedAt as Date
     }))
-  }
-
-  public async getPracticedUnits(userId: string): Promise<Map<string, Date>> {
-    const units = await this.attemptRepository.listPracticedUnits(userId)
-    return new Map(units.map(({ unitId, lastAt }) => [unitId, lastAt]))
   }
 
   private async findScored(

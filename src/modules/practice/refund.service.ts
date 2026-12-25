@@ -57,6 +57,7 @@ export class RefundService {
     return failed
   }
 
+  /** A paid test stops and is refunded. A level test goes on: its failed answers are recorded again at the end. */
   public async failMockTestAttempt(attemptId: string, failure: ScoringFailure): Promise<Entity<MockTestType> | null> {
     const stopped = await this.transactionRunner.run(async () => {
       const attempt = await this.attemptRepository.transition(
@@ -70,12 +71,13 @@ export class RefundService {
       const mockTest = await this.mockTestRepository.findById(attempt.mockTestId)
       if (!mockTest) return null
 
-      const isFree = isLevelTest(mockTest.type)
+      if (isLevelTest(mockTest.type)) return mockTest
+
       const test = await this.mockTestRepository.transition(
         mockTest.id,
         MOCK_TEST_STATUS.FAILED,
         {
-          ...(!isFree && { $set: { refundedAt: new Date() } }),
+          $set: { refundedAt: new Date() },
           $push: { failures: { attemptId: attempt.id, stage: failure.stage, code: failure.code } }
         },
         { refundedAt: null }
@@ -89,23 +91,17 @@ export class RefundService {
         },
         { $set: { status: ATTEMPT_STATUS.FAILED, failure: STOPPED_FAILURE() } }
       )
-      if (!isFree) {
-        await this.walletService.refund({
-          userId: test.userId,
-          refId: test.id,
-          ...LEDGER_NOTE.mockRefund(test.id, test.type)
-        })
-      }
+      await this.walletService.refund({
+        userId: test.userId,
+        refId: test.id,
+        ...LEDGER_NOTE.mockRefund(test.id, test.type)
+      })
       return test
     })
 
-    if (stopped) {
+    if (stopped && !isLevelTest(stopped.type)) {
       this.notifier.mockTest(stopped)
-      await this.safeNotify(stopped.id, () =>
-        isLevelTest(stopped.type)
-          ? this.notifier.levelTestFailed(stopped)
-          : this.notifier.refunded('mock_test', stopped.id, stopped.userId)
-      )
+      await this.safeNotify(stopped.id, () => this.notifier.refunded('mock_test', stopped.id, stopped.userId))
     }
     return stopped
   }

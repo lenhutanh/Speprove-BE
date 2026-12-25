@@ -42,7 +42,8 @@ describe('attempt persistence', () => {
     const repository = container.resolve(AttemptRepository)
     const all = ['PENDING', 'SCORING', 'DONE', 'FAILED'] as const
     const allowed: Record<string, string[]> = {
-      PENDING: [],
+      // An answer of a level test that is recorded again
+      PENDING: ['FAILED'],
       SCORING: ['PENDING'],
       DONE: ['SCORING'],
       FAILED: ['PENDING', 'SCORING']

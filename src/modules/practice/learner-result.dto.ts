@@ -22,5 +22,6 @@ export type CompletedMockTestDto = {
   id: string
   type: MockTestKind
   overall: number | null
+  answers: number
   finishedAt: Date
 }

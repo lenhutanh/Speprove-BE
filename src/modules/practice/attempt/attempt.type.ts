@@ -60,6 +60,4 @@ export type LatestAnswer = {
   submittedAt: Date
 }
 
-export type PracticedUnit = { unitId: string; lastAt: Date }
-
 export type UnitTotals = { unitId: string | null; attempts: number } & Record<ScoreField, ScoreBucket>

@@ -43,26 +43,11 @@ describe('results of a learner', () => {
     expect(await results().listScored(LEARNER, { withWords: true })).toHaveLength(1)
   })
 
-  it('[AC18] gives the last day of each practiced topic and cue card, for the three parts', async () => {
-    const [topicId, cardId, failedTopicId] = [oid(), oid(), oid()]
-    await addAnswer(day(1), { question: { topicId } })
-    await addAnswer(day(4), { question: { topicId }, status: 'SCORING' })
-    await addAnswer(day(2), { part: 2, questionId: cardId, question: { part: 2, topicId: null } })
-    await addAnswer(day(3), { part: 3, question: { part: 3, topicId: null, parentId: cardId } })
-    await addAnswer(day(5), { question: { topicId: failedTopicId }, status: 'FAILED' })
-
-    expect(await results().getPracticedUnits(LEARNER)).toEqual(
-      new Map([
-        [String(topicId), day(4)],
-        [String(cardId), day(3)]
-      ])
-    )
-  })
-
-  it('[learning-path-v2 AC10] gives the newest scored answer with words to each question, also before a moment', async () => {
+  it('[learning-path-v2 AC10] gives the newest scored answer with words to each question, also without those of one test', async () => {
     const [questionId, topicId, cardId] = [oid(), oid(), oid()]
     const first = await addAnswer(day(1), { questionId, question: { topicId, content: 'First?' } })
-    const again = await addAnswer(day(4), { questionId, question: { topicId, content: 'First?' }, mockTestId: oid() })
+    const mockTestId = oid()
+    const again = await addAnswer(day(4), { questionId, question: { topicId, content: 'First?' }, mockTestId })
     await addAnswer(day(5), { questionId, summary: { transcriptPreview: '' } })
     await addAnswer(day(6), { questionId, status: 'SCORING' })
     const part3 = await addAnswer(day(2), { part: 3, question: { part: 3, topicId: null, parentId: cardId } })
@@ -81,8 +66,8 @@ describe('results of a learner', () => {
     })
     expect(latest.slice(1).map((answer) => answer.unitId)).toEqual([String(cardId), String(cardId)])
 
-    const before = await results().listLatestAnswers(LEARNER, { before: day(3) })
-    expect(before.map((answer) => answer.id)).toEqual([part3, first])
+    const others = await results().listLatestAnswers(LEARNER, { exceptTestId: String(mockTestId) })
+    expect(others.map((answer) => answer.id)).toEqual([card, part3, first])
   })
 
   it('[learning-path-v2 AC10] lists the answers with words of one test', async () => {
@@ -131,7 +116,7 @@ describe('results of a learner', () => {
     ])
 
     expect(await results().listCompletedMockTests(LEARNER, day(3))).toEqual([
-      { id: String(done._id), type: 'mock_p2', overall: 6.5, finishedAt: day(5) }
+      { id: String(done._id), type: 'mock_p2', overall: 6.5, answers: 1, finishedAt: day(5) }
     ])
   })
 
