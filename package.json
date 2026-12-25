@@ -21,6 +21,7 @@
     "deps": "depcruise src --config .dependency-cruiser.cjs",
     "db:seed": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/seed.ts",
     "db:backfill-attempt-kind": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/backfill-attempt-kind.ts",
+    "db:assign-themes": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/assign-themes.ts",
     "storage:init": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/init-buckets.ts"
   },
   "keywords": [],

@@ -1,4 +1,5 @@
 import type { ContentDifficulty } from '../content-difficulty.constants'
+import type { ThemeRefDto } from '../theme/theme.dto'
 import type { TopicStatus } from './topic.constants'
 
 export type TopicResponseDto = {
@@ -7,6 +8,7 @@ export type TopicResponseDto = {
   slug: string
   difficulty: ContentDifficulty
   status: TopicStatus
+  theme: ThemeRefDto | null
 }
 
 /** `questionCount` counts the active questions: the ones a forecast can use */
@@ -23,8 +25,9 @@ export type ImportTopicsReportDto = {
   reused: number
 }
 
-export type TopicDifficultyDto = {
+export type TopicUnitDto = {
   id: string
   name: string
   difficulty: ContentDifficulty
+  themeId: string | null
 }

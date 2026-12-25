@@ -9,6 +9,7 @@ import {
 } from './forecast-question.type'
 
 export interface IForecastQuestionRepository extends IBaseRepository<ForecastQuestionType> {
+  findLinkedQuestionIds(forecastId: string): Promise<Set<string>>
   orderStats(forecastId: string, part: PartKind, scopeIds?: string[]): Promise<OrderScopes>
   countContent(forecastIds: string[]): Promise<Map<string, ForecastContentRow>>
   findNeighbours(

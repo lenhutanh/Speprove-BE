@@ -6,6 +6,7 @@ import { groupRoutes } from '../modules/account/group/group.route'
 import { permissionRoutes } from '../modules/account/permission/permission.route'
 import { permissionGroupRoutes } from '../modules/account/permission-group/permission-group.route'
 import { questionRoutes } from '../modules/content/question/question.route'
+import { themeRoutes } from '../modules/content/theme/theme.route'
 import { topicRoutes } from '../modules/content/topic/topic.route'
 import { voiceRoutes } from '../modules/content/voice/voice.route'
 import { fileRoutes } from '~/modules/file/file.route'
@@ -32,6 +33,7 @@ router.use('/group', groupRoutes)
 router.use('/permission', permissionRoutes)
 router.use('/permission-group', permissionGroupRoutes)
 router.use('/question', questionRoutes)
+router.use('/theme', themeRoutes)
 router.use('/topic', topicRoutes)
 router.use('/voice', voiceRoutes)
 router.use('/file', fileRoutes)

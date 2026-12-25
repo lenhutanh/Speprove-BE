@@ -64,6 +64,7 @@ GET /api/v1/pricing
 GET /api/v1/question
 GET /api/v1/question/:id
 GET /api/v1/question/:id/audio
+GET /api/v1/theme
 GET /api/v1/topic
 GET /api/v1/topic/:id
 GET /api/v1/vocabulary
@@ -119,6 +120,7 @@ POST /api/v1/permission
 POST /api/v1/permission-group
 POST /api/v1/question
 POST /api/v1/question/import
+POST /api/v1/theme
 POST /api/v1/topic
 POST /api/v1/topic/import
 POST /api/v1/vocabulary
@@ -153,6 +155,9 @@ PUT /api/v1/pricing/:id
 PUT /api/v1/question/:id
 PUT /api/v1/question/:id/status
 PUT /api/v1/question/activate-drafts
+PUT /api/v1/theme/:id
+PUT /api/v1/theme/:id/status
+PUT /api/v1/theme/order
 PUT /api/v1/topic/:id
 PUT /api/v1/topic/:id/status
 PUT /api/v1/vocabulary/:id

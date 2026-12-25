@@ -9,6 +9,7 @@ import { Page } from '~/core/persistence/list'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { FORECAST_QUESTION_TOKENS } from '../forecast-question/forecast-question.constants'
 import { IForecastQuestionRepository } from '../forecast-question/forecast-question.repository.interface'
+import { ThemeService } from '../theme/theme.service'
 import { TopicService } from '../topic/topic.service'
 import { VoiceService } from '../voice/voice.service'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
@@ -46,6 +47,7 @@ export class QuestionService {
     @inject(QUESTION_TOKENS.IQuestionRepository) private readonly questionRepository: IQuestionRepository,
     private readonly questionMapper: QuestionMapper,
     private readonly topicService: TopicService,
+    private readonly themeService: ThemeService,
     private readonly voiceService: VoiceService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     @inject(FORECAST_QUESTION_TOKENS.IForecastQuestionRepository)
@@ -59,7 +61,7 @@ export class QuestionService {
 
     try {
       const question = await this.insert({ ...data, content }, QUESTION_STATUS.DRAFT)
-      return this.questionMapper.toResponse(question)
+      return await this.toResponse(question)
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, QUESTION_MESSAGES.TAKEN)
       throw error
@@ -85,7 +87,7 @@ export class QuestionService {
 
   public async importContents(userId: string, data: ImportQuestionsBodyType): Promise<ImportQuestionsReportDto> {
     if (data.part !== PART_KIND.TWO) await this.assertImportTarget(data)
-    const items = this.toImportItems(data)
+    const items = await this.toImportItems(data)
 
     const { created } = await this.transactionRunner.run(() => this.resolveMany(items, QUESTION_STATUS.DRAFT))
     const report = { created, reused: items.length - created }
@@ -128,10 +130,13 @@ export class QuestionService {
 
   public async update(id: string, data: UpdateQuestionBodyType): Promise<QuestionResponseDto> {
     const question = (await this.findExisting(id)) as Entity<Part3QuestionType>
-    const changesCard = [data.category, data.difficulty, data.bulletPoints].some((field) => field !== undefined)
+    const changesCard = [data.category, data.difficulty, data.themeId, data.bulletPoints].some(
+      (field) => field !== undefined
+    )
     if (changesCard && question.part !== PART_KIND.TWO) {
       throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, QUESTION_MESSAGES.PART2_ONLY)
     }
+    if (data.themeId) await this.themeService.assertExists(data.themeId)
     const isMoved = await this.checkMove(question, data)
 
     const content = data.content === undefined ? undefined : cleanQuestionContent(data.content)
@@ -155,16 +160,16 @@ export class QuestionService {
       throw error
     }
     if (!updated) throw new AppError(ERROR_CODES.NOT_FOUND, QUESTION_MESSAGES.NOT_FOUND)
-    return this.questionMapper.toResponse(updated)
+    return await this.toResponse(updated)
   }
 
   public async setStatus(id: string, status: QuestionStatus): Promise<QuestionResponseDto> {
     const current = await this.findExisting(id)
     assertCanChangeStatus(current.status, status)
-    if (current.status === status) return this.questionMapper.toResponse(current)
+    if (current.status === status) return await this.toResponse(current)
     const question = await this.questionRepository.updateOne({ _id: id, status: current.status }, { status })
     if (!question) throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_ALLOWED)
-    return this.questionMapper.toResponse(question)
+    return await this.toResponse(question)
   }
 
   public async activateDrafts(data: ActivateDraftsBodyType): Promise<ActivateDraftsReportDto> {
@@ -193,18 +198,18 @@ export class QuestionService {
 
   public async getById(id: string): Promise<QuestionResponseDto> {
     const question = await this.findExisting(id)
-    const [detailed] = await this.withContext([this.questionMapper.toResponse(question)])
+    const [detailed] = await this.withContext(await this.toResponses([question]))
     return detailed
   }
 
   public async getList(query: QuestionsQueryType): Promise<Page<QuestionResponseDto>> {
     const { data, meta } = await this.questionRepository.listByQuery(query)
-    return { data: await this.withContext(this.questionMapper.toResponseList(data)), meta }
+    return { data: await this.withContext(await this.toResponses(data)), meta }
   }
 
   public async listByIds(ids: string[], query: QuestionsQueryType): Promise<Page<QuestionResponseDto>> {
     const { data, meta } = await this.questionRepository.listByQuery(query, ids)
-    return { data: await this.withContext(this.questionMapper.toResponseList(data)), meta }
+    return { data: await this.withContext(await this.toResponses(data)), meta }
   }
 
   public async getSummary(id: string): Promise<QuestionSummaryDto> {
@@ -272,6 +277,21 @@ export class QuestionService {
     return await this.readCueCards(ids, { status: QUESTION_STATUS.ACTIVE })
   }
 
+  private async toResponse(question: Entity<QuestionType>): Promise<QuestionResponseDto> {
+    const [response] = await this.toResponses([question])
+    return response
+  }
+
+  private async toResponses(questions: Entity<QuestionType>[]): Promise<QuestionResponseDto[]> {
+    const themes = await this.themeService.getRefs(
+      questions.flatMap((question) => {
+        const { themeId } = question as Entity<Part2QuestionType>
+        return themeId ? [String(themeId)] : []
+      })
+    )
+    return questions.map((question) => this.questionMapper.toResponse(question, themes))
+  }
+
   private async withContext(questions: QuestionResponseDto[]): Promise<QuestionResponseDto[]> {
     const distinct = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))]
 
@@ -332,12 +352,18 @@ export class QuestionService {
     }
   }
 
-  private toImportItems(data: ImportQuestionsBodyType): CreateQuestionBodyType[] {
+  private async toImportItems(data: ImportQuestionsBodyType): Promise<CreateQuestionBodyType[]> {
     switch (data.part) {
       case PART_KIND.ONE:
         return data.contents.map((content) => ({ part: PART_KIND.ONE, topicId: data.topicId, content }))
-      case PART_KIND.TWO:
-        return data.cueCards.map((cueCard) => ({ part: PART_KIND.TWO, ...cueCard }))
+      case PART_KIND.TWO: {
+        const themeIds = await this.themeService.resolveSlugs(data.cueCards.map(({ theme }) => theme))
+        return data.cueCards.map(({ theme, ...cueCard }) => ({
+          part: PART_KIND.TWO,
+          ...cueCard,
+          themeId: theme && themeIds.get(theme)
+        }))
+      }
       case PART_KIND.THREE:
         return data.contents.map((content) => ({ part: PART_KIND.THREE, parentId: data.parentId, content }))
     }
@@ -380,6 +406,7 @@ export class QuestionService {
       }
       await this.assertTopicNotDraft(data.topicId, ERROR_CODES.BUSINESS_RULE_VIOLATION)
     }
+    if (data.part === PART_KIND.TWO && data.themeId) await this.themeService.assertExists(data.themeId)
     if (data.part !== PART_KIND.THREE) return
 
     const isCueCard = await this.questionRepository.count({ _id: data.parentId, part: PART_KIND.TWO })

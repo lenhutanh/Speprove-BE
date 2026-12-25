@@ -233,6 +233,19 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `GET /topic` gives the `questionCount` of each topic: its active questions, the ones a forecast can use. `POST /topic/import` takes `{ names, difficulty? }` (one difficulty for the new topics of the list; 1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
 2.17.2. Topics and cue cards have a `difficulty` (`EASY`, `MEDIUM`, `HARD`), optional in every create, update and import, `part1[]` and `part23[]` of `POST /forecast/import` included; the default is `MEDIUM`. An import never changes the difficulty of content that exists. `GET /topic` and `GET /question` filter by `difficulty`; on `GET /question` the filter finds cue cards only. Learner routes do not return it.
+2.17.3. Topics and cue cards also have a `theme` (`{ id, name }` or `null`) in the admin answers. Create and update take `themeId` (an id, or `null` to take it away; one that does not exist answers `400`). The imports take the slug instead: `theme` for the whole list in `POST /topic/import`, and for each cue card or topic in `POST /question/import` and `POST /forecast/import`; an unknown slug refuses the import with `422`, and content that exists keeps its theme. `GET /topic` and `GET /question` filter by `themeId`, an id or `none`; on `GET /question` the filter finds cue cards only.
+
+#### 2.17.4. `/theme`
+
+| Method | Path                | Auth     | Permission   | Limit | Gap |
+| :----- | :------------------ | :------- | :----------- | :---- | :-- |
+| GET    | `/theme`            | required | THEME:LIST   | -     |     |
+| POST   | `/theme`            | required | THEME:CREATE | -     |     |
+| PUT    | `/theme/order`      | required | THEME:UPDATE | -     |     |
+| PUT    | `/theme/:id`        | required | THEME:UPDATE | -     |     |
+| PUT    | `/theme/:id/status` | required | THEME:UPDATE | -     |     |
+
+`GET /theme` answers `{ forecastId, themes, withoutTheme: { topics, cueCards } }`. Each theme has `id`, `name`, `slug`, `order`, `status`, `counts` (`part1`, `cueCards` and `part3` of the published forecast, each by difficulty) and `isEnough` (8 Part 1 questions, 2 cue cards and 5 Part 3 questions, what a default stage takes). Without a published forecast `forecastId` is `null` and every count is 0. `POST` and `PUT /theme/:id` take `{ name }`; a new theme is active and last, and a name that is taken answers `409`. `PUT /theme/order` takes `{ ids }` with every theme once and answers `409` when the list is not the current one. No route deletes a theme.
 
 ### 2.18. `/vocabulary`
 

@@ -66,7 +66,8 @@ export class ForecastQuestionRepository
           content: '$question.content',
           topicId: '$question.topicId',
           parentId: '$question.parentId',
-          difficulty: '$question.difficulty'
+          difficulty: '$question.difficulty',
+          themeId: '$question.themeId'
         }
       }
     ])
@@ -120,6 +121,15 @@ export class ForecastQuestionRepository
       { $project: { _id: 1, questionId: 1, part: 1 } }
     ])
     return rows.length > 0 ? toEntity(rows[0]) : null
+  }
+
+  /** Every question of the forecast. An import can link more of them than `findMany` reads. */
+  public async findLinkedQuestionIds(forecastId: string): Promise<Set<string>> {
+    const rows = await this.aggregate<{ questionId: Types.ObjectId }>([
+      { $match: { forecastId: new Types.ObjectId(forecastId) } },
+      { $project: { _id: 0, questionId: 1 } }
+    ])
+    return new Set(rows.map((row) => String(row.questionId)))
   }
 
   public async orderStats(forecastId: string, part: PartKind, scopeIds?: string[]): Promise<OrderScopes> {

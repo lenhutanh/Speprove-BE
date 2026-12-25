@@ -12,6 +12,7 @@ export type OfferedQuestionRow = {
   topicId?: string
   parentId?: string
   difficulty?: ContentDifficulty
+  themeId?: string | null
 }
 
 export type NewForecastQuestion = {

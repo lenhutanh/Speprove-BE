@@ -26,6 +26,8 @@ erDiagram
     FORECAST ||--o{ FORECAST_QUESTION : "forecastId"
     QUESTION ||--o{ FORECAST_QUESTION : "questionId"
     TOPIC ||--o{ QUESTION : "topicId (part 1)"
+    THEME |o--o{ TOPIC : "themeId"
+    THEME |o--o{ QUESTION : "themeId (part 2)"
     QUESTION ||--o{ QUESTION_VOCABULARY : "questionId"
     VOCABULARY ||--o{ QUESTION_VOCABULARY : "vocabularyId"
     ACCOUNT ||--o{ MOCK_TEST : "userId"
@@ -93,7 +95,11 @@ A predicted exam period. Fields: `name`, `slug` (unique), `description`, `thumbn
 
 ### 4.2. `Topic`
 
-A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen starts as `DRAFT`), `difficulty` (`CONTENT_DIFFICULTY`: `EASY`, `MEDIUM`, `HARD`; default `MEDIUM`, and a document without it counts as `MEDIUM`). Its Part 1 questions have the difficulty of the topic. Only admin responses contain it.
+A topic that groups Part 1 questions. Fields: `name` (1 to 150), `slug` (unique, follows the name), `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen starts as `DRAFT`), `difficulty` (`CONTENT_DIFFICULTY`: `EASY`, `MEDIUM`, `HARD`; default `MEDIUM`, and a document without it counts as `MEDIUM`). `themeId` (ref `Theme` or `null`). Its Part 1 questions have the difficulty and the theme of the topic. Only admin responses contain them.
+
+#### 4.2.1. `Theme`
+
+A subject of the learning path, such as "Du lịch", that groups topics and cue cards. Fields: `name` (1 to 100, shown to learners), `slug` (unique, made at creation and kept after a rename, because import files use it), `order` (the order learners meet the themes in), `status` (`ACTIVE`, `INACTIVE`). A theme is hidden, never deleted. The seed adds 20 of them and changes none that exist; `pnpm db:assign-themes <file>` sets the theme and the difficulty of content that exists.
 
 ### 4.3. `Question`
 
@@ -103,7 +109,7 @@ One collection for the three IELTS parts, split by the discriminator `part` (1, 
 | :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Common            | `content` (1 to 1000), `normalizedContent` (lower case, single spaces), `part`, `status` (`DRAFT`, `ACTIVE`, `INACTIVE`; one made from the admin screen or its import starts as `DRAFT`, one made by the forecast import as `ACTIVE`) |
 | Part 1            | `topicId` (required)                                                                                                                                                                                                                  |
-| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300), `difficulty` (as in `Topic`; its Part 3 questions have the same)                                                                                         |
+| Part 2 (cue card) | `category` (`PART2_CATEGORY`), `bulletPoints[]` (at most 10, each 1 to 300), `difficulty`, `themeId` (as in `Topic`; its Part 3 questions have the same)                                                                              |
 | Part 3            | `parentId` (ref to another `Question`, required)                                                                                                                                                                                      |
 
 Unique: `(part, topicId, parentId, normalizedContent)`. Index: `(part, status)`.
@@ -266,15 +272,15 @@ A practice room for several speakers. Fields: `title` (at most 100), `topicType`
 
 In-app and push notification records (`notifications` collection).
 
-| Field              | Notes                                                                                                                                                                                                                                                          |
-| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `userId`           | `Account` reference (required)                                                                                                                                                                                                                                 |
+| Field              | Notes                                                                                                                                                                                                                                                            |
+| :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`           | `Account` reference (required)                                                                                                                                                                                                                                   |
 | `type`             | For learners: `payment_succeeded`, `mock_test_completed` (also a level test), `assessment_failed_refunded`, `level_test_failed`. For staff: `payment_overdue`, `payment_underpaid`, `scoring_failing`, `forecast_missing`. Nothing creates `system_announcement` |
-| `title`, `body`    | Display title and message body                                                                                                                                                                                                                                 |
-| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`)                                                                                                                                                                                |
-| `refCode`          | Optional: what people call the linked thing (`SP<orderCode>` of a payment), so that a click can search for it                                                                                                                                                  |
-| `readAt`           | `Date \| null` (default `null`)                                                                                                                                                                                                                                |
-| `idempotencyKey`   | Optional unique sparse key preventing duplicate records/pushes on retries                                                                                                                                                                                      |
+| `title`, `body`    | Display title and message body                                                                                                                                                                                                                                   |
+| `refType`, `refId` | Optional domain link (`payment`, `mock_test`, `attempt`, `system` + `ObjectId`)                                                                                                                                                                                  |
+| `refCode`          | Optional: what people call the linked thing (`SP<orderCode>` of a payment), so that a click can search for it                                                                                                                                                    |
+| `readAt`           | `Date \| null` (default `null`)                                                                                                                                                                                                                                  |
+| `idempotencyKey`   | Optional unique sparse key preventing duplicate records/pushes on retries                                                                                                                                                                                        |
 
 Indexes: `(userId, createdAt desc)`, `(userId, readAt)`, `createdAt` TTL (90 days).
 

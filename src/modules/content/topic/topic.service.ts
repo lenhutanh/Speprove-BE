@@ -11,8 +11,11 @@ import { generateSlug } from '~/modules/content/slugify.util'
 import { difficultyFilter, readDifficulty } from '../content-difficulty.util'
 import { CONTENT_STATUS_MESSAGES } from '../content-status.constants'
 import { assertCanChangeStatus } from '../content-status.util'
+import type { ThemeRefDto } from '../theme/theme.dto'
+import { ThemeService } from '../theme/theme.service'
+import { themeFilter } from '../theme/theme.util'
 import { TOPIC_MESSAGES, TOPIC_STATUS, TOPIC_TOKENS, TopicStatus } from './topic.constants'
-import { ImportTopicsReportDto, TopicDifficultyDto, TopicListItemDto, TopicResponseDto } from './topic.dto'
+import { ImportTopicsReportDto, TopicUnitDto, TopicListItemDto, TopicResponseDto } from './topic.dto'
 import { TopicMapper } from './topic.mapper'
 import type { TopicType } from './topic.model'
 import { ITopicRepository } from './topic.repository.interface'
@@ -24,16 +27,18 @@ export class TopicService {
   constructor(
     @inject(TOPIC_TOKENS.ITopicRepository) private readonly topicRepository: ITopicRepository,
     private readonly topicMapper: TopicMapper,
+    private readonly themeService: ThemeService,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner
   ) {}
 
   public async createNew(data: CreateTopicBodyType): Promise<TopicResponseDto> {
     const slug = generateSlug(data.name)
     await this.assertSlugFree(slug)
+    if (data.themeId) await this.themeService.assertExists(data.themeId)
 
     try {
       const topic = await this.topicRepository.create({ ...data, slug, status: TOPIC_STATUS.DRAFT })
-      return this.topicMapper.toResponse(topic)
+      return await this.toResponse(topic)
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new AppError(ERROR_CODES.DUPLICATE_ENTRY, TOPIC_MESSAGES.TAKEN)
       throw error
@@ -58,7 +63,9 @@ export class TopicService {
   }
 
   public async importNames(userId: string, data: ImportTopicsBodyType): Promise<ImportTopicsReportDto> {
-    const items = data.names.map((name) => ({ name, difficulty: data.difficulty }))
+    const themeIds = await this.themeService.resolveSlugs([data.theme])
+    const themeId = data.theme && themeIds.get(data.theme)
+    const items = data.names.map((name) => ({ name, difficulty: data.difficulty, themeId }))
     const { created } = await this.transactionRunner.run(() => this.resolveMany(items, TOPIC_STATUS.DRAFT))
     const report = { created, reused: data.names.length - created }
     logger.info(`Topic import by ${userId}: ${report.created} created, ${report.reused} reused`)
@@ -99,6 +106,7 @@ export class TopicService {
   public async update(id: string, data: UpdateTopicBodyType): Promise<TopicResponseDto> {
     const slug = generateSlug(data.name)
     await this.assertSlugFree(slug, id)
+    if (data.themeId) await this.themeService.assertExists(data.themeId)
 
     let topic: Entity<TopicType> | null
     try {
@@ -108,16 +116,16 @@ export class TopicService {
       throw error
     }
     if (!topic) throw new AppError(ERROR_CODES.NOT_FOUND, TOPIC_MESSAGES.NOT_FOUND)
-    return this.topicMapper.toResponse(topic)
+    return await this.toResponse(topic)
   }
 
   public async setStatus(id: string, status: TopicStatus): Promise<TopicResponseDto> {
     const current = await this.findExisting(id)
     assertCanChangeStatus(current.status, status)
-    if (current.status === status) return this.topicMapper.toResponse(current)
+    if (current.status === status) return await this.toResponse(current)
     const topic = await this.topicRepository.updateOne({ _id: id, status: current.status }, { status })
     if (!topic) throw new AppError(ERROR_CODES.CONFLICT, CONTENT_STATUS_MESSAGES.NOT_ALLOWED)
-    return this.topicMapper.toResponse(topic)
+    return await this.toResponse(topic)
   }
 
   public async deleteDraft(id: string): Promise<void> {
@@ -128,15 +136,24 @@ export class TopicService {
   }
 
   public async getById(id: string): Promise<TopicResponseDto> {
-    return this.topicMapper.toResponse(await this.findExisting(id))
+    return await this.toResponse(await this.findExisting(id))
   }
 
-  public async getList({ difficulty, ...query }: TopicsQueryType): Promise<Page<TopicListItemDto>> {
-    const where = difficulty ? { difficulty: difficultyFilter(difficulty) } : {}
+  public async getList({ difficulty, themeId, ...query }: TopicsQueryType): Promise<Page<TopicListItemDto>> {
+    const where = {
+      ...(difficulty && { difficulty: difficultyFilter(difficulty) }),
+      ...(themeId && { themeId: themeFilter(themeId) })
+    }
     const { data, meta } = await this.topicRepository.list(TOPIC_LIST, query, where)
-    const counts = await this.topicRepository.countActiveQuestions(data.map((topic) => topic.id))
+    const [counts, themes] = await Promise.all([
+      this.topicRepository.countActiveQuestions(data.map((topic) => topic.id)),
+      this.findThemes(data)
+    ])
     return {
-      data: data.map((topic) => ({ ...this.topicMapper.toResponse(topic), questionCount: counts.get(topic.id) ?? 0 })),
+      data: data.map((topic) => ({
+        ...this.topicMapper.toResponse(topic, themes),
+        questionCount: counts.get(topic.id) ?? 0
+      })),
       meta
     }
   }
@@ -161,17 +178,30 @@ export class TopicService {
     return await this.readNames(ids, { status: TOPIC_STATUS.ACTIVE })
   }
 
-  public async getActiveDifficulties(ids: string[]): Promise<TopicDifficultyDto[]> {
+  public async getActiveUnits(ids: string[]): Promise<TopicUnitDto[]> {
     if (ids.length === 0) return []
     const topics = await this.topicRepository.findMany(
       { _id: { $in: ids }, status: TOPIC_STATUS.ACTIVE },
-      { limit: ids.length, select: 'name difficulty' }
+      { limit: ids.length, select: 'name difficulty themeId' }
     )
-    return topics.map(({ id, name, difficulty }) => ({ id, name, difficulty: readDifficulty(difficulty) }))
+    return topics.map(({ id, name, difficulty, themeId }) => ({
+      id,
+      name,
+      difficulty: readDifficulty(difficulty),
+      themeId: themeId ? String(themeId) : null
+    }))
   }
 
   public async exists(id: string): Promise<boolean> {
     return (await this.topicRepository.count({ _id: id })) > 0
+  }
+
+  private async toResponse(topic: Entity<TopicType>): Promise<TopicResponseDto> {
+    return this.topicMapper.toResponse(topic, await this.findThemes([topic]))
+  }
+
+  private async findThemes(topics: Entity<TopicType>[]): Promise<Map<string, ThemeRefDto>> {
+    return await this.themeService.getRefs(topics.flatMap(({ themeId }) => (themeId ? [String(themeId)] : [])))
   }
 
   private async readNames(ids: string[], where: { status?: TopicStatus } = {}): Promise<Map<string, string>> {

@@ -110,6 +110,7 @@ docs/
 | Admin payments: list and check again with the provider (BE and FE), and the ledger of a learner (BE only) | [`specs/admin-payment/design.md`](./specs/admin-payment/design.md)                                         |
 | Admin dashboard and learning analytics: numbers by period, the chart, what needs attention (BE and FE)    | [`specs/admin-dashboard/design.md`](./specs/admin-dashboard/design.md)                                     |
 | Learning path: survey, placement test, weekly sessions, milestone tests, rewards (BE and FE)              | [`specs/learning-path/design.md`](./specs/learning-path/design.md)                                         |
+| Learning path v2: themes, stages, Mini test, milestone test (BE and FE)                                   | [`specs/learning-path-v2/design.md`](./specs/learning-path-v2/design.md)                                   |
 | Learner redesign: frame, shared components, practice, mock test, rooms, account, public pages             | [`specs/learner-redesign/design.md`](./specs/learner-redesign/design.md)                                   |
 | What is planned until the defense                                                                         | [`plan/backlog.md`](./plan/backlog.md)                                                                     |
 | Numbers measured before the refactor                                                                      | [`plan/baseline-2026-11-22.md`](./plan/baseline-2026-11-22.md)                                             |

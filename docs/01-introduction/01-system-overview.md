@@ -100,3 +100,4 @@ The conventions have their own documents, so each fact lives in one place:
 - `pnpm deps`: module boundary check (`dependency-cruiser`, warnings only for now) ([testing strategy](../06-testing/01-testing-strategy.md)).
 - `pnpm db:seed`: run the data seeding script.
 - `pnpm db:backfill-attempt-kind`: count the answers without a `kind`; with `--apply`, set it. Needed once on a database from before the field.
+- `pnpm db:assign-themes <file>`: show which topics and cue cards get another theme or difficulty from the file; with `--apply`, set them.

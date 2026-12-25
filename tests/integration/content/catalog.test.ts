@@ -6,7 +6,7 @@ import { TOPIC_STATUS } from '~/modules/content/topic/topic.constants'
 import { QuestionVocabulary } from '~/modules/content/vocabulary/question-vocabulary.model'
 import { VOCABULARY_STATUS } from '~/modules/content/vocabulary/vocabulary.constants'
 import { Vocabulary } from '~/modules/content/vocabulary/vocabulary.model'
-import { addCueCard, addTopic, createForecast } from '../../support/content'
+import { addCueCard, addTheme, addTopic, createForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 
@@ -58,6 +58,30 @@ describe('catalog of the active forecast', () => {
         ...card.questions.map((question) => ({ ...question, part: 3 }))
       ]
     })
+  })
+
+  it('[learning-path-v2 AC1, AC4] gives the theme of each unit, and the active themes in their order', async () => {
+    const forecast = await createForecast()
+    const arts = await addTheme('arts', { name: 'Nghệ thuật', order: 2 })
+    const travel = await addTheme('travel', { name: 'Du lịch', order: 1 })
+    const hidden = await addTheme('law', { order: 3, status: 'INACTIVE' })
+    await addTopic(forecast.id, { themeId: arts.id })
+    await addTopic(forecast.id)
+    await addCueCard(forecast.id, { themeId: travel.id })
+    await addCueCard(forecast.id, { themeId: hidden.id })
+
+    const catalog = await units().getCatalog()
+
+    expect(catalog?.themes).toEqual([
+      { id: travel.id, name: 'Du lịch' },
+      { id: arts.id, name: 'Nghệ thuật' }
+    ])
+    expect(catalog?.units.map((unit) => [unit.part, unit.themeId])).toEqual([
+      [1, arts.id],
+      [1, null],
+      [2, travel.id],
+      [2, hidden.id]
+    ])
   })
 
   it('[AC27] reads content without a difficulty as MEDIUM', async () => {

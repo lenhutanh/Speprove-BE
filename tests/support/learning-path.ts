@@ -21,9 +21,9 @@ export const id = (): string => (++counter).toString(16).padStart(24, '0')
 
 export const unit = (
   part: 1 | 2,
-  options: { difficulty?: ContentDifficulty; questions?: number; words?: number } = {}
+  options: { difficulty?: ContentDifficulty; themeId?: string; questions?: number; words?: number } = {}
 ): CatalogUnitDto => {
-  const { difficulty = 'MEDIUM', questions = 3, words = 4 } = options
+  const { difficulty = 'MEDIUM', themeId = null, questions = 3, words = 4 } = options
   const unitId = id()
   const question = (questionPart: PartKind, questionId = id()) => ({
     questionId,
@@ -38,6 +38,7 @@ export const unit = (
     part,
     name: `Unit ${unitId}`,
     difficulty,
+    themeId,
     questions: part === 1 ? children : [question(2, unitId), ...children]
   }
 }
@@ -45,6 +46,7 @@ export const unit = (
 export const catalogOf = (...units: CatalogUnitDto[]): CatalogDto => ({
   forecastId: id(),
   forecastSlug: 'q3-2026',
+  themes: [],
   units
 })
 

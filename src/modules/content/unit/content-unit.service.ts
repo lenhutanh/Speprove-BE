@@ -8,6 +8,7 @@ import { FORECAST_TOPIC_TOKENS } from '../forecast-topic/forecast-topic.constant
 import { IForecastTopicRepository } from '../forecast-topic/forecast-topic.repository.interface'
 import { PART_KIND, PartKind } from '../question/question.constants'
 import { QuestionService } from '../question/question.service'
+import { ThemeService } from '../theme/theme.service'
 import { TopicService } from '../topic/topic.service'
 import { VocabularyService } from '../vocabulary/vocabulary.service'
 import {
@@ -28,6 +29,7 @@ export class ContentUnitService {
     private readonly forecastQuestionRepository: IForecastQuestionRepository,
     private readonly forecastService: ForecastService,
     private readonly topicService: TopicService,
+    private readonly themeService: ThemeService,
     private readonly questionService: QuestionService,
     private readonly vocabularyService: VocabularyService
   ) {}
@@ -67,7 +69,8 @@ export class ContentUnitService {
   public async getCatalog(): Promise<CatalogDto | null> {
     const forecast = await this.forecastService.findLatestPublished()
     if (!forecast) return null
-    return { forecastId: forecast.id, forecastSlug: forecast.slug, units: await this.getOfferedUnits(forecast.id) }
+    const [themes, units] = await Promise.all([this.themeService.listActive(), this.getOfferedUnits(forecast.id)])
+    return { forecastId: forecast.id, forecastSlug: forecast.slug, themes, units }
   }
 
   public async getReadableUnits(forecastId: string): Promise<CatalogUnitDto[]> {
@@ -78,17 +81,24 @@ export class ContentUnitService {
   private async getOfferedUnits(forecastId: string): Promise<CatalogUnitDto[]> {
     const rows = await this.forecastQuestionRepository.listOffered(forecastId)
     const [topics, wordCounts] = await Promise.all([
-      this.topicService.getActiveDifficulties([...new Set(rows.flatMap((row) => row.topicId ?? []))]),
+      this.topicService.getActiveUnits([...new Set(rows.flatMap((row) => row.topicId ?? []))]),
       this.vocabularyService.countActiveWords(rows.map((row) => row.questionId))
     ])
 
     const units = new Map<string, CatalogUnitDto>()
-    for (const { id, name, difficulty } of topics) {
-      units.set(id, { id, part: PART_KIND.ONE, name, difficulty, questions: [] })
+    for (const topic of topics) {
+      units.set(topic.id, { ...topic, part: PART_KIND.ONE, questions: [] })
     }
     for (const row of rows.filter((item) => item.part === PART_KIND.TWO)) {
       const { questionId: id, content: name } = row
-      units.set(id, { id, part: PART_KIND.TWO, name, difficulty: readDifficulty(row.difficulty), questions: [] })
+      units.set(id, {
+        id,
+        part: PART_KIND.TWO,
+        name,
+        difficulty: readDifficulty(row.difficulty),
+        themeId: row.themeId ? String(row.themeId) : null,
+        questions: []
+      })
     }
     for (const { linkId, questionId, part, content, topicId, parentId } of rows) {
       const question: CatalogQuestionDto = {

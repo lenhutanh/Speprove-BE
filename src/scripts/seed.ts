@@ -12,6 +12,8 @@ import { CreditPackage } from '~/modules/billing/package/credit-package.model'
 import { computePoints } from '~/modules/billing/package/credit-package.util'
 import { PRICING_SEED } from '~/modules/billing/pricing/pricing.constants'
 import { PricingRule } from '~/modules/billing/pricing/pricing.model'
+import { THEMES_SEED } from '~/modules/content/theme/theme.constants'
+import { Theme } from '~/modules/content/theme/theme.model'
 import { VOICE_GENDER, VOICE_STATUS } from '~/modules/content/voice/voice.constants'
 import { Voice } from '~/modules/content/voice/voice.model'
 
@@ -99,6 +101,14 @@ const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
         description: 'Update a voice, activate or pause it and choose the default voice'
       },
       { code: 'VOICE:DELETE', name: 'Xóa giọng đọc', description: 'Delete a draft voice' }
+    ]
+  },
+  {
+    group: 'Quản lý chủ đề lớn',
+    permissions: [
+      { code: 'THEME:LIST', name: 'Danh sách chủ đề lớn', description: 'List all themes with their content counts' },
+      { code: 'THEME:CREATE', name: 'Thêm mới chủ đề lớn', description: 'Create new theme' },
+      { code: 'THEME:UPDATE', name: 'Cập nhật chủ đề lớn', description: 'Rename, order, hide or show a theme' }
     ]
   },
   {
@@ -326,6 +336,12 @@ const seedVoices = async () => {
   return defaultVoice
 }
 
+const seedThemes = async () => {
+  for (const [index, { slug, name }] of THEMES_SEED.entries()) {
+    await Theme.updateOne({ slug }, { $setOnInsert: { name, order: index + 1 } }, { upsert: true })
+  }
+}
+
 const seedSuperAdmin = async (
   adminGroupId: mongoose.Types.ObjectId,
   defaultVoiceId: mongoose.Types.ObjectId | undefined
@@ -378,6 +394,7 @@ export const seedDatabase = async (options: { syncIndexes?: boolean } = {}): Pro
   const permissionIds = await seedPermissions()
   const adminGroup = await seedGroups(permissionIds)
   const defaultVoice = await seedVoices()
+  await seedThemes()
   await seedSuperAdmin(adminGroup._id, defaultVoice?._id)
   await seedBilling()
 
