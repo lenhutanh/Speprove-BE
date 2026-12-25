@@ -1,7 +1,7 @@
 import type { CatalogDto } from '~/modules/content/public'
 import type { LatestAnswerDto, ScoredAnswerDto } from '~/modules/practice/public'
-import { NEWS_TYPE, REWARD_POINTS } from '../learning-path.constants'
-import type { PartCriteria, PathState, PathStep, StageReport, StageState } from '../learning-path.type'
+import { MANY_MISSED_FROM, NEWS_TYPE, REWARD_POINTS, STUDY_DAYS } from '../learning-path.constants'
+import type { PartCriteria, PathNews, PathState, PathStep, StageReport, StageState } from '../learning-path.type'
 import { hasMiniTest, hasNewQuestions, planStage } from './plan.util'
 import { addNews } from './progress.util'
 import {
@@ -102,6 +102,12 @@ const reportOf = (
   }
 }
 
+/** Asks once whether the schedule is too dense, when there is a day to give up (AC51). */
+const missedNews = ({ step, studyDays }: PathState, now: Date): PathNews[] =>
+  step!.missed >= MANY_MISSED_FROM && studyDays.length > STUDY_DAYS.MIN
+    ? [{ key: `${step!.id}-missed`, type: NEWS_TYPE.MANY_MISSED, points: 0, at: now, passed: null }]
+    : []
+
 /** Ends the stage whose last session is done, and plans the next one from its scores (AC10, AC24). */
 export const finishStage = (path: PathState, input: FinishInput): { path: PathState; stage: StageState } => {
   const { now, test } = input
@@ -122,7 +128,7 @@ export const finishStage = (path: PathState, input: FinishInput): { path: PathSt
     {
       ...path,
       learnedThemeIds: [...new Set([...path.learnedThemeIds, ...step.themes.map((theme) => theme.id)])],
-      news: addNews(path.news, news)
+      news: addNews(path.news, news, ...missedNews(path, now))
     },
     { ...input, scores }
   )

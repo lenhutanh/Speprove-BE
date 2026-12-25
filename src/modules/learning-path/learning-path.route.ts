@@ -9,6 +9,7 @@ import {
   reportParamsSchema,
   reviewQuerySchema,
   saveGoalSchema,
+  saveReminderSchema,
   startTestSchema,
   weekQuerySchema
 } from './learning-path.validation'
@@ -61,6 +62,18 @@ router
     authMiddleware.isAuthorized,
     validateMiddleware(idParamSchema),
     bindHandler(LearningPathController, 'finishSession')
+  )
+
+router
+  .route('/task/:id/swap')
+  .put(authMiddleware.isAuthorized, validateMiddleware(idParamSchema), bindHandler(LearningPathController, 'swapTask'))
+
+router
+  .route('/reminder')
+  .put(
+    authMiddleware.isAuthorized,
+    validateMiddleware(saveReminderSchema),
+    bindHandler(LearningPathController, 'saveReminder')
   )
 
 router

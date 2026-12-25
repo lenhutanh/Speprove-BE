@@ -49,6 +49,16 @@ export class LearningPathController {
     return ResponseTransformer.success(res, path, 'Finish session successfully')
   }
 
+  public async swapTask(req: AuthenticatedRequest, res: Response) {
+    const path = await this.learningPathService.swapTask(req.user.id, req.validated.params.id)
+    return ResponseTransformer.success(res, path, 'Swap question successfully')
+  }
+
+  public async saveReminder(req: AuthenticatedRequest, res: Response) {
+    const path = await this.learningPathService.saveReminder(req.user.id, req.validated.body)
+    return ResponseTransformer.success(res, path, 'Save reminder successfully')
+  }
+
   public async getReport(req: AuthenticatedRequest, res: Response) {
     const report = await this.learningPathService.getReport(req.user.id, req.validated.params.testId)
     return ResponseTransformer.success(res, report, 'Get stage report successfully')

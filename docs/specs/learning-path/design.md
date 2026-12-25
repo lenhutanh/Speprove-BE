@@ -2,6 +2,7 @@
 
 > Implements [requirements.md](./requirements.md). Repositories: `speprove-be` (**[BE]**) and `speprove-fe` (**[FE]**).
 > Status: **Approved** (step 2, 2026-12-23). Amended on 2026-12-24 for the approved screen designs: 2.4.8, 2.9, 3. Tasks: [tasks.md](./tasks.md).
+> **Partly replaced by [learning-path-v2](../learning-path-v2/design.md)** (2026-12-25): stages with themes, the Mini test, review sessions, paid milestone tests, the measured band and the check of the exam date. Where the two differ, the second version counts; the parts that it does not name are still valid.
 
 ---
 

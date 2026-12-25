@@ -50,6 +50,49 @@ describe('questions of a session', () => {
     expect(tasks.map((task) => task.unitId)).toEqual([twoLeft.id, twoLeft.id, oneLeft.id, fresh.id])
   })
 
+  it('[learning-path-v2 AC48] goes round all open questions of the theme, the suitable difficulty first', () => {
+    const topics = [1, 2].map(() => unit(1, { questions: 2, themeId: 'a', difficulty: 'EASY' }))
+    const harder = unit(1, { questions: 1, themeId: 'a', difficulty: 'HARD' })
+    const others = [unit(1, { themeId: 'b', difficulty: 'EASY' }), unit(2, { themeId: 'a', difficulty: 'EASY' })]
+    const inTheme = [...topics, harder].flatMap(({ id, questions }) =>
+      questions.map(({ questionId }) => ({ part: 1 as const, unitId: id, questionId }))
+    )
+    const spoken = inTheme[1].questionId
+
+    let shown = inTheme[0]
+    const seen = Array.from({ length: 4 }, () => {
+      const usedQuestionIds = [spoken, shown.questionId]
+      const [next] = choiceOf(catalogOf(...others, harder, ...topics), {
+        usedQuestionIds,
+        themeIds: ['a'],
+        level: 5
+      }).swap(shown, 0)
+      shown = { part: 1, unitId: next.unitId!, questionId: next.questionId! }
+      return shown.questionId
+    })
+    const open = inTheme.map(({ questionId }) => questionId).filter((id) => id !== spoken)
+    expect([...seen].sort()).toEqual([...open].sort())
+    expect(seen.at(-1)).toBe(open[0])
+    const beforeHarder = seen.indexOf(harder.questions[0].questionId)
+    expect(beforeHarder).toBe(2)
+
+    const usedQuestionIds = inTheme.map(({ questionId }) => questionId)
+    expect(choiceOf(catalogOf(...others, harder, ...topics), { usedQuestionIds }).swap(shown, 0)).toEqual([])
+  })
+
+  it('[learning-path-v2 AC48] swaps a cue card only for one that has as many Part 3 questions', () => {
+    const [current, small, big] = [3, 1, 2].map((questions) => unit(2, { questions, themeId: 'a' }))
+    const choice = (...units: ReturnType<typeof unit>[]) =>
+      choiceOf(catalogOf(...units), { usedQuestionIds: [current.id], themeIds: ['a'] })
+    const tasks = choice(current, small, big).swap({ part: 2, unitId: current.id, questionId: current.id }, 2)
+    expect(tasks.map(({ part, unitId }) => [part, unitId])).toEqual([
+      [2, big.id],
+      [3, big.id],
+      [3, big.id]
+    ])
+    expect(choice(current, small).swap({ part: 2, unitId: current.id, questionId: current.id }, 2)).toEqual([])
+  })
+
   it('[AC14] prefers new questions, then the nearest difficulty, then the easier, then the ones spoken longest ago', () => {
     const [easy, medium, hard] = (['EASY', 'MEDIUM', 'HARD'] as const).map((difficulty) => unit(1, { difficulty }))
     const first = (level: number, practiced = new Map<string, Date>()) =>

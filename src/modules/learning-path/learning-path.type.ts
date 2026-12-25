@@ -105,6 +105,15 @@ export type PathNews = { key: string; type: NewsType; points: number; at: Date; 
 /** For a milestone test that reached bands for the first time. */
 export type MilestoneReward = { testId: string; band: number; points: number }
 
+export type ReminderSetting = { isOn: boolean; hour: number }
+
+export type PathReminder = ReminderSetting & {
+  /** Sent since the learner was last active. After the last one nothing is sent until the next answer */
+  breakReminders: number
+  /** The stage in which the learner was told that the milestone test is open */
+  testToldInStep: number | null
+}
+
 export type PathState = Schedule & {
   phase: PathPhase
   builtFor: Goal
@@ -129,6 +138,7 @@ export type PathState = Schedule & {
   silentTests: number
   rewardedBands: number[]
   news: PathNews[]
+  reminder: PathReminder
 }
 
 export type TaskResult = Criteria & { overall: number | null }

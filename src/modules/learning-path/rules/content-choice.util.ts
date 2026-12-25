@@ -18,7 +18,9 @@ type ChoiceInput = {
   random: Random
 }
 
-type Candidate = { unit: CatalogUnitDto; question: CatalogQuestionDto; tier: number[]; rank: number[] }
+type UnitQuestion = { unit: CatalogUnitDto; question: CatalogQuestionDto }
+type Candidate = UnitQuestion & { tier: number[]; rank: number[] }
+type SwappedTask = Pick<PlannedTask, 'part' | 'unitId' | 'questionId'>
 
 const compare = (a: number[], b: number[]): number => {
   const index = a.findIndex((value, position) => value !== b[position])
@@ -66,12 +68,10 @@ export class ContentChoice {
   /** One cue card, and Part 3 questions of the same card. */
   public cueCard(part3Count: number): PlannedTask[] {
     const candidates = this.candidatesFor(PART_KIND.TWO)
-    const hasEnough = ({ unit }: Candidate) =>
-      unit.questions.filter((item) => item.part === PART_KIND.THREE && !this.isDoneInStage(item)).length >= part3Count
     const [best] = candidates
     if (!best) return []
     const alike = candidates.filter(({ tier }) => compare(tier, best.tier) === 0)
-    const card = alike.find(hasEnough) ?? best
+    const card = alike.find((candidate) => this.hasPart3(candidate, part3Count)) ?? best
     return [this.take(card), ...this.questions(PART_KIND.THREE, part3Count, card.unit.id)]
   }
 
@@ -82,12 +82,49 @@ export class ContentChoice {
     return ofUnit.length > 0 ? ofUnit : this.questions(part, 1)
   }
 
+  /**
+   * Another question of the same part and theme that is new in this stage (AC48). The questions stand in a fixed round,
+   * topic after topic and the suitable difficulty first, and the next one after this question is taken, so pressing
+   * again shows all of them. A cue card brings `part3Count` Part 3 questions of its own. Empty when none is left.
+   */
+  public swap({ part, unitId, questionId }: SwappedTask, part3Count: number): PlannedTask[] {
+    const themeId = this.units.find((unit) => unit.id === unitId)?.themeId
+    const round = this.roundOf(part, themeId)
+    const at = round.findIndex(({ question }) => question.questionId === questionId)
+    const next = [...round.slice(at + 1), ...round.slice(0, at + 1)].find(
+      (item) => !this.isDoneInStage(item.question) && (part !== PART_KIND.TWO || this.hasPart3(item, part3Count))
+    )
+    if (!next) return []
+    const taken = this.take(next)
+    return part === PART_KIND.TWO ? [taken, ...this.questions(PART_KIND.THREE, part3Count, next.unit.id)] : [taken]
+  }
+
+  /** Of the theme, or of the whole forecast when the unit is no longer in it. */
+  private roundOf(part: PartKind, themeId: string | null | undefined): UnitQuestion[] {
+    const wanted = difficultiesFor(this.input.level)
+    const distance = ({ difficulty }: CatalogUnitDto) => distanceTo(wanted, difficulty)
+    return this.units
+      .filter((unit) => themeId === undefined || unit.themeId === themeId)
+      .sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))
+      .flatMap((unit) =>
+        unit.questions
+          .filter((question) => question.part === part)
+          .sort((a, b) => a.questionId.localeCompare(b.questionId))
+          .map((question) => ({ unit, question }))
+      )
+  }
+
   /** One answer per part asked. Parts 2 and 3 share a cue card, as in the real test. */
   public sample(parts: PartKind[]): PlannedTask[] {
     const countOf = (part: PartKind) => parts.filter((item) => item === part).length
     const topicQuestions = this.fromOneUnit(PART_KIND.ONE, countOf(PART_KIND.ONE))
     if (countOf(PART_KIND.TWO) === 0) return [...topicQuestions, ...this.questions(PART_KIND.THREE, countOf(3))]
     return [...topicQuestions, ...this.cueCard(countOf(PART_KIND.THREE))]
+  }
+
+  private hasPart3({ unit }: UnitQuestion, count: number): boolean {
+    const left = unit.questions.filter((item) => item.part === PART_KIND.THREE && !this.isDoneInStage(item))
+    return left.length >= count
   }
 
   private fromOneUnit(part: typeof PART_KIND.ONE, count: number): PlannedTask[] {
@@ -142,7 +179,7 @@ export class ContentChoice {
     return this.input.usedQuestionIds.includes(questionId) || this.isSpokenInStage(questionId)
   }
 
-  private take({ unit, question }: Candidate): PlannedTask {
+  private take({ unit, question }: UnitQuestion): PlannedTask {
     this.taken.add(question.questionId)
     return {
       type: TASK_TYPE.ANSWER,

@@ -29,6 +29,7 @@ import type {
   Goal,
   Level,
   MilestoneReward,
+  PathReminder,
   PathState,
   SaveGoalBodyType,
   StageState,
@@ -42,16 +43,23 @@ import { addDays, startOfDay } from './rules/day.util'
 import { isSameGoal, isSameSchedule, newPath, replan } from './rules/goal.util'
 import { enteredLevel, isCompleted, readSample, settleTest } from './rules/level-test.util'
 import { nextSession, recordAnswers } from './rules/progress.util'
+import { refreshReminder } from './rules/reminder.util'
 import { isExamMonth } from './rules/week.util'
 import { isPaused, StageReward, WeekPlanner } from './week-planner.service'
 
 const MAX_TRIES = 3
 
-export type SyncRequest = { goal?: SaveGoalBodyType; finishedSessionId?: string }
+export type SyncRequest = {
+  goal?: SaveGoalBodyType
+  finishedSessionId?: string
+  swappedTaskId?: string
+  reminder?: Partial<PathReminder>
+}
 
 type Version = { id: string; revision: number }
 
-type Stored = Version & { path: PathState; week: WeekState | null }
+/** `isComplete` is false for a path from before the reminders: it is saved with their defaults. */
+type Stored = Version & { path: PathState; week: WeekState | null; isComplete: boolean }
 
 type Draft = {
   today: string
@@ -86,7 +94,7 @@ const goalOf = ({ goal }: SyncRequest, stored: Stored | null, account: StudyGoal
 const enteredLevelOf = ({ goal }: SyncRequest, { level }: PathState, now: Date): Level | null =>
   goal?.speakingBand === undefined || goal.speakingBand === level?.overall ? null : enteredLevel(goal.speakingBand, now)
 
-/** Brings the path up to date with what the learner did, each time it is read. No job runs in the background. */
+/** Brings the path up to date with what the learner did, each time it is read. Only the reminders run in the background. */
 @singleton()
 export class PathSyncService {
   constructor(
@@ -123,7 +131,8 @@ export class PathSyncService {
       id: entity.id,
       revision: entity.revision,
       path: toPathState(entity),
-      week: week ? toWeekState(week) : null
+      week: week ? toWeekState(week) : null,
+      isComplete: Boolean(entity.reminder)
     }
   }
 
@@ -153,7 +162,13 @@ export class PathSyncService {
     const planned = isReplanned ? replan(tested, { level: newLevel ?? start.level, goal, schedule, today }) : tested
 
     const missingParts = sample?.missing ?? []
-    const { path, week, lastWeek, stages, rewards } = await this.weekPlanner.advance({
+    const {
+      path: moved,
+      week,
+      lastWeek,
+      stages,
+      rewards
+    } = await this.weekPlanner.advance({
       userId,
       now,
       today,
@@ -163,9 +178,13 @@ export class PathSyncService {
       isReplanned: isReplanned || known !== stored,
       wasPaused: isPaused(start, today),
       finishedSessionId: request.finishedSessionId,
+      swappedTaskId: request.swappedTaskId,
       testDoneAt,
       missingParts
     })
+    const lastAnswerOn = latest.length > 0 ? vietnamDate(latest[0].submittedAt) : null
+    const reminder = { ...refreshReminder(moved, lastAnswerOn, today), ...request.reminder }
+    const path = { ...moved, reminder }
     const earned = [settled.reward?.points ?? 0, ...rewards.map((reward) => reward.points)]
     return {
       draft: {
@@ -259,7 +278,7 @@ export class PathSyncService {
     { goal }: SyncRequest
   ): Promise<Version | null> {
     const isUnchanged = weeks.length === 0 && isDeepStrictEqual(stored?.path, path)
-    if (stored && isUnchanged && !goal) return { id: stored.id, revision: stored.revision }
+    if (stored?.isComplete && isUnchanged && !goal) return { id: stored.id, revision: stored.revision }
 
     try {
       return await this.transactionRunner.run(async () => {

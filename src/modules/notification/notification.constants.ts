@@ -10,6 +10,7 @@ export const NOTIFICATION_KIND = {
   MOCK_TEST_COMPLETED: 'mock_test_completed',
   ASSESSMENT_FAILED_REFUNDED: 'assessment_failed_refunded',
   LEVEL_TEST_FAILED: 'level_test_failed',
+  PATH_REMINDER: 'path_reminder',
   PAYMENT_OVERDUE: 'payment_overdue',
   PAYMENT_UNDERPAID: 'payment_underpaid',
   SCORING_FAILING: 'scoring_failing',

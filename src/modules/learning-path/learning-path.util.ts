@@ -3,6 +3,7 @@ import type { Entity } from '~/core/persistence/entity.util'
 import type { LearningPathType } from './learning-path.model'
 import type { PathState, WeekState } from './learning-path.type'
 import type { LearningWeekType } from './learning-week.model'
+import { NEW_REMINDER } from './rules/reminder.util'
 
 /** Paths of the first version have no value for the newer fields. */
 export const toPathState = (entity: Entity<LearningPathType>): PathState => ({
@@ -26,7 +27,8 @@ export const toPathState = (entity: Entity<LearningPathType>): PathState => ({
   placementDone: entity.placementDone,
   silentTests: entity.silentTests,
   rewardedBands: entity.rewardedBands,
-  news: entity.news
+  news: entity.news,
+  reminder: entity.reminder ?? NEW_REMINDER
 })
 
 export const toWeekState = ({ kind, startDate, band, focus, sessions }: Entity<LearningWeekType>): WeekState => ({

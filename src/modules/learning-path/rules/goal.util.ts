@@ -1,6 +1,7 @@
 import { PATH_PHASE } from '../learning-path.constants'
 import type { CurrentMilestone, Goal, Level, PathState, Schedule } from '../learning-path.type'
 import { listMilestones } from './milestone.util'
+import { NEW_REMINDER } from './reminder.util'
 
 export const newPath = (schedule: Schedule, goal: Goal, today: string): PathState => ({
   ...schedule,
@@ -22,7 +23,8 @@ export const newPath = (schedule: Schedule, goal: Goal, today: string): PathStat
   placementDone: false,
   silentTests: 0,
   rewardedBands: [],
-  news: []
+  news: [],
+  reminder: NEW_REMINDER
 })
 
 export const isSameGoal = (a: Goal, b: Goal): boolean => a.targetBand === b.targetBand && a.examDate === b.examDate

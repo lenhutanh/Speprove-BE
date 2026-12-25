@@ -31,10 +31,13 @@ export interface PaymentSucceededInput {
   credits: number
 }
 
+/** `level` measures the band for the learning path, `stage` closes a stage with a report. */
+export type CompletedTestKind = 'mock' | 'level' | 'stage'
+
 export interface MockTestCompletedInput {
   userId: string
   mockTestId: string
-  isLevelTest: boolean
+  kind: CompletedTestKind
 }
 
 export interface LevelTestFailedInput {

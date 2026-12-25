@@ -2,7 +2,17 @@ import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
 import { ACCOUNT_LIMITS } from '~/modules/account/public'
 import { CRITERIA, LEVEL_TEST_TYPE } from '~/modules/practice/public'
-import { BAND, LEVEL_SOURCE, NEWS_TYPE, PACE, PATH_PHASE, STUDY_DAYS, TEST_OUTCOME } from './learning-path.constants'
+import {
+  BAND,
+  BREAK_REMINDERS_MAX,
+  LEVEL_SOURCE,
+  NEWS_TYPE,
+  PACE,
+  PATH_PHASE,
+  REMINDER_HOUR,
+  STUDY_DAYS,
+  TEST_OUTCOME
+} from './learning-path.constants'
 import type { PathState } from './learning-path.type'
 import { embedded, stageFields } from './learning-stage.model'
 
@@ -69,6 +79,13 @@ const newsSchema = embedded({
   }
 })
 
+const reminderSchema = embedded({
+  isOn: { type: Boolean, required: true },
+  hour: { type: Number, min: REMINDER_HOUR.MIN, max: REMINDER_HOUR.MAX, required: true },
+  breakReminders: { type: Number, min: 0, max: BREAK_REMINDERS_MAX, default: 0 },
+  testToldInStep: { type: Number, default: null }
+})
+
 const learningPathSchema = createBaseSchema({
   userId: { type: ObjectId, ref: 'Account', required: true },
   revision: { type: Number, default: 0 },
@@ -107,10 +124,12 @@ const learningPathSchema = createBaseSchema({
   placementDone: { type: Boolean, default: false },
   silentTests: { type: Number, default: 0 },
   rewardedBands: { type: [Number], default: [] },
-  news: { type: [newsSchema], default: [] }
+  news: { type: [newsSchema], default: [] },
+  reminder: { type: reminderSchema }
 })
 
 learningPathSchema.index({ userId: 1 }, { unique: true })
+learningPathSchema.index({ 'reminder.isOn': 1, 'reminder.hour': 1 })
 
 export type LearningPathType = PathState & {
   _id: mongoose.Types.ObjectId

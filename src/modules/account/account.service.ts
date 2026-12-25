@@ -108,6 +108,11 @@ export class AccountService {
     return await this.accountRepository.findStaffIds(await this.groupService.findIdsByPermission(permission))
   }
 
+  /** The accounts among these that can sign in. */
+  public async findActiveIds(ids: string[]): Promise<string[]> {
+    return await this.accountRepository.findActiveIds(ids)
+  }
+
   public async findByEmail(email: string): Promise<Entity<AccountType> | null> {
     return await this.accountRepository.findByEmail(email)
   }

@@ -80,6 +80,27 @@ describe('stages of the path', () => {
     expect(path.session).toMatchObject({ kind: 'MINI_TEST', number: 6, tasks: [], points: 0 })
   })
 
+  it('[AC48] swaps a cue card together with its Part 3 questions, until none of the theme is left', async () => {
+    const userId = await newLearner()
+    let path = await save(userId, { speakingBand: 5.5, pace: 'FAST' })
+    while (path.session!.kind !== 'PART_2') path = await finishSession(userId)
+    const { tasks } = path.session!
+    expect(tasks.map(({ part }) => part)).toEqual([2, 3, 3])
+
+    path = await paths().swapTask(userId, tasks[0].id)
+    const card = path.session!.tasks[0].question!.unitId
+    expect(card).not.toBe(tasks[0].question!.unitId)
+    expect(path.session!.tasks.map(({ part, question }) => [part, question!.unitId])).toEqual([
+      [2, card],
+      [3, card],
+      [3, card]
+    ])
+    expect(themeOf(path)).toEqual(new Set([THEMES[0].id]))
+
+    harness.units = harness.units.filter((unit) => unit.id === card || unit.themeId !== THEMES[0].id)
+    await expect(paths().swapTask(userId, path.session!.tasks[0].id)).rejects.toMatchObject({ statusCode: 409 })
+  })
+
   it('[AC19, AC41, AC49] pays 10 credits for the sessions, and a skipped Mini test starts the next stage', async () => {
     const userId = await newLearner()
     const first = await save(userId, { speakingBand: 5 })

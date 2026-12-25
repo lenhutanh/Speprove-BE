@@ -18,6 +18,7 @@ import type {
   Criteria,
   Goal,
   PassedMilestone,
+  ReminderSetting,
   Schedule,
   StageFocus,
   StageReport,
@@ -142,14 +143,27 @@ export type LearningPathDto = {
   journey: { milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[] } | null
   tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }[]
+  /** Null before the survey */
+  reminder: ReminderSetting | null
   balance: number
 }
 
 export type PaceOptionDto = {
   pace: Pace
   minutes: number
-  /** `credits`: what an average week costs, for the page that sells credits */
-  byDays: Record<string, { credits: number; weeks: number; totalWeeks: number | null }>
+  byDays: Record<
+    string,
+    {
+      /** What an average week costs, for the page that sells credits */
+      credits: number
+      weeks: number
+      totalWeeks: number | null
+      /** Whether the target is reached before the exam. Null when the band or the target is not known */
+      fits: boolean | null
+      /** The highest band before the exam, when the target does not fit. Null when not even half a band does */
+      reachableBand: number | null
+    }
+  >
 }
 
 export type ProgressWeekDto = {

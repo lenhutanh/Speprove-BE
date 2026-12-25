@@ -347,6 +347,25 @@ Chain: `learning-path.type.ts` → `learning-path.api.ts` → `learning-path.que
 | `path-news.tsx`                                       | `STEP_DONE` with its points, new `MANY_MISSED` with "Bớt 1 ngày" and "Giữ nguyên" (AC51)                                                                                                                                                                               |
 | `task-row.tsx`, diary                                 | Old `VOCAB` and `REDO` tasks stay readable                                                                                                                                                                                                                             |
 
+**Notes from the implementation of part 6:**
+
+- `reminder` has no field `stopped`: `breakReminders` 2 means the same. It has `testToldInStep` instead, so an open milestone test is told once in a stage and not every day. A paid test is never in a reminder.
+- A break counts from the last answer or from the start of the path, whichever is later. A learner who is found after 7 days or more without the first reminder gets only the last one, so two never come on days in a row.
+- Any sync within 3 days after an answer sets `breakReminders` to 0. The job itself reads the last answer with or without a score.
+- Closed accounts are skipped (`AccountService.findActiveIds`). Saving the setting starts the reminders of a break again.
+
+**Notes from the implementation of part 5:**
+
+- The swap runs inside the sync, after the week is up to date, so the revision check covers it. "Left" means: not spoken in this stage and not in the open week. A question that was swapped out can come back later; nothing remembers it. A new cue card must have at least as many Part 3 questions as go away.
+- The open questions of the theme stand in a fixed round: topic after topic, those of a difficulty that fits the learning band first. A swap takes the next one after the current question and starts again at the end. A trial with the Q3 content led to this: with the same difficulty only, one question in five had nothing to be swapped for, and with "the best one left" two questions took turns.
+- The preparation of Part 2 on the practice page is a help, so it does not start by itself: the learner presses "Chuẩn bị 1 phút" or speaks at once. When the minute is over, the recording does not start alone, because an answer costs credits here.
+
+**Notes from the implementation of part 4:**
+
+- `fits` and `reachableBand` count from today, with the rule of the path page (`tightness` in `milestone.util.ts`). A milestone in progress keeps its start on the path page, so after saving the figure there can be a little better. Without a known band both are `null`, and the survey says nothing.
+- The survey and the goal form share `schedule-notes.tsx`. The button for the pace names the next pace that gets further, and is left out when none does. "Giữ mục tiêu" only closes the note.
+- "Bớt 1 ngày" opens the goal form without the last study day, so the learner sees which day goes and can pick another one. Nothing changes until it is saved. The question is asked only about the stage that ended last.
+
 **Encouragement and reminders:** one line above the road (`path-encouragement.tsx`), and `path-reminder-setting.tsx` on the notification page next to `push-setting.tsx`: a switch and an hour. When push is off it says that reminders then only appear in the bell.
 
 ### 3.2. Practice

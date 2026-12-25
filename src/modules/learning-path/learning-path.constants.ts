@@ -58,7 +58,12 @@ export const TEST_STATE = {
 } as const
 export type TestState = (typeof TEST_STATE)[keyof typeof TEST_STATE]
 
-export const NEWS_TYPE = { STEP_DONE: 'STEP_DONE', MILESTONE_PASSED: 'MILESTONE_PASSED' } as const
+export const NEWS_TYPE = {
+  STEP_DONE: 'STEP_DONE',
+  MILESTONE_PASSED: 'MILESTONE_PASSED',
+  /** A stage ended with many missed sessions: the schedule may be too dense */
+  MANY_MISSED: 'MANY_MISSED'
+} as const
 export type NewsType = (typeof NEWS_TYPE)[keyof typeof NEWS_TYPE]
 
 export const STOP_STATE = { DONE: 'DONE', NEXT: 'NEXT', LATER: 'LATER' } as const
@@ -138,14 +143,39 @@ export const STARTER_ANSWER_MINUTES = 5
 
 export const SILENT_TESTS_MAX = 3
 export const NEWS_MAX = 10
+export const MANY_MISSED_FROM = 3
 export const PROGRESS_WEEKS = 12
 
+/** Full hours in Vietnam. */
+export const REMINDER_HOUR = { MIN: 6, MAX: 22, DEFAULT: 19 } as const
+
+/** Days without an answer before the first and the last reminder of a break. */
+export const BREAK_DAYS = { FIRST: 3, LAST: 7 } as const
+export const BREAK_REMINDERS_MAX = 2
+export const EXAM_REMINDER_DAYS: readonly number[] = [30, 7]
+
+export const REMINDER_KIND = {
+  EXAM: 'EXAM',
+  MILESTONE_TEST: 'MILESTONE_TEST',
+  BREAK: 'BREAK',
+  SESSION: 'SESSION'
+} as const
+
+export const REMINDER_JOB = {
+  EVERY_HOUR: '0 * * * *',
+  PAGE: 100,
+  KEEP_COMPLETED_JOBS: 10,
+  KEEP_FAILED_JOBS: 50
+} as const
+
 export const LEARNING_PATH_MESSAGES = {
-  SURVEY_FIRST: 'Answer the survey before taking a test',
+  SURVEY_FIRST: 'Answer the survey first',
   NO_TEST_OPEN: 'This test is not open for you now',
   PRICE_CHANGED: 'The price of this test has changed',
   BAND_TOO_LOW: 'The band cannot be lower than the one your tests have measured',
   NO_REPORT: 'This test has no report',
+  TASK_NOT_OPEN: 'This question is not open, or it was already answered',
+  NO_OTHER_QUESTION: 'There is no other question of the same theme',
   SESSION_NOT_OPEN: 'This session is not open',
   SESSION_NEEDS_ANSWERS: 'This session ends when its questions are answered',
   CHANGED_MEANWHILE: 'Your learning path has just changed, try again'

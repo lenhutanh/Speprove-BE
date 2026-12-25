@@ -3,6 +3,7 @@
 > Repositories: `speprove-be` (**[BE]**) and `speprove-fe` (**[FE]**). This file holds the API contract and the screen rules; AC numbers are shared by both repos.
 > Status: **Approved** (steps 1 and 2, 2026-12-23), with the decisions of section 7. This version replaces the earlier ones of the same day.
 > Amended on 2026-12-24, after the owner approved the screen designs (Q14): 2.1.3, 2.2.6, AC3, AC14, AC21, AC26, AC45, AC47, Q9.
+> **Partly replaced by [learning-path-v2](../learning-path-v2/requirements.md)** (2026-12-25): stages with themes, the Mini test, review sessions, paid milestone tests, the measured band and the check of the exam date. Where the two differ, the second version counts; its section on the changes of v1 lists the AC numbers.
 
 ---
 

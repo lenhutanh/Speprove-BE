@@ -149,7 +149,9 @@ PUT /api/v1/forecast/:id
 PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/learning-path/goal
+PUT /api/v1/learning-path/reminder
 PUT /api/v1/learning-path/session/:id/finish
+PUT /api/v1/learning-path/task/:id/swap
 PUT /api/v1/mock-test/:id/note
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id

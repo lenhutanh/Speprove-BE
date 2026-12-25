@@ -34,7 +34,7 @@ import { addDays, daysBetween } from './rules/day.util'
 import { encourage } from './rules/encourage.util'
 import { suggestBand } from './rules/focus.util'
 import { miniTestState, offerPrice, rangeOf, testStateOf, testToOffer } from './rules/level-test.util'
-import { bandsBeforeExam } from './rules/milestone.util'
+import { bandsBeforeExam, tightness } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
 import { roadStops } from './rules/road.util'
 import { practiceAverage } from './rules/score.util'
@@ -70,6 +70,7 @@ export class LearningPathMapper {
       journey: null,
       tight: null,
       news: [],
+      reminder: null,
       balance
     }
   }
@@ -103,6 +104,7 @@ export class LearningPathMapper {
       encouragement: encourage(path, practice),
       ...this.toJourney(synced),
       news: path.news,
+      reminder: { isOn: path.reminder.isOn, hour: path.reminder.hour },
       balance
     }
   }
@@ -294,7 +296,6 @@ export class LearningPathMapper {
 
     const { band: currentBand } = path.current
     const reachable = bandsBeforeExam(path, path.builtFor.examDate, today)
-    const open = path.milestones.filter((milestone) => !milestone.passedAt)
     const milestones = path.milestones
       .filter(({ band, passedAt }) => passedAt || band === currentBand || reachable.includes(band))
       .map(({ band, weeks, passedAt }) => ({
@@ -309,7 +310,8 @@ export class LearningPathMapper {
       }))
     return {
       journey: { milestones },
-      tight: reachable.length < open.length ? { reachableBand: reachable.at(-1) ?? null } : null
+      // After the exam the page asks for a new date instead
+      tight: isPaused(path, today) ? null : tightness(path, path.builtFor.examDate, today)
     }
   }
 }

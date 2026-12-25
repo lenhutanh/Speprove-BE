@@ -49,6 +49,12 @@ export class LearnerResultService {
     return answers.map((answer) => ({ ...answer, summary: toBands(answer.summary), isWordless: false }))
   }
 
+  /** When the learner last sent an answer, scored or not. */
+  public async findLastAnswerAt(userId: string): Promise<Date | null> {
+    const last = await this.attemptRepository.findOne({ userId }, { sort: { createdAt: -1 }, select: 'createdAt' })
+    return last?.createdAt ?? null
+  }
+
   /** The scored answers with words of one test. */
   public async listByTest(mockTestId: string): Promise<ScoredAnswerDto[]> {
     return await this.findScored({ mockTestId, 'summary.transcriptPreview': { $ne: '' } }, MAX_READ)

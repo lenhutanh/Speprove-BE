@@ -120,7 +120,7 @@ describe('level test', () => {
     const { overall, average } = test!.result!
     expect(Math.abs(average! - overall!)).toBeLessThanOrEqual(0.25)
     expect(await Attempt.distinct('kind')).toEqual(['LEVEL_TEST'])
-    expect(harness.notifications.completed).toEqual([{ userId, mockTestId: id, isLevelTest: true }])
+    expect(harness.notifications.completed).toEqual([{ userId, mockTestId: id, kind: 'level' }])
     expect(await CreditLog.countDocuments()).toBe(0)
   })
 

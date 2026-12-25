@@ -7,7 +7,7 @@ import {
   MILESTONE_MIN_WEEKS,
   Pace
 } from '../learning-path.constants'
-import type { Goal, Milestone, PathState, Schedule } from '../learning-path.type'
+import type { CurrentMilestone, Goal, Milestone, PathState, Schedule } from '../learning-path.type'
 import { addWeeks } from './day.util'
 import { practiceAverage } from './score.util'
 
@@ -32,7 +32,7 @@ export const listMilestones = (level: number, targetBand: number, schedule: Sche
     passedAt: null
   }))
 
-type PlannedPath = Pick<PathState, 'milestones' | 'current'>
+type PlannedPath = { milestones: Milestone[]; current: Pick<CurrentMilestone, 'startedAt'> | null }
 
 /** The bands whose planned time ends before the exam. Without an exam date all of them do. */
 export const bandsBeforeExam = ({ milestones, current }: PlannedPath, exam: Goal['examDate'], today: string) => {
@@ -45,6 +45,17 @@ export const bandsBeforeExam = ({ milestones, current }: PlannedPath, exam: Goal
     if (end < today) end = today
     return end <= exam ? [band] : []
   })
+}
+
+/** Null when the target is reached before the exam, else the highest band that is. */
+export const tightness = (
+  path: PlannedPath,
+  exam: Goal['examDate'],
+  today: string
+): { reachableBand: number | null } | null => {
+  const reachable = bandsBeforeExam(path, exam, today)
+  const open = path.milestones.filter((milestone) => !milestone.passedAt)
+  return reachable.length < open.length ? { reachableBand: reachable.at(-1) ?? null } : null
 }
 
 /** Early for a fast learner: after a whole stage, when the newest scores already reach the band (AC27). */

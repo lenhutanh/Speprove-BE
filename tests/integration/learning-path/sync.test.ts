@@ -331,7 +331,12 @@ describe('sync of the learning path', () => {
       expect(tight.journey!.milestones.map((milestone) => milestone.band)).toEqual([5.5])
 
       travelTo('2027-03-16')
-      expect(await paths().getMine(userId)).toMatchObject({ stage: 'PAUSED', session: null, week: null })
+      expect(await paths().getMine(userId)).toMatchObject({
+        stage: 'PAUSED',
+        session: null,
+        week: null,
+        tight: null
+      })
       expect(await save(userId, { examDate: null })).toMatchObject({ stage: 'ACTIVE', tight: null })
       expect((await paths().getMine(userId)).session).not.toBeNull()
     })

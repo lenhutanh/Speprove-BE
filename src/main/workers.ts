@@ -12,6 +12,8 @@ import { FileCleanupConsumer } from '../modules/file/jobs/file-cleanup.consumer'
 import { FileCleanupProducer } from '../modules/file/jobs/file-cleanup.producer'
 import { StaffAlertConsumer } from '../modules/staff-alert/jobs/staff-alert.consumer'
 import { StaffAlertProducer } from '../modules/staff-alert/jobs/staff-alert.producer'
+import { PathReminderConsumer } from '../modules/learning-path/jobs/path-reminder.consumer'
+import { PathReminderProducer } from '../modules/learning-path/jobs/path-reminder.producer'
 import { logger } from '~/core/logging/logger'
 
 export async function startWorkers(): Promise<void> {
@@ -28,6 +30,8 @@ export async function startWorkers(): Promise<void> {
   await container.resolve(FileCleanupProducer).schedule()
   container.resolve(StaffAlertConsumer).start()
   await container.resolve(StaffAlertProducer).schedule()
+  container.resolve(PathReminderConsumer).start()
+  await container.resolve(PathReminderProducer).schedule()
 
   logger.info('Workers ready\n')
 }

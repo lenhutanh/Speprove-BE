@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
+import { vietnamDate } from '~/core/utils/period.util'
 import { LearningPath } from '~/modules/learning-path/learning-path.model'
 import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
@@ -45,6 +46,25 @@ describe('learning path API', () => {
     expect((await request(app).put(`${BASE}/goal`).send(GOAL)).status).toBe(401)
     expect((await request(app).post(`${BASE}/test`)).status).toBe(401)
     expect((await request(app).put(`${BASE}/session/${oid()}/finish`)).status).toBe(401)
+    expect((await request(app).put(`${BASE}/task/${oid()}/swap`)).status).toBe(401)
+    expect((await request(app).put(`${BASE}/reminder`).send({ isOn: true, hour: 8 })).status).toBe(401)
+  })
+
+  it('[learning-path-v2 AC58] reminds at 19:00 until the learner sets another hour or turns it off', async () => {
+    const learner = as(await newLearner())
+    expect((await learner.put('/reminder', { isOn: true, hour: 8 })).status).toBe(409)
+    expect((await learner.get('/me')).body.data.reminder).toBeNull()
+
+    expect((await learner.put('/goal', GOAL)).body.data.reminder).toEqual({ isOn: true, hour: 19 })
+    expect((await learner.put('/reminder', { isOn: false, hour: 8 })).body.data.reminder).toEqual({
+      isOn: false,
+      hour: 8
+    })
+    expect((await learner.get('/me')).body.data.reminder).toEqual({ isOn: false, hour: 8 })
+
+    for (const body of [{ isOn: true, hour: 5 }, { isOn: true, hour: 23 }, { isOn: true, hour: 8.5 }, { hour: 8 }]) {
+      expect((await learner.put('/reminder', body)).status).toBe(422)
+    }
   })
 
   it('[AC2, AC21] shows the survey stage first, then the path without any content difficulty', async () => {
@@ -86,6 +106,30 @@ describe('learning path API', () => {
     expect((await as(await newLearner()).put(`/session/${session.id}/finish`)).status).toBe(409)
   })
 
+  it('[learning-path-v2 AC48] swaps a question that was not answered, at the same price', async () => {
+    const userId = await newLearner()
+    const learner = as(userId)
+    const { session } = (await learner.put('/goal', GOAL)).body.data
+    const [first, ...others] = session.tasks
+
+    const swapped = await learner.put(`/task/${first.id}/swap`)
+    expect(swapped.status).toBe(200)
+    const { session: after, balance } = swapped.body.data
+    expect(after).toMatchObject({ id: session.id, points: session.points })
+    expect(after.tasks).toHaveLength(session.tasks.length)
+    expect(after.tasks[0].question.id).not.toBe(first.question.id)
+    expect(after.tasks.slice(1)).toEqual(others)
+    expect(balance).toBe(100)
+
+    expect((await learner.put(`/task/${first.id}/swap`)).status).toBe(409)
+    expect((await learner.put('/task/nothing/swap')).status).toBe(422)
+    expect((await as(await newLearner()).put(`/task/${after.tasks[0].id}/swap`)).status).toBe(409)
+
+    const { id, part, question } = after.tasks[1]
+    await addAnswer(userId, new Date(), { part, questionId: question.id, status: 'PENDING', summary: null })
+    expect((await learner.put(`/task/${id}/swap`)).status).toBe(409)
+  })
+
   it('[learning-path-v2 AC52] answers a page of questions to review', async () => {
     const userId = await newLearner()
     const learner = as(userId)
@@ -108,12 +152,42 @@ describe('learning path API', () => {
       ['NORMAL', 30],
       ['FAST', 45]
     ])
-    expect(data[1].byDays['3']).toEqual({ credits: 65, weeks: 10, totalWeeks: 34 })
+    expect(data[1].byDays['3']).toEqual({
+      credits: 65,
+      weeks: 10,
+      totalWeeks: 34,
+      fits: true,
+      reachableBand: null
+    })
     expect(Object.keys(data[1].byDays)).toEqual(['3', '4', '5', '6', '7'])
 
     const unknown = (await learner.get('/pace-options')).body.data
-    expect(unknown[1].byDays['3']).toEqual({ credits: 65, weeks: 10, totalWeeks: null })
+    expect(unknown[1].byDays['3']).toEqual({
+      credits: 65,
+      weeks: 10,
+      totalWeeks: null,
+      fits: null,
+      reachableBand: null
+    })
     expect((await learner.get('/pace-options?target=99')).status).toBe(422)
+  })
+
+  it('[learning-path-v2 AC37, AC38] tells which band fits before the exam, as the path page does', async () => {
+    const learner = as(await newLearner())
+    const exam = (weeks: number) => vietnamDate(new Date(Date.now() + weeks * 7 * 86_400_000))
+    const fitOf = async (query: string) => {
+      const { fits, reachableBand } = (await learner.get(`/pace-options?${query}`)).body.data[1].byDays['3']
+      return { fits, reachableBand }
+    }
+
+    expect(await fitOf(`from=5&target=6.5&examDate=${exam(34)}`)).toEqual({ fits: true, reachableBand: null })
+    expect(await fitOf(`from=5&target=6.5&examDate=${exam(12)}`)).toEqual({ fits: false, reachableBand: 5.5 })
+    expect(await fitOf(`from=5&target=6.5&examDate=${exam(3)}`)).toEqual({ fits: false, reachableBand: null })
+    expect(await fitOf(`target=6.5&examDate=${exam(3)}`)).toEqual({ fits: null, reachableBand: null })
+    expect((await learner.get('/pace-options?examDate=2020-01-01')).status).toBe(422)
+
+    const saved = await learner.put('/goal', { ...GOAL, examDate: exam(12) })
+    expect(saved.body.data.tight).toEqual({ reachableBand: 5.5 })
   })
 
   it('[AC7] starts the placement test and returns the same one again', async () => {

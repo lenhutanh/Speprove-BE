@@ -13,6 +13,11 @@ export const levelTestCompletedTemplate = () => ({
   body: 'Mở để xem trình độ hiện tại và chặng tiếp theo của bạn.'
 })
 
+export const stageTestCompletedTemplate = () => ({
+  title: 'Mini test của bạn đã có kết quả',
+  body: 'Mở để xem báo cáo của chặng vừa học và chặng tiếp theo.'
+})
+
 export const levelTestFailedTemplate = () => ({
   title: 'Có câu cần thu lại',
   body: 'Hệ thống chưa chấm được vài câu trong bài kiểm tra của bạn. Bạn chỉ cần thu lại mấy câu đó, miễn phí.'

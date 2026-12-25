@@ -87,6 +87,20 @@ describe('end of a stage', () => {
     expect(path.news).toEqual([{ key: before.step!.id, type: 'STEP_DONE', points: 10, at: later, passed: null }])
   })
 
+  it.each([
+    [3, [1, 2, 3, 5], true],
+    [2, [1, 2, 3, 5], false],
+    [6, [1, 3, 5], false]
+  ])('[AC51] with %i missed sessions and the days %o asks about a dense schedule: %s', (missed, studyDays, asks) => {
+    const catalog = themed()
+    const path = start({ ...activePath(), studyDays }, [], catalog)
+    const { news } = finishStage(
+      { ...path, step: { ...path.step!, missed } },
+      { now: NOW, catalog, latest: [], test: null }
+    ).path
+    expect(news.map(({ type }) => type)).toEqual(asks ? ['STEP_DONE', 'MANY_MISSED'] : ['STEP_DONE'])
+  })
+
   it('[AC10, AC24] with a test compares it with practice, and takes 30% of it', () => {
     const practice = [1, 1, 2, 2, 3, 3].map((part) => spoken(part, part === 1 ? 5 : 6))
     const test = {

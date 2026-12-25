@@ -62,12 +62,14 @@ describe('Notifier', () => {
 
     await notifier.mockTestCompleted({ id: 'm1', userId: 'u1', type: MOCK_TEST_TYPE.FULL_TEST })
     await notifier.mockTestCompleted({ id: 'm2', userId: 'u1', type: LEVEL_TEST_TYPE.PLACEMENT })
+    await notifier.mockTestCompleted({ id: 'm4', userId: 'u1', type: LEVEL_TEST_TYPE.MINI })
     await notifier.levelTestFailed({ id: 'm3', userId: 'u1' })
     await notifier.refunded('attempt', 'a1', 'u1')
 
     expect(notifications.notifyMockTestCompleted.mock.calls).toEqual([
-      [{ userId: 'u1', mockTestId: 'm1', isLevelTest: false }],
-      [{ userId: 'u1', mockTestId: 'm2', isLevelTest: true }]
+      [{ userId: 'u1', mockTestId: 'm1', kind: 'mock' }],
+      [{ userId: 'u1', mockTestId: 'm2', kind: 'level' }],
+      [{ userId: 'u1', mockTestId: 'm4', kind: 'stage' }]
     ])
     expect(notifications.notifyLevelTestFailed).toHaveBeenCalledWith({ userId: 'u1', mockTestId: 'm3' })
     expect(notifications.notifyAssessmentRefunded).toHaveBeenCalledWith({

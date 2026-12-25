@@ -1,8 +1,10 @@
 import { singleton } from 'tsyringe'
-import { CatalogDto, ContentUnitService, PartKind, QuestionService } from '~/modules/content/public'
+import { AppError } from '~/core/errors/app.error'
+import { ERROR_CODES } from '~/core/errors/error.constants'
+import { CatalogDto, ContentUnitService, PART_KIND, PartKind, QuestionService } from '~/modules/content/public'
 import { vietnamDate } from '~/core/utils/period.util'
 import { LatestAnswerDto, LearnerResultService } from '~/modules/practice/public'
-import { PATH_PHASE, SESSION_KIND, WEEK_KIND } from './learning-path.constants'
+import { LEARNING_PATH_MESSAGES, PATH_PHASE, SESSION_KIND, TASK_TYPE, WEEK_KIND } from './learning-path.constants'
 import type { PathSession, PathState, PathTask, StageState, WeekState } from './learning-path.type'
 import { PathReviewService } from './path-review.service'
 import { ContentChoice } from './rules/content-choice.util'
@@ -54,6 +56,8 @@ type PlanInput = {
   wasPaused: boolean
   /** The session that the learner closes by hand */
   finishedSessionId?: string
+  /** The question that the learner does not want */
+  swappedTaskId?: string
   /** When the test of the stage was finished, when this sync has just found it */
   testDoneAt: Date | null
   missingParts: PartKind[]
@@ -103,7 +107,33 @@ export class WeekPlanner {
 
     if (path.phase === PATH_PHASE.STARTER) await this.advanceStarter(run)
     else await this.advanceStage(run)
+    if (run.swappedTaskId) await this.swap(run, run.swappedTaskId)
     return run
+  }
+
+  /** A cue card takes its Part 3 questions along, except the ones that were already spoken (AC48). */
+  private async swap(run: Run, taskId: string): Promise<void> {
+    const session = nextSession(run.week)
+    const task = session?.tasks.find(({ id }) => id === taskId)
+    const beingScored = await this.learnerResultService.listQuestionsBeingScored(run.userId)
+    const isOpen = ({ type, doneAt, questionId }: PathTask) =>
+      type === TASK_TYPE.ANSWER && !doneAt && !beingScored.includes(questionId!)
+    if (!session || !task || !isOpen(task)) {
+      throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.TASK_NOT_OPEN)
+    }
+
+    const isOfCard = (item: PathTask) =>
+      task.part === PART_KIND.TWO && item.part === PART_KIND.THREE && item.unitId === task.unitId && isOpen(item)
+    const gone = session.tasks.filter((item) => item === task || isOfCard(item))
+    const choice = await this.createChoice(run, run.week!.sessions)
+    const added = choice?.swap(task, gone.length - 1) ?? []
+    if (added.length === 0) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.NO_OTHER_QUESTION)
+
+    const tasks = session.tasks.flatMap((item) => {
+      if (item === task) return added.map((planned) => openTask(planned))
+      return gone.includes(item) ? [] : [item]
+    })
+    run.week = replaceSession(run.week!, { ...session, tasks })
   }
 
   private async advanceStarter(run: Run): Promise<void> {

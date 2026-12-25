@@ -100,29 +100,29 @@ Short names: `LP` = `src/modules/learning-path`, `T` = `tests/integration` (BE);
 
 ### 12. Goal
 
-- [ ] 12.1. [BE] `pace-options` with `examDate`, `fits`, `reachableBand`, without credits (AC37 to AC39). `test`: `T/learning-path/api.test.ts`
-- [ ] 12.2. [BE] News `MANY_MISSED` (AC51). `test`: `T/learning-path/stage.test.ts`
-- [ ] 12.3. [FE] One notice for a target that does not fit, in the survey, the goal dialog and the path page; no credits per week; note for a dense schedule (AC37 to AC40, AC50). `test`: `survey-wizard.test.tsx`, `goal-dialog.test.tsx`
-- [ ] 12.4. [FE] Question about a dense schedule: one day less, or keep it (AC51). `path-news.tsx`. `test`: next to the file
-- [ ] 12.5. Notes in the v1 spec, FE documents, `layout-and-index.md`, `handoff.md`, `backlog.md` (AC47)
+- [x] 12.1. [BE] `pace-options` with `examDate`, `fits`, `reachableBand`, without credits (AC37 to AC39). `test`: `T/learning-path/api.test.ts`
+- [x] 12.2. [BE] News `MANY_MISSED` (AC51). `test`: `T/learning-path/stage.test.ts`
+- [x] 12.3. [FE] One notice for a target that does not fit, in the survey, the goal dialog and the path page; no credits per week; note for a dense schedule (AC37 to AC40, AC50). `test`: `survey-wizard.test.tsx`, `goal-dialog.test.tsx`
+- [x] 12.4. [FE] Question about a dense schedule: one day less, or keep it (AC51). `path-news.tsx`. `test`: next to the file
+- [x] 12.5. Notes in the v1 spec, FE documents, `layout-and-index.md`, `handoff.md`, `backlog.md` (AC47)
 
 ## Part 5: Extras (can follow later)
 
 ### 13. Extras
 
-- [ ] 13.1. [BE] `PUT /learning-path/task/:id/swap` (AC48). `test`: `T/learning-path/api.test.ts`
-- [ ] 13.2. [FE] "Đổi câu khác" for a question without an answer; text when none is left (AC48). `test`: `session-card.test.tsx`
-- [ ] 13.3. [FE] Part 2 on the practice page: 1 minute to prepare and a note, "Nói luôn"; shared parts of `question-round.tsx` (Q3). `test`: `question-practice.test.tsx`, `mock-test-room.test.tsx`
+- [x] 13.1. [BE] `PUT /learning-path/task/:id/swap` (AC48). `test`: `T/learning-path/api.test.ts`
+- [x] 13.2. [FE] "Đổi câu khác" for a question without an answer; text when none is left (AC48). `test`: `session-card.test.tsx`
+- [x] 13.3. [FE] Part 2 on the practice page: 1 minute to prepare and a note, "Nói luôn"; shared parts of `question-round.tsx` (Q3). `test`: `question-practice.test.tsx`, `mock-test-room.test.tsx`
 
 ## Part 6: Reminders
 
 ### 14. Reminders
 
-- [ ] 14.1. [BE] Kind `path_reminder` in `notification`, `reminder` in the path, `PUT /learning-path/reminder` (AC58). `test`: `T/learning-path/api.test.ts`, `T/notification/`
-- [ ] 14.2. [BE] `reminder.util.ts`: order, one a day, none after practice, breaks of 3 and 7 days, then silence (AC56, AC57). `test`: next to the file
-- [ ] 14.3. [BE] `jobs/path-reminder.producer.ts` and `.consumer.ts`, start in `src/index.ts`, two runs give one notification, an error of one learner does not stop the others (AC56). `test`: `T/learning-path/reminder.test.ts`
-- [ ] 14.4. [FE] `path-reminder-setting.tsx`, target of the notification in the bell and in push (AC58, AC59). `test`: next to the file, `notification.util.test.ts`, `push.service-worker.test.ts`
-- [ ] 14.5. Gates of section 15; queues document, configuration, endpoint index (AC47)
+- [x] 14.1. [BE] Kind `path_reminder` in `notification`, `reminder` in the path, `PUT /learning-path/reminder` (AC58). `test`: `T/learning-path/api.test.ts`, `T/notification/`
+- [x] 14.2. [BE] `reminder.util.ts`: order, one a day, none after practice, breaks of 3 and 7 days, then silence (AC56, AC57). `test`: next to the file
+- [x] 14.3. [BE] `jobs/path-reminder.producer.ts` and `.consumer.ts`, start in `src/index.ts`, two runs give one notification, an error of one learner does not stop the others (AC56). `test`: `T/learning-path/reminder.test.ts`
+- [x] 14.4. [FE] `path-reminder-setting.tsx`, target of the notification in the bell and in push (AC58, AC59). `test`: next to the file, `notification.util.test.ts`, `push.service-worker.test.ts`
+- [x] 14.5. Gates of section 15; queues document, configuration, endpoint index (AC47)
 
 ## 15. Gates of Each Part
 
@@ -137,4 +137,4 @@ Short names: `LP` = `src/modules/learning-path`, `T` = `tests/integration` (BE);
 - [ ] 16.2. Check which scoring providers production uses. With Azure and Groq a free Mini test costs about 3,500 VND
 - [ ] 16.3. Check the Android app: new status `RETRY`, removed route, new kinds of session
 - [ ] 16.4. Backup of `learning_paths` and `learning_weeks`, then BE and FE of parts 2 to 4 together
-- [ ] 16.5. `manual`: one learner goes through a stage: sessions in order, a review, skip and take the Mini test, the report, a milestone test not passed and a paid one; one old learner opens the converted path; phone and computer
+- [ ] 16.5. `manual`: one learner goes through a stage: sessions in order, a review, skip and take the Mini test, the report, a milestone test not passed and a paid one; one old learner opens the converted path; phone and computer. Tried on 2026-12-25 in a browser with an in-memory database and fake scoring; to do once more with the real scoring

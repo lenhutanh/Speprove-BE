@@ -2,6 +2,7 @@ import { inject, singleton } from 'tsyringe'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Page, pageMeta } from '~/core/persistence/list'
+import { vietnamDate } from '~/core/utils/period.util'
 import { AccountService } from '~/modules/account/public'
 import { PricingService } from '~/modules/billing/public'
 import { LearnerResultService } from '~/modules/practice/public'
@@ -9,6 +10,7 @@ import {
   HOURS_PER_HALF_BAND,
   LEARNING_PATH_MESSAGES,
   LEARNING_PATH_TOKENS,
+  Pace,
   PACE,
   REVIEW_ON_PAGE,
   SESSION_KIND,
@@ -17,11 +19,17 @@ import {
 import type { LearningPathDto, PaceOptionDto, ReviewItemDto, StageReportDto } from './learning-path.dto'
 import { LearningPathMapper } from './learning-path.mapper'
 import type { ILearningStageRepository } from './learning-stage.repository.interface'
-import type { PaceOptionsQueryType, ReviewQueryType, SaveGoalBodyType, Schedule } from './learning-path.type'
+import type {
+  PaceOptionsQueryType,
+  ReminderSetting,
+  ReviewQueryType,
+  SaveGoalBodyType,
+  Schedule
+} from './learning-path.type'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
 import { PathReviewService } from './path-review.service'
 import { PathSyncService, SyncedPath, SyncRequest } from './path-sync.service'
-import { listMilestones, minutesPerSession, weeksToGainHalfBand } from './rules/milestone.util'
+import { listMilestones, minutesPerSession, tightness, weeksToGainHalfBand } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
 import { repeatOfToday } from './rules/review.util'
 import { toPathPrices } from './rules/task.util'
@@ -66,6 +74,16 @@ export class LearningPathService {
     return await this.syncAndMap(userId, { finishedSessionId: sessionId })
   }
 
+  /** Another question in place of one that was not answered yet (AC48). */
+  public async swapTask(userId: string, taskId: string): Promise<LearningPathDto> {
+    return await this.syncAndMap(userId, { swappedTaskId: taskId })
+  }
+
+  /** A learner who sets it is back, so the reminders of a break start again. */
+  public async saveReminder(userId: string, setting: ReminderSetting): Promise<LearningPathDto> {
+    return await this.syncAndMap(userId, { reminder: { ...setting, breakReminders: 0 } })
+  }
+
   public async getReview(userId: string, { page, limit }: ReviewQueryType): Promise<Page<ReviewItemDto>> {
     const synced = await this.pathSyncService.sync(userId)
     const items = synced ? await this.pathReviewService.list(synced.path, synced.latest, synced.today) : []
@@ -81,27 +99,31 @@ export class LearningPathService {
     return { stage: stage.number, themes: stage.themes, ...stage.report }
   }
 
-  public async getPaceOptions({ from, target }: PaceOptionsQueryType): Promise<PaceOptionDto[]> {
+  /** What each pace gives a learner who starts today. The notice before saving uses the same rule as the path page. */
+  public async getPaceOptions({ from, target, examDate }: PaceOptionsQueryType): Promise<PaceOptionDto[]> {
     const prices = toPathPrices(await this.pricingService.getList())
     const startBand = from ?? HOURS_PER_HALF_BAND[0].upTo
+    const today = vietnamDate(new Date())
+    const exam = examDate ? vietnamDate(examDate) : null
+
+    const estimate = (pace: Pace, days: number) => {
+      const schedule: Schedule = { pace, studyDays: Array.from({ length: days }, (_, index) => index + 1) }
+      const milestones = target === undefined ? null : listMilestones(startBand, target, schedule)
+      const plan = from === undefined ? null : milestones
+      const tight = plan && tightness({ milestones: plan, current: { startedAt: today } }, exam, today)
+      return {
+        credits: creditsPerWeek(schedule, startBand, prices),
+        weeks: weeksToGainHalfBand(startBand, schedule),
+        totalWeeks: milestones && milestones.reduce((sum, milestone) => sum + milestone.weeks, 0),
+        fits: plan && !tight,
+        reachableBand: tight?.reachableBand ?? null
+      }
+    }
 
     return Object.values(PACE).map((pace) => ({
       pace,
       minutes: minutesPerSession(pace),
-      byDays: Object.fromEntries(
-        STUDY_DAY_COUNTS.map((days) => {
-          const schedule: Schedule = { pace, studyDays: Array.from({ length: days }, (_, index) => index + 1) }
-          const plan = target === undefined ? null : listMilestones(startBand, target, schedule)
-          return [
-            String(days),
-            {
-              credits: creditsPerWeek(schedule, startBand, prices),
-              weeks: weeksToGainHalfBand(startBand, schedule),
-              totalWeeks: plan && plan.reduce((sum, milestone) => sum + milestone.weeks, 0)
-            }
-          ]
-        })
-      )
+      byDays: Object.fromEntries(STUDY_DAY_COUNTS.map((days) => [String(days), estimate(pace, days)]))
     }))
   }
 
@@ -111,6 +133,7 @@ export class LearningPathService {
       this.pricingService.getList()
     ])
     if (!synced) {
+      if (request) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SURVEY_FIRST)
       const { balance } = await this.accountService.getGoal(userId)
       return this.learningPathMapper.toSurveyResponse(balance)
     }
