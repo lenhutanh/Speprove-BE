@@ -4,16 +4,22 @@ import type { LearningPathType } from './learning-path.model'
 import type { PathState, WeekState } from './learning-path.type'
 import type { LearningWeekType } from './learning-week.model'
 
+/** Paths of the first version have no value for the newer fields. */
 export const toPathState = (entity: Entity<LearningPathType>): PathState => ({
   studyDays: entity.studyDays,
   pace: entity.pace,
   phase: entity.phase,
   builtFor: entity.builtFor,
   level: entity.level,
+  measuredBand: entity.measuredBand ?? null,
   startDate: entity.startDate,
   milestones: entity.milestones,
   current: entity.current,
-  step: entity.step,
+  step: entity.step ?? null,
+  learnedThemeIds: entity.learnedThemeIds ?? [],
+  themeRound: entity.themeRound ?? 1,
+  paidTryLeft: entity.paidTryLeft ?? false,
+  lastTestStep: entity.lastTestStep ?? null,
   activeTestId: entity.activeTestId,
   lastTest: entity.lastTest,
   placementDone: entity.placementDone,
@@ -30,16 +36,6 @@ export const toWeekState = ({ kind, startDate, band, focus, sessions }: Entity<L
   sessions
 })
 
-const isSameWeek = (a: WeekState, b: WeekState): boolean => a.kind === b.kind && a.startDate === b.startDate
-
-/** The weeks to write: the stored one with its new results, and the one that was built or built again after it. */
-export const changedWeeks = (
-  stored: WeekState | null,
-  recorded: WeekState | null,
-  planned: WeekState | null
-): WeekState[] => {
-  const isReplaced = recorded !== null && planned !== null && isSameWeek(recorded, planned)
-  return [isReplaced ? null : recorded, planned].filter(
-    (week): week is WeekState => week !== null && !isDeepStrictEqual(week, stored)
-  )
-}
+/** The weeks to write: the one before with its last results, and the one of today. */
+export const changedWeeks = (stored: WeekState | null, ...weeks: (WeekState | null)[]): WeekState[] =>
+  weeks.filter((week): week is WeekState => week !== null && !isDeepStrictEqual(week, stored))

@@ -2,6 +2,7 @@ import { inject, singleton } from 'tsyringe'
 import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
+import { Page, pageMeta } from '~/core/persistence/list'
 import type { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { AccountService } from '~/modules/account/public'
 import { PricingService } from '~/modules/billing/public'
@@ -11,19 +12,23 @@ import {
   LEARNING_PATH_MESSAGES,
   LEARNING_PATH_TOKENS,
   PACE,
-  STUDY_DAYS,
-  TASK_TYPE
+  REVIEW_ON_PAGE,
+  SESSION_KIND,
+  STUDY_DAYS
 } from './learning-path.constants'
-import type { LearningPathDto, PaceOptionDto, StartedTestDto } from './learning-path.dto'
+import type { LearningPathDto, PaceOptionDto, ReviewItemDto, StartedTestDto } from './learning-path.dto'
 import { LearningPathMapper } from './learning-path.mapper'
 import type { ILearningPathRepository } from './learning-path.repository.interface'
-import type { PaceOptionsQueryType, SaveGoalBodyType, Schedule } from './learning-path.type'
+import type { PaceOptionsQueryType, ReviewQueryType, SaveGoalBodyType, Schedule } from './learning-path.type'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
+import { PathReviewService } from './path-review.service'
 import { PathSyncService, SyncedPath, SyncRequest } from './path-sync.service'
 import { testToOffer } from './rules/level-test.util'
 import { listMilestones, minutesPerSession, weeksToGainHalfBand } from './rules/milestone.util'
-import { findTask } from './rules/progress.util'
-import { creditsPerWeek, newId, toPathPrices } from './rules/recipe.util'
+import { nextSession } from './rules/progress.util'
+import { repeatOfToday } from './rules/review.util'
+import { newId, toPathPrices } from './rules/task.util'
+import { creditsPerWeek } from './rules/theme.util'
 
 const STUDY_DAY_COUNTS = Array.from(
   { length: STUDY_DAYS.MAX - STUDY_DAYS.MIN + 1 },
@@ -37,6 +42,7 @@ export class LearningPathService {
     @inject(LEARNING_PATH_TOKENS.ILearningWeekRepository) private readonly weekRepository: ILearningWeekRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     private readonly pathSyncService: PathSyncService,
+    private readonly pathReviewService: PathReviewService,
     private readonly learningPathMapper: LearningPathMapper,
     private readonly accountService: AccountService,
     private readonly pricingService: PricingService,
@@ -52,14 +58,24 @@ export class LearningPathService {
     return await this.syncAndMap(userId, { goal })
   }
 
-  public async completeTask(userId: string, taskId: string): Promise<LearningPathDto> {
+  /** Closes a review, after any number of repeats, or skips the Mini test (AC49, AC53). */
+  public async finishSession(userId: string, sessionId: string): Promise<LearningPathDto> {
     const synced = await this.pathSyncService.sync(userId)
-    const task = findTask(synced?.week ?? null, taskId)
-    if (!task) throw new AppError(ERROR_CODES.NOT_FOUND, LEARNING_PATH_MESSAGES.TASK_NOT_FOUND)
-    if (task.type !== TASK_TYPE.VOCAB) {
-      throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.TASK_NOT_VOCABULARY)
+    const session = nextSession(synced?.week ?? null)
+    if (session?.id !== sessionId) {
+      throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SESSION_NOT_OPEN)
     }
-    return await this.syncAndMap(userId, { learnedTaskId: taskId })
+    if (session.kind !== SESSION_KIND.REVIEW && session.kind !== SESSION_KIND.MINI_TEST) {
+      throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SESSION_NEEDS_ANSWERS)
+    }
+    return await this.syncAndMap(userId, { finishedSessionId: sessionId })
+  }
+
+  public async getReview(userId: string, { page, limit }: ReviewQueryType): Promise<Page<ReviewItemDto>> {
+    const synced = await this.pathSyncService.sync(userId)
+    const items = synced ? await this.pathReviewService.list(synced.path, synced.latest, synced.today) : []
+    const shown = items.slice((page - 1) * limit, page * limit)
+    return { data: await this.pathReviewService.describe(shown), meta: pageMeta(page, limit, items.length) }
   }
 
   public async getPaceOptions({ from, target }: PaceOptionsQueryType): Promise<PaceOptionDto[]> {
@@ -76,7 +92,7 @@ export class LearningPathService {
           return [
             String(days),
             {
-              credits: creditsPerWeek(days, pace, prices),
+              credits: creditsPerWeek(schedule, startBand, prices),
               weeks: weeksToGainHalfBand(startBand, schedule),
               totalWeeks: plan && plan.reduce((sum, milestone) => sum + milestone.weeks, 0)
             }
@@ -124,10 +140,22 @@ export class LearningPathService {
       const { balance } = await this.accountService.getGoal(userId)
       return this.learningPathMapper.toSurveyResponse(balance)
     }
-    const [doneInStep, beingScored] = await Promise.all([
-      this.weekRepository.findDoneSessions(userId, synced.path.step.sessionsDone),
-      this.learnerResultService.listQuestionsBeingScored(userId)
+    const [doneInStep, beingScored, suggestions] = await Promise.all([
+      this.weekRepository.findDoneSessions(userId, synced.path.step?.sessionsDone ?? 0),
+      this.learnerResultService.listQuestionsBeingScored(userId),
+      this.getSuggestions(synced)
     ])
-    return this.learningPathMapper.toResponse(synced, { doneInStep, beingScored }, toPathPrices(rules))
+    return this.learningPathMapper.toResponse(synced, { doneInStep, beingScored, ...suggestions }, toPathPrices(rules))
+  }
+
+  private async getSuggestions({ path, week, latest, today }: SyncedPath) {
+    const again = repeatOfToday(week, latest, path.step?.focus ?? null, today)
+    const [toReview, toRepeat] = await Promise.all([
+      this.pathReviewService.list(path, latest, today, REVIEW_ON_PAGE.candidates),
+      this.pathReviewService.withLinks(again ? [again] : [])
+    ])
+    const shown = toReview.slice(0, REVIEW_ON_PAGE.shown)
+    const items = await this.pathReviewService.describe([...shown, ...toRepeat])
+    return { review: items.slice(0, shown.length), repeat: items[shown.length] ?? null }
   }
 }

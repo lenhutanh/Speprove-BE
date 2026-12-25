@@ -10,6 +10,7 @@ import {
   answerTest,
   balanceOf,
   fillForecast,
+  finishStage,
   finishTest,
   MONDAY,
   newLearner,
@@ -114,7 +115,7 @@ describe('milestone test', () => {
     expect(await paths().getMine(userId)).toMatchObject({ level: { overall: 5.5, source: 'MILESTONE' }, balance: 150 })
   })
 
-  it('[AC41] a lower one keeps the learner in the milestone and opens another after the wait', async () => {
+  it('[AC28] a lower one keeps the learner in the milestone, and the next stage opens another', async () => {
     const userId = await learnerAtMilestone()
     await takeTest(userId, 4.5)
     const path = await paths().getMine(userId)
@@ -122,19 +123,16 @@ describe('milestone test', () => {
     expect(path.journey!.milestones[0]).toMatchObject({ band: 5.5, state: 'CURRENT' })
     expect(path.test?.kind).not.toBe('milestone')
 
-    await LearningPath.updateOne({ userId }, { $set: { 'current.minutesDone': 240 } })
-    travelTo('2027-03-28')
-    expect((await paths().getMine(userId)).test?.kind).not.toBe('milestone')
-    travelTo('2027-03-29')
-    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
+    const next = await finishStage(userId)
+    expect(next.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
   })
 
-  it('[AC39] opens early for a learner who already answers at the band', async () => {
+  it('[AC27] opens early for a learner whose newest scores already reach the band', async () => {
     const userId = await newLearner()
     await save(userId, { speakingBand: 5 })
-    travelTo('2027-01-18')
-    for (let count = 0; count < 10; count++) await addAnswer(userId, new Date(), { part: 1 })
-    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
+    for (const part of [1, 1, 2, 2, 3, 3]) await addAnswer(userId, new Date(), { part })
+    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'placement' })
+    expect((await finishStage(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
   })
 
   it('[AC9, AC40] a failed one can be taken again, and an open one is resumed', async () => {

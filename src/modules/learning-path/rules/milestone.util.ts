@@ -1,4 +1,3 @@
-import { vietnamDate } from '~/core/utils/period.util'
 import type { ScoredAnswerDto } from '~/modules/practice/public'
 import {
   BAND,
@@ -6,13 +5,14 @@ import {
   BLOCKS_PER_SESSION,
   HOURS_PER_HALF_BAND,
   MILESTONE_MIN_WEEKS,
-  Pace,
-  RECENT_ANSWERS,
-  TEST_OUTCOME
+  Pace
 } from '../learning-path.constants'
 import type { Goal, Milestone, PathState, Schedule } from '../learning-path.type'
-import { addWeeks, startOfDay } from './day.util'
-import { averageBand } from './focus.util'
+import { addWeeks } from './day.util'
+import { practiceAverage } from './score.util'
+
+const FIRST_STAGE = 1
+const ROUNDING = 1e-9
 
 export const minutesPerSession = (pace: Pace): number => BLOCKS_PER_SESSION[pace] * BLOCK_MINUTES
 
@@ -21,9 +21,6 @@ export const weeksToGainHalfBand = (fromBand: number, { studyDays, pace }: Sched
   const minutesPerWeek = studyDays.length * minutesPerSession(pace)
   return Math.max(MILESTONE_MIN_WEEKS, Math.ceil((hours * 60) / minutesPerWeek))
 }
-
-export const weeksToWait = (milestoneWeeks: number): number =>
-  Math.max(MILESTONE_MIN_WEEKS, Math.ceil(milestoneWeeks / 2))
 
 /** Every half band above `from`, up to and with `to`. */
 export const bandsBetween = (from: number, to: number): number[] =>
@@ -51,27 +48,21 @@ export const bandsBeforeExam = ({ milestones, current }: PlannedPath, exam: Goal
   })
 }
 
-/** Early for a fast learner: the last answers of the milestone already reach its band. */
-const opensEarly = ({ current, lastTest, startDate }: PathState, recentAnswers: ScoredAnswerDto[], today: string) => {
-  if (!current) return false
-  const lastCounted = lastTest?.outcome === TEST_OUTCOME.COUNTED ? lastTest.at : null
-  const restFrom = lastCounted ? vietnamDate(lastCounted) : startDate
-  if (today < addWeeks(restFrom, MILESTONE_MIN_WEEKS)) return false
-
-  const since = Math.max(startOfDay(current.startedAt).getTime(), lastCounted?.getTime() ?? 0)
-  const answers = recentAnswers.filter((answer) => answer.submittedAt.getTime() >= since)
-  return answers.length >= RECENT_ANSWERS && averageBand(answers)! >= current.band
+/** Early for a fast learner: after a whole stage, when the newest scores already reach the band (AC27). */
+const opensEarly = ({ current, step, lastTestStep }: PathState, latest: ScoredAnswerDto[]): boolean => {
+  if (!current || !step || step.number <= (lastTestStep ?? FIRST_STAGE)) return false
+  const { average, isReliable } = practiceAverage(latest, step.scoresFrom)
+  return isReliable && average! >= current.band - ROUNDING
 }
 
-/** The rules are in design 2.4.1. An open test stays open until it is taken: there is no deadline. */
-export const isMilestoneTestOpen = (path: PathState, recentAnswers: ScoredAnswerDto[], today: string): boolean => {
-  const { current, milestones, studyDays, pace } = path
+/** An open test stays open until it is taken: there is no deadline. */
+export const isMilestoneTestOpen = (path: PathState, latest: ScoredAnswerDto[], today: string): boolean => {
+  const { current, milestones, studyDays, pace, step } = path
   const plan = milestones.find(({ band, passedAt }) => band === current?.band && !passedAt)
   if (!current || current.isMaintenance || !plan) return false
+  if (current.triedInStep !== null) return step !== null && step.number > current.triedInStep
 
-  const period = current.waitFrom ? weeksToWait(plan.weeks) : plan.weeks
-  const opensOn = current.waitFrom ? addWeeks(current.waitFrom, period) : addWeeks(current.startedAt, period - 1)
-  const minutesNeeded = Math.ceil((period * studyDays.length) / 2) * minutesPerSession(pace)
-  const isDue = today >= opensOn && current.minutesDone >= minutesNeeded
-  return isDue || opensEarly(path, recentAnswers, today)
+  const minutesNeeded = Math.ceil((plan.weeks * studyDays.length) / 2) * minutesPerSession(pace)
+  const isDue = today >= addWeeks(current.startedAt, plan.weeks - 1) && current.minutesDone >= minutesNeeded
+  return isDue || opensEarly(path, latest)
 }

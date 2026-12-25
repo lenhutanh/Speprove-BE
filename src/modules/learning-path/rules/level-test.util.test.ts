@@ -3,7 +3,7 @@ import type { LevelTestDto } from '~/modules/practice/public'
 import type { PathState } from '../learning-path.type'
 import { enteredLevel, rangeOf, readSample, settleTest, testToOffer } from './level-test.util'
 import { listMilestones } from './milestone.util'
-import { answer, MON_WED_FRI, NOW, pathOf, TODAY } from '../../../../tests/support/learning-path'
+import { answer, MON_WED_FRI, NOW, pathOf, stepOf, TODAY } from '../../../../tests/support/learning-path'
 
 const TEST_ID = 'a'.repeat(24)
 const result = {
@@ -27,7 +27,7 @@ const test = (overrides: Partial<LevelTestDto> = {}): LevelTestDto => ({
   finishedAt: NOW,
   ...overrides
 })
-const offer = (path: PathState) => testToOffer({ path, recentAnswers: [], today: TODAY })
+const offer = (path: PathState) => testToOffer({ path, latest: [], today: TODAY })
 const waiting = pathOf({ activeTestId: TEST_ID })
 
 describe('placement test', () => {
@@ -82,10 +82,11 @@ describe('milestone test', () => {
         band: 5.5,
         isMaintenance: false,
         startedAt: TODAY,
-        waitFrom: null,
+        triedInStep: null,
         minutesDone: 780,
         sessionsDone: 26
       },
+      step: stepOf(['PART_1'], { number: 5 }),
       ...overrides
     })
   const settle = (path: PathState, overall: number, fluency = overall) =>
@@ -126,19 +127,20 @@ describe('milestone test', () => {
     expect(path.news).toMatchObject([{ points: 0 }])
   })
 
-  it('[AC41] a lower one keeps the level and starts the wait on the day of the test', () => {
+  it('[AC41] a lower one keeps the level, and the next test belongs to the next stage', () => {
     const before = waitingForMilestone()
     const { path, level, reward } = settle(before, 4.5)
     expect({ level, reward }).toEqual({ level: null, reward: null })
     expect(path).toMatchObject({ level: before.level, milestones: before.milestones, news: [], rewardedBands: [] })
-    expect(path.current).toEqual({ ...before.current, waitFrom: '2027-02-22', minutesDone: 0 })
+    expect(path.current).toEqual({ ...before.current, triedInStep: 5 })
+    expect(path.lastTestStep).toBe(5)
   })
 
   it('[AC10] a silent one does not count, until there were 3 of them', () => {
     const silent = test({ kind: 'milestone', finishedAt: FINISHED, wordless: 3, result: { ...result, overall: 1 } })
     const { path } = settleTest(waitingForMilestone(), silent, NOW)
-    expect(path).toMatchObject({ silentTests: 1, lastTest: { outcome: 'SILENT' }, current: { waitFrom: null } })
-    expect(settleTest(waitingForMilestone({ silentTests: 3 }), silent, NOW).path.current!.waitFrom).toBe('2027-02-22')
+    expect(path).toMatchObject({ silentTests: 1, lastTest: { outcome: 'SILENT' }, current: { triedInStep: null } })
+    expect(settleTest(waitingForMilestone({ silentTests: 3 }), silent, NOW).path.current!.triedInStep).toBe(5)
   })
 
   it('[AC45] names no criterion when the old level was only entered', () => {
@@ -148,8 +150,8 @@ describe('milestone test', () => {
 
   it('[AC25, AC40] is offered before the placement test', () => {
     const open = waitingForMilestone({ activeTestId: null })
-    expect(testToOffer({ path: open, recentAnswers: [], today: '2027-02-22' })).toBe('milestone')
-    expect(testToOffer({ path: open, recentAnswers: [], today: '2027-02-21' })).toBe('placement')
+    expect(testToOffer({ path: open, latest: [], today: '2027-02-22' })).toBe('milestone')
+    expect(testToOffer({ path: open, latest: [], today: '2027-02-21' })).toBe('placement')
   })
 })
 

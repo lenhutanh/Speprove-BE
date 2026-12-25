@@ -1,12 +1,16 @@
 import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
 import { CRITERIA, MOCK_TEST_TYPE } from '~/modules/practice/public'
-import { DAYS_PER_WEEK, TASK_TYPE, WEEK_KIND } from './learning-path.constants'
+import { DAYS_PER_WEEK, SESSION_KIND, TASK_TYPE, WEEK_KIND } from './learning-path.constants'
 import type { WeekState } from './learning-path.type'
+import { embedded, focusSchema } from './learning-stage.model'
 
 const { ObjectId } = mongoose.Schema.Types
 const PARTS = [1, 2, 3]
-const embedded = (definition: mongoose.SchemaDefinition) => new mongoose.Schema(definition, { _id: false, id: false })
+
+const resultSchema = embedded(
+  Object.fromEntries(['overall', ...CRITERIA].map((key) => [key, { type: Number, default: null }]))
+)
 
 const taskSchema = embedded({
   id: { type: ObjectId, required: true },
@@ -21,20 +25,25 @@ const taskSchema = embedded({
   mockType: { type: String, enum: [...Object.values(MOCK_TEST_TYPE), null], default: null },
   attemptId: { type: ObjectId, ref: 'Attempt', default: null },
   mockTestId: { type: ObjectId, ref: 'MockTest', default: null },
-  result: {
-    type: embedded(Object.fromEntries(['overall', ...CRITERIA].map((key) => [key, { type: Number, default: null }]))),
+  before: {
+    type: embedded({ attemptId: { type: ObjectId, ref: 'Attempt', required: true }, result: resultSchema }),
     default: null
   },
+  result: { type: resultSchema, default: null },
   doneAt: { type: Date, default: null }
 })
 
 const sessionSchema = embedded({
+  id: { type: ObjectId, required: true },
+  kind: { type: String, enum: Object.values(SESSION_KIND), required: true },
+  stepId: { type: ObjectId, default: null },
+  number: { type: Number, default: null },
   order: { type: Number, required: true },
   date: { type: String, required: true },
   minutes: { type: Number, required: true },
-  builtAt: { type: Date, required: true },
+  builtAt: { type: Date, default: null },
   doneAt: { type: Date, default: null },
-  tasks: { type: [taskSchema], required: true }
+  tasks: { type: [taskSchema], default: [] }
 })
 
 const learningWeekSchema = createBaseSchema({
@@ -42,14 +51,7 @@ const learningWeekSchema = createBaseSchema({
   kind: { type: String, enum: Object.values(WEEK_KIND), required: true },
   startDate: { type: String, required: true },
   band: { type: Number, default: null },
-  focus: {
-    type: embedded({
-      criterion: { type: String, enum: CRITERIA, required: true },
-      part: { type: Number, enum: PARTS, required: true },
-      average: { type: Number, required: true }
-    }),
-    default: null
-  },
+  focus: { type: focusSchema, default: null },
   sessions: {
     type: [sessionSchema],
     required: true,

@@ -46,6 +46,7 @@ GET /api/v1/group/:id
 GET /api/v1/learning-path/me
 GET /api/v1/learning-path/pace-options
 GET /api/v1/learning-path/progress
+GET /api/v1/learning-path/review
 GET /api/v1/learning-path/week
 GET /api/v1/mock-test
 GET /api/v1/mock-test/:id
@@ -147,7 +148,7 @@ PUT /api/v1/forecast/:id
 PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/learning-path/goal
-PUT /api/v1/learning-path/task/:id/complete
+PUT /api/v1/learning-path/session/:id/finish
 PUT /api/v1/mock-test/:id/note
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id

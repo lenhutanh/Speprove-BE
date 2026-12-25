@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
+import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
 import { seedPricing } from '../../support/pricing'
@@ -36,12 +37,12 @@ describe('learning path API', () => {
   })
 
   it('[AC32] answers 401 without a session', async () => {
-    for (const path of ['/me', '/pace-options', '/progress', '/week']) {
+    for (const path of ['/me', '/pace-options', '/progress', '/week', '/review']) {
       expect((await request(app).get(BASE + path)).status).toBe(401)
     }
     expect((await request(app).put(`${BASE}/goal`).send(GOAL)).status).toBe(401)
     expect((await request(app).post(`${BASE}/test`)).status).toBe(401)
-    expect((await request(app).put(`${BASE}/task/${oid()}/complete`)).status).toBe(401)
+    expect((await request(app).put(`${BASE}/session/${oid()}/finish`)).status).toBe(401)
   })
 
   it('[AC2, AC21] shows the survey stage first, then the path without any content difficulty', async () => {
@@ -74,22 +75,30 @@ describe('learning path API', () => {
     expect((await learner.get('/me')).body.data.stage).toBe('SURVEY')
   })
 
-  it('[AC22, AC32] marks a vocabulary task of the caller, and no other task', async () => {
+  it('[learning-path-v2 AC13, AC53] closes only an open review or Mini test of the caller', async () => {
     const learner = as(await newLearner())
     const { session } = (await learner.put('/goal', GOAL)).body.data
-    const idOf = (type: string) => session.tasks.find((task: { type: string }) => task.type === type).id
-
-    const done = await learner.put(`/task/${idOf('VOCAB')}/complete`)
-    expect(done.status).toBe(200)
-    expect(done.body.data.session.tasks.filter((task: { done: boolean }) => task.done)).toHaveLength(1)
-    expect((await learner.put(`/task/${idOf('ANSWER')}/complete`)).status).toBe(409)
-
-    const other = as(await newLearner())
-    await other.put('/goal', GOAL)
-    expect((await other.put(`/task/${idOf('VOCAB')}/complete`)).status).toBe(404)
+    expect((await learner.put(`/session/${session.id}/finish`)).status).toBe(409)
+    expect((await learner.put(`/session/${oid()}/finish`)).status).toBe(409)
+    expect((await learner.put('/session/nothing/finish')).status).toBe(422)
+    expect((await as(await newLearner()).put(`/session/${session.id}/finish`)).status).toBe(409)
   })
 
-  it('[AC3, AC47] gives credits per week and weeks for each pace and number of days', async () => {
+  it('[learning-path-v2 AC52] answers a page of questions to review', async () => {
+    const userId = await newLearner()
+    const learner = as(userId)
+    expect((await learner.get('/review')).body).toMatchObject({ data: [], meta: { total: 0 } })
+    await learner.put('/goal', GOAL)
+    const { questionId } = harness.units[0].questions[0]
+    await addAnswer(userId, new Date(Date.now() - 172_800_000), { questionId, summary: { overall: 4 } })
+    expect((await learner.get('/review?page=1&limit=5')).body).toMatchObject({
+      data: [{ question: { id: questionId }, part: 1, band: 4, improve: { criterion: 'fluency' } }],
+      meta: { page: 1, limit: 5, total: 1 }
+    })
+    expect((await learner.get('/review?limit=0')).status).toBe(422)
+  })
+
+  it('[AC3] gives the weeks and what a week costs for each pace and number of days', async () => {
     const learner = as(await newLearner())
     const { data } = (await learner.get('/pace-options?from=5&target=6.5')).body
     expect(data.map(({ pace, minutes }: { pace: string; minutes: number }) => [pace, minutes])).toEqual([
@@ -97,11 +106,11 @@ describe('learning path API', () => {
       ['NORMAL', 30],
       ['FAST', 45]
     ])
-    expect(data[1].byDays['3']).toEqual({ credits: 100, weeks: 10, totalWeeks: 34 })
+    expect(data[1].byDays['3']).toEqual({ credits: 65, weeks: 10, totalWeeks: 34 })
     expect(Object.keys(data[1].byDays)).toEqual(['3', '4', '5', '6', '7'])
 
     const unknown = (await learner.get('/pace-options')).body.data
-    expect(unknown[1].byDays['3']).toEqual({ credits: 100, weeks: 10, totalWeeks: null })
+    expect(unknown[1].byDays['3']).toEqual({ credits: 65, weeks: 10, totalWeeks: null })
     expect((await learner.get('/pace-options?target=99')).status).toBe(422)
   })
 

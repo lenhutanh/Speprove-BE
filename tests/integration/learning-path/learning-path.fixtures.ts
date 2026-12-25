@@ -1,6 +1,7 @@
 import { container } from 'tsyringe'
 import { vi } from 'vitest'
 import { vietnamDate } from '~/core/utils/period.util'
+import { addDays } from '~/modules/learning-path/rules/day.util'
 import type { SaveGoalBodyType } from '~/modules/learning-path/learning-path.type'
 import { LearningPathService } from '~/modules/learning-path/learning-path.service'
 import type { LearningPathDto, PathTaskDto } from '~/modules/learning-path/learning-path.dto'
@@ -41,17 +42,16 @@ export const answerTask = async (userId: string, { part, question }: PathTaskDto
   })
 }
 
-/** Does every task of the session that is shown, on its day. */
+/** Does every task of the session that is shown, on its day. A review and a Mini test are closed without an answer. */
 export const finishSession = async (userId: string, summary: object = {}): Promise<LearningPathDto> => {
   const { session } = await paths().getMine(userId)
   if (vietnamDate(new Date()) < session!.date) travelTo(session!.date)
-  let path = await paths().getMine(userId)
-  for (const task of session!.tasks) {
-    if (task.type === 'VOCAB') path = await paths().completeTask(userId, task.id)
-    else await answerTask(userId, task, summary)
+  const path = await paths().getMine(userId)
+  if (path.session!.kind === 'REVIEW' || path.session!.kind === 'MINI_TEST') {
+    return await paths().finishSession(userId, path.session!.id!)
   }
-  path = await paths().getMine(userId)
-  return path
+  for (const task of path.session!.tasks) if (!task.done) await answerTask(userId, task, summary)
+  return await paths().getMine(userId)
 }
 
 export const finishTest = async (mockTestId: string, status: 'COMPLETED' | 'FAILED', overall = 5.5) => {
@@ -73,4 +73,18 @@ export const answerTest = async (userId: string, mockTestId: string, wordless: n
       summary: { transcriptPreview: index < wordless ? '' : 'I do' }
     })
   }
+}
+
+/** Finishes sessions, going on in the next week when one is over, until the next stage begins. */
+export const finishStage = async (userId: string, summary: object = {}): Promise<LearningPathDto> => {
+  let path = await paths().getMine(userId)
+  const { number } = path.step!
+  while (path.step!.number === number) {
+    if (!path.session) {
+      travelTo(addDays(path.week!.endDate, 1))
+      path = await paths().getMine(userId)
+    }
+    path = await finishSession(userId, summary)
+  }
+  return path
 }

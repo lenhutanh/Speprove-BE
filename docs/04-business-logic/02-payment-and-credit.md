@@ -112,13 +112,14 @@ A refund happens automatically, in the same transaction that marks a practice at
 
 The learning path gives credit back. A reward is a `plus` row with `refType: reward`, written by `WalletService.grant` in the transaction that saves the path.
 
-| Reward                                               | Credit | `refId`        | `descriptionKey`              |
-| :--------------------------------------------------- | :----- | :------------- | :---------------------------- |
-| A step of the road is done (the sessions of 2 weeks) | 20     | id of the step | `credit_log.step_reward`      |
-| A milestone test reaches a band not rewarded before  | 50     | id of the test | `credit_log.milestone_reward` |
+| Reward                                                 | Credit | `refId`         | `descriptionKey`              |
+| :----------------------------------------------------- | :----- | :-------------- | :---------------------------- |
+| The last session with new questions of a stage is done | 10     | id of the stage | `credit_log.step_reward`      |
+| A milestone test reaches a band not rewarded before    | 50     | id of the test  | `credit_log.milestone_reward` |
 
 - Two requests at the same time give one reward: the path is saved under a revision check first, and the unique ledger index is the second guard.
-- Every session holds a scored answer, so a reward always needs answers the learner paid for. Marking words as learned is not enough.
+- Every session with new questions holds scored answers, so a reward always needs answers the learner paid for.
+- A stage that was started in the first version of the path has no Mini test. It pays 20 at once, with its last session.
 - A milestone test that passes several bands at once pays once. A band is paid once per learner, also after the level went down and up again.
 - A placement test and a milestone test are free: no charge, and no refund row when their scoring fails.
 

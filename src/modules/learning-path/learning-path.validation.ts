@@ -26,6 +26,14 @@ export const LEARNING_WEEK_LIST = defineList({
   defaultSort: { field: 'startDate', order: 'desc' }
 })
 
+/** The list has one order: the lowest score first. */
+export const REVIEW_LIST = defineList({
+  pagination: 'offset',
+  defaultSort: { field: 'band', order: 'asc' }
+})
+
+export const reviewQuerySchema = REVIEW_LIST.requestSchema
+
 export const weekQuerySchema = LEARNING_WEEK_LIST.requestSchema
 
 export const paceOptionsSchema = queryParamsSchema({

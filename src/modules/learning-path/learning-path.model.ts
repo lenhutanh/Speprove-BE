@@ -4,10 +4,10 @@ import { ACCOUNT_LIMITS } from '~/modules/account/public'
 import { CRITERIA, LEVEL_TEST_TYPE } from '~/modules/practice/public'
 import { BAND, LEVEL_SOURCE, NEWS_TYPE, PACE, PATH_PHASE, STUDY_DAYS, TEST_OUTCOME } from './learning-path.constants'
 import type { PathState } from './learning-path.type'
+import { embedded, stageFields } from './learning-stage.model'
 
 const { ObjectId } = mongoose.Schema.Types
 const bandNumber = { type: Number, min: BAND.MIN, max: BAND.MAX }
-const embedded = (definition: mongoose.SchemaDefinition) => new mongoose.Schema(definition, { _id: false, id: false })
 
 const levelSchema = embedded({
   overall: { ...bandNumber, required: true },
@@ -27,16 +27,22 @@ const currentSchema = embedded({
   band: { ...bandNumber, required: true },
   isMaintenance: { type: Boolean, required: true },
   startedAt: { type: String, required: true },
-  waitFrom: { type: String, default: null },
+  triedInStep: { type: Number, default: null },
   minutesDone: { type: Number, required: true },
   sessionsDone: { type: Number, required: true }
 })
 
 const stepSchema = embedded({
   id: { type: ObjectId, required: true },
-  number: { type: Number, required: true },
+  ...stageFields,
   sessionsPlanned: { type: Number, required: true },
-  sessionsDone: { type: Number, required: true }
+  sessionsDone: { type: Number, required: true },
+  scoresFrom: { type: Date, required: true },
+  missed: { type: Number, default: 0 },
+  sessionsRewarded: { type: Boolean, default: false },
+  testRewardId: { type: ObjectId, required: true },
+  miniTestId: { type: ObjectId, ref: 'MockTest', default: null },
+  testDoneBy: { type: ObjectId, ref: 'MockTest', default: null }
 })
 
 const lastTestSchema = embedded({
@@ -89,7 +95,12 @@ const learningPathSchema = createBaseSchema({
   startDate: { type: String, required: true },
   milestones: { type: [milestoneSchema], default: [] },
   current: { type: currentSchema, default: null },
-  step: { type: stepSchema, required: true },
+  step: { type: stepSchema, default: null },
+  measuredBand: { ...bandNumber, default: null },
+  learnedThemeIds: { type: [{ type: ObjectId, ref: 'Theme' }], default: [] },
+  themeRound: { type: Number, default: 1 },
+  paidTryLeft: { type: Boolean, default: false },
+  lastTestStep: { type: Number, default: null },
   activeTestId: { type: ObjectId, ref: 'MockTest', default: null },
   lastTest: { type: lastTestSchema, default: null },
   placementDone: { type: Boolean, default: false },

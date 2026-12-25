@@ -9,6 +9,7 @@ import {
   PATH_PHASE,
   PATH_STAGE,
   REWARD_POINTS,
+  SESSION_KIND,
   SESSION_STATE,
   SessionState,
   TASK_TYPE,
@@ -27,17 +28,19 @@ import type {
 import type { Level, PathPrices, PathSession, PathTask, WeekState } from './learning-path.type'
 import type { LearningWeekType } from './learning-week.model'
 import type { SyncedPath } from './path-sync.service'
+import { isPaused } from './week-planner.service'
 import { addDays, daysBetween } from './rules/day.util'
 import { suggestBand } from './rules/focus.util'
 import { rangeOf, testToOffer } from './rules/level-test.util'
 import { bandsBeforeExam } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
-import { priceOf, totalPrice } from './rules/recipe.util'
 import { roadStops } from './rules/road.util'
+import { rewardsOf } from './rules/stage.util'
+import { priceOf, totalPrice } from './rules/task.util'
 import { missingSampleParts } from './rules/week.util'
 
-type PathActivity = {
-  /** The finished sessions of the step, oldest first */
+type PathActivity = Pick<LearningPathDto, 'review' | 'repeat'> & {
+  /** The finished sessions of the stage, oldest first */
   doneInStep: PathSession[]
   /** The question of every answer without a score yet */
   beingScored: string[]
@@ -56,6 +59,8 @@ export class LearningPathMapper {
       session: null,
       week: null,
       step: null,
+      review: [],
+      repeat: null,
       journey: null,
       tight: null,
       news: [],
@@ -65,34 +70,27 @@ export class LearningPathMapper {
 
   public toResponse(
     synced: SyncedPath,
-    { doneInStep, beingScored }: PathActivity,
+    { doneInStep, beingScored, review, repeat }: PathActivity,
     prices: PathPrices
   ): LearningPathDto {
-    const { path, week, today, balance, recentAnswers } = synced
-    const { studyDays, pace, step } = path
-    const isPaused = path.builtFor.examDate !== null && path.builtFor.examDate < today
+    const { path, week, today, balance, latest } = synced
+    const { studyDays, pace } = path
     const session = nextSession(week)
-    const suggested = suggestBand(path.level, recentAnswers)
+    const suggested = suggestBand(path.level, latest)
 
     return {
-      stage: isPaused ? PATH_STAGE.PAUSED : path.phase,
+      stage: isPaused(path, today) ? PATH_STAGE.PAUSED : path.phase,
       goal: { ...path.builtFor, studyDays, pace },
       level: path.level && this.toLevel(path.level),
       levelHint: suggested === null ? null : { suggested },
       starter: this.toStarter(synced),
       test: this.toTest(synced),
-      session: session && this.toSession(session, prices, beingScored),
+      // A session that no forecast can fill yet is not shown
+      session: session?.builtAt ? this.toSession(session, prices, beingScored) : null,
       week: week && this.toWeek(week),
-      step: {
-        number: step.number,
-        sessionsDone: step.sessionsDone,
-        sessionsPlanned: step.sessionsPlanned,
-        reward: REWARD_POINTS.STEP,
-        stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
-          ...stop,
-          session: doneInStep[index] ? this.toSession(doneInStep[index], prices) : null
-        }))
-      },
+      step: this.toStep(synced, doneInStep, prices),
+      review,
+      repeat,
       ...this.toJourney(synced),
       news: path.news,
       balance
@@ -116,6 +114,24 @@ export class LearningPathMapper {
         .map((session) => ({ ...this.toSession(session, prices), state: this.toSessionState(session, isOver) }))
         // The real path took the place of the starter sessions that were left
         .filter(({ state }) => !isStarter || state === SESSION_STATE.DONE || state === SESSION_STATE.STARTED)
+    }
+  }
+
+  private toStep({ path, week, today }: SyncedPath, done: PathSession[], prices: PathPrices): LearningPathDto['step'] {
+    const { step, studyDays } = path
+    if (!step) return null
+    const { number, sessionsDone, sessionsPlanned, themes, focus } = step
+    return {
+      number,
+      sessionsDone,
+      sessionsPlanned,
+      themes,
+      focus,
+      rewards: rewardsOf(step),
+      stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
+        ...stop,
+        session: done[index] ? this.toSession(done[index], prices) : null
+      }))
     }
   }
 
@@ -168,7 +184,7 @@ export class LearningPathMapper {
   }
 
   private toSession(
-    { order, date, minutes, tasks }: PathSession,
+    { id, kind, number, order, date, minutes, tasks }: PathSession,
     prices: PathPrices,
     beingScored: string[] = []
   ): PathSessionDto {
@@ -181,6 +197,9 @@ export class LearningPathMapper {
       return index !== -1
     }
     return {
+      id: id ?? null,
+      kind: kind ?? SESSION_KIND.MIXED,
+      number: number ?? null,
       order,
       date,
       minutes,
@@ -192,6 +211,11 @@ export class LearningPathMapper {
   private toTask(task: PathTask, inSession: PathTask[], prices: PathPrices): Omit<PathTaskDto, 'scoring'> {
     const { id, type, part, doneAt, wordCount, questionId, content, mockType, attemptId, mockTestId, result } = task
     const answer = inSession.find((item) => item.type === TASK_TYPE.ANSWER && item.questionId === questionId)
+    // The first version compared a repeat with the answer of the same session
+    const repeated =
+      type === TASK_TYPE.REDO && answer?.attemptId && answer.result
+        ? { attemptId: answer.attemptId, result: answer.result }
+        : null
     return {
       id,
       type,
@@ -212,10 +236,7 @@ export class LearningPathMapper {
       attemptId,
       mockTestId,
       result,
-      first:
-        type === TASK_TYPE.REDO && answer?.attemptId && answer.result
-          ? { attemptId: answer.attemptId, result: answer.result }
-          : null
+      first: task.before ?? repeated
     }
   }
 
@@ -229,6 +250,7 @@ export class LearningPathMapper {
       focus: week.focus,
       days: week.sessions.map((session) => ({
         date: session.date,
+        kind: session.kind,
         state: session.doneAt ? DAY_STATE.DONE : session === next ? DAY_STATE.NEXT : DAY_STATE.WAITING
       }))
     }

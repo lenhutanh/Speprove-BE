@@ -1,108 +1,85 @@
 import { describe, expect, it } from 'vitest'
 import { answer, id, NOW, pathOf, session, task, TODAY, week } from '../../../../tests/support/learning-path'
 import {
-  applyResults,
-  closeSessions,
-  completeTask,
-  countSessions,
-  finishSteps,
-  newlyDone,
-  newStep,
-  nextSession
+  closeWhenDone,
+  countInMilestone,
+  nextSession,
+  recordAnswers,
+  replaceSession,
+  studiedMinutes
 } from './progress.util'
 
 const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
 
-describe('tasks', () => {
+describe('answers of a session', () => {
   const questionId = id()
-  const planned = () =>
-    week([
-      session(TODAY, [task({ questionId }), task({ questionId, type: 'REDO' }), task({ type: 'VOCAB', questionId })])
-    ])
+  const planned = session(TODAY, [task({ questionId }), task()])
 
-  it('[AC22] gives the answers to a question to its ANSWER, then to its REDO, in time order', () => {
-    const [first, second] = [
-      answer(1, 5, { questionId, submittedAt: minutesLater(1) }),
-      answer(1, 6, { questionId, submittedAt: minutesLater(5) })
-    ]
-    const tasks = applyResults(planned(), [second, first], []).sessions[0].tasks
-
-    expect(tasks.map((item) => item.attemptId)).toEqual([first.id, second.id, null])
-    expect(tasks[0]).toMatchObject({ result: { overall: 5 }, doneAt: first.submittedAt })
+  it('[AC15] gives a task the answer to its question that was sent after the session opened', () => {
+    const spoken = answer(1, 5, { questionId, submittedAt: minutesLater(1) })
+    const { tasks } = recordAnswers(planned, [answer(1, 7), spoken])
+    expect(tasks[0]).toMatchObject({ attemptId: spoken.id, result: { overall: 5 }, doneAt: spoken.submittedAt })
+    expect(tasks[1]).toEqual(planned.tasks[1])
   })
 
-  it('[AC22] uses an answer once, and running it again changes nothing', () => {
-    const answers = [answer(1, 5, { questionId, submittedAt: minutesLater(1) })]
-    const once = applyResults(planned(), answers, [])
-    expect(applyResults(once, answers, [])).toEqual(once)
-    expect(once.sessions[0].tasks[1].doneAt).toBeNull()
+  it('[AC15] shows the newest result of a repeated question, and keeps the time it was done first', () => {
+    const [first, again] = [1, 9].map((at) => answer(1, 5, { questionId, submittedAt: minutesLater(at) }))
+    const { tasks } = recordAnswers(recordAnswers(planned, [first]), [again])
+    expect(tasks[0]).toMatchObject({ attemptId: again.id, doneAt: first.submittedAt })
   })
 
-  it('[AC22] ignores other questions, answers from before the task and answers after the week', () => {
-    const answers = [
-      answer(1, 5),
-      answer(1, 5, { questionId, submittedAt: minutesLater(-1) }),
-      answer(1, 5, { questionId, submittedAt: new Date('2026-12-28T00:00:00+07:00') })
-    ]
-    const source = planned()
-    expect(applyResults(source, answers, [])).toEqual(source)
+  it('ignores an answer from before the session opened, or from the given day on', () => {
+    const early = answer(1, 5, { questionId, submittedAt: minutesLater(-1) })
+    const nextWeek = answer(1, 5, { questionId, submittedAt: new Date('2026-12-28T00:00:00+07:00') })
+    expect(recordAnswers(planned, [early])).toEqual(planned)
+    expect(recordAnswers(planned, [nextWeek], '2026-12-28')).toEqual(planned)
+    expect(recordAnswers(planned, [nextWeek]).tasks[0].attemptId).toBe(nextWeek.id)
   })
 
-  it('[AC22] a completed mock test of the right type does the MOCK task', () => {
-    const source = week([session(TODAY, [task({ type: 'MOCK', questionId: null, mockType: 'mock_p2' })])])
-    const test = (type: 'mock_p1' | 'mock_p2', finishedAt: Date) => ({ id: id(), type, overall: 6, finishedAt })
-    const right = test('mock_p2', minutesLater(3))
-    const { tasks } = applyResults(source, [], [test('mock_p1', minutesLater(1)), right]).sessions[0]
-    expect(tasks[0]).toMatchObject({ mockTestId: right.id, doneAt: right.finishedAt })
-  })
-
-  it('[AC22] marks a vocabulary task once', () => {
-    const source = week([session(TODAY, [task({ type: 'VOCAB', id: 'words' })])])
-    const done = completeTask(source, 'words', NOW)
-    expect(done.sessions[0].tasks[0].doneAt).toEqual(NOW)
-    expect(completeTask(done, 'words', minutesLater(9))).toEqual(done)
+  it('does not touch a session that is closed or not open yet', () => {
+    const spoken = answer(1, 5, { questionId, submittedAt: minutesLater(1) })
+    for (const change of [{ doneAt: NOW }, { builtAt: null }]) {
+      const other = { ...planned, ...change }
+      expect(recordAnswers(other, [spoken])).toBe(other)
+    }
   })
 })
 
-describe('sessions and steps', () => {
-  it('[AC22, AC23] closes a session when all its tasks are done, and shows the next open one', () => {
-    const [done, open] = [
-      session(TODAY, [task({ doneAt: minutesLater(1) }), task({ doneAt: minutesLater(4) })]),
-      session('2026-12-23', [task({ doneAt: NOW }), task()])
-    ]
-    const before = week([done, open])
-    const after = closeSessions(before)
+describe('end of a session', () => {
+  const tasks = [task({ doneAt: minutesLater(4) }), task({ doneAt: minutesLater(1) })]
 
-    expect(after.sessions.map((item) => item.doneAt)).toEqual([minutesLater(4), null])
-    expect(nextSession(after)?.date).toBe('2026-12-23')
-    expect(newlyDone(before, after)).toHaveLength(1)
-    expect(newlyDone(after, closeSessions(after))).toEqual([])
+  it('[AC13] is done with its last task, and the next one follows', () => {
+    const [first, second] = [session(TODAY, tasks), session('2026-12-23', [task()])]
+    const closed = closeWhenDone(first)
+    expect(closed.doneAt).toEqual(minutesLater(4))
+    expect(closeWhenDone(second).doneAt).toBeNull()
+    expect(nextSession(replaceSession(week([first, second]), closed))).toBe(second)
   })
 
-  it('[AC46] a step has the sessions of 2 weeks, and extra sessions go into the next one', () => {
-    const path = pathOf({ step: { ...newStep(1, [1, 3, 5]), sessionsDone: 5 } })
-    expect(path.step.sessionsPlanned).toBe(6)
-    expect(finishSteps(path, NOW)).toEqual({ path, finished: [] })
-
-    const { path: next, finished } = finishSteps({ ...path, step: { ...path.step, sessionsDone: 7 } }, NOW)
-    expect(finished).toHaveLength(1)
-    expect(next.step).toMatchObject({ number: 2, sessionsPlanned: 6, sessionsDone: 1 })
-    expect(next.step.id).not.toBe(path.step.id)
-    expect(next.news).toEqual([{ key: path.step.id, type: 'STEP_DONE', points: 20, at: NOW, passed: null }])
+  it('[AC49, AC53] a review, a Mini test and a session without questions are never closed by themselves', () => {
+    expect(closeWhenDone(session(TODAY, tasks, { kind: 'REVIEW' })).doneAt).toBeNull()
+    expect(closeWhenDone(session(TODAY, [], { kind: 'MINI_TEST' })).doneAt).toBeNull()
+    expect(closeWhenDone(session(TODAY, [])).doneAt).toBeNull()
   })
 
-  it('[AC26, AC46] a finished session counts for the step and for the time of the milestone', () => {
+  it('counts the time that was really studied', () => {
+    expect(studiedMinutes(session(TODAY, tasks), false)).toBe(30)
+    expect(studiedMinutes(session(TODAY, tasks, { kind: 'REVIEW' }), false)).toBe(30)
+    expect(studiedMinutes(session(TODAY, [task()], { kind: 'REVIEW' }), false)).toBe(0)
+    const miniTest = session(TODAY, [], { kind: 'MINI_TEST' })
+    expect([studiedMinutes(miniTest, true), studiedMinutes(miniTest, false)]).toEqual([30, 0])
+  })
+
+  it('adds a session to the milestone, when there is one', () => {
     const current = {
       band: 5.5,
       isMaintenance: false,
       startedAt: TODAY,
-      waitFrom: null,
+      triedInStep: null,
       minutesDone: 30,
       sessionsDone: 1
     }
-    const path = countSessions(pathOf({ current }), [session(TODAY, []), session(TODAY, [], { minutes: 45 })])
-    expect(path.current).toMatchObject({ minutesDone: 105, sessionsDone: 3 })
-    expect(path.step.sessionsDone).toBe(2)
-    expect(countSessions(pathOf(), [session(TODAY, [])]).current).toBeNull()
+    expect(countInMilestone(pathOf({ current }), 45)).toMatchObject({ minutesDone: 75, sessionsDone: 2 })
+    expect(countInMilestone(pathOf(), 45)).toBeNull()
   })
 })

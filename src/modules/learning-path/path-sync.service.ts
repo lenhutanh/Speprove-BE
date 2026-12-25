@@ -9,15 +9,13 @@ import { vietnamDate } from '~/core/utils/period.util'
 import { AccountService, StudyGoalDto } from '~/modules/account/public'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import type { PartKind } from '~/modules/content/public'
-import { LearnerResultService, LevelTestDto, LevelTestService, ScoredAnswerDto } from '~/modules/practice/public'
+import { LatestAnswerDto, LearnerResultService, LevelTestDto, LevelTestService } from '~/modules/practice/public'
 import {
   LEARNING_PATH_MESSAGES,
   LEARNING_PATH_TOKENS,
   LEVEL_SAMPLE_DAYS,
   PATH_PHASE,
-  RECENT_ANSWERS,
   REWARD_POINTS,
-  TASK_TYPE,
   WEEK_KIND
 } from './learning-path.constants'
 import type { ILearningPathRepository } from './learning-path.repository.interface'
@@ -26,21 +24,23 @@ import type {
   Level,
   MilestoneReward,
   PathState,
-  PathStep,
   SaveGoalBodyType,
+  StageState,
   WeekState
 } from './learning-path.type'
 import { changedWeeks, toPathState, toWeekState } from './learning-path.util'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
+import type { ILearningStageRepository } from './learning-stage.repository.interface'
+import { convertPath, convertWeek, isOldPath } from './rules/convert.util'
 import { addDays, startOfDay } from './rules/day.util'
 import { isSameGoal, isSameSchedule, newPath, replan } from './rules/goal.util'
 import { enteredLevel, readSample, settleTest } from './rules/level-test.util'
-import { applyResults, closeSessions, completeTask, countSessions, finishSteps, newlyDone } from './rules/progress.util'
-import { WeekPlanner } from './week-planner.service'
+import { recordAnswers } from './rules/progress.util'
+import { isPaused, StageReward, WeekPlanner } from './week-planner.service'
 
 const MAX_TRIES = 3
 
-export type SyncRequest = { goal?: SaveGoalBodyType; learnedTaskId?: string }
+export type SyncRequest = { goal?: SaveGoalBodyType; finishedSessionId?: string }
 
 type Version = { id: string; revision: number }
 
@@ -51,13 +51,19 @@ type Draft = {
   path: PathState
   week: WeekState | null
   openTest: LevelTestDto | null
-  recentAnswers: ScoredAnswerDto[]
+  /** One answer for each question the learner has spoken, the newest first */
+  latest: LatestAnswerDto[]
   /** The answers that are still needed to estimate the level. Only in the starter phase */
   missingParts: PartKind[]
   balance: number
 }
 
-type Changes = { weeks: WeekState[]; finishedSteps: PathStep[]; milestone: MilestoneReward | null }
+type Changes = {
+  weeks: WeekState[]
+  stages: StageState[]
+  stageRewards: StageReward[]
+  milestone: MilestoneReward | null
+}
 
 type Reward = { points: number; refId: string; note: ReturnType<typeof LEDGER_NOTE.stepReward> }
 
@@ -77,6 +83,7 @@ export class PathSyncService {
   constructor(
     @inject(LEARNING_PATH_TOKENS.ILearningPathRepository) private readonly pathRepository: ILearningPathRepository,
     @inject(LEARNING_PATH_TOKENS.ILearningWeekRepository) private readonly weekRepository: ILearningWeekRepository,
+    @inject(LEARNING_PATH_TOKENS.ILearningStageRepository) private readonly stageRepository: ILearningStageRepository,
     @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
     private readonly weekPlanner: WeekPlanner,
     private readonly accountService: AccountService,
@@ -120,66 +127,63 @@ export class PathSyncService {
     const now = new Date()
     const today = vietnamDate(now)
     const goal = goalOf(request, stored, account)
-    const { studyDays, pace } = request.goal ?? stored!.path
-    const start = stored?.path ?? newPath({ studyDays, pace }, goal, today)
+    const latest = await this.learnerResultService.listLatestAnswers(userId)
+    const known = stored && isOldPath(stored.path) ? await this.convert(userId, stored, latest) : stored
+    const { studyDays, pace } = request.goal ?? known!.path
+    const start = known?.path ?? newPath({ studyDays, pace }, goal, today)
 
-    const [openTest, recentAnswers, recorded] = await Promise.all([
-      start.activeTestId ? this.levelTestService.getById(start.activeTestId) : null,
-      this.learnerResultService.listScored(userId, { limit: RECENT_ANSWERS, withWords: true }),
-      stored?.week ? this.recordResults(userId, stored.week, request.learnedTaskId, now) : null
-    ])
+    const openTest = start.activeTestId ? await this.levelTestService.getById(start.activeTestId) : null
     const settled = settleTest(start, openTest, now)
     const sample = start.phase === PATH_PHASE.STARTER ? await this.readLevelSample(userId, settled.path, now) : null
     const newLevel = enteredLevelOf(request, start, now) ?? settled.level ?? sample?.level ?? null
 
-    const counted = finishSteps(countSessions(settled.path, newlyDone(stored?.week ?? null, recorded)), now)
     const schedule = { studyDays, pace }
     const isReplanned = newLevel !== null || !isSameGoal(goal, start.builtFor) || !isSameSchedule(schedule, start)
     const planned = isReplanned
-      ? finishSteps(replan(counted.path, { level: newLevel ?? start.level, goal, schedule, today }), now)
-      : { path: counted.path, finished: [] }
+      ? replan(settled.path, { level: newLevel ?? start.level, goal, schedule, today })
+      : settled.path
 
-    const { path } = planned
     const missingParts = sample?.missing ?? []
-    const finishedSteps = [...counted.finished, ...planned.finished]
-    const week = await this.weekPlanner.plan({
-      userId,
+    const { path, week, lastWeek, stages, rewards } = await this.weekPlanner.advance({
       now,
       today,
-      path,
-      latest: recorded,
-      isReplanned,
-      recentAnswers,
-      missingParts,
-      balance: account.balance
+      path: planned,
+      week: known?.week ?? null,
+      latest,
+      isReplanned: isReplanned || known !== stored,
+      wasPaused: isPaused(start, today),
+      finishedSessionId: request.finishedSessionId,
+      missingParts
     })
+    const earned = [settled.reward ? REWARD_POINTS.MILESTONE : 0, ...rewards.map((reward) => reward.points)]
     return {
       draft: {
         today,
         path,
         week,
         openTest: path.activeTestId ? openTest : null,
-        recentAnswers,
+        latest,
         missingParts,
-        balance:
-          account.balance + finishedSteps.length * REWARD_POINTS.STEP + (settled.reward ? REWARD_POINTS.MILESTONE : 0)
+        balance: account.balance + earned.reduce((sum, points) => sum + points, 0)
       },
-      changes: { weeks: changedWeeks(stored?.week ?? null, recorded, week), finishedSteps, milestone: settled.reward }
+      changes: {
+        weeks: changedWeeks(stored?.week ?? null, lastWeek, week),
+        stages,
+        stageRewards: rewards,
+        milestone: settled.reward
+      }
     }
   }
 
-  private async recordResults(userId: string, week: WeekState, learnedTaskId: string | undefined, now: Date) {
-    const open = week.sessions.filter((session) => !session.doneAt)
-    if (open.length === 0) return week
-
-    const since = new Date(Math.min(...open.map((session) => session.builtAt.getTime())))
-    const waitsForMock = open.some(({ tasks }) => tasks.some((task) => task.type === TASK_TYPE.MOCK))
-    const [answers, mockTests] = await Promise.all([
-      this.learnerResultService.listScored(userId, { since }),
-      waitsForMock ? this.learnerResultService.listCompletedMockTests(userId, since) : []
-    ])
-    const recorded = applyResults(week, answers, mockTests)
-    return closeSessions(learnedTaskId ? completeTask(recorded, learnedTaskId, now) : recorded)
+  /** What was answered before the first sync of the new version still counts in the old session. */
+  private async convert(userId: string, stored: Stored, latest: LatestAnswerDto[]): Promise<Stored> {
+    const tests = await this.levelTestService.listCompleted(userId)
+    const week = stored.week && {
+      ...stored.week,
+      sessions: stored.week.sessions.map((session) => recordAnswers(session, latest))
+    }
+    const path = convertPath(stored.path, week, tests)
+    return { ...stored, path, week: week && convertWeek(week, path) }
   }
 
   private async readLevelSample(userId: string, { activeTestId }: PathState, now: Date) {
@@ -197,7 +201,7 @@ export class PathSyncService {
     userId: string,
     stored: Stored | null,
     { path }: Draft,
-    { weeks, finishedSteps, milestone }: Changes,
+    { weeks, stages, stageRewards, milestone }: Changes,
     { goal }: SyncRequest
   ): Promise<Version | null> {
     const isUnchanged = weeks.length === 0 && isDeepStrictEqual(stored?.path, path)
@@ -208,8 +212,9 @@ export class PathSyncService {
         const version = await this.savePath(userId, stored, path)
         if (!version) return null
         for (const week of weeks) await this.weekRepository.save(userId, week)
-        for (const { id, number } of finishedSteps) {
-          await this.pay(userId, { points: REWARD_POINTS.STEP, refId: id, note: LEDGER_NOTE.stepReward(number) })
+        for (const stage of stages) await this.stageRepository.create({ ...stage, userId })
+        for (const { points, refId, stage } of stageRewards) {
+          await this.pay(userId, { points, refId, note: LEDGER_NOTE.stepReward(stage) })
         }
         if (milestone) {
           const note = LEDGER_NOTE.milestoneReward(milestone.band)

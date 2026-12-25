@@ -52,7 +52,8 @@ describe('history of the path', () => {
       { kind: 'PATH', number: 1, startDate: MONDAY, endDate: '2026-12-27' }
     ])
     const [current, last] = data.map((week) => week.sessions.map((item) => item.state))
-    expect(current).toEqual(['OPEN', 'OPEN', 'OPEN'])
+    // The session that was started moved here with its answer
+    expect(current).toEqual(['STARTED', 'OPEN', 'OPEN'])
     expect(last).toEqual(['DONE', 'STARTED', 'MISSED'])
 
     const answered = data[1].sessions[0].tasks.find((task) => task.type === 'ANSWER')!

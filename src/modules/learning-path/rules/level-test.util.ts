@@ -124,10 +124,10 @@ const passMilestone = (path: PathState, before: Level, level: Level, testId: str
   }
 }
 
-/** A lower result never takes the learner down: the milestone goes on and a new test opens later. */
+/** A lower result never takes the learner down: the milestone goes on, and the next stage brings a new test. */
 const settleMilestone = (path: PathState, level: Level, testId: string): Settled => {
   if (path.level && level.overall > path.level.overall) return passMilestone(path, path.level, level, testId)
-  const current = path.current && { ...path.current, waitFrom: vietnamDate(level.at), minutesDone: 0 }
+  const current = path.current && { ...path.current, triedInStep: path.step?.number ?? null }
   return { path: { ...path, current }, level: null, reward: null }
 }
 
@@ -148,16 +148,17 @@ export const settleTest = (path: PathState, test: LevelTestDto | null, now: Date
 
   const closed = closeTest(path, test, TEST_OUTCOME.COUNTED, at)
   if (test.kind === LEVEL_TEST_TYPE.MILESTONE) {
-    return settleMilestone(closed, measuredLevel(test.result, LEVEL_SOURCE.MILESTONE, at), test.id)
+    const tested = { ...closed, lastTestStep: path.step?.number ?? null }
+    return settleMilestone(tested, measuredLevel(test.result, LEVEL_SOURCE.MILESTONE, at), test.id)
   }
   return { path: closed, level: measuredLevel(test.result, LEVEL_SOURCE.PLACEMENT, at), reward: null }
 }
 
-type OfferInput = { path: PathState; recentAnswers: ScoredAnswerDto[]; today: string }
+type OfferInput = { path: PathState; latest: ScoredAnswerDto[]; today: string }
 
 /** The free test the learner can start now. */
-export const testToOffer = ({ path, recentAnswers, today }: OfferInput): LevelTestKind | null => {
-  if (isMilestoneTestOpen(path, recentAnswers, today)) return LEVEL_TEST_TYPE.MILESTONE
+export const testToOffer = ({ path, latest, today }: OfferInput): LevelTestKind | null => {
+  if (isMilestoneTestOpen(path, latest, today)) return LEVEL_TEST_TYPE.MILESTONE
   const canPlace =
     !path.placementDone && path.level?.source !== LEVEL_SOURCE.MILESTONE && path.silentTests < SILENT_TESTS_MAX
   return canPlace ? LEVEL_TEST_TYPE.PLACEMENT : null

@@ -18,6 +18,7 @@ import {
   ListConfig,
   ListRequest,
   listSort,
+  pageMeta,
   OffsetList,
   Page,
   searchCondition
@@ -292,9 +293,4 @@ function assertNonEmptyFilter(filter: object, operation: string): void {
   if (Object.keys(filter).length === 0) {
     throw new Error(`${operation} requires a non-empty filter`)
   }
-}
-
-function pageMeta(page: number, limit: number, total: number) {
-  const totalPages = Math.max(1, Math.ceil(total / limit))
-  return { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 }
 }

@@ -318,17 +318,18 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.22. `/learning-path`
 
-| Method | Path                               | Auth     | Permission | Limit | Gap |
-| :----- | :--------------------------------- | :------- | :--------- | :---- | :-- |
-| GET    | `/learning-path/me`                | required | -          | -     |     |
-| PUT    | `/learning-path/goal`              | required | -          | -     |     |
-| GET    | `/learning-path/pace-options`      | required | -          | -     |     |
-| GET    | `/learning-path/progress`          | required | -          | -     |     |
-| GET    | `/learning-path/week`              | required | -          | -     |     |
-| POST   | `/learning-path/test`              | required | -          | -     |     |
-| PUT    | `/learning-path/task/:id/complete` | required | -          | -     |     |
+| Method | Path                                | Auth     | Permission | Limit | Gap |
+| :----- | :---------------------------------- | :------- | :--------- | :---- | :-- |
+| GET    | `/learning-path/me`                 | required | -          | -     |     |
+| PUT    | `/learning-path/goal`               | required | -          | -     |     |
+| GET    | `/learning-path/pace-options`       | required | -          | -     |     |
+| GET    | `/learning-path/progress`           | required | -          | -     |     |
+| GET    | `/learning-path/week`               | required | -          | -     |     |
+| POST   | `/learning-path/test`               | required | -          | -     |     |
+| PUT    | `/learning-path/session/:id/finish` | required | -          | -     |     |
+| GET    | `/learning-path/review`             | required | -          | -     |     |
 
-2.22.1. Every route acts on the path of the caller. `GET /learning-path/me` brings the path up to date first, so reading it may close a session, pay a reward or build a new week; `stage` is `SURVEY` until the survey is saved. `PUT /learning-path/goal` takes `{ targetBand, examDate, studyDays, pace, speakingBand? }`: it is the survey and every later change; without `speakingBand` the level stays. `POST /learning-path/test` answers `{ mockTestId }`, the open level test when there is one, and `409` when no free test is open. `PUT /learning-path/task/:id/complete` is only for a `VOCAB` task (`409` otherwise, `404` when the task is not in the current week of the caller). `GET /learning-path/progress` gives the tests that counted and the averages of the last 12 weeks; `GET /learning-path/week` is a page (`page`, `limit`) of the weeks, newest first. The fields are in the [design](../specs/learning-path/design.md#29-api).
+2.22.1. Every route acts on the path of the caller. `GET /learning-path/me` brings the path up to date first, so reading it may close a session, pay a reward, end a stage or build a new week; `stage` is `SURVEY` until the survey is saved. `PUT /learning-path/goal` takes `{ targetBand, examDate, studyDays, pace, speakingBand? }`: it is the survey and every later change; without `speakingBand` the level stays. `POST /learning-path/test` answers `{ mockTestId }`, the open level test when there is one, and `409` when no free test is open. `PUT /learning-path/session/:id/finish` closes the open review session, after any number of repeats, or skips the Mini test; `409` for a session with new questions and for one that is not open. `GET /learning-path/review` is a page (`page`, `limit`) of the learned questions whose newest score is below the learning band, the lowest first. `GET /learning-path/progress` gives the tests that counted and the averages of the last 12 weeks; `GET /learning-path/week` is a page (`page`, `limit`) of the weeks, newest first. The fields are in the [design](../specs/learning-path-v2/design.md#27-api).
 
 ## 3. Outside `/api/v1`
 

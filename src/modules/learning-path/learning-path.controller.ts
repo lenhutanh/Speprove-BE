@@ -42,8 +42,13 @@ export class LearningPathController {
     return ResponseTransformer.success(res, test, 'Start level test successfully')
   }
 
-  public async completeTask(req: AuthenticatedRequest, res: Response) {
-    const path = await this.learningPathService.completeTask(req.user.id, req.validated.params.id)
-    return ResponseTransformer.success(res, path, 'Complete task successfully')
+  public async finishSession(req: AuthenticatedRequest, res: Response) {
+    const path = await this.learningPathService.finishSession(req.user.id, req.validated.params.id)
+    return ResponseTransformer.success(res, path, 'Finish session successfully')
+  }
+
+  public async getReview(req: AuthenticatedRequest, res: Response) {
+    const items = await this.learningPathService.getReview(req.user.id, req.validated.query)
+    return ResponseTransformer.page(res, items, 'Get questions to review successfully')
   }
 }

@@ -13,7 +13,7 @@ import { PathSyncService, SyncedPath } from './path-sync.service'
 import { addWeeks, daysBetween, startOfDay, weekStartOn } from './rules/day.util'
 import { averageCriteria, averageOf } from './rules/focus.util'
 import { isSilent } from './rules/level-test.util'
-import { toPathPrices } from './rules/recipe.util'
+import { toPathPrices } from './rules/task.util'
 
 const toTenth = (value: number | null): number | null => (value === null ? null : Math.round(value * 10) / 10)
 

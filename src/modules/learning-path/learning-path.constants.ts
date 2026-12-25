@@ -1,9 +1,9 @@
-import { MOCK_TEST_TYPE, MockTestKind } from '~/modules/practice/public'
 import type { PartKind } from '~/modules/content/public'
 
 export const LEARNING_PATH_TOKENS = {
   ILearningPathRepository: Symbol('ILearningPathRepository'),
-  ILearningWeekRepository: Symbol('ILearningWeekRepository')
+  ILearningWeekRepository: Symbol('ILearningWeekRepository'),
+  ILearningStageRepository: Symbol('ILearningStageRepository')
 } as const
 
 export const PACE = { LIGHT: 'LIGHT', NORMAL: 'NORMAL', FAST: 'FAST' } as const
@@ -26,8 +26,20 @@ export type LevelSource = (typeof LEVEL_SOURCE)[keyof typeof LEVEL_SOURCE]
 export const WEEK_KIND = { STARTER: 'STARTER', PATH: 'PATH' } as const
 export type WeekKind = (typeof WEEK_KIND)[keyof typeof WEEK_KIND]
 
-export const TASK_TYPE = { ANSWER: 'ANSWER', REDO: 'REDO', VOCAB: 'VOCAB', MOCK: 'MOCK' } as const
+// REDO, VOCAB and MOCK only live in weeks that were built before the stages had a plan
+export const TASK_TYPE = { ANSWER: 'ANSWER', REVIEW: 'REVIEW', REDO: 'REDO', VOCAB: 'VOCAB', MOCK: 'MOCK' } as const
 export type TaskType = (typeof TASK_TYPE)[keyof typeof TASK_TYPE]
+
+// MIXED is a starter session, or one that was built before the stages had a plan
+export const SESSION_KIND = {
+  PART_1: 'PART_1',
+  PART_2: 'PART_2',
+  PART_3: 'PART_3',
+  REVIEW: 'REVIEW',
+  MINI_TEST: 'MINI_TEST',
+  MIXED: 'MIXED'
+} as const
+export type SessionKind = (typeof SESSION_KIND)[keyof typeof SESSION_KIND]
 
 export const MILESTONE_STATE = { PASSED: 'PASSED', CURRENT: 'CURRENT', LATER: 'LATER' } as const
 export type MilestoneState = (typeof MILESTONE_STATE)[keyof typeof MILESTONE_STATE]
@@ -56,7 +68,8 @@ export type DayState = (typeof DAY_STATE)[keyof typeof DAY_STATE]
 export const SESSION_STATE = { DONE: 'DONE', STARTED: 'STARTED', MISSED: 'MISSED', OPEN: 'OPEN' } as const
 export type SessionState = (typeof SESSION_STATE)[keyof typeof SESSION_STATE]
 
-export const REWARD_POINTS = { STEP: 20, MILESTONE: 50 } as const
+/** A stage pays once for its sessions and once for its test. */
+export const REWARD_POINTS = { STAGE_SESSIONS: 10, STAGE_TEST: 10, MILESTONE: 50 } as const
 
 export const BAND = { MIN: 1, MAX: 9, STEP: 0.5 } as const
 
@@ -66,6 +79,34 @@ export const BLOCKS_PER_SESSION: Record<Pace, number> = { LIGHT: 1, NORMAL: 2, F
 export const DAYS_PER_WEEK = 7
 export const STUDY_DAYS = { MIN: 3, MAX: DAYS_PER_WEEK } as const
 export const WEEKS_PER_STEP = 2
+
+export const NEW_SESSIONS_PER_WEEK = 5
+/** Places in the stage of the sessions without new questions, by the number of study days. */
+export const REVIEW_PLACES: Record<number, readonly number[]> = { 6: [6], 7: [4, 7, 11] }
+
+/** Learning bands below `foundationBelow` get the fixed split, from `fullFrom` on every move counts. */
+export const SPLIT_LEVELS = { foundationBelow: 5, fullFrom: 6.5 } as const
+export const SPLIT_MOVES = { minGap: 0.5, gapDivisor: 5, shareDivisor: 4, gradualMax: 1 } as const
+
+/** Part 2 sessions hold a cue card and `part3` questions of it. */
+export type SessionSize = { part1: number; part2: { part3: number }; part3: number }
+export const SESSION_SIZES: Record<Pace, SessionSize> = {
+  LIGHT: { part1: 3, part2: { part3: 0 }, part3: 2 },
+  NORMAL: { part1: 4, part2: { part3: 1 }, part3: 3 },
+  FAST: { part1: 5, part2: { part3: 2 }, part3: 4 }
+}
+/** The page shows the first questions. More are looked up, because a hidden one is left out. */
+export const REVIEW_ON_PAGE = { shown: 3, candidates: 20 } as const
+
+export const REVIEW_SIZES: Record<Pace, { questions: number; cueCards: number }> = {
+  LIGHT: { questions: 3, cueCards: 0 },
+  NORMAL: { questions: 4, cueCards: 1 },
+  FAST: { questions: 4, cueCards: 1 }
+}
+
+export const THEMES_PER_STAGE = 3
+
+export const STAGE_SCORE = { testShare: 0.3, minQuestions: 2 } as const
 
 // Speaking hours to gain half a band, by the band it starts from (docs/specs/learning-path/requirements.md, 2.2.4)
 export const HOURS_PER_HALF_BAND = [
@@ -78,7 +119,6 @@ export const MILESTONE_MIN_WEEKS = 4
 export const EXAM_MONTH_DAYS = 30
 
 export const RECENT_ANSWERS = 10
-export const FOCUS_WEEKS_MAX = 2
 export const BAND_GAP_TO_SUGGEST = 1
 
 // The answers that are enough to estimate a level without the placement test, in the order they are asked
@@ -90,16 +130,10 @@ export const SILENT_TESTS_MAX = 3
 export const NEWS_MAX = 10
 export const PROGRESS_WEEKS = 12
 
-export const MOCK_TYPE_BY_PART: Record<PartKind, MockTestKind> = {
-  1: MOCK_TEST_TYPE.MOCK_PART_1,
-  2: MOCK_TEST_TYPE.MOCK_PART_2,
-  3: MOCK_TEST_TYPE.MOCK_PART_3
-}
-
 export const LEARNING_PATH_MESSAGES = {
   SURVEY_FIRST: 'Answer the survey before taking a test',
   NO_TEST_OPEN: 'No free test is open for you now',
-  TASK_NOT_FOUND: 'This task is not in your current week',
-  TASK_NOT_VOCABULARY: 'Only a vocabulary task can be marked as done',
+  SESSION_NOT_OPEN: 'This session is not open',
+  SESSION_NEEDS_ANSWERS: 'This session ends when its questions are answered',
   CHANGED_MEANWHILE: 'Your learning path has just changed, try again'
 } as const

@@ -8,6 +8,7 @@ const KEY = {
   mockCharge: 'credit_log.session_deduct',
   mockRefund: 'credit_log.session_refund',
   stepReward: 'credit_log.step_reward',
+  miniTestReward: 'credit_log.mini_test_reward',
   milestoneReward: 'credit_log.milestone_reward'
 } as const
 
@@ -50,8 +51,14 @@ export const LEDGER_NOTE = {
   }),
 
   stepReward: (step: number): LedgerNote => ({
-    description: `Hoàn thành chặng ${step} của lộ trình`,
+    description: `Học xong các buổi của chặng ${step}`,
     descriptionKey: KEY.stepReward,
+    descriptionMetadata: { step }
+  }),
+
+  miniTestReward: (step: number): LedgerNote => ({
+    description: `Hoàn thành Mini test của chặng ${step}`,
+    descriptionKey: KEY.miniTestReward,
     descriptionMetadata: { step }
   }),
 

@@ -41,23 +41,23 @@ Short names: `LP` = `src/modules/learning-path`, `T` = `tests/integration` (BE);
 
 ### 5. Backend: pure rules in `LP/rules/`
 
-- [ ] 5.1. `split.util.ts`: three levels, moves, limits, order of the parts (AC8, AC9, AC13). `test`: next to the file, against every row of `schedules.md` and all part scores from 4.0 to 8.0
-- [ ] 5.2. `plan.util.ts`: review places, Mini test last, at most 5 sessions with new questions in every week (AC7). `test`: next to the file
-- [ ] 5.3. `score.util.ts`: practice, test, 70/30, part and criterion scores, focus; replaces the pick of `focus.util.ts` (AC10, AC11). `test`: next to the file
-- [ ] 5.4. `theme.util.ts`: next themes, at most 3, rounds, needs of a stage; equals the numbers of `content` (AC4, AC5). `test`: next to the file
-- [ ] 5.5. `content-choice.util.ts`: questions instead of units, for the three kinds of session (AC12 to AC14, Q1). `test`: next to the file
-- [ ] 5.6. `review.util.ts`: list, order, not from today (AC52). `test`: next to the file
+- [x] 5.1. `split.util.ts`: three levels, moves, limits, order of the parts (AC8, AC9, AC13). `test`: next to the file, against every row of `schedules.md` and all part scores from 4.0 to 8.0
+- [x] 5.2. `plan.util.ts`: review places, Mini test last, at most 5 sessions with new questions in every week (AC7). `test`: next to the file
+- [x] 5.3. `score.util.ts`: practice, test, 70/30, part and criterion scores, focus; replaces the pick of `focus.util.ts` (AC10, AC11). `test`: next to the file
+- [x] 5.4. `theme.util.ts`: next themes, at most 3, rounds, needs of a stage; equals the numbers of `content` (AC4, AC5). `test`: next to the file
+- [x] 5.5. `content-choice.util.ts`: questions instead of units, for the three kinds of session (AC12 to AC14, Q1). `test`: next to the file
+- [x] 5.6. `review.util.ts`: list, order, not from today (AC52). `test`: next to the file
 
 ### 6. Backend: services
 
-- [ ] 6.1. `practice`: `listLatestAnswers(userId, { before? })` and `listByTest` in `learner-result.service.ts`, `attempt.repository.ts` (design 2.5.3). `test`: `T/practice/learner-result.test.ts`
-- [ ] 6.2. `content`: `findPracticeLinks`; `assessment`: `findLimitations` (AC52). `test`: `T/content/catalog.test.ts`, `T/practice/learner-result.test.ts`
-- [ ] 6.3. `learning-path.model.ts`, `learning-week.model.ts`, new `learning-stage.model.ts` with repository (design 2.2). `test`: `T/learning-path/persistence.test.ts`
-- [ ] 6.4. `stage-builder.service.ts`: level, split, plan and themes of a new stage (AC4 to AC11, AC20). `test`: `T/learning-path/stage.test.ts`
-- [ ] 6.5. `week-planner.service.ts`, `progress.util.ts`, `week.util.ts`: open a session, match answers, open the next one, new week, moved sessions, missed days, hidden question (AC13 to AC19, AC21, AC30, AC44). `test`: `T/learning-path/sync.test.ts`
-- [ ] 6.6. `path-sync.service.ts`: end of a stage, `learning_stages`, reward with its own ledger ids, two requests at once (AC24, AC41, AC45). Until part 3 the Mini test can only be skipped. `test`: `T/learning-path/stage.test.ts`, `T/billing/wallet.test.ts`
-- [ ] 6.7. Conversion of a v1 path at the first sync (AC43, design 6.1). `test`: `T/learning-path/conversion.test.ts`, with documents as v1 writes them
-- [ ] 6.8. DTO, mapper, routes `session/:id/finish` and `review`; `task/:id/complete` removed; diary still reads old weeks (AC16, AC17, AC42, AC43, AC49, AC52, AC53). `test`: `T/learning-path/api.test.ts`, `history.test.ts`
+- [x] 6.1. `practice`: `listLatestAnswers(userId, { before? })` and `listByTest` in `learner-result.service.ts`, `attempt.repository.ts` (design 2.5.3). `test`: `T/practice/learner-result.test.ts`
+- [x] 6.2. `content`: `findPracticeLinks`; `assessment`: `findLimitations` (AC52). `test`: `T/content/catalog.test.ts`, `T/practice/learner-result.test.ts`
+- [x] 6.3. `learning-path.model.ts`, `learning-week.model.ts`, new `learning-stage.model.ts` with repository (design 2.2). `test`: `T/learning-path/persistence.test.ts`
+- [x] 6.4. `rules/stage.util.ts`: level, split, plan and themes of a new stage, and the end of one (AC4 to AC11, AC20). `test`: next to the file, `T/learning-path/stage.test.ts`
+- [x] 6.5. `week-planner.service.ts`, `progress.util.ts`, `week.util.ts`: open a session, match answers, open the next one, new week, moved sessions, missed days, hidden question (AC13 to AC19, AC21, AC30, AC44). `test`: `T/learning-path/sync.test.ts`
+- [x] 6.6. `path-sync.service.ts`: end of a stage, `learning_stages`, reward with its own ledger ids, two requests at once (AC24, AC41, AC45). Until part 3 the Mini test can only be skipped. `test`: `T/learning-path/stage.test.ts`, `T/billing/wallet.test.ts`
+- [x] 6.7. Conversion of a v1 path at the first sync (AC43, design 6.1). `test`: `T/learning-path/conversion.test.ts`, with documents as v1 writes them
+- [x] 6.8. DTO, mapper, routes `session/:id/finish` and `review`; `task/:id/complete` removed; diary still reads old weeks (AC16, AC17, AC42, AC43, AC49, AC52, AC53). `test`: `T/learning-path/api.test.ts`, `history.test.ts`
 
 ### 7. Frontend
 
