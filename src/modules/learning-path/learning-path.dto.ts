@@ -2,6 +2,7 @@ import type { Criterion, LevelTestKind, MockTestKind } from '~/modules/practice/
 import type { PartKind, ThemeRefDto } from '~/modules/content/public'
 import type {
   DayState,
+  Encouragement,
   LevelSource,
   MilestoneState,
   NewsType,
@@ -13,7 +14,15 @@ import type {
   TestState,
   WeekKind
 } from './learning-path.constants'
-import type { Criteria, Goal, PassedMilestone, Schedule, StageFocus, TaskResult } from './learning-path.type'
+import type {
+  Criteria,
+  Goal,
+  PassedMilestone,
+  Schedule,
+  StageFocus,
+  StageReport,
+  TaskResult
+} from './learning-path.type'
 import type { RoadStop } from './rules/road.util'
 
 export type PathQuestionDto = {
@@ -53,6 +62,8 @@ export type PathSessionDto = {
   minutes: number
   points: number
   tasks: PathTaskDto[]
+  /** Only for the Mini test that is open now */
+  test: SessionTestDto | null
 }
 
 /** A learned question that is worth repeating. */
@@ -73,6 +84,8 @@ export type PathStepDto = {
   focus: StageFocus
   rewards: { sessions: number; test: number }
   stops: PathStopDto[]
+  /** The test of the stage before, when it has a report */
+  lastTestId: string | null
 }
 
 export type PathLevelDto = {
@@ -82,7 +95,20 @@ export type PathLevelDto = {
   from: number | null
   to: number | null
   criteria: Criteria | null
+  /** The highest band of a placement or milestone test: the learner cannot go below it */
+  measured: number | null
+  /** The practice average with one decimal */
+  practice: number | null
 }
+
+/** The Mini test, or in the last 30 days before the exam a full mock test in its place. */
+export type SessionTestDto = {
+  state: TestState
+  mockTestId: string | null
+  mock: { type: MockTestKind; points: number } | null
+}
+
+export type StageReportDto = StageReport & { stage: number; themes: ThemeRefDto[] }
 
 export type PathWeekDto = {
   startDate: string
@@ -102,7 +128,8 @@ export type LearningPathDto = {
   level: PathLevelDto | null
   levelHint: { suggested: number } | null
   starter: { parts: { part: PartKind; done: boolean }[] } | null
-  test: { kind: LevelTestKind; state: TestState; mockTestId: string | null } | null
+  /** The placement or milestone test, with its price */
+  test: { kind: LevelTestKind; state: TestState; mockTestId: string | null; points: number } | null
   session: PathSessionDto | null
   week: PathWeekDto | null
   /** The stage. Null in the starter phase */
@@ -111,6 +138,7 @@ export type LearningPathDto = {
   review: ReviewItemDto[]
   /** One question of the last session of today that is worth repeating */
   repeat: ReviewItemDto | null
+  encouragement: Encouragement | null
   journey: { milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[] } | null
   tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }[]
@@ -136,7 +164,7 @@ export type ProgressWeekDto = {
 
 export type ProgressDto = {
   tests: { id: string; kind: LevelTestKind; overall: number; at: Date }[]
-  /** The average of the last 10 scored answers */
+  /** The practice average by criterion, from the same questions as the one of the path page */
   recent: { answers: number; criteria: Criteria } | null
   weeks: ProgressWeekDto[]
 }

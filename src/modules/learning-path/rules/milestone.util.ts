@@ -12,7 +12,6 @@ import { addWeeks } from './day.util'
 import { practiceAverage } from './score.util'
 
 const FIRST_STAGE = 1
-const ROUNDING = 1e-9
 
 export const minutesPerSession = (pace: Pace): number => BLOCKS_PER_SESSION[pace] * BLOCK_MINUTES
 
@@ -52,17 +51,24 @@ export const bandsBeforeExam = ({ milestones, current }: PlannedPath, exam: Goal
 const opensEarly = ({ current, step, lastTestStep }: PathState, latest: ScoredAnswerDto[]): boolean => {
   if (!current || !step || step.number <= (lastTestStep ?? FIRST_STAGE)) return false
   const { average, isReliable } = practiceAverage(latest, step.scoresFrom)
-  return isReliable && average! >= current.band - ROUNDING
+  return isReliable && average! >= current.band
 }
 
-/** An open test stays open until it is taken: there is no deadline. */
-export const isMilestoneTestOpen = (path: PathState, latest: ScoredAnswerDto[], today: string): boolean => {
+/**
+ * The first test of a milestone, and one after each finished stage, are free. Another one in the same stage is paid
+ * (AC27, AC28). An open test stays open until it is taken: there is no deadline.
+ */
+export const milestoneOffer = (
+  path: PathState,
+  latest: ScoredAnswerDto[],
+  today: string
+): { isPaid: boolean } | null => {
   const { current, milestones, studyDays, pace, step } = path
   const plan = milestones.find(({ band, passedAt }) => band === current?.band && !passedAt)
-  if (!current || current.isMaintenance || !plan) return false
-  if (current.triedInStep !== null) return step !== null && step.number > current.triedInStep
+  if (!current || current.isMaintenance || !step || !plan) return null
+  if (current.triedInStep !== null) return { isPaid: step.number <= current.triedInStep }
 
   const minutesNeeded = Math.ceil((plan.weeks * studyDays.length) / 2) * minutesPerSession(pace)
   const isDue = today >= addWeeks(current.startedAt, plan.weeks - 1) && current.minutesDone >= minutesNeeded
-  return isDue || opensEarly(path, latest)
+  return isDue || opensEarly(path, latest) ? { isPaid: false } : null
 }

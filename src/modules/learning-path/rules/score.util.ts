@@ -67,15 +67,25 @@ export const mostGrown = (practice: Criteria, test: Criteria): Criterion | null 
   return riseOf(best) > 0 ? best : null
 }
 
+const ROUNDING = 1e-9
+
+/** One decimal, never rounded up: 5.46 must not look like a reached 5.5. */
+const downToTenth = (value: number): number => Math.floor(value * 10 + ROUNDING) / 10
+
+/** The answers behind the practice average: one for each question since the stage before began. */
+export const recentAnswers = <T extends ScoredAnswerDto>(latest: T[], since: Date | null): T[] =>
+  since ? latest.filter((answer) => answer.submittedAt >= since) : latest
+
 /**
- * The practice average: of the part scores from the newest score of each question. `isReliable` when every part has
- * enough questions, which is what opens a milestone test early (AC27, AC36).
+ * The practice average that the page shows: of the part scores from the newest score of each question. `isReliable`
+ * when every part has enough questions, which is what opens a milestone test early (AC27, AC36).
  */
 export const practiceAverage = (latest: ScoredAnswerDto[], since: Date) => {
-  const recent = latest.filter((answer) => answer.submittedAt >= since)
+  const recent = recentAnswers(latest, since)
   const scores = partScores(criteriaByPart(recent))
+  const average = averageOf(PARTS.map((part) => scores[part]))
   return {
-    average: averageOf(PARTS.map((part) => scores[part])),
+    average: average === null ? null : downToTenth(average),
     isReliable: PARTS.every(
       (part) => recent.filter((answer) => answer.part === part).length >= STAGE_SCORE.minQuestions
     )

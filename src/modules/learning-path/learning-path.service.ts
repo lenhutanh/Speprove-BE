@@ -1,12 +1,10 @@
 import { inject, singleton } from 'tsyringe'
-import { TOKENS } from '~/core/di/di.constants'
 import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Page, pageMeta } from '~/core/persistence/list'
-import type { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import { AccountService } from '~/modules/account/public'
 import { PricingService } from '~/modules/billing/public'
-import { LearnerResultService, LevelTestService } from '~/modules/practice/public'
+import { LearnerResultService } from '~/modules/practice/public'
 import {
   HOURS_PER_HALF_BAND,
   LEARNING_PATH_MESSAGES,
@@ -16,18 +14,17 @@ import {
   SESSION_KIND,
   STUDY_DAYS
 } from './learning-path.constants'
-import type { LearningPathDto, PaceOptionDto, ReviewItemDto, StartedTestDto } from './learning-path.dto'
+import type { LearningPathDto, PaceOptionDto, ReviewItemDto, StageReportDto } from './learning-path.dto'
 import { LearningPathMapper } from './learning-path.mapper'
-import type { ILearningPathRepository } from './learning-path.repository.interface'
+import type { ILearningStageRepository } from './learning-stage.repository.interface'
 import type { PaceOptionsQueryType, ReviewQueryType, SaveGoalBodyType, Schedule } from './learning-path.type'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
 import { PathReviewService } from './path-review.service'
 import { PathSyncService, SyncedPath, SyncRequest } from './path-sync.service'
-import { testToOffer } from './rules/level-test.util'
 import { listMilestones, minutesPerSession, weeksToGainHalfBand } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
 import { repeatOfToday } from './rules/review.util'
-import { newId, toPathPrices } from './rules/task.util'
+import { toPathPrices } from './rules/task.util'
 import { creditsPerWeek } from './rules/theme.util'
 
 const STUDY_DAY_COUNTS = Array.from(
@@ -38,16 +35,14 @@ const STUDY_DAY_COUNTS = Array.from(
 @singleton()
 export class LearningPathService {
   constructor(
-    @inject(LEARNING_PATH_TOKENS.ILearningPathRepository) private readonly pathRepository: ILearningPathRepository,
     @inject(LEARNING_PATH_TOKENS.ILearningWeekRepository) private readonly weekRepository: ILearningWeekRepository,
-    @inject(TOKENS.ITransactionRunner) private readonly transactionRunner: ITransactionRunner,
+    @inject(LEARNING_PATH_TOKENS.ILearningStageRepository) private readonly stageRepository: ILearningStageRepository,
     private readonly pathSyncService: PathSyncService,
     private readonly pathReviewService: PathReviewService,
     private readonly learningPathMapper: LearningPathMapper,
     private readonly accountService: AccountService,
     private readonly pricingService: PricingService,
-    private readonly learnerResultService: LearnerResultService,
-    private readonly levelTestService: LevelTestService
+    private readonly learnerResultService: LearnerResultService
   ) {}
 
   public async getMine(userId: string): Promise<LearningPathDto> {
@@ -78,6 +73,14 @@ export class LearningPathService {
     return { data: await this.pathReviewService.describe(shown), meta: pageMeta(page, limit, items.length) }
   }
 
+  /** The report of the stage that this test closed. It can be asked right after the test, so the path is read first. */
+  public async getReport(userId: string, testId: string): Promise<StageReportDto> {
+    await this.pathSyncService.sync(userId)
+    const stage = await this.stageRepository.findOne({ userId, testId })
+    if (!stage?.report) throw new AppError(ERROR_CODES.NOT_FOUND, LEARNING_PATH_MESSAGES.NO_REPORT)
+    return { stage: stage.number, themes: stage.themes, ...stage.report }
+  }
+
   public async getPaceOptions({ from, target }: PaceOptionsQueryType): Promise<PaceOptionDto[]> {
     const prices = toPathPrices(await this.pricingService.getList())
     const startBand = from ?? HOURS_PER_HALF_BAND[0].upTo
@@ -102,35 +105,6 @@ export class LearningPathService {
     }))
   }
 
-  public async startTest(userId: string): Promise<StartedTestDto> {
-    const synced = await this.pathSyncService.sync(userId)
-    if (!synced) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SURVEY_FIRST)
-    if (synced.path.activeTestId) return { mockTestId: synced.path.activeTestId }
-
-    const mockTestId = await this.openTest(userId, synced)
-    if (mockTestId) return { mockTestId }
-
-    const activeTestId = (await this.pathSyncService.sync(userId))?.path.activeTestId
-    if (!activeTestId) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.CHANGED_MEANWHILE)
-    return { mockTestId: activeTestId }
-  }
-
-  /** Returns null when another request changed the path first: nothing is created then. */
-  private async openTest(userId: string, synced: SyncedPath): Promise<string | null> {
-    const { id, revision } = synced
-    const kind = testToOffer(synced)
-    if (!kind) throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.NO_TEST_OPEN)
-
-    const practicedUnits = await this.learnerResultService.getPracticedUnits(userId)
-    const draft = await this.levelTestService.draft(userId, kind, [...practicedUnits.keys()])
-    return await this.transactionRunner.run(async () => {
-      const activeTestId = newId()
-      if (!(await this.pathRepository.saveIfCurrent(id, revision, { activeTestId }))) return null
-      await this.levelTestService.create({ ...draft, _id: activeTestId })
-      return activeTestId
-    })
-  }
-
   private async syncAndMap(userId: string, request?: SyncRequest): Promise<LearningPathDto> {
     const [synced, rules] = await Promise.all([
       this.pathSyncService.sync(userId, request),
@@ -140,12 +114,23 @@ export class LearningPathService {
       const { balance } = await this.accountService.getGoal(userId)
       return this.learningPathMapper.toSurveyResponse(balance)
     }
-    const [doneInStep, beingScored, suggestions] = await Promise.all([
+    const [doneInStep, beingScored, lastTestId, suggestions] = await Promise.all([
       this.weekRepository.findDoneSessions(userId, synced.path.step?.sessionsDone ?? 0),
       this.learnerResultService.listQuestionsBeingScored(userId),
+      this.findLastReport(userId, synced),
       this.getSuggestions(synced)
     ])
-    return this.learningPathMapper.toResponse(synced, { doneInStep, beingScored, ...suggestions }, toPathPrices(rules))
+    return this.learningPathMapper.toResponse(
+      synced,
+      { doneInStep, beingScored, lastTestId, ...suggestions },
+      toPathPrices(rules)
+    )
+  }
+
+  private async findLastReport(userId: string, { path: { step } }: SyncedPath): Promise<string | null> {
+    if (!step || step.number === 1) return null
+    const last = await this.stageRepository.findOne({ userId, number: step.number - 1 })
+    return last?.report ? last.testId : null
   }
 
   private async getSuggestions({ path, week, latest, today }: SyncedPath) {

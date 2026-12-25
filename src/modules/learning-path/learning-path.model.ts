@@ -102,6 +102,7 @@ const learningPathSchema = createBaseSchema({
   paidTryLeft: { type: Boolean, default: false },
   lastTestStep: { type: Number, default: null },
   activeTestId: { type: ObjectId, ref: 'MockTest', default: null },
+  activeTestPaid: { type: Boolean, default: false },
   lastTest: { type: lastTestSchema, default: null },
   placementDone: { type: Boolean, default: false },
   silentTests: { type: Number, default: 0 },

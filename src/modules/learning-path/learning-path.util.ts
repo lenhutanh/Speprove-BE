@@ -21,6 +21,7 @@ export const toPathState = (entity: Entity<LearningPathType>): PathState => ({
   paidTryLeft: entity.paidTryLeft ?? false,
   lastTestStep: entity.lastTestStep ?? null,
   activeTestId: entity.activeTestId,
+  activeTestPaid: entity.activeTestPaid ?? false,
   lastTest: entity.lastTest,
   placementDone: entity.placementDone,
   silentTests: entity.silentTests,

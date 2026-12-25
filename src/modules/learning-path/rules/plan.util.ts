@@ -1,6 +1,6 @@
 import type { PartKind } from '~/modules/content/public'
 import { REVIEW_PLACES, SESSION_KIND, SessionKind } from '../learning-path.constants'
-import type { PartCounts } from '../learning-path.type'
+import type { PartCounts, PathStep } from '../learning-path.type'
 import { orderParts } from './split.util'
 
 const KIND_OF_PART: Record<PartKind, SessionKind> = {
@@ -17,6 +17,8 @@ const NEW_KINDS: readonly SessionKind[] = [
 ]
 
 export const hasNewQuestions = (kind: SessionKind): boolean => NEW_KINDS.includes(kind)
+
+export const hasMiniTest = ({ plan }: Pick<PathStep, 'plan'>): boolean => plan.includes(SESSION_KIND.MINI_TEST)
 
 export const kindsOf = (counts: PartCounts): SessionKind[] => orderParts(counts).map((part) => KIND_OF_PART[part])
 

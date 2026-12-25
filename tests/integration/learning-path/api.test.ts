@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '~/main/app'
+import { LearningPath } from '~/modules/learning-path/learning-path.model'
 import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
@@ -19,7 +20,8 @@ describe('learning path API', () => {
       get: (path: string) => request(app).get(`${BASE}${path}`).set('Authorization', authorization),
       put: (path: string, body?: object) =>
         request(app).put(`${BASE}${path}`).set('Authorization', authorization).send(body),
-      post: (path: string) => request(app).post(`${BASE}${path}`).set('Authorization', authorization)
+      post: (path: string, body?: object) =>
+        request(app).post(`${BASE}${path}`).set('Authorization', authorization).send(body)
     }
   }
 
@@ -37,7 +39,7 @@ describe('learning path API', () => {
   })
 
   it('[AC32] answers 401 without a session', async () => {
-    for (const path of ['/me', '/pace-options', '/progress', '/week', '/review']) {
+    for (const path of ['/me', '/pace-options', '/progress', '/week', '/review', `/report/${oid()}`]) {
       expect((await request(app).get(BASE + path)).status).toBe(401)
     }
     expect((await request(app).put(`${BASE}/goal`).send(GOAL)).status).toBe(401)
@@ -121,6 +123,35 @@ describe('learning path API', () => {
     const first = await learner.post('/test')
     expect(first.body.data).toEqual({ mockTestId: expect.any(String) })
     expect((await learner.post('/test')).body.data).toEqual(first.body.data)
+    expect((await learner.post('/test', { kind: 'placement', acceptedPoints: 0 })).body.data).toEqual(first.body.data)
+    expect((await learner.post('/test', { kind: 'mini' })).status).toBe(409)
+    expect((await learner.post('/test', { kind: 'full_test' })).status).toBe(422)
+    expect((await learner.post('/test', { acceptedPoints: -1 })).status).toBe(422)
+  })
+
+  it('[learning-path-v2 AC25] answers 404 for a test without a report', async () => {
+    const learner = as(await newLearner())
+    expect((await learner.get(`/report/${oid()}`)).status).toBe(404)
+    expect((await learner.get('/report/nothing')).status).toBe(422)
+  })
+
+  it('[learning-path-v2 AC34, AC36] refuses a band below the measured one and shows the practice average', async () => {
+    const userId = await newLearner()
+    const learner = as(userId)
+    await learner.put('/goal', GOAL)
+    await LearningPath.updateOne({ userId }, { $set: { measuredBand: 5 } })
+    const refused = await learner.put('/goal', { ...GOAL, speakingBand: 4.5 })
+    expect(refused.status).toBe(422)
+    expect(refused.body).toMatchObject({ errorCode: 'REQ_001', errors: { speakingBand: expect.any(String) } })
+
+    for (const [part, overall] of [5, 5.5, 5].entries()) {
+      const band = { overall, fluency: overall, pronunciation: overall, lexical: overall, grammar: overall }
+      await addAnswer(userId, new Date(), { part: part + 1, summary: band })
+    }
+    expect((await learner.get('/me')).body.data).toMatchObject({
+      level: { overall: 5, measured: 5, practice: 5.1 },
+      encouragement: null
+    })
   })
 
   it('[AC30, AC50] answers the progress and a page of weeks of the caller', async () => {

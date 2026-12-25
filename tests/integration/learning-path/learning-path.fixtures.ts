@@ -2,8 +2,9 @@ import { container } from 'tsyringe'
 import { vi } from 'vitest'
 import { vietnamDate } from '~/core/utils/period.util'
 import { addDays } from '~/modules/learning-path/rules/day.util'
-import type { SaveGoalBodyType } from '~/modules/learning-path/learning-path.type'
+import type { SaveGoalBodyType, StartTestBodyType } from '~/modules/learning-path/learning-path.type'
 import { LearningPathService } from '~/modules/learning-path/learning-path.service'
+import { PathTestService } from '~/modules/learning-path/path-test.service'
 import type { LearningPathDto, PathTaskDto } from '~/modules/learning-path/learning-path.dto'
 import { Account } from '~/modules/account/account.model'
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
@@ -15,6 +16,9 @@ export const MONDAY = '2026-12-21'
 export const GOAL: SaveGoalBodyType = { targetBand: 6.5, examDate: null, studyDays: [1, 3, 5], pace: 'NORMAL' }
 
 export const paths = () => container.resolve(LearningPathService)
+type Start = Partial<StartTestBodyType>
+export const startTest = (userId: string, body: Start = {}) =>
+  container.resolve(PathTestService).start(userId, { acceptedPoints: 0, ...body })
 export const newLearner = async (balance = 100) => String((await createAccount(balance))._id)
 
 export const save = (userId: string, overrides: Partial<SaveGoalBodyType> = {}) =>
@@ -60,7 +64,7 @@ export const finishTest = async (mockTestId: string, status: 'COMPLETED' | 'FAIL
   await MockTest.updateOne({ _id: mockTestId }, { $set: { status, finishedAt: new Date(), ...(result && { result }) } })
 }
 
-export const answerTest = async (userId: string, mockTestId: string, wordless: number) => {
+export const answerTest = async (userId: string, mockTestId: string, wordless: number, summary: object = {}) => {
   const { items } = (await MockTest.findById(mockTestId).lean())!
   for (const [index, { part, questionId }] of items.entries()) {
     minutesLater(1)
@@ -70,9 +74,19 @@ export const answerTest = async (userId: string, mockTestId: string, wordless: n
       mockTestId,
       order: index,
       kind: 'LEVEL_TEST',
-      summary: { transcriptPreview: index < wordless ? '' : 'I do' }
+      summary: { ...summary, transcriptPreview: index < wordless ? '' : 'I do' }
     })
   }
+}
+
+/** Goes on to the last session of the stage: the Mini test. */
+export const reachMiniTest = async (userId: string, summary: object = {}): Promise<LearningPathDto> => {
+  let path = await paths().getMine(userId)
+  while (path.session?.kind !== 'MINI_TEST') {
+    if (!path.session) travelTo(addDays(path.week!.endDate, 1))
+    path = path.session ? await finishSession(userId, summary) : await paths().getMine(userId)
+  }
+  return path
 }
 
 /** Finishes sessions, going on in the next week when one is over, until the next stage begins. */

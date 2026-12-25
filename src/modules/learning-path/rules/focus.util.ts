@@ -1,6 +1,6 @@
 import { CRITERIA, roundToHalf, ScoredAnswerDto } from '~/modules/practice/public'
-import { BAND_GAP_TO_SUGGEST, LEVEL_SOURCE, RECENT_ANSWERS } from '../learning-path.constants'
-import type { Criteria, Level } from '../learning-path.type'
+import { BAND_GAP_TO_SUGGEST, LEVEL_SOURCE, RECENT_ANSWERS, TEST_OUTCOME } from '../learning-path.constants'
+import type { Criteria, PathState } from '../learning-path.type'
 
 export const averageOf = (values: (number | null)[]): number | null => {
   const known = values.filter((value): value is number => value !== null)
@@ -15,11 +15,21 @@ export const averageCriteria = (answers: ScoredAnswerDto[]): Criteria =>
     CRITERIA.map((criterion) => [criterion, averageOf(answers.map((answer) => answer.summary[criterion]))])
   ) as Criteria
 
-/** A band the learner entered is checked against their answers. The learner decides, the level never changes here. */
-export const suggestBand = (level: Level | null, latest: ScoredAnswerDto[]): number | null => {
+type Bands = Pick<PathState, 'level' | 'measuredBand' | 'lastTest'>
+
+/**
+ * A band the learner entered is checked against a later test, or else against their answers. The learner decides, the
+ * level never changes here. No suggestion is below the measured band (AC35).
+ */
+export const suggestBand = (path: Bands, latest: ScoredAnswerDto[]): number | null => {
+  const { level, measuredBand, lastTest } = path
   if (level?.source !== LEVEL_SOURCE.ENTERED) return null
+  const isTested = lastTest?.outcome === TEST_OUTCOME.COUNTED && lastTest.at >= level.at
+  if (isTested && measuredBand !== null && measuredBand < level.overall) return measuredBand
+
   const since = latest.filter((answer) => answer.submittedAt >= level.at)
   const average = since.length >= RECENT_ANSWERS ? averageBand(since.slice(0, RECENT_ANSWERS)) : null
   if (average === null || Math.abs(average - level.overall) < BAND_GAP_TO_SUGGEST) return null
-  return roundToHalf(average)
+  const suggested = Math.max(roundToHalf(average), measuredBand ?? 0)
+  return suggested === level.overall ? null : suggested
 }

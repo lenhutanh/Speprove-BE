@@ -172,8 +172,12 @@ describe('stages of the path', () => {
         first.tasks.map((task) => String(task.questionId))
       )
 
+      const asked = path.session!.tasks.map((task) => task.question!.id)
+      const other = harness.units[0].questions
+        .concat(harness.units[1].questions, harness.units[2].questions)
+        .find(({ questionId }) => !asked.includes(questionId))!
       await addAnswer(userId, new Date(), {
-        questionId: harness.units[0].questions[0].questionId,
+        questionId: other.questionId,
         summary: { overall: 3 }
       })
       travelTo('2026-12-27')

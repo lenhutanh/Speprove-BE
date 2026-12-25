@@ -89,10 +89,11 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 ## Deducting credits
 
-| When                        | Where                    | Cost                                                                         |
-| :-------------------------- | :----------------------- | :--------------------------------------------------------------------------- |
-| Creating a practice attempt | `AttemptService.submit`  | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10)        |
-| Creating a mock test        | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100) |
+| When                                           | Where                    | Cost                                                                                   |
+| :--------------------------------------------- | :----------------------- | :------------------------------------------------------------------------------------- |
+| Creating a practice attempt                    | `AttemptService.submit`  | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10)                  |
+| Creating a mock test                           | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100)           |
+| A milestone test taken again in the same stage | `PathTestService.start`  | The `MOCK` rule of the whole test; `descriptionKey` `credit_log.milestone_test_deduct` |
 
 - The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
 - Attempts inside a mock test are **not** charged again, since the test was already charged.
@@ -112,16 +113,17 @@ A refund happens automatically, in the same transaction that marks a practice at
 
 The learning path gives credit back. A reward is a `plus` row with `refType: reward`, written by `WalletService.grant` in the transaction that saves the path.
 
-| Reward                                                 | Credit | `refId`         | `descriptionKey`              |
-| :----------------------------------------------------- | :----- | :-------------- | :---------------------------- |
-| The last session with new questions of a stage is done | 10     | id of the stage | `credit_log.step_reward`      |
-| A milestone test reaches a band not rewarded before    | 50     | id of the test  | `credit_log.milestone_reward` |
+| Reward                                                     | Credit                        | `refId`                     | `descriptionKey`              |
+| :--------------------------------------------------------- | :---------------------------- | :-------------------------- | :---------------------------- |
+| The last session with new questions of a stage is done     | 10                            | id of the stage             | `credit_log.step_reward`      |
+| The Mini test of a stage, or the test that takes its place | 10                            | `testRewardId` of the stage | `credit_log.mini_test_reward` |
+| A milestone test reaches bands not rewarded before         | 50 for each band, at most 100 | id of the test              | `credit_log.milestone_reward` |
 
 - Two requests at the same time give one reward: the path is saved under a revision check first, and the unique ledger index is the second guard.
 - Every session with new questions holds scored answers, so a reward always needs answers the learner paid for.
 - A stage that was started in the first version of the path has no Mini test. It pays 20 at once, with its last session.
-- A milestone test that passes several bands at once pays once. A band is paid once per learner, also after the level went down and up again.
-- A placement test and a milestone test are free: no charge, and no refund row when their scoring fails.
+- A milestone test that passes several bands at once writes one row. A band is paid once per learner, also after the level went down and up again; a band above the limit of 100 counts as paid.
+- Placement test, Mini test and the first milestone test of a stage are free. A paid milestone test is charged in the transaction that creates it, and only at the price the learner accepted (`acceptedPoints`, else `409`). It is never refunded because it cannot be lost: a failed answer is recorded again, and a test that ran out of time or had no words can be taken again without paying (`paidTryLeft`).
 
 ## Packages
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Pace } from '../learning-path.constants'
 import type { CurrentMilestone, PathState } from '../learning-path.type'
-import { bandsBeforeExam, isMilestoneTestOpen, listMilestones, weeksToGainHalfBand } from './milestone.util'
+import { bandsBeforeExam, milestoneOffer, listMilestones, weeksToGainHalfBand } from './milestone.util'
 import { answer, MON_WED_FRI, NOW, pathOf, stepOf } from '../../../../tests/support/learning-path'
 
 const TODAY = '2026-12-21'
@@ -57,36 +57,36 @@ describe('milestones', () => {
 
 describe('opening of the milestone test', () => {
   // 10 weeks of 3 sessions of 30 minutes: half of the study time is 450 minutes
+  const FREE = { isPaid: false }
   const inMilestone = (changes: Partial<CurrentMilestone> = {}) =>
     pathOf({
       phase: 'ACTIVE',
       milestones: listMilestones(5, 6.5, MON_WED_FRI),
-      current: { ...current(), minutesDone: 450, ...changes }
+      current: { ...current(), minutesDone: 450, ...changes },
+      step: stepOf(['PART_1'])
     })
   const LAST_WEEK = '2027-02-22'
 
   it('[AC25] opens in the last planned week, when half of the study time is done', () => {
-    expect(isMilestoneTestOpen(inMilestone(), [], LAST_WEEK)).toBe(true)
-    expect(isMilestoneTestOpen(inMilestone(), [], '2027-02-21')).toBe(false)
-    expect(isMilestoneTestOpen(inMilestone({ minutesDone: 449 }), [], LAST_WEEK)).toBe(false)
-    expect(isMilestoneTestOpen(inMilestone({ minutesDone: 449 }), [], '2027-06-01')).toBe(false)
+    expect(milestoneOffer(inMilestone(), [], LAST_WEEK)).toEqual(FREE)
+    expect(milestoneOffer(inMilestone(), [], '2027-02-21')).toBeNull()
+    expect(milestoneOffer(inMilestone({ minutesDone: 449 }), [], LAST_WEEK)).toBeNull()
+    expect(milestoneOffer(inMilestone({ minutesDone: 449 }), [], '2027-06-01')).toBeNull()
   })
 
   it('[AC25] follows a new pace', () => {
     const fast = { ...inMilestone(), pace: 'FAST' as Pace, milestones: [{ band: 5.5, weeks: 7, passedAt: null }] }
-    expect(isMilestoneTestOpen(fast, [], '2027-02-01')).toBe(false)
-    expect(isMilestoneTestOpen({ ...fast, current: { ...fast.current!, minutesDone: 495 } }, [], '2027-02-01')).toBe(
-      true
-    )
+    expect(milestoneOffer(fast, [], '2027-02-01')).toBeNull()
+    expect(milestoneOffer({ ...fast, current: { ...fast.current!, minutesDone: 495 } }, [], '2027-02-01')).toEqual(FREE)
   })
 
-  it('[AC28] after a test that did not pass, opens again in the next stage', () => {
+  it('[AC28] after a test that did not pass, costs credits in the same stage and is free in the next one', () => {
     const tried = (number: number) => ({
       ...inMilestone({ triedInStep: 3 }),
       step: stepOf(['PART_1'], { number })
     })
-    expect(isMilestoneTestOpen(tried(3), [], LAST_WEEK)).toBe(false)
-    expect(isMilestoneTestOpen(tried(4), [], TODAY)).toBe(true)
+    expect(milestoneOffer(tried(3), [], LAST_WEEK)).toEqual({ isPaid: true })
+    expect(milestoneOffer(tried(4), [], TODAY)).toEqual(FREE)
   })
 
   describe('early', () => {
@@ -99,25 +99,25 @@ describe('opening of the milestone test', () => {
     })
 
     it('[AC27] opens after the first stage when the average of the three parts reaches the band', () => {
-      expect(isMilestoneTestOpen(inStage(2), answers([5, 5.5, 6]), TODAY)).toBe(true)
-      expect(isMilestoneTestOpen(inStage(2), answers([5, 5.5, 5.5]), TODAY)).toBe(false)
-      expect(isMilestoneTestOpen(inStage(1), answers([6, 6, 6]), TODAY)).toBe(false)
+      expect(milestoneOffer(inStage(2), answers([5, 5.5, 6]), TODAY)).toEqual(FREE)
+      expect(milestoneOffer(inStage(2), answers([5, 5.5, 5.5]), TODAY)).toBeNull()
+      expect(milestoneOffer(inStage(1), answers([6, 6, 6]), TODAY)).toBeNull()
     })
 
     it('[AC27] needs 2 questions of each part, spoken in this stage or the one before', () => {
-      expect(isMilestoneTestOpen(inStage(2), answers([6, 6, 6], 1), TODAY)).toBe(false)
+      expect(milestoneOffer(inStage(2), answers([6, 6, 6], 1), TODAY)).toBeNull()
       const later = stepOf(['PART_1'], { number: 2, scoresFrom: new Date(NOW.getTime() + 1) })
-      expect(isMilestoneTestOpen(inStage(2, { step: later }), answers([6, 6, 6]), TODAY)).toBe(false)
+      expect(milestoneOffer(inStage(2, { step: later }), answers([6, 6, 6]), TODAY)).toBeNull()
     })
 
     it('[AC27] waits for one stage after the last test', () => {
-      expect(isMilestoneTestOpen(inStage(3, { lastTestStep: 3 }), answers([6, 6, 6]), TODAY)).toBe(false)
-      expect(isMilestoneTestOpen(inStage(4, { lastTestStep: 3 }), answers([6, 6, 6]), TODAY)).toBe(true)
+      expect(milestoneOffer(inStage(3, { lastTestStep: 3 }), answers([6, 6, 6]), TODAY)).toBeNull()
+      expect(milestoneOffer(inStage(4, { lastTestStep: 3 }), answers([6, 6, 6]), TODAY)).toEqual(FREE)
     })
   })
 
   it('[AC13] has no test for a maintenance milestone or without a level', () => {
-    expect(isMilestoneTestOpen(inMilestone({ isMaintenance: true }), [], LAST_WEEK)).toBe(false)
-    expect(isMilestoneTestOpen(pathOf(), [], LAST_WEEK)).toBe(false)
+    expect(milestoneOffer(inMilestone({ isMaintenance: true }), [], LAST_WEEK)).toBeNull()
+    expect(milestoneOffer(pathOf(), [], LAST_WEEK)).toBeNull()
   })
 })

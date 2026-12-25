@@ -11,11 +11,18 @@ import type {
   TestOutcome,
   WeekKind
 } from './learning-path.constants'
-import type { paceOptionsSchema, reviewQuerySchema, saveGoalSchema, weekQuerySchema } from './learning-path.validation'
+import type {
+  paceOptionsSchema,
+  reviewQuerySchema,
+  saveGoalSchema,
+  startTestSchema,
+  weekQuerySchema
+} from './learning-path.validation'
 
 export type SaveGoalBodyType = z.infer<typeof saveGoalSchema>['body']
 export type ReviewQueryType = z.infer<typeof reviewQuerySchema>['query']
 export type WeekQueryType = z.infer<typeof weekQuerySchema>['query']
+export type StartTestBodyType = z.infer<typeof startTestSchema>['body']
 export type PaceOptionsQueryType = z.infer<typeof paceOptionsSchema>['query']
 
 export type Schedule = { studyDays: number[]; pace: Pace }
@@ -95,8 +102,8 @@ export type PassedMilestone = {
 
 export type PathNews = { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }
 
-/** 50 credits for a milestone test that reached a band for the first time. */
-export type MilestoneReward = { testId: string; band: number }
+/** For a milestone test that reached bands for the first time. */
+export type MilestoneReward = { testId: string; band: number; points: number }
 
 export type PathState = Schedule & {
   phase: PathPhase
@@ -115,6 +122,8 @@ export type PathState = Schedule & {
   /** The stage in which the last milestone test was completed */
   lastTestStep: number | null
   activeTestId: string | null
+  /** The open test was paid for, so the learner gets another one when it does not count */
+  activeTestPaid: boolean
   lastTest: { id: string; kind: LevelTestKind; outcome: TestOutcome; at: Date } | null
   placementDone: boolean
   silentTests: number
@@ -170,4 +179,4 @@ export type WeekState = {
 }
 
 export type PartPrices = Record<PartKind, number>
-export type PathPrices = { practice: PartPrices; mock: PartPrices }
+export type PathPrices = { practice: PartPrices; mock: PartPrices; fullTest: number }

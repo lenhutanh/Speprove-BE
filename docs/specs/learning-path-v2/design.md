@@ -207,19 +207,28 @@ Result against the learning band:
 
 **24 hours (AC32):** a milestone test that is not completed 24 hours after it was created is dropped by the next sync. It is not a try; when it was paid, `paidTryLeft` is set. `AttemptService` refuses an answer to such a test, so it cannot be finished by its address. A test in `PROCESSING` or `RETRY` never expires.
 
+**Notes from the implementation:**
+
+- `activeTestPaid` in the path remembers that the open test was paid for, so the sync can set `paidTryLeft` when it is dropped or silent.
+- The practice average is rounded down to 1 decimal, and this number also opens the test early. So a page that shows 5.5 always has the test of 5.5.
+- A placement test is not offered any more when a test has measured a band. When both could be offered, the milestone test comes first.
+- A silent Mini test keeps its id until the next one replaces it, so the page can say why it did not count. There is no limit to how often it is taken again.
+- The recording of a failed answer stays in storage when it is replaced; it is not marked as deleted.
+- The FE shows a paid test on the card of the goal and on the result page only, never as a notice above the session.
+
 ### 2.5. Level Tests in `practice`
 
 2.5.1. `LEVEL_TEST_TYPE.MINI = 'mini'`. It is free like the other level tests and is not in the mock test history.
 
 2.5.2. `LevelTestService.draft` gets a request instead of a list of units:
 
-| Kind        | Questions                                                                                                                                                                                                                       |
-| :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `placement` | as in v1: 3, 1, 2                                                                                                                                                                                                               |
-| `milestone` | 9 Part 1 (3 topics x 3), 1 cue card, 4 Part 3: not practiced from the given themes, then not practiced from others, then practiced longest ago (AC26)                                                                           |
-| `mini`      | the ids chosen by `learning-path`: 3 Part 1, 1 cue card, 2 Part 3 of this stage. Longest not spoken first (by day, random within a day). Part 3 of that cue card first, then of other cards, then a new one of that card (AC22) |
+| Kind        | Questions                                                                                                                                                                                                                                           |
+| :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `placement` | as in v1: 3, 1, 2                                                                                                                                                                                                                                   |
+| `milestone` | 9 Part 1 (3 topics x 3), 1 cue card, 4 Part 3: not practiced from the given themes, then not practiced from others, then practiced longest ago (AC26). When no card has 4 Part 3 questions, the card with the most is taken and the test is shorter |
+| `mini`      | the ids chosen by `learning-path`: 3 Part 1, 1 cue card, 2 Part 3 of this stage. Longest not spoken first (by day, random within a day). Part 3 of that cue card first, then of other cards, then a new one of that card (AC22)                     |
 
-2.5.3. `listLatestAnswers(userId, { before? })`: one aggregation, the newest `DONE` attempt with words of each question: question, part, unit, content, scores, test, time. It uses the index `{ userId, status, createdAt }`. It replaces `getPracticedUnits` in the path.
+2.5.3. `listLatestAnswers(userId, { exceptTestId? })`: one aggregation, the newest `DONE` attempt with words of each question: question, part, unit, content, scores, test, time. It uses the index `{ userId, status, createdAt }`. It replaces `getPracticedUnits` in the path.
 
 ### 2.6. A Failed Answer in a Level Test (AC33)
 
@@ -301,7 +310,7 @@ type SessionTestDto = {
 
 ### 2.8. Encouragement and Reminders (AC55 to AC59)
 
-2.8.1. **On the page.** `encourage.util.ts` returns `{ type: 'NEAR_MILESTONE' | 'LAST_SESSION' } | null`; the DTO gets `encouragement`, the FE writes the sentence. It uses the practice average that the page shows, so both numbers are always equal.
+2.8.1. **On the page.** `encourage.util.ts` returns `'NEAR_MILESTONE' | 'LAST_SESSION' | null`; the DTO gets `encouragement`, the FE writes the sentence. `NEAR_MILESTONE` ends when the average reaches the milestone, because the test is open then. It uses the practice average that the page shows, so both numbers are always equal.
 
 2.8.2. **Why a job.** Sync runs only when the learner opens the app, so it cannot reach someone who stays away. A job of BullMQ runs every hour, on the pattern of `staff-alert`: `learning-path/jobs/path-reminder.producer.ts` and `.consumer.ts`, with its own queue. It is the only background work of the path; progress still needs no job.
 
@@ -323,7 +332,7 @@ type SessionTestDto = {
 
 ### 3.1. Learning Path
 
-Chain: `learning-path.type.ts` → `learning-path.api.ts` → `learning-path.query.ts`; new mutations `useFinishSession`, `useSwapTask`; new queries `useReviewList`, `useStageReport`; `useStartLevelTestMutation` takes `{ kind, acceptedPoints }`. `useCompleteTaskMutation` and `finish-words-button.tsx` are removed.
+Chain: `learning-path.type.ts` → `learning-path.api.ts` → `learning-path.query.ts`; new mutations `useFinishSession`, `useSwapTask`; new queries `useReviewList`, `useStageReport` (also behind the page `/learning-path/report/:testId`, which the link "Xem báo cáo chặng" on the road opens); `useStartLevelTestMutation` takes `{ kind, acceptedPoints }`. `useCompleteTaskMutation` and `finish-words-button.tsx` are removed.
 
 | Part                                                  | Change                                                                                                                                                                                                                                                                 |
 | :---------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

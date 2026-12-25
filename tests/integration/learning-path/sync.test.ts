@@ -20,6 +20,7 @@ import {
   newLearner,
   paths,
   save,
+  startTest,
   travelTo
 } from './learning-path.fixtures'
 
@@ -74,7 +75,7 @@ describe('sync of the learning path', () => {
       expect(path).toMatchObject({ stage: 'ACTIVE', balance: 0 })
       expect(path.week).toMatchObject({ sessionsPlanned: 3 })
       expect(path.session!.tasks.map(({ part }) => part)).toContain(1)
-      expect(await paths().startTest(userId)).toEqual({ mockTestId: expect.any(String) })
+      expect(await startTest(userId)).toEqual({ mockTestId: expect.any(String) })
       expect(await balanceOf(userId)).toBe(0)
     })
 
@@ -340,9 +341,14 @@ describe('sync of the learning path', () => {
     it('[AC7, AC12] its result gives the level, and it cannot be taken again', async () => {
       const userId = await newLearner()
       await save(userId)
-      const { mockTestId } = await paths().startTest(userId)
-      expect(await paths().startTest(userId)).toEqual({ mockTestId })
-      expect((await paths().getMine(userId)).test).toEqual({ kind: 'placement', state: 'IN_PROGRESS', mockTestId })
+      const { mockTestId } = await startTest(userId)
+      expect(await startTest(userId)).toEqual({ mockTestId })
+      expect((await paths().getMine(userId)).test).toEqual({
+        kind: 'placement',
+        state: 'IN_PROGRESS',
+        mockTestId,
+        points: 0
+      })
 
       await answerTest(userId, mockTestId, 0)
       // The sample is complete, but the open test is the better measure
@@ -355,13 +361,13 @@ describe('sync of the learning path', () => {
         level: { overall: 5.5, source: 'PLACEMENT', from: 5.5, to: 6, criteria: { fluency: 5 } },
         test: null
       })
-      await expect(paths().startTest(userId)).rejects.toMatchObject({ statusCode: 409 })
+      await expect(startTest(userId)).rejects.toMatchObject({ statusCode: 409 })
     })
 
     it('[AC7] replaces an entered band', async () => {
       const userId = await newLearner()
       await save(userId, { speakingBand: 7, targetBand: 8 })
-      const { mockTestId } = await paths().startTest(userId)
+      const { mockTestId } = await startTest(userId)
       await answerTest(userId, mockTestId, 0)
       await finishTest(mockTestId, 'COMPLETED')
       const path = await paths().getMine(userId)
@@ -369,35 +375,35 @@ describe('sync of the learning path', () => {
       expect(path.journey!.milestones[0]).toMatchObject({ band: 6, state: 'CURRENT' })
     })
 
-    it('[AC9, AC10] offers another one after a failure or a silent test, at most 3 silent ones', async () => {
+    it('[AC9, AC10] offers another one after a test that failed in the first version or a silent one, at most 3 silent ones', async () => {
       const userId = await newLearner()
       await save(userId)
-      const failed = await paths().startTest(userId)
+      const failed = await startTest(userId)
       await finishTest(failed.mockTestId, 'FAILED')
-      expect((await paths().getMine(userId)).test).toMatchObject({ state: 'FAILED', mockTestId: failed.mockTestId })
+      expect((await paths().getMine(userId)).test).toMatchObject({ state: 'AVAILABLE', mockTestId: null })
 
       for (let count = 1; count <= 3; count++) {
-        const { mockTestId } = await paths().startTest(userId)
+        const { mockTestId } = await startTest(userId)
         await answerTest(userId, mockTestId, 6)
         await finishTest(mockTestId, 'COMPLETED')
         const { test, stage } = await paths().getMine(userId)
         expect(stage).toBe('STARTER')
         expect(test?.state).toBe(count < 3 ? 'SILENT' : undefined)
       }
-      await expect(paths().startTest(userId)).rejects.toMatchObject({ statusCode: 409 })
+      await expect(startTest(userId)).rejects.toMatchObject({ statusCode: 409 })
       expect(await balanceOf(userId)).toBe(100)
     })
 
     it('[AC7] two clicks at the same time open one test', async () => {
       const userId = await newLearner()
       await save(userId)
-      const [first, second] = await Promise.all([paths().startTest(userId), paths().startTest(userId)])
+      const [first, second] = await Promise.all([startTest(userId), startTest(userId)])
       expect(first).toEqual(second)
       expect(await MockTest.countDocuments()).toBe(1)
     })
 
     it('needs the survey first', async () => {
-      await expect(paths().startTest(await newLearner())).rejects.toMatchObject({ statusCode: 409 })
+      await expect(startTest(await newLearner())).rejects.toMatchObject({ statusCode: 409 })
     })
   })
 

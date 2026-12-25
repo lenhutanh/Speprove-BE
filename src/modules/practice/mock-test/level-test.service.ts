@@ -7,7 +7,7 @@ import { CatalogUnitDto, ContentUnitService, FORECAST_MESSAGES, QuestionService 
 import { VoiceService } from '../../content/voice/voice.service'
 import { AttemptService } from '../attempt/attempt.service'
 import { toSnapshot } from '../attempt/attempt.util'
-import { pickMilestone, pickPlacement, Practiced } from './level-test.util'
+import { notEnough, pickMilestone, pickPlacement, Practiced } from './level-test.util'
 import { isLevelTest, LEVEL_TEST_TYPE, MOCK_TEST_STATUS, MOCK_TEST_TOKENS } from './mock-test.constants'
 import type { LevelTestDto } from './mock-test.dto'
 import type { MockTestItem, MockTestType } from './mock-test.model'
@@ -92,6 +92,7 @@ export class LevelTestService {
       case LEVEL_TEST_TYPE.MILESTONE:
         return pickMilestone(units, request.practiced, request.themeIds)
       case LEVEL_TEST_TYPE.MINI:
+        if (request.questionIds.length === 0) throw notEnough()
         return request.questionIds
     }
   }

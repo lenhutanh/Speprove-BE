@@ -16,7 +16,7 @@ import { newPath } from '~/modules/learning-path/rules/goal.util'
 export const TODAY = '2026-12-21' // a Monday
 export const NOW = new Date('2026-12-21T09:00:00+07:00')
 export const MON_WED_FRI: Schedule = { studyDays: [1, 3, 5], pace: 'NORMAL' }
-export const PRICES: PathPrices = { practice: { 1: 5, 2: 20, 3: 10 }, mock: { 1: 40, 2: 20, 3: 50 } }
+export const PRICES: PathPrices = { practice: { 1: 5, 2: 20, 3: 10 }, mock: { 1: 40, 2: 20, 3: 50 }, fullTest: 100 }
 
 let counter = 0
 export const id = (): string => (++counter).toString(16).padStart(24, '0')

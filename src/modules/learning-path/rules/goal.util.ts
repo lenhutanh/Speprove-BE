@@ -17,6 +17,7 @@ export const newPath = (schedule: Schedule, goal: Goal, today: string): PathStat
   paidTryLeft: false,
   lastTestStep: null,
   activeTestId: null,
+  activeTestPaid: false,
   lastTest: null,
   placementDone: false,
   silentTests: 0,

@@ -58,7 +58,8 @@ export class PracticeListener implements AssessmentListener {
 
   private async failMockTestAnswer(mockTestId: string, event: { attemptId: string; failure: ScoringFailure }) {
     const test = await this.refundService.failMockTestAttempt(event.attemptId, event.failure)
-    if (test) await this.mockTestService.refreshStatus(mockTestId)
+    // Also when the attempt was settled before: the server may have stopped between the two steps
+    await this.mockTestService.refreshStatus(mockTestId)
     return test
   }
 }

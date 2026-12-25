@@ -1,7 +1,7 @@
 import { singleton } from 'tsyringe'
 import { CatalogDto, ContentUnitService, PartKind, QuestionService } from '~/modules/content/public'
 import { vietnamDate } from '~/core/utils/period.util'
-import type { LatestAnswerDto } from '~/modules/practice/public'
+import { LatestAnswerDto, LearnerResultService } from '~/modules/practice/public'
 import { PATH_PHASE, SESSION_KIND, WEEK_KIND } from './learning-path.constants'
 import type { PathSession, PathState, PathTask, StageState, WeekState } from './learning-path.type'
 import { PathReviewService } from './path-review.service'
@@ -40,6 +40,7 @@ import {
 } from './rules/week.util'
 
 type PlanInput = {
+  userId: string
   now: Date
   today: string
   path: PathState
@@ -53,11 +54,13 @@ type PlanInput = {
   wasPaused: boolean
   /** The session that the learner closes by hand */
   finishedSessionId?: string
+  /** When the test of the stage was finished, when this sync has just found it */
+  testDoneAt: Date | null
   missingParts: PartKind[]
 }
 
-/** The first reward of a stage, for its sessions. */
-export type StageReward = { points: number; refId: string; stage: number }
+/** A stage pays once for its sessions and once for its test. */
+export type StageReward = { points: number; refId: string; stage: number; isTest: boolean }
 
 export type Progress = {
   path: PathState
@@ -82,7 +85,8 @@ export class WeekPlanner {
   constructor(
     private readonly contentUnitService: ContentUnitService,
     private readonly questionService: QuestionService,
-    private readonly pathReviewService: PathReviewService
+    private readonly pathReviewService: PathReviewService,
+    private readonly learnerResultService: LearnerResultService
   ) {}
 
   public async advance(input: PlanInput): Promise<Progress> {
@@ -151,7 +155,7 @@ export class WeekPlanner {
   private async leaveWeek(run: Run, old: WeekState, startDate: string): Promise<void> {
     const open = nextSession(old)
     if (open) {
-      const recorded = closeWhenDone(recordAnswers(open, run.latest, startDate))
+      const recorded = this.closeByTest(run, closeWhenDone(recordAnswers(open, run.latest, startDate)), startDate)
       run.week = replaceSession(old, recorded)
       if (recorded.doneAt) await this.complete(run, recorded)
     }
@@ -199,7 +203,7 @@ export class WeekPlanner {
     for (let session = nextSession(run.week); session; session = nextSession(run.week)) {
       // Read first, so an answer from before today is not lost when the session gets other questions
       const opened = await this.open(run, recordAnswers(session, run.latest))
-      const current = closeWhenDone(recordAnswers(opened, run.latest))
+      const current = this.closeByTest(run, closeWhenDone(recordAnswers(opened, run.latest)))
       const isFinished = current.id === run.finishedSessionId && current.builtAt !== null && !current.doneAt
       const settled = isFinished ? { ...current, doneAt: run.now } : current
       run.week = replaceSession(run.week!, settled)
@@ -211,6 +215,13 @@ export class WeekPlanner {
     }
   }
 
+  /** A test that was finished before the new week began still belongs to the old one. */
+  private closeByTest({ path, testDoneAt, now }: Run, session: PathSession, until?: string): PathSession {
+    if (session.kind !== SESSION_KIND.MINI_TEST || !session.builtAt || !path.step!.testDoneBy) return session
+    const doneAt = testDoneAt ?? now
+    return until && vietnamDate(doneAt) >= until ? session : { ...session, doneAt }
+  }
+
   private async complete(run: Run, session: PathSession): Promise<void> {
     const { path } = run
     const minutes = studiedMinutes(session, path.step!.testDoneBy !== null)
@@ -219,14 +230,22 @@ export class WeekPlanner {
 
     if (!step.sessionsRewarded && hasEarnedSessions(step)) {
       run.path.step = { ...step, sessionsRewarded: true }
-      run.rewards.push({ points: rewardsOf(step).sessions, refId: step.id, stage: step.number })
+      run.rewards.push({ points: rewardsOf(step).sessions, refId: step.id, stage: step.number, isTest: false })
     }
     if (step.sessionsDone >= step.sessionsPlanned) await this.endStage(run)
   }
 
   private async endStage(run: Run): Promise<void> {
-    const { now, latest } = run
-    const { path, stage } = finishStage(run.path, { now, latest, catalog: await run.getCatalog(), test: null })
+    const { now, latest, userId } = run
+    const { testDoneBy, testRewardId, number } = run.path.step!
+    const test = testDoneBy && {
+      answers: await this.learnerResultService.listByTest(testDoneBy),
+      latestBefore: await this.learnerResultService.listLatestAnswers(userId, { exceptTestId: testDoneBy })
+    }
+    const points = rewardsOf(run.path.step!).test
+    if (test && points > 0) run.rewards.push({ points, refId: testRewardId, stage: number, isTest: true })
+
+    const { path, stage } = finishStage(run.path, { now, latest, catalog: await run.getCatalog(), test: test || null })
     run.path = path
     run.stages.push(stage)
   }

@@ -44,6 +44,7 @@ export type SessionKind = (typeof SESSION_KIND)[keyof typeof SESSION_KIND]
 export const MILESTONE_STATE = { PASSED: 'PASSED', CURRENT: 'CURRENT', LATER: 'LATER' } as const
 export type MilestoneState = (typeof MILESTONE_STATE)[keyof typeof MILESTONE_STATE]
 
+// FAILED only lives in paths of the time when a failed answer still ended a test
 export const TEST_OUTCOME = { COUNTED: 'COUNTED', FAILED: 'FAILED', SILENT: 'SILENT' } as const
 export type TestOutcome = (typeof TEST_OUTCOME)[keyof typeof TEST_OUTCOME]
 
@@ -51,7 +52,8 @@ export const TEST_STATE = {
   AVAILABLE: 'AVAILABLE',
   IN_PROGRESS: 'IN_PROGRESS',
   SCORING: 'SCORING',
-  FAILED: 'FAILED',
+  /** Some answers could not be scored and wait for a new recording */
+  RETRY: 'RETRY',
   SILENT: 'SILENT'
 } as const
 export type TestState = (typeof TEST_STATE)[keyof typeof TEST_STATE]
@@ -68,8 +70,13 @@ export type DayState = (typeof DAY_STATE)[keyof typeof DAY_STATE]
 export const SESSION_STATE = { DONE: 'DONE', STARTED: 'STARTED', MISSED: 'MISSED', OPEN: 'OPEN' } as const
 export type SessionState = (typeof SESSION_STATE)[keyof typeof SESSION_STATE]
 
-/** A stage pays once for its sessions and once for its test. */
-export const REWARD_POINTS = { STAGE_SESSIONS: 10, STAGE_TEST: 10, MILESTONE: 50 } as const
+/** A stage pays once for its sessions and once for its test. MILESTONE is for each band a test reaches. */
+export const REWARD_POINTS = { STAGE_SESSIONS: 10, STAGE_TEST: 10, MILESTONE: 50, MILESTONE_TEST_MAX: 100 } as const
+
+export const ENCOURAGEMENT = { NEAR_MILESTONE: 'NEAR_MILESTONE', LAST_SESSION: 'LAST_SESSION' } as const
+export type Encouragement = (typeof ENCOURAGEMENT)[keyof typeof ENCOURAGEMENT]
+/** How far below the milestone the practice average is still called near. */
+export const NEAR_MILESTONE = 0.3
 
 export const BAND = { MIN: 1, MAX: 9, STEP: 0.5 } as const
 
@@ -104,6 +111,8 @@ export const REVIEW_SIZES: Record<Pace, { questions: number; cueCards: number }>
   FAST: { questions: 4, cueCards: 1 }
 }
 
+export const MINI_TEST_SIZE = { part1: 3, part2: 1, part3: 2 } as const
+
 export const THEMES_PER_STAGE = 3
 
 export const STAGE_SCORE = { testShare: 0.3, minQuestions: 2 } as const
@@ -118,6 +127,7 @@ export const MILESTONE_MIN_WEEKS = 4
 
 export const EXAM_MONTH_DAYS = 30
 
+/** How many questions a suggestion of another band needs. */
 export const RECENT_ANSWERS = 10
 export const BAND_GAP_TO_SUGGEST = 1
 
@@ -132,7 +142,10 @@ export const PROGRESS_WEEKS = 12
 
 export const LEARNING_PATH_MESSAGES = {
   SURVEY_FIRST: 'Answer the survey before taking a test',
-  NO_TEST_OPEN: 'No free test is open for you now',
+  NO_TEST_OPEN: 'This test is not open for you now',
+  PRICE_CHANGED: 'The price of this test has changed',
+  BAND_TOO_LOW: 'The band cannot be lower than the one your tests have measured',
+  NO_REPORT: 'This test has no report',
   SESSION_NOT_OPEN: 'This session is not open',
   SESSION_NEEDS_ANSWERS: 'This session ends when its questions are answered',
   CHANGED_MEANWHILE: 'Your learning path has just changed, try again'

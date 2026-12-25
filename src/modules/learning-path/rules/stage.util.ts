@@ -1,8 +1,8 @@
 import type { CatalogDto } from '~/modules/content/public'
 import type { LatestAnswerDto, ScoredAnswerDto } from '~/modules/practice/public'
-import { NEWS_TYPE, REWARD_POINTS, SESSION_KIND } from '../learning-path.constants'
+import { NEWS_TYPE, REWARD_POINTS } from '../learning-path.constants'
 import type { PartCriteria, PathState, PathStep, StageReport, StageState } from '../learning-path.type'
-import { hasNewQuestions, planStage } from './plan.util'
+import { hasMiniTest, hasNewQuestions, planStage } from './plan.util'
 import { addNews } from './progress.util'
 import {
   criteriaByPart,
@@ -17,8 +17,6 @@ import {
 import { splitSessions } from './split.util'
 import { newId } from './task.util'
 import { pickThemes, stageNeeds } from './theme.util'
-
-export const hasMiniTest = ({ plan }: Pick<PathStep, 'plan'>): boolean => plan.includes(SESSION_KIND.MINI_TEST)
 
 /** What a stage pays. One that was planned before the Mini test existed pays everything for its sessions. */
 export const rewardsOf = (step: Pick<PathStep, 'plan'>): { sessions: number; test: number } => {

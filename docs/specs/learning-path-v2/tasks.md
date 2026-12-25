@@ -75,26 +75,26 @@ Short names: `LP` = `src/modules/learning-path`, `T` = `tests/integration` (BE);
 
 ### 9. Backend
 
-- [ ] 9.1. `assessment`: `restart` clears the old result; the second recording gets its own transcript (AC33). `test`: `T/practice/scoring-flow.test.ts`
-- [ ] 9.2. `practice`: status `RETRY`, one failed answer no longer ends a level test, the same attempt is sent again; paid mock tests keep their refund (AC33). `refund.service.ts`, `practice-listener.service.ts`, `mock-test.service.ts`, `attempt.service.ts`. `test`: `T/practice/level-test.test.ts`, `failure-and-refund.test.ts`
-- [ ] 9.3. `practice`: kind `mini`, milestone test with 14 questions, choice by themes; answers refused after 24 hours (AC22, AC26, AC32). `level-test.service.ts`, `mock-test.constants.ts`. `test`: `T/practice/level-test.test.ts`
-- [ ] 9.4. `LP`: Mini test starts, counts, is silent, is skipped; stage score with the test; report and `GET /report/:testId`; full mock test in the last 30 days (AC10, AC22 to AC25, AC49, AC54, Q1). `test`: `T/learning-path/mini-test.test.ts`
-- [ ] 9.5. `LP`: when a milestone test is offered and its price, paid try, `acceptedPoints`, 24 hours, result against both bands, AC31 (AC27 to AC32). `level-test.util.ts`, `milestone.util.ts`, `learning-path.service.ts`. `test`: the two rule tests and `T/learning-path/milestone-test.test.ts`
-- [ ] 9.6. `LP`: measured band, `422` for a lower band, practice average, 50 to 100 credits for each test (AC34 to AC36, AC41). `test`: `T/learning-path/milestone-test.test.ts`, `api.test.ts`
+- [x] 9.1. `assessment`: `restart` clears the old result; the second recording gets its own transcript (AC33). `test`: `T/practice/scoring-flow.test.ts`
+- [x] 9.2. `practice`: status `RETRY`, one failed answer no longer ends a level test, the same attempt is sent again; paid mock tests keep their refund (AC33). `refund.service.ts`, `practice-listener.service.ts`, `mock-test.service.ts`, `attempt.service.ts`. `test`: `T/practice/level-test.test.ts`, `failure-and-refund.test.ts`
+- [x] 9.3. `practice`: kind `mini`, milestone test with 14 questions, choice by themes; answers refused after 24 hours (AC22, AC26, AC32). `level-test.service.ts`, `mock-test.constants.ts`. `test`: `T/practice/level-test.test.ts`
+- [x] 9.4. `LP`: Mini test starts, counts, is silent, is skipped; stage score with the test; report and `GET /report/:testId`; full mock test in the last 30 days (AC10, AC22 to AC25, AC49, AC54, Q1). `test`: `T/learning-path/mini-test.test.ts`
+- [x] 9.5. `LP`: when a milestone test is offered and its price, paid try, `acceptedPoints`, 24 hours, result against both bands, AC31 (AC27 to AC32). `level-test.util.ts`, `milestone.util.ts`, `learning-path.service.ts`. `test`: the two rule tests and `T/learning-path/milestone-test.test.ts`
+- [x] 9.6. `LP`: measured band, `422` for a lower band, practice average, 50 to 100 credits for each test (AC34 to AC36, AC41). `test`: `T/learning-path/milestone-test.test.ts`, `api.test.ts`
 
 ### 10. Frontend
 
-- [ ] 10.1. [FE] `mini-test-card.tsx`: start, skip with a confirmation, mock test in the last 30 days (AC23, AC49, Q1). `test`: next to the file
-- [ ] 10.2. [FE] `level-test-result.tsx` split by kind: report, milestone not passed (AC25, AC29). `test`: `level-test-result.test.tsx`
-- [ ] 10.3. [FE] Paid milestone test: price, confirmation, too few credits, price changed; `use-open-level-test.ts`, `path-notices.tsx` (AC28, AC29). `test`: `path-notices.test.tsx`
-- [ ] 10.4. [FE] Test room in `RETRY`, minutes of each test: `mock-test-room.tsx`, `test-end.tsx`, `mock-test.constants.ts` (AC33). `test`: `mock-test-room.test.tsx`
-- [ ] 10.5. [FE] Goal card and dialog: learning band, measured band, practice average, lowest choice (AC34 to AC36). `test`: next to the files
+- [x] 10.1. [FE] `mini-test-card.tsx`: start, skip with a confirmation, mock test in the last 30 days (AC23, AC49, Q1). `test`: next to the file
+- [x] 10.2. [FE] `level-test-result.tsx` split by kind: report, milestone not passed (AC25, AC29). `test`: `level-test-result.test.tsx`
+- [x] 10.3. [FE] Paid milestone test: price, confirmation, too few credits, price changed; `use-open-level-test.ts`, `path-notices.tsx` (AC28, AC29). `test`: `path-notices.test.tsx`
+- [x] 10.4. [FE] Test room in `RETRY`, minutes of each test: `mock-test-room.tsx`, `test-end.tsx`, `mock-test.constants.ts` (AC33). `test`: `mock-test-room.test.tsx`
+- [x] 10.5. [FE] Goal card and dialog: learning band, measured band, practice average, lowest choice (AC34 to AC36). `test`: next to the files
 
-- [ ] 10.6. [BE] [FE] Encouraging line: `encourage.util.ts`, `path-encouragement.tsx` (AC55). `test`: next to both files
+- [x] 10.6. [BE] [FE] Encouraging line: `encourage.util.ts`, `path-encouragement.tsx` (AC55). `test`: next to both files
 
 ### 11. Check of Part 3
 
-- [ ] 11.1. Gates of section 15; scoring, payment, requirements and data dictionary documents (AC47)
+- [x] 11.1. Gates of section 15; scoring, payment, requirements and data dictionary documents (AC47)
 
 ## Part 4: Goal and Exam Date
 

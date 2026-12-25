@@ -10,7 +10,7 @@ export type Practiced = ReadonlyMap<string, Date>
 const idsOf = (unit: CatalogUnitDto, part: PartKind): string[] =>
   unit.questions.filter((question) => question.part === part).map((question) => question.questionId)
 
-const notEnough = () => new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
+export const notEnough = () => new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
 
 /** New questions first, in a random order, then the ones spoken longest ago. */
 const newestLast = (ids: string[], practiced: Practiced): string[] =>
@@ -66,10 +66,13 @@ export const pickMilestone = (units: CatalogUnitDto[], practiced: Practiced, the
   }
 
   const { part1Topics, part1PerTopic, part3 } = MOCK_TEST_QUESTIONS
+  // Without a cue card that has all the questions, the longest discussion there is
+  const discussions = units.filter((unit) => unit.part === PART_KIND.TWO).map((unit) => idsOf(unit, PART_KIND.THREE))
+  const discussion = Math.min(part3, Math.max(1, ...discussions.map((ids) => ids.length)))
   return [
     ...pick(PART_KIND.ONE, part1Topics, (unit) => best(unit, PART_KIND.ONE, part1PerTopic)),
     ...pick(PART_KIND.TWO, 1, (unit) => {
-      const questions = best(unit, PART_KIND.THREE, part3)
+      const questions = best(unit, PART_KIND.THREE, discussion)
       return questions && [unit.id, ...questions]
     })
   ]

@@ -22,13 +22,17 @@ export const totalPrice = (tasks: TaskKind[], prices: PathPrices): number =>
   tasks.reduce((sum, task) => sum + priceOf(task, prices), 0)
 
 export const toPathPrices = (rules: PricingRule[]): PathPrices => {
-  const pointsOf = (type: PricingRule['type'], part: PartKind) => {
+  const pointsOf = (type: PricingRule['type'], part: PartKind | null) => {
     const rule = rules.find((item) => item.type === type && item.part === part)
     if (!rule) throw new Error(`No price for ${type} part ${part}`)
     return rule.points
   }
   const byPart = (type: PricingRule['type']) => ({ 1: pointsOf(type, 1), 2: pointsOf(type, 2), 3: pointsOf(type, 3) })
-  return { practice: byPart(PRICING_TYPE.PRACTICE), mock: byPart(PRICING_TYPE.MOCK) }
+  return {
+    practice: byPart(PRICING_TYPE.PRACTICE),
+    mock: byPart(PRICING_TYPE.MOCK),
+    fullTest: pointsOf(PRICING_TYPE.MOCK, null)
+  }
 }
 
 export const openTask = (task: PlannedTask, before: PathTask['before'] = null): PathTask => ({

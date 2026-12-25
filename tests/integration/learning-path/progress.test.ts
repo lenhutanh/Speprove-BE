@@ -15,6 +15,7 @@ import {
   newLearner,
   paths,
   save,
+  startTest,
   travelTo
 } from './learning-path.fixtures'
 
@@ -90,7 +91,7 @@ describe('progress of a learner', () => {
     const userId = await newLearner()
     await save(userId)
     const take = async (overall: number, wordless = 0) => {
-      const { mockTestId } = await paths().startTest(userId)
+      const { mockTestId } = await startTest(userId)
       await answerTest(userId, mockTestId, wordless)
       await finishTest(mockTestId, 'COMPLETED', overall)
       await paths().getMine(userId)

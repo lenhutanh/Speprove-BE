@@ -9,13 +9,19 @@ import { vietnamDate } from '~/core/utils/period.util'
 import { AccountService, StudyGoalDto } from '~/modules/account/public'
 import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, WalletService } from '~/modules/billing/public'
 import type { PartKind } from '~/modules/content/public'
-import { LatestAnswerDto, LearnerResultService, LevelTestDto, LevelTestService } from '~/modules/practice/public'
+import {
+  LatestAnswerDto,
+  LearnerResultService,
+  LevelTestDto,
+  LevelTestService,
+  MOCK_TEST_TYPE
+} from '~/modules/practice/public'
 import {
   LEARNING_PATH_MESSAGES,
   LEARNING_PATH_TOKENS,
   LEVEL_SAMPLE_DAYS,
   PATH_PHASE,
-  REWARD_POINTS,
+  SESSION_KIND,
   WEEK_KIND
 } from './learning-path.constants'
 import type { ILearningPathRepository } from './learning-path.repository.interface'
@@ -34,8 +40,9 @@ import type { ILearningStageRepository } from './learning-stage.repository.inter
 import { convertPath, convertWeek, isOldPath } from './rules/convert.util'
 import { addDays, startOfDay } from './rules/day.util'
 import { isSameGoal, isSameSchedule, newPath, replan } from './rules/goal.util'
-import { enteredLevel, readSample, settleTest } from './rules/level-test.util'
-import { recordAnswers } from './rules/progress.util'
+import { enteredLevel, isCompleted, readSample, settleTest } from './rules/level-test.util'
+import { nextSession, recordAnswers } from './rules/progress.util'
+import { isExamMonth } from './rules/week.util'
 import { isPaused, StageReward, WeekPlanner } from './week-planner.service'
 
 const MAX_TRIES = 3
@@ -51,6 +58,8 @@ type Draft = {
   path: PathState
   week: WeekState | null
   openTest: LevelTestDto | null
+  /** The Mini test that was started in this stage */
+  miniTest: LevelTestDto | null
   /** One answer for each question the learner has spoken, the newest first */
   latest: LatestAnswerDto[]
   /** The answers that are still needed to estimate the level. Only in the starter phase */
@@ -134,17 +143,18 @@ export class PathSyncService {
 
     const openTest = start.activeTestId ? await this.levelTestService.getById(start.activeTestId) : null
     const settled = settleTest(start, openTest, now)
+    this.checkBand(request, start, settled.path.measuredBand)
     const sample = start.phase === PATH_PHASE.STARTER ? await this.readLevelSample(userId, settled.path, now) : null
+    const { path: tested, testDoneAt, miniTest } = await this.closeStageTest(userId, start, settled.path, known, today)
     const newLevel = enteredLevelOf(request, start, now) ?? settled.level ?? sample?.level ?? null
 
     const schedule = { studyDays, pace }
     const isReplanned = newLevel !== null || !isSameGoal(goal, start.builtFor) || !isSameSchedule(schedule, start)
-    const planned = isReplanned
-      ? replan(settled.path, { level: newLevel ?? start.level, goal, schedule, today })
-      : settled.path
+    const planned = isReplanned ? replan(tested, { level: newLevel ?? start.level, goal, schedule, today }) : tested
 
     const missingParts = sample?.missing ?? []
     const { path, week, lastWeek, stages, rewards } = await this.weekPlanner.advance({
+      userId,
       now,
       today,
       path: planned,
@@ -153,15 +163,17 @@ export class PathSyncService {
       isReplanned: isReplanned || known !== stored,
       wasPaused: isPaused(start, today),
       finishedSessionId: request.finishedSessionId,
+      testDoneAt,
       missingParts
     })
-    const earned = [settled.reward ? REWARD_POINTS.MILESTONE : 0, ...rewards.map((reward) => reward.points)]
+    const earned = [settled.reward?.points ?? 0, ...rewards.map((reward) => reward.points)]
     return {
       draft: {
         today,
         path,
         week,
         openTest: path.activeTestId ? openTest : null,
+        miniTest: path.step?.miniTestId ? miniTest : null,
         latest,
         missingParts,
         balance: account.balance + earned.reduce((sum, points) => sum + points, 0)
@@ -173,6 +185,48 @@ export class PathSyncService {
         milestone: settled.reward
       }
     }
+  }
+
+  private checkBand({ goal }: SyncRequest, { level }: PathState, measuredBand: number | null): void {
+    const band = goal?.speakingBand
+    if (band === undefined || band === level?.overall || measuredBand === null || band >= measuredBand) return
+    const message = LEARNING_PATH_MESSAGES.BAND_TOO_LOW
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, message, { errors: { speakingBand: message } })
+  }
+
+  /** The Mini test, a milestone test (AC31) or a full mock test shortly before the exam closes the test of the stage. */
+  private async closeStageTest(
+    userId: string,
+    before: PathState,
+    path: PathState,
+    known: Stored | null,
+    today: string
+  ): Promise<{ path: PathState; testDoneAt: Date | null; miniTest: LevelTestDto | null }> {
+    const { step } = path
+    if (!step || step.testDoneBy) {
+      const isNew = step?.testDoneBy !== before.step?.testDoneBy
+      return { path, testDoneAt: isNew ? (path.lastTest?.at ?? null) : null, miniTest: null }
+    }
+    const miniTest = step.miniTestId ? await this.levelTestService.getById(step.miniTestId) : null
+    const done =
+      miniTest && isCompleted(miniTest)
+        ? { id: miniTest.id, finishedAt: miniTest.finishedAt }
+        : await this.findMockTest(userId, path, known?.week ?? null, today)
+    if (!done) return { path, testDoneAt: null, miniTest }
+    return { path: { ...path, step: { ...step, testDoneBy: done.id } }, testDoneAt: done.finishedAt, miniTest }
+  }
+
+  private async findMockTest(userId: string, { builtFor }: PathState, week: WeekState | null, today: string) {
+    const session = nextSession(week)
+    if (session?.kind !== SESSION_KIND.MINI_TEST || !session.builtAt || !isExamMonth(builtFor.examDate, today)) {
+      return null
+    }
+    const tests = await this.learnerResultService.listCompletedMockTests(userId, session.builtAt)
+    for (const test of tests.filter(({ type }) => type === MOCK_TEST_TYPE.FULL_TEST)) {
+      const spoken = await this.learnerResultService.listByTest(test.id)
+      if (spoken.length * 2 > test.answers) return test
+    }
+    return null
   }
 
   /** What was answered before the first sync of the new version still counts in the old session. */
@@ -213,12 +267,13 @@ export class PathSyncService {
         if (!version) return null
         for (const week of weeks) await this.weekRepository.save(userId, week)
         for (const stage of stages) await this.stageRepository.create({ ...stage, userId })
-        for (const { points, refId, stage } of stageRewards) {
-          await this.pay(userId, { points, refId, note: LEDGER_NOTE.stepReward(stage) })
+        for (const { points, refId, stage, isTest } of stageRewards) {
+          const note = isTest ? LEDGER_NOTE.miniTestReward(stage) : LEDGER_NOTE.stepReward(stage)
+          await this.pay(userId, { points, refId, note })
         }
         if (milestone) {
-          const note = LEDGER_NOTE.milestoneReward(milestone.band)
-          await this.pay(userId, { points: REWARD_POINTS.MILESTONE, refId: milestone.testId, note })
+          const { points, testId, band } = milestone
+          await this.pay(userId, { points, refId: testId, note: LEDGER_NOTE.milestoneReward(band) })
         }
         if (goal) await this.accountService.updateGoal(userId, goal)
         return version

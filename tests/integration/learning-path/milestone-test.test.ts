@@ -1,21 +1,26 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ERROR_CODES } from '~/core/errors/error.constants'
+import { Account } from '~/modules/account/account.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { LearningPath } from '~/modules/learning-path/learning-path.model'
 import { LearningWeek } from '~/modules/learning-path/learning-week.model'
+import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
-import { harness, registerPracticeFakes } from '../../support/practice-harness'
+import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
 import { seedPricing } from '../../support/pricing'
 import {
   answerTest,
   balanceOf,
   fillForecast,
+  finishSession,
   finishStage,
   finishTest,
   MONDAY,
   newLearner,
   paths,
   save,
+  startTest,
   travelTo
 } from './learning-path.fixtures'
 
@@ -33,7 +38,7 @@ const learnerAtMilestone = async (overrides: Parameters<typeof save>[1] = {}) =>
 }
 
 const takeTest = async (userId: string, overall: number) => {
-  const { mockTestId } = await paths().startTest(userId)
+  const { mockTestId } = await startTest(userId)
   await answerTest(userId, mockTestId, 0)
   await finishTest(mockTestId, 'COMPLETED', overall)
   return mockTestId
@@ -59,7 +64,7 @@ describe('milestone test', () => {
     for (const day of [LAST_WEEK, '2027-04-05']) {
       travelTo(day)
       const path = await paths().getMine(userId)
-      expect(path.test).toEqual({ kind: 'milestone', state: 'AVAILABLE', mockTestId: null })
+      expect(path.test).toEqual({ kind: 'milestone', state: 'AVAILABLE', mockTestId: null, points: 0 })
       expect(path.session).not.toBeNull()
     }
   })
@@ -96,23 +101,139 @@ describe('milestone test', () => {
     expect(await LearningWeek.findOne({ userId }).sort({ startDate: -1 }).lean()).toMatchObject({ band: 6 })
   })
 
-  it('[AC41] completes the path when the result reaches the target', async () => {
+  it('[AC41] completes the path when the result reaches the target, and pays at most 100 credits', async () => {
     const userId = await learnerAtMilestone()
     await takeTest(userId, 7)
-    expect(await paths().getMine(userId)).toMatchObject({ stage: 'COMPLETED', level: { overall: 7 }, balance: 150 })
+    expect(await paths().getMine(userId)).toMatchObject({ stage: 'COMPLETED', level: { overall: 7 }, balance: 200 })
+    expect(await CreditLog.find({ userId }).lean()).toMatchObject([{ amount: 100 }])
   })
 
-  it('[AC43] pays a band once, also after the learner went back to a lower level', async () => {
+  it('[learning-path-v2 AC34] the band cannot go below the measured one, and can go above it and back', async () => {
     const userId = await learnerAtMilestone()
     await takeTest(userId, 5.5)
-    await paths().getMine(userId)
+    expect((await paths().getMine(userId)).level).toMatchObject({ overall: 5.5, measured: 5.5 })
 
-    await save(userId, { speakingBand: 5 })
-    await LearningPath.updateOne({ userId }, { $set: STUDIED_ENOUGH })
-    travelTo('2027-05-03')
+    await expect(save(userId, { speakingBand: 5 })).rejects.toMatchObject({
+      statusCode: 422,
+      errors: { speakingBand: expect.any(String) }
+    })
+    expect((await save(userId, { speakingBand: 6 })).level).toMatchObject({ overall: 6, measured: 5.5 })
+    expect((await save(userId, { speakingBand: 5.5 })).level).toMatchObject({ overall: 5.5, measured: 5.5 })
+    expect(await balanceOf(userId)).toBe(150)
+  })
+
+  it('[learning-path-v2 AC35] a result between the measured and the learning band is suggested', async () => {
+    const userId = await learnerAtMilestone({ speakingBand: 6 })
+    await LearningPath.updateOne({ userId }, { $set: { 'current.minutesDone': 540 } })
+    travelTo('2027-03-08')
     await takeTest(userId, 5.5)
+    const path = await paths().getMine(userId)
+    expect(path).toMatchObject({ level: { overall: 6, measured: 5.5 }, levelHint: { suggested: 5.5 }, balance: 100 })
+    expect(await save(userId, { speakingBand: 5.5 })).toMatchObject({ level: { overall: 5.5 }, levelHint: null })
+  })
 
-    expect(await paths().getMine(userId)).toMatchObject({ level: { overall: 5.5, source: 'MILESTONE' }, balance: 150 })
+  it('[learning-path-v2 AC26] has the size of a full test, with questions of the themes of the milestone first', async () => {
+    harness.reset()
+    const theme = { id: String(oid()), name: 'Gia đình' }
+    harness.themes = [theme]
+    for (let index = 0; index < 4; index++) harness.addUnit(1, { themeId: theme.id, questions: 4 })
+    for (let index = 0; index < 8; index++) harness.addUnit(1)
+    for (let index = 0; index < 6; index++)
+      harness.addUnit(2, { questions: 5, themeId: index < 3 ? theme.id : undefined })
+    const userId = await learnerAtMilestone()
+
+    const { mockTestId } = await startTest(userId)
+
+    const { items } = (await MockTest.findById(mockTestId).lean())!
+    const ofTheme = harness.units.filter((unit) => unit.themeId === theme.id).map((unit) => unit.id)
+    expect(items.map((item) => item.part)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 3, 3, 3])
+    expect(items.slice(0, 9).every((item) => ofTheme.includes(String(item.question.topicId)))).toBe(true)
+    expect(ofTheme).toContain(String(items[9].questionId))
+  })
+
+  describe('[learning-path-v2 AC28, AC29] another try in the same stage', () => {
+    const PAID = { kind: 'milestone', acceptedPoints: 100 } as const
+    const learnerWhoTried = async () => {
+      const userId = await learnerAtMilestone()
+      await takeTest(userId, 5)
+      await paths().getMine(userId)
+      return userId
+    }
+
+    it('costs a full mock test, charged once, and only at the price the learner saw', async () => {
+      const userId = await learnerWhoTried()
+      await expect(startTest(userId)).rejects.toMatchObject({ statusCode: 409 })
+      await expect(startTest(userId, { ...PAID, acceptedPoints: 90 })).rejects.toMatchObject({ statusCode: 409 })
+      expect(await CreditLog.countDocuments({ userId })).toBe(0)
+
+      const [first, second] = await Promise.all([startTest(userId, PAID), startTest(userId, PAID)])
+      expect(first).toEqual(second)
+      expect(await startTest(userId, PAID)).toEqual(first)
+      expect(await CreditLog.find({ userId }).lean()).toMatchObject([
+        { type: 'minus', amount: 100, descriptionKey: 'credit_log.milestone_test_deduct' }
+      ])
+      expect(await balanceOf(userId)).toBe(0)
+
+      await answerTest(userId, first.mockTestId, 0)
+      await finishTest(first.mockTestId, 'COMPLETED', 5.5)
+      expect(await paths().getMine(userId)).toMatchObject({ level: { overall: 5.5 }, balance: 50 })
+    })
+
+    it('creates nothing when the credits are not enough', async () => {
+      const userId = await learnerWhoTried()
+      await Account.updateOne({ _id: userId }, { $set: { balance: 99 } })
+      const before = await MockTest.countDocuments()
+      await expect(startTest(userId, PAID)).rejects.toMatchObject({ code: ERROR_CODES.INSUFFICIENT_BALANCE.code })
+      expect(await MockTest.countDocuments()).toBe(before)
+      expect((await paths().getMine(userId)).test).toMatchObject({ state: 'AVAILABLE', points: 100 })
+    })
+
+    it('[learning-path-v2 AC32] costs nothing after a paid one that ran out of time', async () => {
+      const userId = await learnerWhoTried()
+      const { mockTestId } = await startTest(userId, PAID)
+      travelTo('2027-02-23', '09:00:00')
+      expect(await startTest(userId, PAID)).toEqual({ mockTestId })
+      travelTo('2027-02-23', '10:00:00')
+      expect((await paths().getMine(userId)).test).toEqual({
+        kind: 'milestone',
+        state: 'AVAILABLE',
+        mockTestId: null,
+        points: 0
+      })
+      const again = await startTest(userId, { kind: 'milestone' })
+      expect(again.mockTestId).not.toBe(mockTestId)
+      travelTo('2027-02-25')
+      expect((await paths().getMine(userId)).test).toMatchObject({ state: 'AVAILABLE', points: 0 })
+      expect(await balanceOf(userId)).toBe(0)
+    })
+  })
+
+  it('[learning-path-v2 AC32] an expired free one is not a try', async () => {
+    const userId = await learnerAtMilestone()
+    await startTest(userId)
+    travelTo('2027-02-24')
+    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 0 })
+  })
+
+  it('[learning-path-v2 AC33] shows a test with answers to record again', async () => {
+    const userId = await learnerAtMilestone()
+    const { mockTestId } = await startTest(userId)
+    await MockTest.updateOne({ _id: mockTestId }, { $set: { status: 'RETRY' } })
+    travelTo('2027-03-01')
+    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'milestone', state: 'RETRY', mockTestId })
+  })
+
+  it('[learning-path-v2 AC31] closes the test of a stage that has begun, with its reward and its report', async () => {
+    const userId = await learnerAtMilestone()
+    await finishSession(userId)
+    const mockTestId = await takeTest(userId, 5)
+    const path = await paths().getMine(userId)
+    expect(path.step).toMatchObject({ number: 1, lastTestId: null })
+
+    const next = await finishStage(userId)
+    expect(next.step).toMatchObject({ number: 2, lastTestId: mockTestId })
+    expect(await balanceOf(userId)).toBe(120)
+    expect(await paths().getReport(userId, mockTestId)).toMatchObject({ stage: 1, points: 10 })
   })
 
   it('[AC28] a lower one keeps the learner in the milestone, and the next stage opens another', async () => {
@@ -121,10 +242,10 @@ describe('milestone test', () => {
     const path = await paths().getMine(userId)
     expect(path).toMatchObject({ level: { overall: 5, source: 'ENTERED' }, balance: 100, news: [] })
     expect(path.journey!.milestones[0]).toMatchObject({ band: 5.5, state: 'CURRENT' })
-    expect(path.test?.kind).not.toBe('milestone')
+    expect(path.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 100 })
 
     const next = await finishStage(userId)
-    expect(next.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
+    expect(next.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 0 })
   })
 
   it('[AC27] opens early for a learner whose newest scores already reach the band', async () => {
@@ -135,12 +256,12 @@ describe('milestone test', () => {
     expect((await finishStage(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
   })
 
-  it('[AC9, AC40] a failed one can be taken again, and an open one is resumed', async () => {
+  it('[AC9, AC40] one that failed in the first version can be taken again, and an open one is resumed', async () => {
     const userId = await learnerAtMilestone()
-    const { mockTestId } = await paths().startTest(userId)
-    expect(await paths().startTest(userId)).toEqual({ mockTestId })
+    const { mockTestId } = await startTest(userId)
+    expect(await startTest(userId)).toEqual({ mockTestId })
     await finishTest(mockTestId, 'FAILED')
-    expect((await paths().getMine(userId)).test).toEqual({ kind: 'milestone', state: 'FAILED', mockTestId })
-    expect((await paths().startTest(userId)).mockTestId).not.toBe(mockTestId)
+    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 0 })
+    expect((await startTest(userId)).mockTestId).not.toBe(mockTestId)
   })
 })
