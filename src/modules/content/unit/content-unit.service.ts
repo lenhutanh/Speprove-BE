@@ -17,7 +17,8 @@ import {
   CatalogUnitDto,
   ContentUnitNameDto,
   ForecastOptionDto,
-  ForecastScopeDto
+  ForecastScopeDto,
+  PracticeLinkDto
 } from './content-unit.dto'
 
 @singleton()
@@ -111,6 +112,26 @@ export class ContentUnitService {
       units.get(topicId ?? parentId ?? questionId)?.questions.push(question)
     }
     return [...units.values()].filter((unit) => unit.questions.length > 0)
+  }
+
+  /** The practice page of each question, in the active forecast when it is there. Hidden questions are left out. */
+  public async findPracticeLinks(questionIds: string[]): Promise<Map<string, PracticeLinkDto>> {
+    if (questionIds.length === 0) return new Map()
+    const forecasts = await this.forecastService.listAnalyzable()
+    const isPublished = ({ status }: { status: string }) => status === FORECAST_STATUS.PUBLISHED
+    const byPreference = [...forecasts.filter(isPublished), ...forecasts.filter((item) => !isPublished(item))]
+    const rows = await this.forecastQuestionRepository.findOfferedLinks(
+      byPreference.map((forecast) => forecast.id),
+      questionIds
+    )
+
+    const links = new Map<string, PracticeLinkDto>()
+    for (const { id, slug } of byPreference) {
+      for (const { questionId, linkId } of rows.filter((row) => row.forecastId === id)) {
+        if (!links.has(questionId)) links.set(questionId, { forecastSlug: slug, forecastQuestionId: linkId })
+      }
+    }
+    return links
   }
 
   /** The given links that an administrator took out of their forecast. */

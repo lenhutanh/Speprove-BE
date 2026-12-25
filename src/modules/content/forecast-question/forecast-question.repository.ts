@@ -7,25 +7,41 @@ import {
   ForecastContentRow,
   ForecastQuestionQueryType,
   OfferedQuestionRow,
+  OfferedLinkRow,
   OrderScopes
 } from './forecast-question.type'
 import { difficultyFilter } from '../content-difficulty.util'
 import { PART_KIND, PartKind, QUESTION_STATUS } from '../question/question.constants'
+import { TOPIC_STATUS } from '../topic/topic.constants'
 import { toEntity } from '~/core/persistence/entity.util'
 import { listSort, searchCondition } from '~/core/persistence/list'
 import { FORECAST_QUESTION_LIST } from './forecast-question.validation'
 
-const offeredQuestion = (): PipelineStage.FacetPipelineStage[] => [
+const offeredQuestion = (alsoNeeds: PipelineStage.FacetPipelineStage[] = []): PipelineStage.FacetPipelineStage[] => [
   {
     $lookup: {
       from: 'questions',
       localField: 'questionId',
       foreignField: '_id',
-      pipeline: [{ $match: { status: QUESTION_STATUS.ACTIVE } }, { $project: { _id: 1 } }],
+      pipeline: [{ $match: { status: QUESTION_STATUS.ACTIVE } }, ...alsoNeeds, { $project: { _id: 1 } }],
       as: 'offered'
     }
   },
   { $match: { offered: { $ne: [] } } }
+]
+
+/** Keeps a question whose topic or cue card is open, and one that has none. */
+const activeParent = (from: string, field: string, status: string): PipelineStage.FacetPipelineStage[] => [
+  {
+    $lookup: {
+      from,
+      localField: field,
+      foreignField: '_id',
+      pipeline: [{ $match: { status } }, { $project: { _id: 1 } }],
+      as: from
+    }
+  },
+  { $match: { $or: [{ [field]: null }, { [from]: { $ne: [] } }] } }
 ]
 
 const SCOPE_FIELD: Record<PartKind, string | null> = {
@@ -121,6 +137,23 @@ export class ForecastQuestionRepository
       { $project: { _id: 1, questionId: 1, part: 1 } }
     ])
     return rows.length > 0 ? toEntity(rows[0]) : null
+  }
+
+  public async findOfferedLinks(forecastIds: string[], questionIds: string[]): Promise<OfferedLinkRow[]> {
+    const toIds = (ids: string[]) => ids.map((id) => new Types.ObjectId(id))
+    const rows = await this.aggregate<Record<keyof OfferedLinkRow, unknown>>([
+      { $match: { forecastId: { $in: toIds(forecastIds) }, questionId: { $in: toIds(questionIds) } } },
+      ...offeredQuestion([
+        ...activeParent('topics', 'topicId', TOPIC_STATUS.ACTIVE),
+        ...activeParent('questions', 'parentId', QUESTION_STATUS.ACTIVE)
+      ]),
+      { $project: { _id: 0, linkId: '$_id', forecastId: 1, questionId: 1 } }
+    ])
+    return rows.map(({ linkId, forecastId, questionId }) => ({
+      linkId: String(linkId),
+      forecastId: String(forecastId),
+      questionId: String(questionId)
+    }))
   }
 
   /** Every question of the forecast. An import can link more of them than `findMany` reads. */

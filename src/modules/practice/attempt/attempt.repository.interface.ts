@@ -7,6 +7,7 @@ import type { AttemptType } from './attempt.model'
 import {
   DayAnswers,
   ForecastSummary,
+  LatestAnswer,
   LearnerCounts,
   PracticedQuestion,
   PracticedUnit,
@@ -26,6 +27,7 @@ export interface IAttemptRepository extends IBaseRepository<AttemptType> {
   summarizeForecast(currentId: string, previousId: string | null): Promise<ForecastSummary>
   /** Scored practice answers per question; a question without one is left out. */
   summarizeQuestions(userId: string, questionIds: string[]): Promise<PracticedQuestion[]>
+  listLatestAnswers(userId: string, before?: Date): Promise<LatestAnswer[]>
   listPracticedUnits(userId: string): Promise<PracticedUnit[]>
   sumByUnit(forecastId: string, part: PartKind): Promise<UnitTotals[]>
 }

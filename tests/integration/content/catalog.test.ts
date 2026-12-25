@@ -1,5 +1,6 @@
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-question.model'
 import { ContentUnitService } from '~/modules/content/public'
 import { QUESTION_STATUS } from '~/modules/content/question/question.constants'
 import { TOPIC_STATUS } from '~/modules/content/topic/topic.constants'
@@ -125,5 +126,34 @@ describe('catalog of the active forecast', () => {
 
     const published = await createForecast({ quarter: 2 })
     expect((await units().getCatalog())?.forecastId).toBe(published.id)
+  })
+
+  it('[learning-path-v2 AC52] finds the practice page of a question, in the active forecast first, never of a hidden one', async () => {
+    const [old, active, draft] = [
+      await createForecast({ quarter: 1, status: 'ARCHIVED' }),
+      await createForecast({ quarter: 2 }),
+      await createForecast({ quarter: 3, status: 'DRAFT' })
+    ]
+    const both = await addTopic(old.id, { questions: 1 })
+    const again = await ForecastQuestion.create({
+      forecastId: active.id,
+      forecastTopicId: both.id,
+      questionId: both.questions[0].questionId,
+      part: 1
+    })
+    const onlyOld = await addCueCard(old.id, { part3: 1 })
+    const hidden = await addCueCard(active.id, { status: QUESTION_STATUS.INACTIVE, part3: 1 })
+    const closedTopic = await addTopic(active.id, { status: TOPIC_STATUS.INACTIVE, questions: 1 })
+    const inDraft = await addTopic(draft.id, { questions: 1 })
+
+    const ids = [both, onlyOld, hidden, closedTopic, inDraft].map((unit) => unit.questions[0].questionId)
+    expect(await units().findPracticeLinks([...ids, onlyOld.id, hidden.id])).toEqual(
+      new Map([
+        [ids[0], { forecastSlug: 'q2-2026', forecastQuestionId: String(again._id) }],
+        [ids[1], { forecastSlug: 'q1-2026', forecastQuestionId: onlyOld.questions[0].linkId }],
+        [onlyOld.id, { forecastSlug: 'q1-2026', forecastQuestionId: onlyOld.linkId }]
+      ])
+    )
+    expect(await units().findPracticeLinks([])).toEqual(new Map())
   })
 })

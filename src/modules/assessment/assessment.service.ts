@@ -7,7 +7,13 @@ import type { IAttemptEvidenceRepository } from './analysis/attempt-evidence.rep
 import type { AssessmentIssue, Evaluation } from './analysis/evaluation.types'
 import { computeFluencyMetrics } from './features/fluency-metrics.util'
 import type { SpeechFeaturesRecord, TemporalFluencyMetrics } from './features/speech-features.type'
-import type { AssessmentListener, AssessmentResultDto, AssessmentSubmitInput, WordResultDto } from './assessment.dto'
+import type {
+  AnswerLimitations,
+  AssessmentListener,
+  AssessmentResultDto,
+  AssessmentSubmitInput,
+  WordResultDto
+} from './assessment.dto'
 import { STAGE_STATUS } from './assessment.constants'
 import { ScoringJobData } from './jobs/scoring-job.type'
 import { ScoringProducer } from './jobs/scoring.producer'
@@ -102,6 +108,30 @@ export class AssessmentService {
       analyses.flatMap(({ attemptId, features }) => {
         const { fluency } = features as Partial<SpeechFeaturesRecord>
         return fluency ? [[attemptId, fluency] as const] : []
+      })
+    )
+  }
+
+  /** The first thing to improve that the judge wrote for each criterion of an answer. */
+  public async findLimitations(attemptIds: string[]): Promise<Map<string, AnswerLimitations>> {
+    if (attemptIds.length === 0) return new Map()
+    const analyses = await this.analysisRepository.findMany(
+      { attemptId: { $in: attemptIds } },
+      { select: 'attemptId judgements', limit: attemptIds.length }
+    )
+    const firstOf = (criterion?: JudgementCriterion | null) => criterion?.limitations?.[0] ?? null
+    return new Map(
+      analyses.map(({ attemptId, judgements }) => {
+        const [judgement] = judgements ?? []
+        return [
+          attemptId,
+          {
+            fluency: firstOf(judgement?.fluency),
+            pronunciation: firstOf(judgement?.pronunciation),
+            lexical: firstOf(judgement?.lexical),
+            grammar: firstOf(judgement?.grammar)
+          }
+        ]
       })
     )
   }

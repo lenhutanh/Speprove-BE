@@ -35,6 +35,9 @@ export type CatalogUnitDto = {
   questions: CatalogQuestionDto[]
 }
 
+/** Where a learner can practice a question they already know */
+export type PracticeLinkDto = { forecastSlug: string; forecastQuestionId: string }
+
 export type CatalogDto = {
   forecastId: string
   forecastSlug: string

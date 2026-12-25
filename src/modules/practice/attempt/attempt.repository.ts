@@ -12,6 +12,7 @@ import { IAttemptRepository } from './attempt.repository.interface'
 import {
   DayAnswers,
   ForecastSummary,
+  LatestAnswer,
   LearnerCounts,
   PracticedQuestion,
   PracticedUnit,
@@ -25,6 +26,13 @@ const UNIT_PATH: Record<PartKind, `$${string}`> = {
   [PART_KIND.ONE]: '$question.topicId',
   [PART_KIND.TWO]: '$questionId',
   [PART_KIND.THREE]: '$question.parentId'
+}
+
+const UNIT_ID = {
+  $switch: {
+    branches: Object.entries(UNIT_PATH).map(([part, path]) => ({ case: { $eq: ['$part', Number(part)] }, then: path })),
+    default: null
+  }
 }
 
 const SCORE_FIELDS: readonly ScoreField[] = ['overall', ...CRITERIA]
@@ -160,18 +168,54 @@ export class AttemptRepository extends BaseRepository<AttemptType> implements IA
     ])
   }
 
+  /** The newest scored answer with words to each question, the newest first. */
+  public async listLatestAnswers(userId: string, before?: Date): Promise<LatestAnswer[]> {
+    return await this.aggregate<LatestAnswer>([
+      {
+        $match: {
+          userId: new Types.ObjectId(userId),
+          status: ATTEMPT_STATUS.DONE,
+          'summary.transcriptPreview': { $ne: '' },
+          ...(before && { createdAt: { $lt: before } })
+        }
+      },
+      { $sort: { createdAt: -1, _id: -1 } },
+      {
+        $project: {
+          questionId: 1,
+          part: 1,
+          mockTestId: 1,
+          summary: 1,
+          createdAt: 1,
+          content: '$question.content',
+          unitId: UNIT_ID
+        }
+      },
+      { $group: { _id: '$questionId', answer: { $first: '$$ROOT' } } },
+      { $replaceRoot: { newRoot: '$answer' } },
+      { $sort: { createdAt: -1, _id: -1 } },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          questionId: { $toString: '$questionId' },
+          part: 1,
+          unitId: { $ifNull: [{ $toString: '$unitId' }, null] },
+          content: { $ifNull: ['$content', ''] },
+          mockTestId: { $ifNull: [{ $toString: '$mockTestId' }, null] },
+          summary: Object.fromEntries(SCORE_FIELDS.map((field) => [field, `$summary.${field}`])),
+          submittedAt: '$createdAt'
+        }
+      }
+    ])
+  }
+
   public async listPracticedUnits(userId: string): Promise<PracticedUnit[]> {
     return await this.aggregate<PracticedUnit>([
       { $match: { userId: new Types.ObjectId(userId), status: { $ne: ATTEMPT_STATUS.FAILED } } },
       {
         $group: {
-          _id: {
-            $cond: [
-              { $eq: ['$part', PART_KIND.ONE] },
-              UNIT_PATH[PART_KIND.ONE],
-              { $cond: [{ $eq: ['$part', PART_KIND.TWO] }, UNIT_PATH[PART_KIND.TWO], UNIT_PATH[PART_KIND.THREE]] }
-            ]
-          },
+          _id: UNIT_ID,
           lastAt: { $max: '$createdAt' }
         }
       },

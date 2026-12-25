@@ -1,5 +1,7 @@
 import { container } from 'tsyringe'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
+import { AssessmentService } from '~/modules/assessment/public'
 import { Attempt } from '~/modules/practice/attempt/attempt.model'
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { LearnerResultService } from '~/modules/practice/public'
@@ -53,6 +55,59 @@ describe('results of a learner', () => {
       new Map([
         [String(topicId), day(4)],
         [String(cardId), day(3)]
+      ])
+    )
+  })
+
+  it('[learning-path-v2 AC10] gives the newest scored answer with words to each question, also before a moment', async () => {
+    const [questionId, topicId, cardId] = [oid(), oid(), oid()]
+    const first = await addAnswer(day(1), { questionId, question: { topicId, content: 'First?' } })
+    const again = await addAnswer(day(4), { questionId, question: { topicId, content: 'First?' }, mockTestId: oid() })
+    await addAnswer(day(5), { questionId, summary: { transcriptPreview: '' } })
+    await addAnswer(day(6), { questionId, status: 'SCORING' })
+    const part3 = await addAnswer(day(2), { part: 3, question: { part: 3, topicId: null, parentId: cardId } })
+    const card = await addAnswer(day(3), { part: 2, questionId: cardId, question: { part: 2, topicId: null } })
+    await addAnswer(day(7), { userId: oid() })
+
+    const latest = await results().listLatestAnswers(LEARNER)
+    expect(latest.map((answer) => answer.id)).toEqual([again, card, part3])
+    expect(latest[0]).toMatchObject({
+      questionId: String(questionId),
+      unitId: String(topicId),
+      content: 'First?',
+      mockTestId: expect.any(String),
+      summary: { overall: 6, fluency: 6 },
+      submittedAt: day(4)
+    })
+    expect(latest.slice(1).map((answer) => answer.unitId)).toEqual([String(cardId), String(cardId)])
+
+    const before = await results().listLatestAnswers(LEARNER, { before: day(3) })
+    expect(before.map((answer) => answer.id)).toEqual([part3, first])
+  })
+
+  it('[learning-path-v2 AC10] lists the answers with words of one test', async () => {
+    const mockTestId = oid()
+    const answer = await addAnswer(day(1), { mockTestId, order: 0 })
+    await addAnswer(day(1), { mockTestId, order: 1, summary: { transcriptPreview: '' } })
+    await addAnswer(day(1), { mockTestId: oid() })
+    expect((await results().listByTest(String(mockTestId))).map(({ id }) => id)).toEqual([answer])
+  })
+
+  it('[learning-path-v2 AC52] gives the first thing to improve in each criterion', async () => {
+    const [judged, unjudged] = [String(oid()), String(oid())]
+    await AttemptAnalysis.insertMany([
+      {
+        attemptId: judged,
+        runs: 1,
+        judgements: [{ source: 'LLM', grammar: { band: 5, limitations: ['Sai thì', 'Thiếu mạo từ'] } }]
+      },
+      { attemptId: unjudged, runs: 1 }
+    ])
+    const nothing = { fluency: null, pronunciation: null, lexical: null, grammar: null }
+    expect(await container.resolve(AssessmentService).findLimitations([judged, unjudged])).toEqual(
+      new Map([
+        [judged, { ...nothing, grammar: 'Sai thì' }],
+        [unjudged, nothing]
       ])
     )
   })

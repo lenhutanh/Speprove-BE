@@ -11,6 +11,13 @@ export type ScoredAnswerDto = {
   submittedAt: Date
 }
 
+/** The newest scored answer with words to one question. */
+export type LatestAnswerDto = ScoredAnswerDto & {
+  /** The topic of a Part 1 question, the cue card of a Part 2 or Part 3 question */
+  unitId: string | null
+  content: string
+}
+
 export type CompletedMockTestDto = {
   id: string
   type: MockTestKind

@@ -44,6 +44,7 @@ export type {
   StageStatus
 } from './assessment.constants'
 export type {
+  AnswerLimitations,
   AssessmentListener,
   AssessmentResultDto,
   AssessmentSubmitInput,
