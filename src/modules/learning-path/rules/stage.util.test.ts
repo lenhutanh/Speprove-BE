@@ -25,7 +25,7 @@ const spoken = (part: number, bands: Parameters<typeof answer>[1], at = NOW): La
 const activePath = (band = 5.5, overrides: Partial<PathState> = {}) => ({
   ...replan(pathOf(), {
     level: enteredLevel(band, NOW),
-    goal: { targetBand: 6.5, examDate: null },
+    goal: { targetBand: 8, examDate: null },
     schedule: MON_WED_FRI,
     today: TODAY
   }),
@@ -35,6 +35,7 @@ const themed = () => {
   const themes = ['Gia đình', 'Du lịch', 'Âm nhạc', 'Công việc'].map((name) => ({ id: id(), name }))
   const units = themes.flatMap(({ id: themeId }) => [
     unit(1, { themeId, questions: 8 }),
+    unit(2, { themeId }),
     unit(2, { themeId }),
     unit(2, { themeId })
   ])
@@ -47,24 +48,26 @@ describe('start of a stage', () => {
   it('[AC4, AC7, AC8] plans its sessions and its theme', () => {
     const catalog = themed()
     const { step } = start(activePath(), [], catalog)
-    expect(step).toMatchObject({ number: 1, sessionsPlanned: 6, sessionsDone: 0, missed: 0, focus: { part: null } })
+    expect(step).toMatchObject({ number: 1, sessionsPlanned: 10, sessionsDone: 0, missed: 0, focus: { part: null } })
     expect(step!.plan.at(-1)).toBe('MINI_TEST')
     expect(step!.themes).toEqual([catalog.themes[0]])
     expect(step!.startedAt).toEqual(NOW)
   })
 
-  it('[AC10, AC11] gives the weakest part a session more, and names the weakest criterion', () => {
+  it('[AC9, AC11] gives the weakest part a session more from band 7.0, and always names the weakest criterion', () => {
     const latest = [1, 1, 2, 2, 3, 3].map((part) =>
       spoken(part, part === 3 ? { overall: 4, fluency: 4, pronunciation: 4, lexical: 4, grammar: 3 } : 6)
     )
-    const { step } = start(activePath(), latest)
-    expect(step!.focus).toEqual({ part: 3, criterion: 'grammar' })
-    expect(step!.plan.filter((kind) => kind === 'PART_3').length).toBeGreaterThan(1)
+    const partThree = ({ step }: PathState) => step!.plan.filter((kind) => kind === 'PART_3').length
+    const [even, strong] = [start(activePath(6.5), latest), start(activePath(7), latest)]
+    expect(even.step!.focus).toEqual({ part: null, criterion: 'grammar' })
+    expect(strong.step!.focus).toEqual({ part: 3, criterion: 'grammar' })
+    expect([partThree(even), partThree(strong)]).toEqual([2, 3])
   })
 
   it('[AC5] has no theme when no forecast is published', () => {
     const next = startStage(activePath(), { now: NOW, catalog: null, latest: [], scores: firstStageScores([]) })
-    expect(next.step).toMatchObject({ themes: [], sessionsPlanned: 6 })
+    expect(next.step).toMatchObject({ themes: [], sessionsPlanned: 10 })
     expect(start(activePath(), [], fullCatalog()).step!.themes).toEqual([])
   })
 })

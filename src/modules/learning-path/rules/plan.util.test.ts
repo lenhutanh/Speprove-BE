@@ -1,30 +1,25 @@
 import { describe, expect, it } from 'vitest'
+import type { PartCounts } from '../learning-path.type'
 import { hasNewQuestions, planStage } from './plan.util'
-import { splitSessions } from './split.util'
 
-const planOf = (studyDays: number) =>
-  planStage(
-    splitSessions({ studyDays, pace: 'NORMAL', band: 5.5, scores: null, isFirstStage: false }).counts,
-    studyDays
-  )
+const reviewsOf = (counts: PartCounts): number[] => {
+  let learned = 0
+  return planStage(counts).flatMap((kind) => {
+    if (hasNewQuestions(kind)) learned++
+    return kind === 'REVIEW' ? [learned] : []
+  })
+}
 
 describe('plan of a stage', () => {
-  it('[AC7] has two weeks of sessions, ends with the Mini test, and reviews only with 6 or 7 days', () => {
-    for (const days of [3, 4, 5, 6, 7]) {
-      const plan = planOf(days)
-      expect(plan).toHaveLength(days * 2)
-      expect(plan.indexOf('MINI_TEST')).toBe(days * 2 - 1)
-      const reviews = plan.flatMap((kind, index) => (kind === 'REVIEW' ? [index + 1] : []))
-      expect(reviews).toEqual({ 6: [6], 7: [4, 7, 11] }[days] ?? [])
-    }
+  it('[AC7] has one review for four learning sessions, spread evenly, the last one before the Mini test', () => {
+    expect(reviewsOf({ 1: 3, 2: 2, 3: 1 })).toEqual([3, 6])
+    expect(reviewsOf({ 1: 2, 2: 3, 3: 2 })).toEqual([3, 7])
+    expect(reviewsOf({ 1: 3, 2: 3, 3: 3 })).toEqual([4, 9])
+    expect(reviewsOf({ 1: 6, 2: 2, 3: 2 })).toEqual([3, 6, 10])
   })
 
-  it('[AC7] has at most 5 sessions with new questions in every week, wherever the week starts', () => {
-    for (const days of [3, 4, 5, 6, 7]) {
-      const stages = [...planOf(days), ...planOf(days), ...planOf(days)]
-      for (let start = 0; start < days * 2; start++) {
-        expect(stages.slice(start, start + days).filter(hasNewQuestions).length).toBeLessThanOrEqual(5)
-      }
-    }
+  it('[AC7] has at least one review, and always ends with the Mini test', () => {
+    expect(planStage({ 1: 1, 2: 0, 3: 0 })).toEqual(['PART_1', 'REVIEW', 'MINI_TEST'])
+    expect(planStage({ 1: 2, 2: 3, 3: 2 }).slice(-2)).toEqual(['REVIEW', 'MINI_TEST'])
   })
 })

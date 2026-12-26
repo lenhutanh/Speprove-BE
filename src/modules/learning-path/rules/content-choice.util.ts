@@ -1,6 +1,6 @@
 import { Random, shuffle } from '~/core/utils/random.util'
 import { CatalogDto, CatalogQuestionDto, CatalogUnitDto, PART_KIND, PartKind } from '~/modules/content/public'
-import { SESSION_KIND, SessionKind, SessionSize, TASK_TYPE } from '../learning-path.constants'
+import { SESSION_KIND, SessionKind, TASK_TYPE } from '../learning-path.constants'
 import type { PlannedTask } from '../learning-path.type'
 import { difficultiesFor, difficultyRank, distanceTo } from './difficulty.util'
 
@@ -20,7 +20,6 @@ type ChoiceInput = {
 
 type UnitQuestion = { unit: CatalogUnitDto; question: CatalogQuestionDto }
 type Candidate = UnitQuestion & { tier: number[]; rank: number[] }
-type SwappedTask = Pick<PlannedTask, 'part' | 'unitId' | 'questionId'>
 
 const compare = (a: number[], b: number[]): number => {
   const index = a.findIndex((value, position) => value !== b[position])
@@ -28,8 +27,9 @@ const compare = (a: number[], b: number[]): number => {
 }
 
 /**
- * Hands out questions of the active forecast (AC12 to AC14): of the themes first, then new ones, then the nearest
- * difficulty, then the easier ones, then the ones spoken longest ago.
+ * Hands out questions of the active forecast (AC12 to AC14): of the themes first, then new ones, then the topic that was
+ * begun, then the nearest difficulty, then the easier ones, then the ones spoken longest ago. Part 3 follows the cue
+ * cards of the stage before all of that.
  */
 export class ContentChoice {
   private readonly taken = new Set<string>()
@@ -39,14 +39,14 @@ export class ContentChoice {
     this.units = shuffle(input.catalog.units, input.random)
   }
 
-  public session(kind: SessionKind, size: SessionSize): PlannedTask[] {
+  public session(kind: SessionKind, size: Record<PartKind, number>): PlannedTask[] {
     switch (kind) {
       case SESSION_KIND.PART_1:
-        return this.questions(PART_KIND.ONE, size.part1)
+        return this.questions(PART_KIND.ONE, size[1])
       case SESSION_KIND.PART_2:
-        return this.cueCard(size.part2.part3)
+        return this.cueCard(0)
       case SESSION_KIND.PART_3:
-        return this.questions(PART_KIND.THREE, size.part3)
+        return this.questions(PART_KIND.THREE, size[3])
       default:
         return []
     }
@@ -80,38 +80,6 @@ export class ContentChoice {
     if (part === PART_KIND.TWO) return this.cueCard(0)
     const ofUnit = unitId ? this.questions(part, 1, unitId) : []
     return ofUnit.length > 0 ? ofUnit : this.questions(part, 1)
-  }
-
-  /**
-   * Another question of the same part and theme that is new in this stage (AC48). The questions stand in a fixed round,
-   * topic after topic and the suitable difficulty first, and the next one after this question is taken, so pressing
-   * again shows all of them. A cue card brings `part3Count` Part 3 questions of its own. Empty when none is left.
-   */
-  public swap({ part, unitId, questionId }: SwappedTask, part3Count: number): PlannedTask[] {
-    const themeId = this.units.find((unit) => unit.id === unitId)?.themeId
-    const round = this.roundOf(part, themeId)
-    const at = round.findIndex(({ question }) => question.questionId === questionId)
-    const next = [...round.slice(at + 1), ...round.slice(0, at + 1)].find(
-      (item) => !this.isDoneInStage(item.question) && (part !== PART_KIND.TWO || this.hasPart3(item, part3Count))
-    )
-    if (!next) return []
-    const taken = this.take(next)
-    return part === PART_KIND.TWO ? [taken, ...this.questions(PART_KIND.THREE, part3Count, next.unit.id)] : [taken]
-  }
-
-  /** Of the theme, or of the whole forecast when the unit is no longer in it. */
-  private roundOf(part: PartKind, themeId: string | null | undefined): UnitQuestion[] {
-    const wanted = difficultiesFor(this.input.level)
-    const distance = ({ difficulty }: CatalogUnitDto) => distanceTo(wanted, difficulty)
-    return this.units
-      .filter((unit) => themeId === undefined || unit.themeId === themeId)
-      .sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))
-      .flatMap((unit) =>
-        unit.questions
-          .filter((question) => question.part === part)
-          .sort((a, b) => a.questionId.localeCompare(b.questionId))
-          .map((question) => ({ unit, question }))
-      )
   }
 
   /** One answer per part asked. Parts 2 and 3 share a cue card, as in the real test. */
@@ -157,16 +125,33 @@ export class ContentChoice {
       unit,
       question,
       tier: [Number(isDone), ...themeOrNew],
-      rank: [Number(isDone), this.spokenCardRank(unit, question), ...themeOrNew, ...difficulty, lastAt?.getTime() ?? 0]
+      rank: [
+        Number(isDone),
+        ...this.cardRank(unit, question.part),
+        ...themeOrNew,
+        this.topicRank(unit, question.part),
+        ...difficulty,
+        lastAt?.getTime() ?? 0
+      ]
     }
   }
 
-  /** Part 3 goes on with the cue cards spoken in this stage, the one with most questions left first. */
-  private spokenCardRank(unit: CatalogUnitDto, { part }: CatalogQuestionDto): number {
-    if (part !== PART_KIND.THREE || !this.isSpokenInStage(unit.id)) return 0
-    const isLeft = (item: CatalogQuestionDto) =>
-      item.part === PART_KIND.THREE && !this.taken.has(item.questionId) && !this.isDoneInStage(item)
-    return -unit.questions.filter(isLeft).length
+  /** Part 3 goes on with the cue cards of this stage: the ones without a Part 3 answer first, then the newest first. */
+  private cardRank(unit: CatalogUnitDto, part: PartKind): number[] {
+    const cardAt = part === PART_KIND.THREE ? this.spokenInStageAt(unit, PART_KIND.TWO) : 0
+    if (cardAt === 0) return [2, 0]
+    return [Number(this.spokenInStageAt(unit, PART_KIND.THREE) > 0), -cardAt]
+  }
+
+  /** Part 1 finishes the topic that was begun in this stage. */
+  private topicRank(unit: CatalogUnitDto, part: PartKind): number {
+    return part === PART_KIND.ONE ? -this.spokenInStageAt(unit, part) : 0
+  }
+
+  /** When a question of this part of the topic or cue card was last spoken in this stage, else 0. */
+  private spokenInStageAt(unit: CatalogUnitDto, part: PartKind): number {
+    const spoken = unit.questions.filter((item) => item.part === part && this.isSpokenInStage(item.questionId))
+    return Math.max(0, ...spoken.map(({ questionId }) => this.input.practiced.get(questionId)!.getTime()))
   }
 
   private isSpokenInStage(questionId: string): boolean {

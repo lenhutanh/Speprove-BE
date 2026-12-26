@@ -65,10 +65,6 @@ router
   )
 
 router
-  .route('/task/:id/swap')
-  .put(authMiddleware.isAuthorized, validateMiddleware(idParamSchema), bindHandler(LearningPathController, 'swapTask'))
-
-router
   .route('/reminder')
   .put(
     authMiddleware.isAuthorized,

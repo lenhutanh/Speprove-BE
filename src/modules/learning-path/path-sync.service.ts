@@ -32,6 +32,7 @@ import type {
   PathReminder,
   PathState,
   SaveGoalBodyType,
+  StageScore,
   StageState,
   WeekState
 } from './learning-path.type'
@@ -42,17 +43,19 @@ import { convertPath, convertWeek, isOldPath } from './rules/convert.util'
 import { addDays, startOfDay } from './rules/day.util'
 import { isSameGoal, isSameSchedule, newPath, replan } from './rules/goal.util'
 import { enteredLevel, isCompleted, readSample, settleTest } from './rules/level-test.util'
+import { FIRST_STAGE } from './rules/milestone.util'
 import { nextSession, recordAnswers } from './rules/progress.util'
 import { refreshReminder } from './rules/reminder.util'
+import { stageScoreOf } from './rules/score.util'
 import { isExamMonth } from './rules/week.util'
 import { isPaused, StageReward, WeekPlanner } from './week-planner.service'
 
 const MAX_TRIES = 3
+const MAX_STAGES = 100
 
 export type SyncRequest = {
   goal?: SaveGoalBodyType
   finishedSessionId?: string
-  swappedTaskId?: string
   reminder?: Partial<PathReminder>
 }
 
@@ -70,6 +73,8 @@ type Draft = {
   miniTest: LevelTestDto | null
   /** One answer for each question the learner has spoken, the newest first */
   latest: LatestAnswerDto[]
+  /** The finished stages since the last milestone test, and always the one before the running stage. Newest first */
+  stageScores: StageScore[]
   /** The answers that are still needed to estimate the level. Only in the starter phase */
   missingParts: PartKind[]
   balance: number
@@ -178,7 +183,6 @@ export class PathSyncService {
       isReplanned: isReplanned || known !== stored,
       wasPaused: isPaused(start, today),
       finishedSessionId: request.finishedSessionId,
-      swappedTaskId: request.swappedTaskId,
       testDoneAt,
       missingParts
     })
@@ -194,6 +198,7 @@ export class PathSyncService {
         openTest: path.activeTestId ? openTest : null,
         miniTest: path.step?.miniTestId ? miniTest : null,
         latest,
+        stageScores: await this.readStageScores(userId, path, stages),
         missingParts,
         balance: account.balance + earned.reduce((sum, points) => sum + points, 0)
       },
@@ -246,6 +251,21 @@ export class PathSyncService {
       if (spoken.length * 2 > test.answers) return test
     }
     return null
+  }
+
+  private async readStageScores(userId: string, path: PathState, ended: StageState[]): Promise<StageScore[]> {
+    const { step, lastTestStep } = path
+    if (!step || step.number === FIRST_STAGE) return []
+    const from = Math.min(lastTestStep ?? FIRST_STAGE, step.number - 1)
+    const saved = await this.stageRepository.findMany(
+      { userId, number: { $gte: from } },
+      { sort: { number: -1 }, limit: MAX_STAGES }
+    )
+    return [...ended.toReversed(), ...saved].map(({ number, report, testId }) => ({
+      number,
+      score: report && stageScoreOf(report),
+      testId: report && testId
+    }))
   }
 
   /** What was answered before the first sync of the new version still counts in the old session. */

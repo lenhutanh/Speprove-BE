@@ -16,86 +16,65 @@ const SHORT: Record<string, SessionKind> = {
   Review: 'REVIEW',
   Mini: 'MINI_TEST'
 }
-const DAYS = [3, 4, 5, 6, 7]
-const PACES: Pace[] = ['LIGHT', 'NORMAL', 'FAST']
-const BANDS = Array.from({ length: 9 }, (_, index) => 4 + index * 0.5)
+const PACE_OF: Record<string, Pace> = { 15: 'LIGHT', 30: 'NORMAL', 45: 'FAST' }
+const PACES = Object.values(PACE_OF)
 
-/** A weak part is 1.0 below the others, and Part 3 is the strongest when Part 1 is weak, else Part 1. */
-const weakScores = (weak: PartKind | null): PartScores => {
-  if (!weak) return { 1: 6, 2: 6, 3: 6 }
-  const strongest = weak === 1 ? 3 : 1
-  return { 1: 5.5, 2: 5.5, 3: 5.5, [strongest]: 6, [weak]: 5 }
+const rowsOf = (title: string): string[][] => {
+  const section = SCHEDULES.split('\n## ').find((item) => item.startsWith(title))!
+  const lines = section.split('\n').filter((line) => /^\| \d/.test(line))
+  return lines.map((line) => line.split('|').map((cell) => cell.trim()))
 }
-
-const sections = SCHEDULES.split('\n## ')
-  .slice(1)
-  .map((section) => {
-    const [title, ...lines] = section.split('\n')
-    const rows = lines
-      .filter((line) => /^\| \d/.test(line))
-      .map((line) => {
-        const cells = line.split('|').map((cell) => cell.trim())
-        return {
-          days: Number(cells[1]),
-          split: cells[2],
-          plan: `${cells[3]} ${cells[4]}`,
-          questions: cells.slice(5, 8)
-        }
-      })
-    const band = title.startsWith('Foundation') ? 4.5 : title.startsWith('Full') ? 6.5 : 5.5
-    const weak = (Number(/Part (\d) weak/.exec(title)?.[1]) || null) as PartKind | null
-    return { title, band, weak, rows }
-  })
-
+const kindsOfPlan = (plan: string) => plan.split(' ').map((item) => SHORT[item])
 const text = (counts: PartCounts) => [counts[1], counts[2], counts[3]].join('/')
 
-describe('split of a stage', () => {
-  it('[AC8, AC9, AC12, AC13] gives every schedule of the spec, at every pace', () => {
-    expect(sections).toHaveLength(8)
-    for (const { title, band, weak, rows } of sections) {
-      expect(rows.map((row) => row.days)).toEqual(DAYS)
-      for (const { days, split, plan, questions } of rows) {
-        PACES.forEach((pace, index) => {
-          const where = `${title}, ${days} days, ${pace}`
-          const input = { studyDays: days, pace, band, scores: weakScores(weak), isFirstStage: false }
-          const { counts } = splitSessions(input)
-          const [amount, , lightSplit] = /^([\d/]+) = \d+( \(split ([\d/]+)\))?/.exec(questions[index])!.slice(1)
-          expect(text(counts), where).toBe(lightSplit ?? split)
+/** The gap is 1.0, and the third part is between the weakest and the strongest. */
+const scoresOf = (weakest: number, strongest: number): PartScores => ({
+  ...{ 1: 6.5, 2: 6.5, 3: 6.5 },
+  [strongest]: 7,
+  [weakest]: 6
+})
 
-          const kinds = planStage(counts, days)
-          if (!lightSplit) expect(kinds, where).toEqual(plan.split(' ').map((item) => SHORT[item]))
-          const needs = stageNeeds(kinds, pace, band)
-          expect([needs.part1, needs.cueCards, needs.part3].join('/'), where).toBe(amount)
-        })
+describe('split of a stage', () => {
+  it.each([
+    ['Below 5.0', [4, 4.5]],
+    ['From 5.0', [5, 6, 6.5, 7, 8.5]]
+  ])('[AC7, AC8, AC12, AC13] gives every plan of the spec: %s', (title, bands) => {
+    const rows = rowsOf(title)
+    expect(rows).toHaveLength(3)
+    for (const [, minutes, split, plan, questions] of rows) {
+      const pace = PACE_OF[minutes]
+      for (const band of bands) {
+        const { counts, weakPart } = splitSessions({ pace, band, scores: { 1: 6, 2: 6, 3: 6 } })
+        const kinds = planStage(counts)
+        const needs = stageNeeds(kinds, pace, band)
+        expect(text(counts), `${minutes} minutes, band ${band}`).toBe(split)
+        expect(weakPart).toBeNull()
+        expect(kinds).toEqual(kindsOfPlan(plan))
+        expect([needs.part1, needs.cueCards, needs.part3].join('/')).toBe(questions)
       }
     }
   })
 
-  it('[AC9] keeps every limit for all part scores from 4.0 to 8.0', () => {
-    for (const studyDays of DAYS)
-      for (const pace of PACES)
-        for (const band of [4.5, 5, 6, 6.5, 8])
-          for (const one of BANDS)
-            for (const two of BANDS)
-              for (const three of BANDS) {
-                const scores = { 1: one, 2: two, 3: three }
-                const { counts, weakPart } = splitSessions({ studyDays, pace, band, scores, isFirstStage: false })
-                const total = counts[1] + counts[2] + counts[3]
-                const isFine =
-                  total === Math.min(studyDays * 2 - 1, 10) &&
-                  Math.max(counts[1], counts[2], counts[3]) <= Math.ceil(total / 2) &&
-                  counts[1] >= 1 &&
-                  counts[2] >= (band < 5 ? 1 : 2) &&
-                  (pace !== 'LIGHT' || counts[3] >= 1) &&
-                  (band < 5 || counts[3] <= counts[2] + 1) &&
-                  (weakPart === null || scores[weakPart] === Math.min(one, two, three))
-                if (!isFine) expect.fail(JSON.stringify({ studyDays, pace, band, scores, counts, weakPart }))
-              }
+  it('[AC9] moves one session to the weak part from band 7.0, for each pair of parts', () => {
+    const rows = rowsOf('From 7.0')
+    expect(rows).toHaveLength(12)
+    for (const [, minutes, weakest, strongest, split, plan] of rows) {
+      const [weak, strong] = [weakest, strongest].map((part) => Number(part.replace('Part ', '')))
+      for (const item of minutes.split(', ')) {
+        const input = { pace: PACE_OF[item], scores: scoresOf(weak, strong) }
+        for (const band of [7, 8.5]) {
+          const { counts, weakPart } = splitSessions({ ...input, band })
+          expect(text(counts), `${item} minutes, ${weakest} weak, ${strongest} strong`).toBe(split)
+          expect(weakPart).toBe(weak)
+          expect(planStage(counts)).toEqual(kindsOfPlan(plan))
+        }
+        for (const band of [4.5, 5, 6.5]) expect(splitSessions({ ...input, band }).weakPart).toBeNull()
+      }
+    }
   })
 
-  const fiveDays = { studyDays: 5, pace: 'NORMAL', isFirstStage: false } as const
   it('[AC9] moves nothing below half a band, and prefers Part 2, then Part 3 on a tie', () => {
-    const weakPart = (scores: PartScores) => splitSessions({ ...fiveDays, band: 7, scores }).weakPart
+    const weakPart = (scores: PartScores) => splitSessions({ pace: 'NORMAL', band: 7, scores }).weakPart
     expect(weakPart({ 1: 6, 2: 5.6, 3: 6 })).toBeNull()
     expect(weakPart({ 1: 6, 2: 5.5, 3: 6 })).toBe(2)
     expect(weakPart({ 1: 5, 2: 5, 3: 6 })).toBe(2)
@@ -104,23 +83,34 @@ describe('split of a stage', () => {
     expect(weakPart({ 1: 6.1, 2: 5.6, 3: 6 })).toBe(2)
   })
 
-  it('[AC8, AC11] moves at most one session in the first stage, and none without a score of each part', () => {
-    const scores = { 1: 8, 2: 5, 3: 7 }
-    const countsOf = (input: object) => text(splitSessions({ ...fiveDays, band: 7, scores, ...input }).counts)
-    expect(countsOf({})).toBe('1/5/3')
-    expect(countsOf({ isFirstStage: true })).toBe('2/4/3')
-    expect(countsOf({ scores: null })).toBe('3/3/3')
-    expect(countsOf({ scores: { ...scores, 3: null } })).toBe('3/3/3')
-    expect(countsOf({ band: 4.5 })).toBe('5/2/2')
+  it('[AC9] takes the session from Part 1, then Part 3, when two parts are the strongest', () => {
+    const split = (scores: PartScores) => text(splitSessions({ pace: 'NORMAL', band: 7, scores }).counts)
+    expect(split({ 1: 7, 2: 6, 3: 7 })).toBe('1/4/2')
+    expect(split({ 1: 6, 2: 7, 3: 7 })).toBe('3/3/1')
   })
 
-  it('[AC13] never puts a separate Part 3 session before the first Part 2 session', () => {
+  it('[AC9, AC11] moves one session whatever the gap, and none without a score of each part', () => {
+    const split = (scores: PartScores | null) => text(splitSessions({ pace: 'NORMAL', band: 7, scores }).counts)
+    expect(split({ 1: 9, 2: 4, 3: 7 })).toBe('1/4/2')
+    expect(split(null)).toBe('2/3/2')
+    expect(split({ 1: 9, 2: 4, 3: null })).toBe('2/3/2')
+  })
+
+  it('[AC13] never puts a Part 3 session before the first Part 2 session', () => {
     expect(orderParts({ 1: 1, 2: 1, 3: 3 })).toEqual([1, 2, 3, 3, 3])
     expect(orderParts({ 1: 0, 2: 1, 3: 1 })).toEqual([2, 3])
+    const weakest: PartKind[] = [1, 2, 3]
+    for (const pace of PACES) {
+      for (const weak of weakest) {
+        const order = orderParts(splitSessions({ pace, band: 7, scores: scoresOf(weak, (weak % 3) + 1) }).counts)
+        expect(order[0]).toBe(1)
+        expect(order.indexOf(3)).toBeGreaterThan(order.indexOf(2))
+      }
+    }
   })
 
   it('[AC3] the default stage of the administrator pages has the size of a real one', () => {
-    const { counts } = splitSessions({ studyDays: 3, pace: 'NORMAL', band: 5.5, scores: null, isFirstStage: false })
-    expect(stageNeeds(planStage(counts, 3), 'NORMAL', 5.5)).toEqual(DEFAULT_STAGE_NEEDS)
+    const { counts } = splitSessions({ pace: 'NORMAL', band: 5.5, scores: null })
+    expect(stageNeeds(planStage(counts), 'NORMAL', 5.5)).toEqual(DEFAULT_STAGE_NEEDS)
   })
 })

@@ -1,53 +1,29 @@
 import { CatalogDto, CatalogUnitDto, PART_KIND, PartKind, ThemeRefDto } from '~/modules/content/public'
-import {
-  Pace,
-  SESSION_KIND,
-  SESSION_SIZES,
-  SessionKind,
-  SessionSize,
-  THEMES_PER_STAGE,
-  WEEKS_PER_STEP
-} from '../learning-path.constants'
+import { Pace, SESSION_KIND, SessionKind, THEMES_PER_STAGE } from '../learning-path.constants'
 import type { PathPrices, Schedule } from '../learning-path.type'
 import { isSuitable } from './difficulty.util'
-import { isFoundation, splitSessions } from './split.util'
-
-/** What the sessions with new questions of an average week cost. Reviews are free to skip, and the Mini test is free. */
-export const creditsPerWeek = ({ studyDays, pace }: Schedule, band: number, prices: PathPrices): number => {
-  const { counts } = splitSessions({
-    studyDays: studyDays.length,
-    pace,
-    band,
-    scores: null,
-    isFirstStage: true
-  })
-  const { part1, part2, part3 } = sessionSizeOf(pace, band)
-  const { practice } = prices
-  const stage =
-    counts[1] * part1 * practice[1] +
-    counts[2] * (practice[2] + part2.part3 * practice[3]) +
-    counts[3] * part3 * practice[3]
-  return Math.round(stage / WEEKS_PER_STEP)
-}
+import { planStage } from './plan.util'
+import { sessionSizeOf, splitSessions } from './split.util'
 
 export type StageNeeds = { part1: number; cueCards: number; part3: number }
-
-/** Below band 5.0 an answer takes longer, so a Part 1 session has one question less (AC12). */
-export const sessionSizeOf = (pace: Pace, band: number): SessionSize => {
-  const size = SESSION_SIZES[pace]
-  return isFoundation(band) ? { ...size, part1: size.part1 - 1 } : size
-}
 
 /** The new questions a stage asks for. */
 export const stageNeeds = (plan: SessionKind[], pace: Pace, band: number): StageNeeds => {
   const size = sessionSizeOf(pace, band)
   const countOf = (kind: SessionKind) => plan.filter((item) => item === kind).length
-  const cueCards = countOf(SESSION_KIND.PART_2)
   return {
-    part1: countOf(SESSION_KIND.PART_1) * size.part1,
-    cueCards,
-    part3: cueCards * size.part2.part3 + countOf(SESSION_KIND.PART_3) * size.part3
+    part1: countOf(SESSION_KIND.PART_1) * size[1],
+    cueCards: countOf(SESSION_KIND.PART_2) * size[2],
+    part3: countOf(SESSION_KIND.PART_3) * size[3]
   }
+}
+
+/** What the new questions of an average week cost. Reviews are free to skip, and the Mini test is free. */
+export const creditsPerWeek = ({ studyDays, pace }: Schedule, band: number, { practice }: PathPrices): number => {
+  const plan = planStage(splitSessions({ pace, band, scores: null }).counts)
+  const { part1, cueCards, part3 } = stageNeeds(plan, pace, band)
+  const stage = part1 * practice[1] + cueCards * practice[2] + part3 * practice[3]
+  return Math.round((stage * studyDays.length) / plan.length)
 }
 
 type ThemeInput = {

@@ -1,7 +1,6 @@
 import { container } from 'tsyringe'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptAnalysis } from '~/modules/assessment/analysis/attempt-analysis.model'
-import { LearningPath } from '~/modules/learning-path/learning-path.model'
 import { PathProgressService } from '~/modules/learning-path/path-progress.service'
 import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
@@ -9,7 +8,9 @@ import { harness, registerPracticeFakes } from '../../support/practice-harness'
 import { seedPricing } from '../../support/pricing'
 import {
   answerTest,
+  bands,
   fillForecast,
+  finishStage,
   finishTest,
   MONDAY,
   newLearner,
@@ -99,8 +100,7 @@ describe('progress of a learner', () => {
     }
     await take(1, 6)
     const placement = await take(5)
-    await LearningPath.updateOne({ userId }, { $set: { 'current.minutesDone': 450 } })
-    travelTo('2027-02-22')
+    await finishStage(userId, bands(5.5))
     const milestone = await take(5.5)
 
     expect((await progress().getProgress(userId)).tests).toMatchObject([

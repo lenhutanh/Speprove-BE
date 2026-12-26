@@ -1,27 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { catalogOf, choiceOf, NOW, unit } from '../../../../tests/support/learning-path'
 import type { PlannedTask } from '../learning-path.type'
-import { SESSION_SIZES } from '../learning-path.constants'
+import { QUESTIONS_PER_SESSION } from '../learning-path.constants'
 import { addDays, startOfDay } from './day.util'
-import { difficultiesFor } from './difficulty.util'
 
-const SIZE = SESSION_SIZES.NORMAL
+const { NORMAL: SIZE, FAST } = QUESTIONS_PER_SESSION
+const minutesAgo = (count: number) => new Date(NOW.getTime() + 3_600_000 - count * 60_000)
+const idsOf = (item: ReturnType<typeof unit>, part: number) => asked(item, part).map(({ questionId }) => questionId)
 const unitsOf = (tasks: PlannedTask[]) => [...new Set(tasks.map((task) => task.unitId))]
 const daysAgo = (count: number) => startOfDay(addDays('2026-12-21', -count))
 const asked = (item: ReturnType<typeof unit>, part: number) =>
   item.questions.filter((question) => question.part === part)
 
 describe('questions of a session', () => {
-  it('[AC14] the difficulty follows the learning band', () => {
-    expect([null, 4.5, 5, 6, 6.5].map(difficultiesFor)).toEqual([
-      ['MEDIUM'],
-      ['EASY'],
-      ['EASY', 'MEDIUM'],
-      ['EASY', 'MEDIUM'],
-      ['MEDIUM', 'HARD']
-    ])
-  })
-
   it('[AC12, AC13] Part 1 finishes one topic before it takes the next', () => {
     const [first, second] = [unit(1, { questions: 3, difficulty: 'EASY' }), unit(1, { questions: 5 })]
     const tasks = choiceOf(catalogOf(second, first)).session('PART_1', SIZE)
@@ -29,68 +20,97 @@ describe('questions of a session', () => {
     expect(tasks.every((task) => task.type === 'ANSWER' && task.part === 1)).toBe(true)
   })
 
-  it('[AC12, AC13] Part 2 takes a cue card with enough Part 3 questions, and only questions of that card', () => {
-    const [small, card] = [unit(2, { questions: 1 }), unit(2, { questions: 4 })]
-    const tasks = choiceOf(catalogOf(small, card)).session('PART_2', SESSION_SIZES.FAST)
-    expect(tasks.map((task) => task.part)).toEqual([2, 3, 3])
-    expect(unitsOf(tasks)).toEqual([card.id])
-    expect(
-      choiceOf(catalogOf(card))
-        .session('PART_2', SESSION_SIZES.LIGHT)
-        .map((task) => task.part)
-    ).toEqual([2])
-  })
+  it('[AC13] Part 1 goes on with the topic that was begun, then takes another one of the theme', () => {
+    const [begun, easier, outside] = [
+      unit(1, { questions: 6, themeId: 'a' }),
+      unit(1, { questions: 6, themeId: 'a', difficulty: 'EASY' }),
+      unit(1, { questions: 6, themeId: 'b' })
+    ]
+    const at = (item: ReturnType<typeof unit>, count: number, ago: number) =>
+      idsOf(item, 1)
+        .slice(0, count)
+        .map((questionId) => [questionId, minutesAgo(ago)] as const)
+    const next = (practiced: Map<string, Date>) =>
+      choiceOf(catalogOf(easier, outside, begun), { practiced, themeIds: ['a'] })
+        .session('PART_1', SIZE)
+        .map((task) => task.unitId)
 
-  it('[AC13] separate Part 3 goes on with the cards spoken in the stage, then takes another card of the themes', () => {
-    const [twoLeft, oneLeft] = [unit(2, { questions: 2, themeId: 'a' }), unit(2, { questions: 1, themeId: 'a' })]
-    const [fresh, outside] = [unit(2, { questions: 5, themeId: 'a' }), unit(2, { questions: 5, themeId: 'b' })]
-    const practiced = new Map([twoLeft, oneLeft].map((card) => [card.id, NOW]))
-    const choice = choiceOf(catalogOf(outside, fresh, oneLeft, twoLeft), { practiced, themeIds: ['a'] })
-    const tasks = choice.session('PART_3', SESSION_SIZES.FAST)
-    expect(tasks.map((task) => task.unitId)).toEqual([twoLeft.id, twoLeft.id, oneLeft.id, fresh.id])
-  })
-
-  it('[learning-path-v2 AC48] goes round all open questions of the theme, the suitable difficulty first', () => {
-    const topics = [1, 2].map(() => unit(1, { questions: 2, themeId: 'a', difficulty: 'EASY' }))
-    const harder = unit(1, { questions: 1, themeId: 'a', difficulty: 'HARD' })
-    const others = [unit(1, { themeId: 'b', difficulty: 'EASY' }), unit(2, { themeId: 'a', difficulty: 'EASY' })]
-    const inTheme = [...topics, harder].flatMap(({ id, questions }) =>
-      questions.map(({ questionId }) => ({ part: 1 as const, unitId: id, questionId }))
-    )
-    const spoken = inTheme[1].questionId
-
-    let shown = inTheme[0]
-    const seen = Array.from({ length: 4 }, () => {
-      const usedQuestionIds = [spoken, shown.questionId]
-      const [next] = choiceOf(catalogOf(...others, harder, ...topics), {
-        usedQuestionIds,
-        themeIds: ['a'],
-        level: 5
-      }).swap(shown, 0)
-      shown = { part: 1, unitId: next.unitId!, questionId: next.questionId! }
-      return shown.questionId
-    })
-    const open = inTheme.map(({ questionId }) => questionId).filter((id) => id !== spoken)
-    expect([...seen].sort()).toEqual([...open].sort())
-    expect(seen.at(-1)).toBe(open[0])
-    const beforeHarder = seen.indexOf(harder.questions[0].questionId)
-    expect(beforeHarder).toBe(2)
-
-    const usedQuestionIds = inTheme.map(({ questionId }) => questionId)
-    expect(choiceOf(catalogOf(...others, harder, ...topics), { usedQuestionIds }).swap(shown, 0)).toEqual([])
-  })
-
-  it('[learning-path-v2 AC48] swaps a cue card only for one that has as many Part 3 questions', () => {
-    const [current, small, big] = [3, 1, 2].map((questions) => unit(2, { questions, themeId: 'a' }))
-    const choice = (...units: ReturnType<typeof unit>[]) =>
-      choiceOf(catalogOf(...units), { usedQuestionIds: [current.id], themeIds: ['a'] })
-    const tasks = choice(current, small, big).swap({ part: 2, unitId: current.id, questionId: current.id }, 2)
-    expect(tasks.map(({ part, unitId }) => [part, unitId])).toEqual([
-      [2, big.id],
-      [3, big.id],
-      [3, big.id]
+    expect(next(new Map(at(begun, 4, 5)))).toEqual([begun.id, begun.id, easier.id, easier.id])
+    // Of two open topics the one spoken last, and one of another theme does not count
+    expect(next(new Map([...at(easier, 4, 30), ...at(begun, 5, 20)]))).toEqual([
+      begun.id,
+      easier.id,
+      easier.id,
+      outside.id
     ])
-    expect(choice(current, small).swap({ part: 2, unitId: current.id, questionId: current.id }, 2)).toEqual([])
+    expect(next(new Map(at(outside, 4, 5)))).toEqual([easier.id, easier.id, easier.id, easier.id])
+  })
+
+  it('[AC13] Part 1 finishes its topic also in a later round, when every question was practiced', () => {
+    const [begun, other] = [unit(1, { questions: 5 }), unit(1, { questions: 5, difficulty: 'EASY' })]
+    const old = [...idsOf(begun, 1), ...idsOf(other, 1)].map((questionId) => [questionId, daysAgo(200)] as const)
+    const now = idsOf(begun, 1).slice(0, 4)
+    const practiced = new Map([...old, ...now.map((questionId) => [questionId, minutesAgo(5)] as const)])
+    const tasks = choiceOf(catalogOf(other, begun), { practiced }).session('PART_1', SIZE)
+    expect(tasks.map((task) => task.unitId)).toEqual([begun.id, other.id, other.id, other.id])
+  })
+
+  it('[AC12, AC13] Part 2 is one new cue card alone, at every pace', () => {
+    const [spoken, card] = [unit(2), unit(2)]
+    const practiced = new Map([[spoken.id, minutesAgo(5)]])
+    for (const size of Object.values(QUESTIONS_PER_SESSION)) {
+      const tasks = choiceOf(catalogOf(spoken, card), { practiced }).session('PART_2', size)
+      expect(tasks.map((task) => [task.part, task.questionId])).toEqual([[2, card.id]])
+    }
+  })
+
+  describe('Part 3 goes on with the cue cards of the stage', () => {
+    const cards = (...questions: number[]) => questions.map((count) => unit(2, { questions: count, themeId: 'a' }))
+    const partThree = (units: ReturnType<typeof unit>[], practiced: [string, Date][], size = SIZE) =>
+      choiceOf(catalogOf(...units), { practiced: new Map(practiced), themeIds: ['a'] })
+        .session('PART_3', size)
+        .map((task) => task.unitId)
+
+    it('[AC13] takes the newest card, not the one with most questions', () => {
+      const [older, newest, fresh] = cards(6, 3, 6)
+      const spoken: [string, Date][] = [
+        [older.id, minutesAgo(30)],
+        [newest.id, minutesAgo(10)]
+      ]
+      expect(partThree([fresh, older, newest], spoken)).toEqual([newest.id, newest.id, newest.id])
+    })
+
+    it('[AC13] prefers a card without a Part 3 answer to a newer one that was continued', () => {
+      const [open, continued] = cards(3, 6)
+      const spoken: [string, Date][] = [
+        [open.id, minutesAgo(60)],
+        [continued.id, minutesAgo(30)],
+        [idsOf(continued, 3)[0], minutesAgo(20)]
+      ]
+      expect(partThree([continued, open], spoken)).toEqual([open.id, open.id, open.id])
+      expect(partThree([continued, open], spoken, FAST)).toEqual([open.id, open.id, open.id, continued.id])
+    })
+
+    it('[AC13] fills up from the other spoken cards, then from a new card of the theme', () => {
+      const [one, two, fresh] = cards(1, 1, 5)
+      const outside = unit(2, { questions: 5, themeId: 'b', difficulty: 'EASY' })
+      const spoken: [string, Date][] = [
+        [one.id, minutesAgo(10)],
+        [two.id, minutesAgo(30)]
+      ]
+      expect(partThree([outside, fresh, two, one], spoken, FAST)).toEqual([one.id, two.id, fresh.id, fresh.id])
+    })
+
+    it('[AC13] takes what is left of a continued card before a new one', () => {
+      const [card, fresh] = cards(4, 5)
+      const spoken: [string, Date][] = [
+        [card.id, minutesAgo(60)],
+        ...idsOf(card, 3)
+          .slice(0, 3)
+          .map((questionId): [string, Date] => [questionId, minutesAgo(30)])
+      ]
+      expect(partThree([fresh, card], spoken)).toEqual([card.id, fresh.id, fresh.id])
+    })
   })
 
   it('[AC14] prefers new questions, then the nearest difficulty, then the easier, then the ones spoken longest ago', () => {
@@ -98,7 +118,8 @@ describe('questions of a session', () => {
     const first = (level: number, practiced = new Map<string, Date>()) =>
       choiceOf(catalogOf(hard, medium, easy), { level, practiced }).questions(1, 1)[0].unitId
     expect(first(5.5)).toBe(easy.id)
-    expect(first(6.5)).toBe(medium.id)
+    expect(first(6.5)).toBe(easy.id)
+    expect(first(7)).toBe(medium.id)
     const spoken = (item: ReturnType<typeof unit>, days: number) =>
       item.questions.map(({ questionId }) => [questionId, daysAgo(days)] as const)
     expect(first(5.5, new Map(spoken(easy, 9)))).toBe(medium.id)

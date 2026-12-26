@@ -45,15 +45,8 @@ export const practicedQuestions = (latest: LatestAnswerDto[]): Map<string, Date>
 export const startStage = (path: PathState, { now, catalog, latest, scores }: StartInput): PathState => {
   const { level, pace, step: last } = path
   const band = level!.overall
-  const studyDays = path.studyDays.length
-  const { counts, weakPart } = splitSessions({
-    studyDays,
-    pace,
-    band,
-    scores: partScores(scores),
-    isFirstStage: last === null
-  })
-  const plan = planStage(counts, studyDays)
+  const { counts, weakPart } = splitSessions({ pace, band, scores: partScores(scores) })
+  const plan = planStage(counts)
   const { themes, learnedThemeIds, themeRound } = catalog
     ? pickThemes({
         catalog,
@@ -85,7 +78,7 @@ export const startStage = (path: PathState, { now, catalog, latest, scores }: St
 }
 
 type FinishInput = Omit<StartInput, 'scores'> & {
-  /** Null when the test was skipped */
+  /** Null for a stage that was planned before the Mini test existed */
   test: { answers: ScoredAnswerDto[]; latestBefore: LatestAnswerDto[] } | null
 }
 

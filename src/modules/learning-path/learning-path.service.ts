@@ -5,6 +5,7 @@ import { Page, pageMeta } from '~/core/persistence/list'
 import { vietnamDate } from '~/core/utils/period.util'
 import { AccountService } from '~/modules/account/public'
 import { PricingService } from '~/modules/billing/public'
+import { ContentUnitService, PART_KIND, PartKind } from '~/modules/content/public'
 import { LearnerResultService } from '~/modules/practice/public'
 import {
   HOURS_PER_HALF_BAND,
@@ -21,6 +22,7 @@ import { LearningPathMapper } from './learning-path.mapper'
 import type { ILearningStageRepository } from './learning-stage.repository.interface'
 import type {
   PaceOptionsQueryType,
+  PathSession,
   ReminderSetting,
   ReviewQueryType,
   SaveGoalBodyType,
@@ -28,10 +30,9 @@ import type {
 } from './learning-path.type'
 import type { ILearningWeekRepository } from './learning-week.repository.interface'
 import { PathReviewService } from './path-review.service'
-import { PathSyncService, SyncedPath, SyncRequest } from './path-sync.service'
+import { PathSyncService, SyncRequest } from './path-sync.service'
 import { listMilestones, minutesPerSession, tightness, weeksToGainHalfBand } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
-import { repeatOfToday } from './rules/review.util'
 import { toPathPrices } from './rules/task.util'
 import { creditsPerWeek } from './rules/theme.util'
 
@@ -50,7 +51,8 @@ export class LearningPathService {
     private readonly learningPathMapper: LearningPathMapper,
     private readonly accountService: AccountService,
     private readonly pricingService: PricingService,
-    private readonly learnerResultService: LearnerResultService
+    private readonly learnerResultService: LearnerResultService,
+    private readonly contentUnitService: ContentUnitService
   ) {}
 
   public async getMine(userId: string): Promise<LearningPathDto> {
@@ -61,22 +63,17 @@ export class LearningPathService {
     return await this.syncAndMap(userId, { goal })
   }
 
-  /** Closes a review, after any number of repeats, or skips the Mini test (AC49, AC53). */
+  /** Closes a review, after any number of repeats (AC53). Only answers close the others and the Mini test (AC49). */
   public async finishSession(userId: string, sessionId: string): Promise<LearningPathDto> {
     const synced = await this.pathSyncService.sync(userId)
     const session = nextSession(synced?.week ?? null)
     if (session?.id !== sessionId) {
       throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SESSION_NOT_OPEN)
     }
-    if (session.kind !== SESSION_KIND.REVIEW && session.kind !== SESSION_KIND.MINI_TEST) {
+    if (session.kind !== SESSION_KIND.REVIEW) {
       throw new AppError(ERROR_CODES.CONFLICT, LEARNING_PATH_MESSAGES.SESSION_NEEDS_ANSWERS)
     }
     return await this.syncAndMap(userId, { finishedSessionId: sessionId })
-  }
-
-  /** Another question in place of one that was not answered yet (AC48). */
-  public async swapTask(userId: string, taskId: string): Promise<LearningPathDto> {
-    return await this.syncAndMap(userId, { swappedTaskId: taskId })
   }
 
   /** A learner who sets it is back, so the reminders of a break start again. */
@@ -86,7 +83,7 @@ export class LearningPathService {
 
   public async getReview(userId: string, { page, limit }: ReviewQueryType): Promise<Page<ReviewItemDto>> {
     const synced = await this.pathSyncService.sync(userId)
-    const items = synced ? await this.pathReviewService.list(synced.path, synced.latest, synced.today) : []
+    const items = synced ? await this.pathReviewService.list(userId, synced.path, synced.latest, synced.today) : []
     const shown = items.slice((page - 1) * limit, page * limit)
     return { data: await this.pathReviewService.describe(shown), meta: pageMeta(page, limit, items.length) }
   }
@@ -137,33 +134,26 @@ export class LearningPathService {
       const { balance } = await this.accountService.getGoal(userId)
       return this.learningPathMapper.toSurveyResponse(balance)
     }
-    const [doneInStep, beingScored, lastTestId, suggestions] = await Promise.all([
-      this.weekRepository.findDoneSessions(userId, synced.path.step?.sessionsDone ?? 0),
+    const { path, week, latest, today } = synced
+    const [doneInStep, beingScored, toReview] = await Promise.all([
+      this.weekRepository.findDoneSessions(userId, path.step?.sessionsDone ?? 0),
       this.learnerResultService.listQuestionsBeingScored(userId),
-      this.findLastReport(userId, synced),
-      this.getSuggestions(synced)
+      this.pathReviewService.list(userId, path, latest, today, REVIEW_ON_PAGE.candidates)
     ])
-    return this.learningPathMapper.toResponse(
-      synced,
-      { doneInStep, beingScored, lastTestId, ...suggestions },
-      toPathPrices(rules)
-    )
+    const [review, unitNames] = await Promise.all([
+      this.pathReviewService.describe(toReview.slice(0, REVIEW_ON_PAGE.shown)),
+      this.findUnitNames([...doneInStep, ...(week?.sessions ?? [])])
+    ])
+    const activity = { doneInStep, beingScored, unitNames, review }
+    return this.learningPathMapper.toResponse(synced, activity, toPathPrices(rules))
   }
 
-  private async findLastReport(userId: string, { path: { step } }: SyncedPath): Promise<string | null> {
-    if (!step || step.number === 1) return null
-    const last = await this.stageRepository.findOne({ userId, number: step.number - 1 })
-    return last?.report ? last.testId : null
-  }
-
-  private async getSuggestions({ path, week, latest, today }: SyncedPath) {
-    const again = repeatOfToday(week, latest, path.step?.focus ?? null, today)
-    const [toReview, toRepeat] = await Promise.all([
-      this.pathReviewService.list(path, latest, today, REVIEW_ON_PAGE.candidates),
-      this.pathReviewService.withLinks(again ? [again] : [])
-    ])
-    const shown = toReview.slice(0, REVIEW_ON_PAGE.shown)
-    const items = await this.pathReviewService.describe([...shown, ...toRepeat])
-    return { review: items.slice(0, shown.length), repeat: items[shown.length] ?? null }
+  private async findUnitNames(sessions: PathSession[]): Promise<Map<string, string>> {
+    const tasks = sessions.flatMap((session) => session.tasks)
+    const namesOf = async (part: PartKind) => {
+      const ids = tasks.flatMap((task) => (task.part === part && task.unitId ? [task.unitId] : []))
+      return ids.length > 0 ? [...(await this.contentUnitService.findNames(part, [...new Set(ids)]))] : []
+    }
+    return new Map((await Promise.all([PART_KIND.ONE, PART_KIND.THREE].map(namesOf))).flat())
   }
 }

@@ -44,6 +44,8 @@ export type PathTaskDto = {
   scoring: boolean
   wordCount: number
   question: PathQuestionDto | null
+  /** The topic of Part 1 or the cue card of Part 3. Null for a cue card itself, and in the history of the weeks */
+  unitName: string | null
   mockType: MockTestKind | null
   attemptId: string | null
   mockTestId: string | null
@@ -100,6 +102,8 @@ export type PathLevelDto = {
   measured: number | null
   /** The practice average with one decimal */
   practice: number | null
+  /** The score of the newest finished stage with one decimal: it opens the milestone test */
+  stageScore: number | null
 }
 
 /** The Mini test, or in the last 30 days before the exam a full mock test in its place. */
@@ -137,8 +141,6 @@ export type LearningPathDto = {
   step: PathStepDto | null
   /** "Nên ôn": the first questions of the list */
   review: ReviewItemDto[]
-  /** One question of the last session of today that is worth repeating */
-  repeat: ReviewItemDto | null
   encouragement: Encouragement | null
   journey: { milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[] } | null
   tight: { reachableBand: number | null } | null

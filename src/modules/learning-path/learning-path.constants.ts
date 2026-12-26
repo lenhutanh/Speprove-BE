@@ -1,4 +1,4 @@
-import type { PartKind } from '~/modules/content/public'
+import { CONTENT_DIFFICULTY, ContentDifficulty, PartKind } from '~/modules/content/public'
 
 export const LEARNING_PATH_TOKENS = {
   ILearningPathRepository: Symbol('ILearningPathRepository'),
@@ -90,23 +90,51 @@ export const BLOCKS_PER_SESSION: Record<Pace, number> = { LIGHT: 1, NORMAL: 2, F
 
 export const DAYS_PER_WEEK = 7
 export const STUDY_DAYS = { MIN: 3, MAX: DAYS_PER_WEEK } as const
-export const WEEKS_PER_STEP = 2
 
-export const NEW_SESSIONS_PER_WEEK = 5
-/** Places in the stage of the sessions without new questions, by the number of study days. */
-export const REVIEW_PLACES: Record<number, readonly number[]> = { 6: [6], 7: [4, 7, 11] }
-
-/** Learning bands below `foundationBelow` get the fixed split, from `fullFrom` on every move counts. */
-export const SPLIT_LEVELS = { foundationBelow: 5, fullFrom: 6.5 } as const
-export const SPLIT_MOVES = { minGap: 0.5, gapDivisor: 5, shareDivisor: 4, gradualMax: 1 } as const
-
-/** Part 2 sessions hold a cue card and `part3` questions of it. */
-export type SessionSize = { part1: number; part2: { part3: number }; part3: number }
-export const SESSION_SIZES: Record<Pace, SessionSize> = {
-  LIGHT: { part1: 3, part2: { part3: 0 }, part3: 2 },
-  NORMAL: { part1: 4, part2: { part3: 1 }, part3: 3 },
-  FAST: { part1: 5, part2: { part3: 2 }, part3: 4 }
+export const QUESTIONS_PER_SESSION: Record<Pace, Record<PartKind, number>> = {
+  LIGHT: { 1: 3, 2: 1, 3: 2 },
+  NORMAL: { 1: 4, 2: 1, 3: 3 },
+  FAST: { 1: 5, 2: 1, 3: 4 }
 }
+/** With the time to prepare and to read the result. The time left in a session is for repeats. */
+export const MINUTES_PER_QUESTION: Record<PartKind, number> = { 1: 4, 2: 10, 3: 5 }
+
+/** What the learning band decides. The first range that is above the band counts. */
+type BandRange = {
+  below: number
+  /** Minutes of new questions that a stage gives to each part */
+  practiceMinutes: Record<PartKind, number>
+  /** Questions less in a Part 1 session, because an answer takes longer */
+  part1Less: number
+  movesToWeakPart: boolean
+  difficulties: ContentDifficulty[]
+}
+const { EASY, MEDIUM, HARD } = CONTENT_DIFFICULTY
+export const BAND_RANGES: readonly BandRange[] = [
+  { below: 5, practiceMinutes: { 1: 45, 2: 20, 3: 15 }, part1Less: 1, movesToWeakPart: false, difficulties: [EASY] },
+  {
+    below: 7,
+    practiceMinutes: { 1: 30, 2: 30, 3: 30 },
+    part1Less: 0,
+    movesToWeakPart: false,
+    difficulties: [EASY, MEDIUM]
+  },
+  {
+    below: Infinity,
+    practiceMinutes: { 1: 30, 2: 30, 3: 30 },
+    part1Less: 0,
+    movesToWeakPart: true,
+    difficulties: [MEDIUM, HARD]
+  }
+]
+
+/** The distance between the strongest and the weakest part that moves a session. */
+export const MIN_GAP = 0.5
+export const SESSIONS_PER_REVIEW = 4
+
+/** Days until a question comes back, after it was spoken on one, two, and three or more days of the stage. */
+export const REVIEW_INTERVALS = [1, 3, 7] as const
+
 /** The page shows the first questions. More are looked up, because a hidden one is left out. */
 export const REVIEW_ON_PAGE = { shown: 3, candidates: 20 } as const
 
@@ -174,8 +202,6 @@ export const LEARNING_PATH_MESSAGES = {
   PRICE_CHANGED: 'The price of this test has changed',
   BAND_TOO_LOW: 'The band cannot be lower than the one your tests have measured',
   NO_REPORT: 'This test has no report',
-  TASK_NOT_OPEN: 'This question is not open, or it was already answered',
-  NO_OTHER_QUESTION: 'There is no other question of the same theme',
   SESSION_NOT_OPEN: 'This session is not open',
   SESSION_NEEDS_ANSWERS: 'This session ends when its questions are answered',
   CHANGED_MEANWHILE: 'Your learning path has just changed, try again'

@@ -176,7 +176,12 @@ describe('paths of the first version', () => {
 
     const next = await finishStage(userId)
     expect(next).toMatchObject({ balance: 120, step: { number: 4, sessionsDone: 0 }, news: [{ points: 20 }] })
-    expect(next.step!.stops.at(-1)!.kind).toBe('MINI_TEST')
+    // [AC60] The next stage has the new size, and one that ended without a Mini test has no score
+    const kinds = next.step!.stops.map((stop) => stop.kind)
+    const count = (kind: string) => kinds.filter((item) => item === kind).length
+    expect(['PART_1', 'PART_2', 'PART_3', 'REVIEW', 'MINI_TEST'].map(count)).toEqual([2, 3, 2, 2, 1])
+    expect(kinds.at(-1)).toBe('MINI_TEST')
+    expect(next).toMatchObject({ level: { stageScore: null }, step: { lastTestId: null }, test: { kind: 'placement' } })
     expect(await CreditLog.find({ userId }).lean()).toMatchObject([{ amount: 20, refId: stepId }])
     expect(await balanceOf(userId)).toBe(120)
   })

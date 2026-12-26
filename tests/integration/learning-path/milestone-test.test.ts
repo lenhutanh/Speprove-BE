@@ -3,15 +3,16 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Account } from '~/modules/account/account.model'
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { LearningPath } from '~/modules/learning-path/learning-path.model'
+import { LearningStage } from '~/modules/learning-path/learning-stage.model'
 import { LearningWeek } from '~/modules/learning-path/learning-week.model'
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
-import { addAnswer } from '../../support/attempts'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
 import { seedPricing } from '../../support/pricing'
 import {
   answerTest,
   balanceOf,
+  bands,
   fillForecast,
   finishSession,
   finishStage,
@@ -24,22 +25,45 @@ import {
   travelTo
 } from './learning-path.fixtures'
 
-// 5.0 to 5.5 takes 10 weeks: the last one starts on this day
-const LAST_WEEK = '2027-02-22'
-const STUDIED_ENOUGH = { 'current.minutesDone': 450, 'current.sessionsDone': 15 }
+// 9 weeks after the start
+const LATER = '2027-02-22'
+const AFTER_ONE_STAGE = { 'step.number': 2, 'current.minutesDone': 450, 'current.sessionsDone': 15 }
 
-/** A learner at 5.0 aiming for 6.5, at the end of the first milestone. */
-const learnerAtMilestone = async (overrides: Parameters<typeof save>[1] = {}) => {
+/** A finished stage in which every part has this score. */
+const addStage = async (userId: string, number: number, score: number) =>
+  await LearningStage.insertMany([
+    {
+      userId,
+      number,
+      plan: ['PART_1', 'MINI_TEST'],
+      themes: [],
+      focus: { part: null, criterion: null },
+      startedAt: new Date(),
+      endedAt: new Date(),
+      testId: oid(),
+      report: {
+        parts: [1, 2, 3].map((part) => ({ part, practice: score, test: score })),
+        grown: null,
+        weak: null,
+        next: { part: null, criterion: null },
+        points: 10
+      }
+    }
+  ])
+
+/** A learner at 5.0 aiming for 6.5, whose first stage has this score. */
+const learnerAtMilestone = async (overrides: Parameters<typeof save>[1] = {}, score = 5.5) => {
   const userId = await newLearner()
   await save(userId, { speakingBand: 5, ...overrides })
-  await LearningPath.updateOne({ userId }, { $set: STUDIED_ENOUGH })
-  travelTo(LAST_WEEK)
+  await addStage(userId, 1, score)
+  await LearningPath.updateOne({ userId }, { $set: AFTER_ONE_STAGE })
+  travelTo(LATER)
   return userId
 }
 
 const takeTest = async (userId: string, overall: number) => {
   const { mockTestId } = await startTest(userId)
-  await answerTest(userId, mockTestId, 0)
+  await answerTest(userId, mockTestId, 0, bands(overall))
   await finishTest(mockTestId, 'COMPLETED', overall)
   return mockTestId
 }
@@ -59,13 +83,23 @@ describe('milestone test', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('[AC25, AC40] opens in the last planned week and stays open, while the sessions go on', async () => {
+  it('[learning-path-v2 AC27] does not open by time, only once a stage reaches the milestone', async () => {
+    const userId = await learnerAtMilestone({}, 5.4)
+    travelTo('2027-06-07')
+    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'placement' })
+    await expect(startTest(userId, { kind: 'milestone' })).rejects.toMatchObject({ statusCode: 409 })
+  })
+
+  it('[learning-path-v2 AC27] stays open while the sessions go on, also after a weaker stage', async () => {
     const userId = await learnerAtMilestone()
-    for (const day of [LAST_WEEK, '2027-04-05']) {
+    await addStage(userId, 2, 5)
+    await LearningPath.updateOne({ userId }, { $set: { 'step.number': 3 } })
+    for (const day of [LATER, '2027-04-05']) {
       travelTo(day)
       const path = await paths().getMine(userId)
       expect(path.test).toEqual({ kind: 'milestone', state: 'AVAILABLE', mockTestId: null, points: 0 })
       expect(path.session).not.toBeNull()
+      expect(path.level).toMatchObject({ stageScore: 5 })
     }
   })
 
@@ -123,9 +157,7 @@ describe('milestone test', () => {
   })
 
   it('[learning-path-v2 AC35] a result between the measured and the learning band is suggested', async () => {
-    const userId = await learnerAtMilestone({ speakingBand: 6 })
-    await LearningPath.updateOne({ userId }, { $set: { 'current.minutesDone': 540 } })
-    travelTo('2027-03-08')
+    const userId = await learnerAtMilestone({ speakingBand: 6 }, 6.5)
     await takeTest(userId, 5.5)
     const path = await paths().getMine(userId)
     expect(path).toMatchObject({ level: { overall: 6, measured: 5.5 }, levelHint: { suggested: 5.5 }, balance: 100 })
@@ -228,15 +260,15 @@ describe('milestone test', () => {
     await finishSession(userId)
     const mockTestId = await takeTest(userId, 5)
     const path = await paths().getMine(userId)
-    expect(path.step).toMatchObject({ number: 1, lastTestId: null })
+    expect(path.step).toMatchObject({ number: 2, lastTestId: expect.not.stringMatching(mockTestId) })
 
     const next = await finishStage(userId)
-    expect(next.step).toMatchObject({ number: 2, lastTestId: mockTestId })
+    expect(next.step).toMatchObject({ number: 3, lastTestId: mockTestId })
     expect(await balanceOf(userId)).toBe(120)
-    expect(await paths().getReport(userId, mockTestId)).toMatchObject({ stage: 1, points: 10 })
+    expect(await paths().getReport(userId, mockTestId)).toMatchObject({ stage: 2, points: 10 })
   })
 
-  it('[AC28] a lower one keeps the learner in the milestone, and the next stage opens another', async () => {
+  it('[AC28] a lower one keeps the learner in the milestone, and only a stage that reaches it opens a free one', async () => {
     const userId = await learnerAtMilestone()
     await takeTest(userId, 4.5)
     const path = await paths().getMine(userId)
@@ -244,16 +276,23 @@ describe('milestone test', () => {
     expect(path.journey!.milestones[0]).toMatchObject({ band: 5.5, state: 'CURRENT' })
     expect(path.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 100 })
 
-    const next = await finishStage(userId)
-    expect(next.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 0 })
+    const weaker = await finishStage(userId, bands(5))
+    expect(weaker.level!.stageScore).toBeLessThan(5.5)
+    expect(weaker.test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE', points: 100 })
+    const next = await finishStage(userId, bands(5.5))
+    expect(next).toMatchObject({ level: { stageScore: 5.5 }, test: { state: 'AVAILABLE', points: 0 } })
   })
 
-  it('[AC27] opens early for a learner whose newest scores already reach the band', async () => {
+  it('[learning-path-v2 AC24, AC27, AC36] opens right after the first stage when its score reaches the band', async () => {
     const userId = await newLearner()
     await save(userId, { speakingBand: 5 })
-    for (const part of [1, 1, 2, 2, 3, 3]) await addAnswer(userId, new Date(), { part })
-    expect((await paths().getMine(userId)).test).toMatchObject({ kind: 'placement' })
-    expect((await finishStage(userId)).test).toMatchObject({ kind: 'milestone', state: 'AVAILABLE' })
+    const begun = await finishSession(userId, bands(5.5))
+    expect(begun).toMatchObject({ test: { kind: 'placement' }, level: { practice: 5.5, stageScore: null } })
+    expect(await finishStage(userId, bands(5.5))).toMatchObject({
+      test: { kind: 'milestone', state: 'AVAILABLE', points: 0 },
+      level: { stageScore: 5.5 },
+      encouragement: null
+    })
   })
 
   it('[AC9, AC40] one that failed in the first version can be taken again, and an open one is resumed', async () => {

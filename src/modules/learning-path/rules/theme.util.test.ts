@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { catalogOf, unit } from '../../../../tests/support/learning-path'
-import { pickThemes, sessionSizeOf } from './theme.util'
+import type { PathPrices } from '../learning-path.type'
+import { sessionSizeOf } from './split.util'
+import { creditsPerWeek, pickThemes } from './theme.util'
 
 const NEEDS = { part1: 8, cueCards: 2, part3: 5 }
 const themeOf = (id: string) => ({ id, name: `Theme ${id}` })
@@ -73,7 +75,18 @@ describe('themes of a stage', () => {
   })
 
   it('[AC12] gives one Part 1 question less below band 5.0', () => {
-    expect(sessionSizeOf('NORMAL', 4.5)).toEqual({ part1: 3, part2: { part3: 1 }, part3: 3 })
-    expect(sessionSizeOf('NORMAL', 5)).toEqual({ part1: 4, part2: { part3: 1 }, part3: 3 })
+    expect(sessionSizeOf('NORMAL', 4.5)).toEqual({ 1: 3, 2: 1, 3: 3 })
+    expect(sessionSizeOf('NORMAL', 5)).toEqual({ 1: 4, 2: 1, 3: 3 })
+  })
+
+  it('[AC5, AC7] spreads the credits of a stage over the weeks it takes', () => {
+    const prices = { practice: { 1: 1, 2: 3, 3: 2 }, fullTest: 100 } as PathPrices
+    const creditsOf = (days: number, band: number) =>
+      creditsPerWeek({ pace: 'NORMAL', studyDays: Array.from({ length: days }, (_, index) => index + 1) }, band, prices)
+    // 8 x 1 + 3 x 3 + 6 x 2 = 29 credits in 10 sessions
+    expect(creditsOf(5, 5.5)).toBe(15)
+    expect(creditsOf(3, 5.5)).toBe(9)
+    // 12 x 1 + 2 x 3 + 3 x 2 = 24
+    expect(creditsOf(5, 4.5)).toBe(12)
   })
 })

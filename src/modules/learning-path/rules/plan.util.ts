@@ -1,5 +1,5 @@
 import type { PartKind } from '~/modules/content/public'
-import { REVIEW_PLACES, SESSION_KIND, SessionKind } from '../learning-path.constants'
+import { SESSION_KIND, SessionKind, SESSIONS_PER_REVIEW } from '../learning-path.constants'
 import type { PartCounts, PathStep } from '../learning-path.type'
 import { orderParts } from './split.util'
 
@@ -22,9 +22,16 @@ export const hasMiniTest = ({ plan }: Pick<PathStep, 'plan'>): boolean => plan.i
 
 export const kindsOf = (counts: PartCounts): SessionKind[] => orderParts(counts).map((part) => KIND_OF_PART[part])
 
-/** Every session of a stage in order: the parts, the reviews on their places, and the Mini test at the end (AC7). */
-export const planStage = (counts: PartCounts, studyDays: number): SessionKind[] => {
-  const plan = kindsOf(counts)
-  for (const place of REVIEW_PLACES[studyDays] ?? []) plan.splice(place - 1, 0, SESSION_KIND.REVIEW)
+/** After which learning sessions a review comes: spread evenly, the last one right before the Mini test (AC7). */
+const reviewsAfter = (sessions: number): number[] => {
+  const reviews = Math.max(1, Math.round(sessions / SESSIONS_PER_REVIEW))
+  return Array.from({ length: reviews }, (_, index) => Math.floor(((index + 1) * sessions) / reviews))
+}
+
+/** Every session of a stage in order: the parts with the reviews between them, and the Mini test at the end (AC7). */
+export const planStage = (counts: PartCounts): SessionKind[] => {
+  const kinds = kindsOf(counts)
+  const reviews = reviewsAfter(kinds.length)
+  const plan = kinds.flatMap((kind, index) => (reviews.includes(index + 1) ? [kind, SESSION_KIND.REVIEW] : [kind]))
   return [...plan, SESSION_KIND.MINI_TEST]
 }

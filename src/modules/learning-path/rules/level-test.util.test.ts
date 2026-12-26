@@ -28,7 +28,7 @@ const test = (overrides: Partial<LevelTestDto> = {}): LevelTestDto => ({
   isExpired: false,
   ...overrides
 })
-const offer = (path: PathState) => testToOffer({ path, latest: [], today: TODAY })?.kind ?? null
+const offer = (path: PathState) => testToOffer({ path, stageScores: [] })?.kind ?? null
 const waiting = pathOf({ activeTestId: TEST_ID })
 
 describe('placement test', () => {
@@ -152,8 +152,9 @@ describe('milestone test', () => {
 
   it('[AC25, AC40] is offered before the placement test', () => {
     const open = waitingForMilestone({ activeTestId: null })
-    expect(testToOffer({ path: open, latest: [], today: '2027-02-22' })).toEqual({ kind: 'milestone', isPaid: false })
-    expect(testToOffer({ path: open, latest: [], today: '2027-02-21' })?.kind).toBe('placement')
+    const stageScores = [{ number: 4, score: 5.5, testId: TEST_ID }]
+    expect(testToOffer({ path: open, stageScores })).toEqual({ kind: 'milestone', isPaid: false })
+    expect(testToOffer({ path: open, stageScores: [] })?.kind).toBe('placement')
   })
 
   it('[learning-path-v2 AC34, AC35] the measured band only rises, whatever the learning band is', () => {
@@ -189,7 +190,7 @@ describe('milestone test', () => {
     )
     expect(expired.path).toMatchObject({ activeTestId: null, activeTestPaid: false, paidTryLeft: true, lastTest: null })
     expect(expired.path.current!.triedInStep).toBe(5)
-    const again = testToOffer({ path: expired.path, latest: [], today: TODAY })!
+    const again = testToOffer({ path: expired.path, stageScores: [] })!
     expect(again).toEqual({ kind: 'milestone', isPaid: true })
     expect(offerPrice(again, expired.path, PRICES)).toBe(0)
     expect(offerPrice(again, paid, PRICES)).toBe(100)

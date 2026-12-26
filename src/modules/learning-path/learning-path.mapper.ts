@@ -1,5 +1,6 @@
 import { singleton } from 'tsyringe'
 import type { Entity } from '~/core/persistence/entity.util'
+import { PART_KIND } from '~/modules/content/public'
 import { MOCK_TEST_TYPE } from '~/modules/practice/public'
 import {
   DAY_STATE,
@@ -42,13 +43,12 @@ import { rewardsOf } from './rules/stage.util'
 import { priceOf, totalPrice } from './rules/task.util'
 import { isExamMonth, missingSampleParts } from './rules/week.util'
 
-type PathActivity = Pick<LearningPathDto, 'review' | 'repeat'> & {
+type PathActivity = Pick<LearningPathDto, 'review'> & {
   /** The finished sessions of the stage, oldest first */
   doneInStep: PathSession[]
   /** The question of every answer without a score yet */
   beingScored: string[]
-  /** The test of the stage before, when it has a report */
-  lastTestId: string | null
+  unitNames: ReadonlyMap<string, string>
 }
 
 @singleton()
@@ -65,7 +65,6 @@ export class LearningPathMapper {
       week: null,
       step: null,
       review: [],
-      repeat: null,
       encouragement: null,
       journey: null,
       tight: null,
@@ -77,31 +76,38 @@ export class LearningPathMapper {
 
   public toResponse(
     synced: SyncedPath,
-    { doneInStep, beingScored, lastTestId, review, repeat }: PathActivity,
+    { doneInStep, beingScored, unitNames, review }: PathActivity,
     prices: PathPrices
   ): LearningPathDto {
-    const { path, week, today, balance, latest } = synced
+    const { path, week, today, balance, latest, stageScores } = synced
     const { studyDays, pace } = path
     const session = nextSession(week)
     const suggested = suggestBand(path, latest)
-    const practice = path.step && practiceAverage(latest, path.step.scoresFrom).average
+    const practice = path.step && practiceAverage(latest, path.step.scoresFrom)
+    const stageScore = stageScores[0]?.score ?? null
 
     return {
       stage: isPaused(path, today) ? PATH_STAGE.PAUSED : path.phase,
       goal: { ...path.builtFor, studyDays, pace },
-      level: path.level && this.toLevel(path.level, path.measuredBand, practice),
+      level: path.level && {
+        ...this.toLevel(path.level, path.measuredBand),
+        practice,
+        stageScore
+      },
       levelHint: suggested === null ? null : { suggested },
       starter: this.toStarter(synced),
       test: this.toTest(synced, prices),
       // A session that no forecast can fill yet is not shown
       session: session?.builtAt
-        ? { ...this.toSession(session, prices, beingScored), test: this.toSessionTest(session, synced, prices) }
+        ? {
+            ...this.toSession(session, prices, { beingScored, unitNames }),
+            test: this.toSessionTest(session, synced, prices)
+          }
         : null,
       week: week && this.toWeek(week),
-      step: this.toStep(synced, doneInStep, lastTestId, prices),
+      step: this.toStep(synced, { doneInStep, unitNames }, prices),
       review,
-      repeat,
-      encouragement: encourage(path, practice),
+      encouragement: encourage(path, stageScore ?? practice),
       ...this.toJourney(synced),
       news: path.news,
       reminder: { isOn: path.reminder.isOn, hour: path.reminder.hour },
@@ -130,9 +136,8 @@ export class LearningPathMapper {
   }
 
   private toStep(
-    { path, week, today }: SyncedPath,
-    done: PathSession[],
-    lastTestId: string | null,
+    { path, week, today, stageScores }: SyncedPath,
+    { doneInStep: done, unitNames }: Pick<PathActivity, 'doneInStep' | 'unitNames'>,
     prices: PathPrices
   ): LearningPathDto['step'] {
     const { step, studyDays } = path
@@ -145,10 +150,10 @@ export class LearningPathMapper {
       themes,
       focus,
       rewards: rewardsOf(step),
-      lastTestId,
+      lastTestId: stageScores[0]?.testId ?? null,
       stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
         ...stop,
-        session: done[index] ? this.toSession(done[index], prices) : null
+        session: done[index] ? this.toSession(done[index], prices, { unitNames }) : null
       }))
     }
   }
@@ -161,9 +166,8 @@ export class LearningPathMapper {
 
   private toLevel(
     { overall, average, source, fluency, pronunciation, lexical, grammar }: Level,
-    measured: number | null,
-    practice: number | null
-  ): PathLevelDto {
+    measured: number | null
+  ): Omit<PathLevelDto, 'practice' | 'stageScore'> {
     const isMeasured = average !== null
     return {
       overall,
@@ -171,8 +175,7 @@ export class LearningPathMapper {
       from: isMeasured ? rangeOf(average).from : null,
       to: isMeasured ? rangeOf(average).to : null,
       criteria: isMeasured ? { fluency, pronunciation, lexical, grammar } : null,
-      measured,
-      practice
+      measured
     }
   }
 
@@ -220,7 +223,7 @@ export class LearningPathMapper {
   private toSession(
     { id, kind, number, order, date, minutes, tasks }: PathSession,
     prices: PathPrices,
-    beingScored: string[] = []
+    { beingScored = [], unitNames }: Partial<Pick<PathActivity, 'beingScored' | 'unitNames'>> = {}
   ): PathSessionDto {
     const waiting = [...beingScored]
     const isBeingScored = ({ doneAt, questionId, type }: PathTask) => {
@@ -238,12 +241,16 @@ export class LearningPathMapper {
       date,
       minutes,
       points: totalPrice(tasks, prices),
-      tasks: tasks.map((task) => ({ ...this.toTask(task, tasks, prices), scoring: isBeingScored(task) })),
+      tasks: tasks.map((task) => ({
+        ...this.toTask(task, tasks, prices),
+        unitName: (task.part !== PART_KIND.TWO && task.unitId && unitNames?.get(task.unitId)) || null,
+        scoring: isBeingScored(task)
+      })),
       test: null
     }
   }
 
-  private toTask(task: PathTask, inSession: PathTask[], prices: PathPrices): Omit<PathTaskDto, 'scoring'> {
+  private toTask(task: PathTask, inSession: PathTask[], prices: PathPrices): Omit<PathTaskDto, 'scoring' | 'unitName'> {
     const { id, type, part, doneAt, wordCount, questionId, content, mockType, attemptId, mockTestId, result } = task
     const answer = inSession.find((item) => item.type === TASK_TYPE.ANSWER && item.questionId === questionId)
     // The first version compared a repeat with the answer of the same session

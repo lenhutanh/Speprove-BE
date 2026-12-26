@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CreditLog } from '~/modules/billing/wallet/credit-log.model'
 import { LearningStage } from '~/modules/learning-path/learning-stage.model'
 import { LearningWeek } from '~/modules/learning-path/learning-week.model'
+import { addDays } from '~/modules/learning-path/rules/day.util'
 import { MockTest } from '~/modules/practice/mock-test/mock-test.model'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { harness, oid, registerPracticeFakes } from '../../support/practice-harness'
@@ -114,7 +115,7 @@ describe('Mini test of a stage [learning-path-v2]', () => {
     await expect(paths().getReport(await newLearner(), mockTestId)).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('[AC54] one with too few words does not count, and can be taken again or skipped', async () => {
+  it('[AC23, AC49, AC54] one with too few words does not count, and it is taken again, not skipped', async () => {
     const { userId } = await learnerAtMiniTest()
     const first = await startTest(userId, MINI)
     await answerTest(userId, first.mockTestId, 3)
@@ -126,8 +127,15 @@ describe('Mini test of a stage [learning-path-v2]', () => {
 
     const second = await startTest(userId, MINI)
     expect(second.mockTestId).not.toBe(first.mockTestId)
-    const skipped = await paths().finishSession(userId, silent.session!.id!)
-    expect(skipped).toMatchObject({ balance: 110, step: { number: 2, lastTestId: null } })
+    await expect(paths().finishSession(userId, silent.session!.id!)).rejects.toMatchObject({ statusCode: 409 })
+    expect((await paths().getMine(userId)).step!.number).toBe(1)
+
+    await answerTest(userId, second.mockTestId, 0)
+    await finishTest(second.mockTestId, 'COMPLETED')
+    expect(await paths().getMine(userId)).toMatchObject({
+      balance: 120,
+      step: { number: 2, lastTestId: second.mockTestId }
+    })
   })
 
   it('[AC18] one that is finished on Sunday evening and read on Monday belongs to the old week', async () => {
@@ -137,7 +145,7 @@ describe('Mini test of a stage [learning-path-v2]', () => {
     await answerTest(userId, mockTestId, 0)
     await finishTest(mockTestId, 'COMPLETED')
 
-    travelTo('2027-01-04')
+    travelTo(addDays(path.week!.endDate, 1))
     expect((await paths().getMine(userId)).step).toMatchObject({ number: 2, sessionsDone: 0 })
     const weeks = await LearningWeek.find({ userId }).sort({ startDate: -1 }).lean()
     expect(weeks[0].sessions.map((session) => session.kind)).not.toContain('MINI_TEST')
@@ -145,9 +153,9 @@ describe('Mini test of a stage [learning-path-v2]', () => {
   })
 
   it('[AC18] one that is still open moves to the next week and goes on', async () => {
-    const { userId } = await learnerAtMiniTest()
+    const { userId, path } = await learnerAtMiniTest()
     const { mockTestId } = await startTest(userId, MINI)
-    travelTo('2027-01-04')
+    travelTo(addDays(path.week!.endDate, 1))
     const { session } = await paths().getMine(userId)
     expect(session).toMatchObject({ kind: 'MINI_TEST', test: { state: 'IN_PROGRESS', mockTestId } })
   })

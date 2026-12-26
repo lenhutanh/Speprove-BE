@@ -39,7 +39,8 @@ describe('history of the path', () => {
 
   it('[AC50] shows done, started and missed sessions with their results, newest week first', async () => {
     const userId = await newLearner()
-    await save(userId, { speakingBand: 5 })
+    await save(userId, { speakingBand: 5, studyDays: [1, 3, 5, 6] })
+    await finishSession(userId, { overall: 5.5 })
     const { session } = await finishSession(userId, { overall: 5.5 })
     await answerTask(userId, session!.tasks[0])
     travelTo('2026-12-28')
@@ -53,8 +54,8 @@ describe('history of the path', () => {
     ])
     const [current, last] = data.map((week) => week.sessions.map((item) => item.state))
     // The session that was started moved here with its answer
-    expect(current).toEqual(['STARTED', 'OPEN', 'OPEN'])
-    expect(last).toEqual(['DONE', 'STARTED', 'MISSED'])
+    expect(current).toEqual(['STARTED', 'OPEN', 'OPEN', 'OPEN'])
+    expect(last).toEqual(['DONE', 'DONE', 'STARTED', 'MISSED'])
 
     const answered = data[1].sessions[0].tasks.find((task) => task.type === 'ANSWER')!
     expect(answered).toMatchObject({ done: true, result: { overall: 5.5 } })

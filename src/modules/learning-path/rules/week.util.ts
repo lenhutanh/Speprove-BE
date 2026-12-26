@@ -3,14 +3,12 @@ import {
   DAYS_PER_WEEK,
   EXAM_MONTH_DAYS,
   LEVEL_SAMPLE_PARTS,
-  NEW_SESSIONS_PER_WEEK,
   SESSION_KIND,
   STARTER_ANSWER_MINUTES
 } from '../learning-path.constants'
 import type { Goal, PathSession, PathStep, PathTask, WeekState } from '../learning-path.type'
 import type { ContentChoice } from './content-choice.util'
 import { daysBetween, studyDatesOfWeek } from './day.util'
-import { hasNewQuestions } from './plan.util'
 import { hasDoneTask } from './progress.util'
 import { newId, openTask } from './task.util'
 
@@ -43,7 +41,7 @@ type LayOutInput = {
 
 /**
  * The finished sessions of the week, then the next ones of the stage, one for each study day left (AC18, AC19). An open
- * session keeps its questions. At most 5 sessions of a week have new questions (AC7).
+ * session keeps its questions.
  */
 export const layOutSessions = (input: LayOutInput): PathSession[] => {
   const { step, studyDays, startDate, today, minutes } = input
@@ -51,12 +49,8 @@ export const layOutSessions = (input: LayOutInput): PathSession[] => {
   const open = input.sessions.find((session) => !session.doneAt && session.builtAt)
 
   const room = Math.max(open ? 1 : 0, studyDays.length - done.length)
-  let withNewQuestions = done.filter((session) => hasNewQuestions(session.kind)).length
   const kinds = step.plan.slice(step.sessionsDone, step.sessionsDone + room)
-  const limit = kinds.findIndex((kind) => hasNewQuestions(kind) && ++withNewQuestions > NEW_SESSIONS_PER_WEEK)
-  const allowed = limit === -1 ? kinds.length : Math.max(limit, open ? 1 : 0)
-
-  const dates = freeDates({ taken: done, count: allowed, studyDays, startDate, today })
+  const dates = freeDates({ taken: done, count: kinds.length, studyDays, startDate, today })
   const coming = kinds.slice(0, Math.max(dates.length, open ? 1 : 0)).map((kind, index): PathSession => {
     if (index === 0 && open) return { ...open, date: dates[0] ?? open.date }
     return {

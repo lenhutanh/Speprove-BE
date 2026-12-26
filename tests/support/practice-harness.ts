@@ -312,6 +312,8 @@ export function registerPracticeFakes() {
       harness.units.length > 0
         ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', themes: harness.themes, units: harness.units }
         : null,
+    findNames: async (_part: number, ids: string[]) =>
+      new Map(harness.units.filter(({ id }) => ids.includes(id)).map(({ id, name }) => [id, name])),
     findPracticeLinks: async (ids: string[]) =>
       new Map(
         harness.units.flatMap(({ questions }) =>

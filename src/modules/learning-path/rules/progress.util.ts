@@ -39,11 +39,9 @@ export const closeWhenDone = (session: PathSession): PathSession => {
   return { ...session, doneAt: new Date(Math.max(...doneAt.map(Number))) }
 }
 
-/** The time a finished session really took: a review without a repeat and a skipped test took none. */
-export const studiedMinutes = (session: PathSession, hasTest: boolean): number => {
-  if (session.kind === SESSION_KIND.MINI_TEST) return hasTest ? session.minutes : 0
-  return session.kind === SESSION_KIND.REVIEW && !hasDoneTask(session) ? 0 : session.minutes
-}
+/** The time a finished session really took: a review without a repeat took none. */
+export const studiedMinutes = (session: PathSession): number =>
+  session.kind === SESSION_KIND.REVIEW && !hasDoneTask(session) ? 0 : session.minutes
 
 export const countInMilestone = (path: PathState, minutes: number): PathState['current'] =>
   path.current && {

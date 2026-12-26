@@ -46,7 +46,6 @@ describe('learning path API', () => {
     expect((await request(app).put(`${BASE}/goal`).send(GOAL)).status).toBe(401)
     expect((await request(app).post(`${BASE}/test`)).status).toBe(401)
     expect((await request(app).put(`${BASE}/session/${oid()}/finish`)).status).toBe(401)
-    expect((await request(app).put(`${BASE}/task/${oid()}/swap`)).status).toBe(401)
     expect((await request(app).put(`${BASE}/reminder`).send({ isOn: true, hour: 8 })).status).toBe(401)
   })
 
@@ -97,7 +96,7 @@ describe('learning path API', () => {
     expect((await learner.get('/me')).body.data.stage).toBe('SURVEY')
   })
 
-  it('[learning-path-v2 AC13, AC53] closes only an open review or Mini test of the caller', async () => {
+  it('[learning-path-v2 AC13, AC53] closes only an open review of the caller', async () => {
     const learner = as(await newLearner())
     const { session } = (await learner.put('/goal', GOAL)).body.data
     expect((await learner.put(`/session/${session.id}/finish`)).status).toBe(409)
@@ -106,35 +105,12 @@ describe('learning path API', () => {
     expect((await as(await newLearner()).put(`/session/${session.id}/finish`)).status).toBe(409)
   })
 
-  it('[learning-path-v2 AC48] swaps a question that was not answered, at the same price', async () => {
-    const userId = await newLearner()
-    const learner = as(userId)
-    const { session } = (await learner.put('/goal', GOAL)).body.data
-    const [first, ...others] = session.tasks
-
-    const swapped = await learner.put(`/task/${first.id}/swap`)
-    expect(swapped.status).toBe(200)
-    const { session: after, balance } = swapped.body.data
-    expect(after).toMatchObject({ id: session.id, points: session.points })
-    expect(after.tasks).toHaveLength(session.tasks.length)
-    expect(after.tasks[0].question.id).not.toBe(first.question.id)
-    expect(after.tasks.slice(1)).toEqual(others)
-    expect(balance).toBe(100)
-
-    expect((await learner.put(`/task/${first.id}/swap`)).status).toBe(409)
-    expect((await learner.put('/task/nothing/swap')).status).toBe(422)
-    expect((await as(await newLearner()).put(`/task/${after.tasks[0].id}/swap`)).status).toBe(409)
-
-    const { id, part, question } = after.tasks[1]
-    await addAnswer(userId, new Date(), { part, questionId: question.id, status: 'PENDING', summary: null })
-    expect((await learner.put(`/task/${id}/swap`)).status).toBe(409)
-  })
-
   it('[learning-path-v2 AC52] answers a page of questions to review', async () => {
     const userId = await newLearner()
     const learner = as(userId)
     expect((await learner.get('/review')).body).toMatchObject({ data: [], meta: { total: 0 } })
     await learner.put('/goal', GOAL)
+    await LearningPath.updateOne({ userId }, { $set: { 'step.startedAt': new Date(Date.now() - 259_200_000) } })
     const { questionId } = harness.units[0].questions[0]
     await addAnswer(userId, new Date(Date.now() - 172_800_000), { questionId, summary: { overall: 4 } })
     expect((await learner.get('/review?page=1&limit=5')).body).toMatchObject({
@@ -153,7 +129,7 @@ describe('learning path API', () => {
       ['FAST', 45]
     ])
     expect(data[1].byDays['3']).toEqual({
-      credits: 65,
+      credits: 48,
       weeks: 10,
       totalWeeks: 34,
       fits: true,
@@ -163,7 +139,7 @@ describe('learning path API', () => {
 
     const unknown = (await learner.get('/pace-options')).body.data
     expect(unknown[1].byDays['3']).toEqual({
-      credits: 65,
+      credits: 48,
       weeks: 10,
       totalWeeks: null,
       fits: null,
@@ -223,7 +199,7 @@ describe('learning path API', () => {
       await addAnswer(userId, new Date(), { part: part + 1, summary: band })
     }
     expect((await learner.get('/me')).body.data).toMatchObject({
-      level: { overall: 5, measured: 5, practice: 5.1 },
+      level: { overall: 5, measured: 5, practice: 5.1, stageScore: null },
       encouragement: null
     })
   })

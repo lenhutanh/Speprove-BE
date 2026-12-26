@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { PartKind } from '~/modules/content/public'
 import { answer } from '../../../../tests/support/learning-path'
 import {
   criteriaByPart,
@@ -6,6 +7,8 @@ import {
   mostGrown,
   partScores,
   practiceAnswers,
+  practiceAverage,
+  stageScoreOf,
   stageScores,
   weakestCriterion
 } from './score.util'
@@ -67,5 +70,30 @@ describe('scores of a stage', () => {
     const before = criterionScores(scoresOf(answer(1, 5)))
     expect(mostGrown(before, criterionScores(scoresOf(answer(1, { fluency: 5.5, lexical: 7 }))))).toBe('lexical')
     expect(mostGrown(before, criterionScores(scoresOf(answer(1, 5))))).toBeNull()
+  })
+
+  it.each([
+    ['70% practice and 30% test', [6, 5], [6, 5], [6, 5], 5.7],
+    ['a full band', [6, 6], [6, 6], [6, 6], 6],
+    ['never rounded up', [6, 6], [6, 6], [5.9, 5.8], 5.9],
+    ['a part without an answer in the test', [6, null], [6, 6], [6, 6], 6]
+  ])('[AC27] the score of a stage is the average of its parts: %s', (_, one, two, three, score) => {
+    const parts = [one, two, three].map(([practice, test], index) => ({
+      part: (index + 1) as PartKind,
+      practice,
+      test
+    }))
+    expect(stageScoreOf({ parts })).toBe(score)
+  })
+
+  it('[AC27] a stage in which a part has no score at all has none', () => {
+    const parts = [1, 2, 3].map((part) => ({ part: part as PartKind, practice: part === 3 ? null : 6, test: null }))
+    expect(stageScoreOf({ parts })).toBeNull()
+  })
+
+  it('[AC36] the practice average gives each part the same weight and is never rounded up', () => {
+    expect(practiceAverage([answer(1, 5, on(22)), answer(1, 5, on(22)), answer(2, 6, on(22))], START)).toBe(5.5)
+    expect(practiceAverage([answer(1, 5, on(22)), answer(2, 5, on(22)), answer(3, 5.5, on(22))], START)).toBe(5.1)
+    expect(practiceAverage([answer(1, 5, on(10))], START)).toBeNull()
   })
 })

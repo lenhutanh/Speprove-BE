@@ -63,11 +63,11 @@ describe('end of a session', () => {
   })
 
   it('counts the time that was really studied', () => {
-    expect(studiedMinutes(session(TODAY, tasks), false)).toBe(30)
-    expect(studiedMinutes(session(TODAY, tasks, { kind: 'REVIEW' }), false)).toBe(30)
-    expect(studiedMinutes(session(TODAY, [task()], { kind: 'REVIEW' }), false)).toBe(0)
+    expect(studiedMinutes(session(TODAY, tasks))).toBe(30)
+    expect(studiedMinutes(session(TODAY, tasks, { kind: 'REVIEW' }))).toBe(30)
+    expect(studiedMinutes(session(TODAY, [task()], { kind: 'REVIEW' }))).toBe(0)
     const miniTest = session(TODAY, [], { kind: 'MINI_TEST' })
-    expect([studiedMinutes(miniTest, true), studiedMinutes(miniTest, false)]).toEqual([30, 0])
+    expect(studiedMinutes(miniTest)).toBe(30)
   })
 
   it('adds a session to the milestone, when there is one', () => {

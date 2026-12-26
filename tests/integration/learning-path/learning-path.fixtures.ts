@@ -46,13 +46,27 @@ export const answerTask = async (userId: string, { part, question }: PathTaskDto
   })
 }
 
-/** Does every task of the session that is shown, on its day. A review and a Mini test are closed without an answer. */
+export const bands = (overall: number) => ({
+  overall,
+  fluency: overall,
+  pronunciation: overall,
+  lexical: overall,
+  grammar: overall
+})
+
+/** Does the session that is shown, on its day. A review is closed without a repeat. */
 export const finishSession = async (userId: string, summary: object = {}): Promise<LearningPathDto> => {
   const { session } = await paths().getMine(userId)
   if (vietnamDate(new Date()) < session!.date) travelTo(session!.date)
   const path = await paths().getMine(userId)
-  if (path.session!.kind === 'REVIEW' || path.session!.kind === 'MINI_TEST') {
-    return await paths().finishSession(userId, path.session!.id!)
+  if (path.session!.kind === 'REVIEW') return await paths().finishSession(userId, path.session!.id!)
+  if (path.session!.kind === 'MINI_TEST') {
+    const { mockTestId } = await startTest(userId, { kind: 'mini' })
+    await answerTest(userId, mockTestId, 0, summary)
+    // The scores come a little later than the last answer
+    minutesLater(1)
+    await finishTest(mockTestId, 'COMPLETED')
+    return await paths().getMine(userId)
   }
   for (const task of path.session!.tasks) if (!task.done) await answerTask(userId, task, summary)
   return await paths().getMine(userId)

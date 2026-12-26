@@ -1,4 +1,4 @@
-import { LEVEL_TEST_TYPE, ScoredAnswerDto } from '~/modules/practice/public'
+import { LEVEL_TEST_TYPE } from '~/modules/practice/public'
 import {
   BREAK_DAYS,
   BREAK_REMINDERS_MAX,
@@ -7,7 +7,7 @@ import {
   REMINDER_KIND,
   SessionKind
 } from '../learning-path.constants'
-import type { PathReminder, PathState, WeekState } from '../learning-path.type'
+import type { PathReminder, PathState, StageScore, WeekState } from '../learning-path.type'
 import { addDays, daysBetween, isStudyDay } from './day.util'
 import { testToOffer } from './level-test.util'
 import { nextSession } from './progress.util'
@@ -41,10 +41,10 @@ const examReminder = ({ builtFor: { examDate } }: PathState, today: string): Rem
 }
 
 /** Told once in a stage. A paid test is never advertised. */
-const testReminder = (path: PathState, latest: ScoredAnswerDto[], today: string): Reminder | null => {
+const testReminder = (path: PathState, stageScores: StageScore[]): Reminder | null => {
   const { step, current, reminder, activeTestId } = path
   if (!step || !current || activeTestId || reminder.testToldInStep === step.number) return null
-  const offer = testToOffer({ path, latest, today })
+  const offer = testToOffer({ path, stageScores })
   if (offer?.kind !== LEVEL_TEST_TYPE.MILESTONE || offer.isPaid) return null
   return { kind: REMINDER_KIND.MILESTONE_TEST, band: current.band, state: { testToldInStep: step.number } }
 }
@@ -73,20 +73,20 @@ const sessionReminder = ({ studyDays, reminder }: PathState, week: WeekState | n
 type ReminderInput = {
   path: PathState
   week: WeekState | null
-  latest: ScoredAnswerDto[]
+  stageScores: StageScore[]
   /** The day of the last answer, scored or not */
   lastAnswerOn: string | null
   today: string
 }
 
 /** The one reminder of today, or nothing (AC56, AC57). */
-export const pickReminder = ({ path, week, latest, lastAnswerOn, today }: ReminderInput): Reminder | null => {
+export const pickReminder = ({ path, week, stageScores, lastAnswerOn, today }: ReminderInput): Reminder | null => {
   const { examDate } = path.builtFor
   const isOver = examDate !== null && examDate < today
   if (isOver || lastAnswerOn === today || path.reminder.breakReminders >= BREAK_REMINDERS_MAX) return null
   return (
     examReminder(path, today) ??
-    testReminder(path, latest, today) ??
+    testReminder(path, stageScores) ??
     breakReminder(path, lastAnswerOn, today) ??
     sessionReminder(path, week, today)
   )

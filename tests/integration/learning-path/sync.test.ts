@@ -61,9 +61,9 @@ describe('sync of the learning path', () => {
       expect(path.week!.days.map(({ kind, state }) => [kind, state])).toEqual([
         ['PART_1', 'NEXT'],
         ['PART_2', 'WAITING'],
-        ['PART_1', 'WAITING']
+        ['PART_3', 'WAITING']
       ])
-      expect(path.step).toMatchObject({ number: 1, sessionsPlanned: 6, rewards: { sessions: 10, test: 10 } })
+      expect(path.step).toMatchObject({ number: 1, sessionsPlanned: 10, rewards: { sessions: 10, test: 10 } })
       expect(path.session!.tasks.map(({ type, part }) => [type, part])).toEqual(Array(4).fill(['ANSWER', 1]))
       expect(path.session!.points).toBe(20)
     })
@@ -138,7 +138,7 @@ describe('sync of the learning path', () => {
       expect(path).toMatchObject({ stage: 'ACTIVE', starter: null, level: { source: 'SAMPLE' } })
       expect(path.week).toMatchObject({ startDate: '2026-12-25', focus: { criterion: 'fluency' } })
       // The starter sessions do not count in the first stage
-      expect(path.step).toMatchObject({ number: 1, sessionsDone: 0, sessionsPlanned: 6 })
+      expect(path.step).toMatchObject({ number: 1, sessionsDone: 0, sessionsPlanned: 10 })
       expect(await LearningWeek.countDocuments({ userId })).toBe(2)
     })
 
@@ -182,32 +182,11 @@ describe('sync of the learning path', () => {
       for (const task of others) await answerTask(userId, task)
       const next = await paths().getMine(userId)
       expect(next.session).toMatchObject({ kind: 'PART_2', number: 2, order: 2 })
-      expect(next.session!.tasks.map((task) => task.part)).toEqual([2, 3])
+      expect(next.session!.tasks.map((task) => task.part)).toEqual([2])
       expect(next.step).toMatchObject({
         sessionsDone: 1,
-        stops: [{ state: 'DONE', session: { id: session!.id } }, {}, {}, {}, {}, {}]
+        stops: [{ state: 'DONE', session: { id: session!.id } }, ...Array(9).fill({})]
       })
-    })
-
-    it('[learning-path-v2 AC16] suggests one question of the finished session, and never the same work twice', async () => {
-      const userId = await newLearner()
-      const { session } = await save(userId, { speakingBand: 5 })
-      for (const [index, task] of session!.tasks.entries()) {
-        await answerTask(userId, task, index === 2 ? { overall: 4.5, fluency: 4 } : {})
-      }
-      const { repeat } = await paths().getMine(userId)
-      expect(repeat).toMatchObject({
-        question: {
-          id: session!.tasks[2].question!.id,
-          forecastSlug: 'q1-2026',
-          forecastQuestionId: expect.any(String)
-        },
-        band: 4.5,
-        improve: { criterion: 'fluency', text: null }
-      })
-
-      await answerTask(userId, session!.tasks[2])
-      expect((await paths().getMine(userId)).repeat).toBeNull()
     })
 
     it('[AC22] marks the question whose answer waits for its score', async () => {
@@ -237,7 +216,7 @@ describe('sync of the learning path', () => {
       expect(path.session!.tasks.map((task) => [task.id, task.done])).toEqual(
         session!.tasks.map((task, index) => [task.id, index === 0])
       )
-      expect(path.week!.days.map((day) => day.kind)).toEqual(['PART_1', 'PART_2', 'PART_1'])
+      expect(path.week!.days.map((day) => day.kind)).toEqual(['PART_1', 'PART_2', 'PART_3'])
       expect(await LearningPath.findOne({ userId }).lean()).toMatchObject({ step: { missed: 3, sessionsDone: 0 } })
     })
 
@@ -304,7 +283,7 @@ describe('sync of the learning path', () => {
       expect(changed.session!.tasks.map((task) => task.id)).toEqual(session!.tasks.map((task) => task.id))
       expect(changed.week!.days.map((day) => day.date)).toEqual([MONDAY, '2026-12-22', '2026-12-24', '2026-12-26'])
       // The running stage keeps its size
-      expect(changed.step!.sessionsPlanned).toBe(6)
+      expect(changed.step!.sessionsPlanned).toBe(10)
       expect(changed.journey!.milestones.at(-1)!.band).toBe(7)
     })
 

@@ -140,17 +140,17 @@ describe('[learning-path-v2 AC1, AC2, AC4] theme', () => {
       ])
     })
 
-    it('is enough with 8 Part 1 questions, 2 cue cards and 5 Part 3 questions, not with one less', async () => {
+    it('is enough with 8 Part 1 questions, 3 cue cards and 6 Part 3 questions, not with one less', async () => {
       const { id: forecastId } = await createForecast()
       const fill = async (slug: string, part1: number, part3: number[]) => {
         const { id: themeId } = await addTheme(slug)
         await addTopic(forecastId, { questions: part1, themeId })
         for (const count of part3) await addCueCard(forecastId, { part3: count, themeId })
       }
-      await fill('enough', 8, [3, 2])
-      await fill('short-part-1', 7, [3, 2])
-      await fill('one-card', 8, [5])
-      await fill('short-part-3', 8, [2, 2])
+      await fill('enough', 8, [2, 2, 2])
+      await fill('short-part-1', 7, [2, 2, 2])
+      await fill('two-cards', 8, [3, 3])
+      await fill('short-part-3', 8, [2, 2, 1])
       await addTheme('empty')
 
       const { themes } = (await get()).body.data
@@ -158,7 +158,7 @@ describe('[learning-path-v2 AC1, AC2, AC4] theme', () => {
       expect(themes.map((theme: { slug: string; isEnough: boolean }) => [theme.slug, theme.isEnough])).toEqual([
         ['enough', true],
         ['short-part-1', false],
-        ['one-card', false],
+        ['two-cards', false],
         ['short-part-3', false],
         ['empty', false]
       ])

@@ -12,8 +12,8 @@ export const THEME_LIMITS = {
   SLUG_MAX: 150
 } as const
 
-/** What a default stage of the learning path takes: 3 study days of 30 minutes */
-export const DEFAULT_STAGE_NEEDS = { part1: 8, cueCards: 2, part3: 5 } as const
+/** What a default stage of the learning path takes: sessions of 30 minutes from band 5.0 */
+export const DEFAULT_STAGE_NEEDS = { part1: 8, cueCards: 3, part3: 6 } as const
 
 /** Value of the `themeId` filter for content without a theme */
 export const NO_THEME = 'none'

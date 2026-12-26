@@ -21,8 +21,8 @@ describe('encouraging line [learning-path-v2 AC55]', () => {
     [5.1, null],
     [5.5, null],
     [null, null]
-  ])('a practice average of %s gives %s', (practice, line) => {
-    expect(encourage(path(0), practice)).toBe(line)
+  ])('a score of %s on the page gives %s', (score, line) => {
+    expect(encourage(path(0), score)).toBe(line)
   })
 
   it('names the last session of the stage when the milestone is not near', () => {

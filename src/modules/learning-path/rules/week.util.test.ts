@@ -78,12 +78,10 @@ describe('sessions of a week', () => {
     ])
   })
 
-  it('[AC7] never has more than 5 sessions with new questions, and leaves the other days free', () => {
+  it('[AC7, AC18] uses every study day, however many sessions have new questions', () => {
     const plan = Array.from({ length: 8 }, (): SessionKind => 'PART_1')
-    const studyDays = [1, 2, 3, 4, 5, 6, 7]
-    expect(layOut({ step: stepOf(plan), studyDays })).toHaveLength(5)
-    const withReview: SessionKind[] = ['PART_1', 'PART_1', 'PART_1', 'REVIEW', 'PART_1', 'PART_1', 'REVIEW', 'PART_1']
-    expect(layOut({ step: stepOf(withReview), studyDays })).toHaveLength(7)
+    expect(layOut({ step: stepOf(plan), studyDays: [1, 2, 3, 4, 5, 6] })).toHaveLength(6)
+    expect(layOut({ step: stepOf(plan), studyDays: [1, 2, 3, 4, 5, 6, 7] })).toHaveLength(7)
   })
 
   it('[AC51] counts the study days of the weeks between two visits', () => {

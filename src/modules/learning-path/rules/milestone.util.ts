@@ -1,4 +1,3 @@
-import type { ScoredAnswerDto } from '~/modules/practice/public'
 import {
   BAND,
   BLOCK_MINUTES,
@@ -7,11 +6,10 @@ import {
   MILESTONE_MIN_WEEKS,
   Pace
 } from '../learning-path.constants'
-import type { CurrentMilestone, Goal, Milestone, PathState, Schedule } from '../learning-path.type'
+import type { CurrentMilestone, Goal, Milestone, PathState, Schedule, StageScore } from '../learning-path.type'
 import { addWeeks } from './day.util'
-import { practiceAverage } from './score.util'
 
-const FIRST_STAGE = 1
+export const FIRST_STAGE = 1
 
 export const minutesPerSession = (pace: Pace): number => BLOCKS_PER_SESSION[pace] * BLOCK_MINUTES
 
@@ -58,28 +56,17 @@ export const tightness = (
   return reachable.length < open.length ? { reachableBand: reachable.at(-1) ?? null } : null
 }
 
-/** Early for a fast learner: after a whole stage, when the newest scores already reach the band (AC27). */
-const opensEarly = ({ current, step, lastTestStep }: PathState, latest: ScoredAnswerDto[]): boolean => {
-  if (!current || !step || step.number <= (lastTestStep ?? FIRST_STAGE)) return false
-  const { average, isReliable } = practiceAverage(latest, step.scoresFrom)
-  return isReliable && average! >= current.band
-}
-
 /**
- * The first test of a milestone, and one after each finished stage, are free. Another one in the same stage is paid
- * (AC27, AC28). An open test stays open until it is taken: there is no deadline.
+ * Free once a stage that ended after the last test reaches the milestone, also when a later one is weaker (AC27). After
+ * a try another test can be bought at any time (AC28). Time opens nothing, and there is no deadline.
  */
-export const milestoneOffer = (
-  path: PathState,
-  latest: ScoredAnswerDto[],
-  today: string
-): { isPaid: boolean } | null => {
-  const { current, milestones, studyDays, pace, step } = path
-  const plan = milestones.find(({ band, passedAt }) => band === current?.band && !passedAt)
-  if (!current || current.isMaintenance || !step || !plan) return null
-  if (current.triedInStep !== null) return { isPaid: step.number <= current.triedInStep }
+export const milestoneOffer = (path: PathState, stageScores: StageScore[]): { isPaid: boolean } | null => {
+  const { current, milestones, step, lastTestStep } = path
+  const isOpen = milestones.some(({ band, passedAt }) => band === current?.band && !passedAt)
+  if (!current || current.isMaintenance || !step || !isOpen) return null
 
-  const minutesNeeded = Math.ceil((plan.weeks * studyDays.length) / 2) * minutesPerSession(pace)
-  const isDue = today >= addWeeks(current.startedAt, plan.weeks - 1) && current.minutesDone >= minutesNeeded
-  return isDue || opensEarly(path, latest) ? { isPaid: false } : null
+  const from = lastTestStep ?? FIRST_STAGE
+  const isReached = stageScores.some(({ number, score }) => number >= from && score !== null && score >= current.band)
+  if (isReached) return { isPaid: false }
+  return current.triedInStep === null ? null : { isPaid: true }
 }

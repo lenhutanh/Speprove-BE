@@ -23,7 +23,15 @@ import {
   TestOutcome,
   TestState
 } from '../learning-path.constants'
-import type { Level, MilestoneReward, PathNews, PathPrices, PathState, PathStep } from '../learning-path.type'
+import type {
+  Level,
+  MilestoneReward,
+  PathNews,
+  PathPrices,
+  PathState,
+  PathStep,
+  StageScore
+} from '../learning-path.type'
 import { daysBetween } from './day.util'
 import { bandsBetween, milestoneOffer } from './milestone.util'
 import { hasMiniTest } from './plan.util'
@@ -137,7 +145,7 @@ const passMilestone = (path: PathState, before: Level, level: Level, testId: str
   }
 }
 
-/** A lower result never takes the learner down: the milestone goes on, and the next stage brings a new test. */
+/** A lower result never takes the learner down: the milestone goes on (AC28). */
 const settleMilestone = (path: PathState, level: Level, testId: string): Settled => {
   if (path.level && level.overall > path.level.overall) return passMilestone(path, path.level, level, testId)
   const current = path.current && { ...path.current, triedInStep: path.step?.number ?? null }
@@ -183,13 +191,13 @@ export const settleTest = (path: PathState, test: LevelTestDto | null, now: Date
   return { path: withMeasured(closed, level), level, reward: null }
 }
 
-type OfferInput = { path: PathState; latest: ScoredAnswerDto[]; today: string }
+type OfferInput = { path: PathState; stageScores: StageScore[] }
 
 type TestOffer = { kind: LevelTestKind; isPaid: boolean }
 
 /** The test the learner can start now, next to the one of the stage. A placement has no use after another test. */
-export const testToOffer = ({ path, latest, today }: OfferInput): TestOffer | null => {
-  const milestone = milestoneOffer(path, latest, today)
+export const testToOffer = ({ path, stageScores }: OfferInput): TestOffer | null => {
+  const milestone = milestoneOffer(path, stageScores)
   if (milestone) return { kind: LEVEL_TEST_TYPE.MILESTONE, ...milestone }
   const canPlace = !path.placementDone && path.measuredBand === null && path.silentTests < SILENT_TESTS_MAX
   return canPlace ? { kind: LEVEL_TEST_TYPE.PLACEMENT, isPaid: false } : null

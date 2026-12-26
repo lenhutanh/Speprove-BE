@@ -12,7 +12,7 @@ const remind = (path: Partial<PathState>, input: Partial<Parameters<typeof pickR
   pickReminder({
     path: pathOf({ startDate: START, ...path }),
     week: planned,
-    latest: [],
+    stageScores: [{ number: 1, score: 5.5, testId: null }],
     lastAnswerOn: YESTERDAY,
     today: TODAY,
     ...input
@@ -20,10 +20,10 @@ const remind = (path: Partial<PathState>, input: Partial<Parameters<typeof pickR
 const { reminder } = pathOf()
 const examIn = (days: number) => ({ builtFor: { targetBand: 6.5, examDate: addDays(TODAY, days) } })
 
-/** A free milestone test is open again after one that did not reach the band. */
+/** The stage before reached the milestone. */
 const testIsOpen: Partial<PathState> = {
   milestones: [{ band: 5.5, weeks: 6, passedAt: null }],
-  current: { band: 5.5, isMaintenance: false, startedAt: START, triedInStep: 1, minutesDone: 0, sessionsDone: 0 },
+  current: { band: 5.5, isMaintenance: false, startedAt: START, triedInStep: null, minutesDone: 0, sessionsDone: 0 },
   step: { number: 2 } as PathState['step']
 }
 
@@ -60,7 +60,7 @@ describe('pickReminder', () => {
       kind: 'MILESTONE_TEST'
     })
     expect(remind({ ...testIsOpen, activeTestId: 'test' })).toMatchObject({ kind: 'SESSION' })
-    const paid = { ...testIsOpen, current: { ...testIsOpen.current!, triedInStep: 2 } }
+    const paid = { ...testIsOpen, lastTestStep: 2, current: { ...testIsOpen.current!, triedInStep: 2 } }
     expect(remind(paid)).toMatchObject({ kind: 'SESSION' })
   })
 

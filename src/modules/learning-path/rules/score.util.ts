@@ -1,12 +1,12 @@
 import type { PartKind } from '~/modules/content/public'
 import { CRITERIA, Criterion, ScoredAnswerDto } from '~/modules/practice/public'
 import { STAGE_SCORE } from '../learning-path.constants'
-import type { Criteria, PartCriteria, PartScores } from '../learning-path.type'
+import type { Criteria, PartCriteria, PartScores, StageReport } from '../learning-path.type'
 import { averageCriteria, averageOf } from './focus.util'
 
 export const PARTS: readonly PartKind[] = [1, 2, 3]
 
-const perPart = <T>(valueOf: (part: PartKind) => T): Record<PartKind, T> => ({
+export const perPart = <T>(valueOf: (part: PartKind) => T): Record<PartKind, T> => ({
   1: valueOf(1),
   2: valueOf(2),
   3: valueOf(3)
@@ -76,18 +76,22 @@ const downToTenth = (value: number): number => Math.floor(value * 10 + ROUNDING)
 export const recentAnswers = <T extends ScoredAnswerDto>(latest: T[], since: Date | null): T[] =>
   since ? latest.filter((answer) => answer.submittedAt >= since) : latest
 
-/**
- * The practice average that the page shows: of the part scores from the newest score of each question. `isReliable`
- * when every part has enough questions, which is what opens a milestone test early (AC27, AC36).
- */
-export const practiceAverage = (latest: ScoredAnswerDto[], since: Date) => {
-  const recent = recentAnswers(latest, since)
-  const scores = partScores(criteriaByPart(recent))
-  const average = averageOf(PARTS.map((part) => scores[part]))
-  return {
-    average: average === null ? null : downToTenth(average),
-    isReliable: PARTS.every(
-      (part) => recent.filter((answer) => answer.part === part).length >= STAGE_SCORE.minQuestions
-    )
-  }
+const averageOfParts = (scoreOf: (part: PartKind) => number | null): number | null => {
+  const average = averageOf(PARTS.map(scoreOf))
+  return average === null ? null : downToTenth(average)
+}
+
+/** The practice average that the page shows until a stage has a score (AC36). */
+export const practiceAverage = (latest: ScoredAnswerDto[], since: Date): number | null => {
+  const scores = partScores(criteriaByPart(recentAnswers(latest, since)))
+  return averageOfParts((part) => scores[part])
+}
+
+/** The score of a finished stage, which opens the milestone test. Null when a part was never scored (AC27). */
+export const stageScoreOf = ({ parts }: Pick<StageReport, 'parts'>): number | null => {
+  const scores = perPart((part) => {
+    const found = parts.find((item) => item.part === part)
+    return found ? blend(found.practice, found.test) : null
+  })
+  return PARTS.some((part) => scores[part] === null) ? null : averageOfParts((part) => scores[part])
 }

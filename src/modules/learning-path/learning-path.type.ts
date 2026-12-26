@@ -85,12 +85,15 @@ export type StageReport = {
   points: number
 }
 
-/** A finished stage. `report` is null when its test was skipped. */
+/** A finished stage. `report` is null when it had no test. */
 export type StageState = Pick<PathStep, 'number' | 'themes' | 'plan' | 'focus' | 'startedAt'> & {
   endedAt: Date
   testId: string | null
   report: StageReport | null
 }
+
+/** What a finished stage tells the milestone test and the page. */
+export type StageScore = { number: number; score: number | null; testId: string | null }
 
 export type PassedMilestone = {
   from: number
