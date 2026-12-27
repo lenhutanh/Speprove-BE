@@ -69,37 +69,41 @@ describe('opening of the milestone test', () => {
     })
   const stage = (number: number, score: number | null) => ({ number, score, testId: 'a'.repeat(24) })
 
-  it('[AC27] opens as soon as one finished stage reaches the milestone', () => {
-    expect(milestoneOffer(path(), [])).toBeNull()
-    expect(milestoneOffer(path(), [stage(1, 5.4)])).toBeNull()
-    expect(milestoneOffer(path(), [stage(1, 5.5)])).toEqual(FREE)
-    expect(milestoneOffer(path(), [stage(1, null)])).toBeNull()
+  it('[AC27] opens early as soon as one finished stage reaches the milestone', () => {
+    expect(milestoneOffer(path(), [], TODAY)).toBeNull()
+    expect(milestoneOffer(path(), [stage(1, 5.4)], TODAY)).toBeNull()
+    expect(milestoneOffer(path(), [stage(1, 5.5)], TODAY)).toEqual(FREE)
+    expect(milestoneOffer(path(), [stage(1, null)], TODAY)).toBeNull()
   })
 
-  it('[AC27] does not open because the planned weeks are over', () => {
-    const late = path({ milestones: [{ band: 5.5, weeks: 1, passedAt: null }] }, { minutesDone: 9000 })
-    expect(milestoneOffer(late, [stage(1, 5), stage(2, 5.4)])).toBeNull()
+  it('[AC27] opens normally in the final planned week with at least half the planned minutes', () => {
+    // 10 weeks from 2026-12-21: week 10 begins 2027-02-22; half of 30 sessions x 30m = 450m
+    const almost = path({}, { minutesDone: 420 })
+    const ready = path({}, { minutesDone: 450 })
+    expect(milestoneOffer(ready, [stage(1, 5.2)], '2027-02-21')).toBeNull()
+    expect(milestoneOffer(almost, [stage(1, 5.2)], '2027-02-22')).toBeNull()
+    expect(milestoneOffer(ready, [stage(1, 5.2)], '2027-02-22')).toEqual(FREE)
   })
 
   it('[AC27] stays open after a weaker stage', () => {
-    expect(milestoneOffer(path(), [stage(2, 5.2), stage(1, 5.5)])).toEqual(FREE)
+    expect(milestoneOffer(path(), [stage(2, 5.2), stage(1, 5.5)], TODAY)).toEqual(FREE)
   })
 
   it('[AC27] counts only the stages that ended after the last test, also the one it was taken in', () => {
     const tested = path({ lastTestStep: 2 })
-    expect(milestoneOffer(tested, [stage(1, 6)])).toBeNull()
-    expect(milestoneOffer(tested, [stage(2, 5.5), stage(1, 6)])).toEqual(FREE)
+    expect(milestoneOffer(tested, [stage(1, 6)], TODAY)).toBeNull()
+    expect(milestoneOffer(tested, [stage(2, 5.5), stage(1, 6)], TODAY)).toEqual(FREE)
   })
 
-  it('[AC28] costs credits after a try, and is free again after a stage that reaches the milestone', () => {
-    const tried = path({ lastTestStep: 2 }, { triedInStep: 2 })
-    expect(milestoneOffer(tried, [stage(1, 6)])).toEqual(PAID)
-    expect(milestoneOffer(tried, [stage(2, 5.4), stage(1, 6)])).toEqual(PAID)
-    expect(milestoneOffer(tried, [stage(2, 5.5), stage(1, 6)])).toEqual(FREE)
+  it('[AC28] costs credits in the same stage after a try, and is free again after one more stage finishes', () => {
+    const sameStage = path({ lastTestStep: 3 }, { triedInStep: 3 })
+    const nextStage = path({ lastTestStep: 2 }, { triedInStep: 2 })
+    expect(milestoneOffer(sameStage, [stage(1, 6)], '2027-06-01')).toEqual(PAID)
+    expect(milestoneOffer(nextStage, [stage(2, 5.2), stage(1, 6)], TODAY)).toEqual(FREE)
   })
 
   it('[AC13] has no test for a maintenance milestone or without a level', () => {
-    expect(milestoneOffer(path({}, { isMaintenance: true }), [stage(1, 8)])).toBeNull()
-    expect(milestoneOffer(pathOf(), [stage(1, 8)])).toBeNull()
+    expect(milestoneOffer(path({}, { isMaintenance: true }), [stage(1, 8)], TODAY)).toBeNull()
+    expect(milestoneOffer(pathOf(), [stage(1, 8)], TODAY)).toBeNull()
   })
 })

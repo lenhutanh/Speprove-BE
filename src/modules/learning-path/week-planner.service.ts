@@ -153,6 +153,7 @@ export class WeekPlanner {
 
   /** What was done in time counts in the old week. The session that was open moves on with its answers (AC18). */
   private async leaveWeek(run: Run, old: WeekState, startDate: string): Promise<void> {
+    const stageBefore = run.path.step!.number
     const open = nextSession(old)
     if (open) {
       const recorded = this.closeByTest(run, closeWhenDone(recordAnswers(open, run.latest, startDate)), startDate)
@@ -161,8 +162,10 @@ export class WeekPlanner {
     }
     run.lastWeek = run.week
     const left = run.week!.sessions.filter((session) => !session.doneAt)
-    const daysAway = run.wasPaused ? 0 : daysWithoutVisit(old.startDate, startDate, run.path.studyDays)
-    run.path = { ...run.path, step: { ...run.path.step!, missed: run.path.step!.missed + left.length + daysAway } }
+    if (run.path.step!.number === stageBefore) {
+      const daysAway = run.wasPaused ? 0 : daysWithoutVisit(old.startDate, startDate, run.path.studyDays)
+      run.path = { ...run.path, step: { ...run.path.step!, missed: run.path.step!.missed + left.length + daysAway } }
+    }
     this.layOut(
       run,
       startDate,

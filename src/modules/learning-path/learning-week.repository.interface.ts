@@ -9,7 +9,7 @@ export interface ILearningWeekRepository extends IBaseRepository<LearningWeekTyp
   findLatest(userId: string, kind: WeekKind, limit: number): Promise<Entity<LearningWeekType>[]>
   /** Newest first. A starter week in which nothing was done is left out: the real path took its place. */
   listHistory(userId: string, query: ListRequest): Promise<Page<Entity<LearningWeekType>>>
-  /** The last finished sessions, oldest first. */
-  findDoneSessions(userId: string, limit: number): Promise<PathSession[]>
+  /** The last finished sessions of the path (preferring the given stage), oldest first. */
+  findDoneSessions(userId: string, limit: number, stepId?: string): Promise<PathSession[]>
   save(userId: string, week: WeekState): Promise<void>
 }

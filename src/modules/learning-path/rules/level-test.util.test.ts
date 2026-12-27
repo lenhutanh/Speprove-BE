@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LevelTestDto } from '~/modules/practice/public'
 import type { PathState } from '../learning-path.type'
-import { enteredLevel, offerPrice, rangeOf, readSample, settleTest, testToOffer } from './level-test.util'
+import { enteredLevel, isSilent, offerPrice, rangeOf, readSample, settleTest, testToOffer } from './level-test.util'
 import { listMilestones } from './milestone.util'
 import { answer, MON_WED_FRI, NOW, pathOf, PRICES, stepOf, TODAY } from '../../../../tests/support/learning-path'
 
@@ -28,7 +28,7 @@ const test = (overrides: Partial<LevelTestDto> = {}): LevelTestDto => ({
   isExpired: false,
   ...overrides
 })
-const offer = (path: PathState) => testToOffer({ path, stageScores: [] })?.kind ?? null
+const offer = (path: PathState) => testToOffer({ path, stageScores: [], today: TODAY })?.kind ?? null
 const waiting = pathOf({ activeTestId: TEST_ID })
 
 describe('placement test', () => {
@@ -153,8 +153,8 @@ describe('milestone test', () => {
   it('[AC25, AC40] is offered before the placement test', () => {
     const open = waitingForMilestone({ activeTestId: null })
     const stageScores = [{ number: 4, score: 5.5, testId: TEST_ID }]
-    expect(testToOffer({ path: open, stageScores })).toEqual({ kind: 'milestone', isPaid: false })
-    expect(testToOffer({ path: open, stageScores: [] })?.kind).toBe('placement')
+    expect(testToOffer({ path: open, stageScores, today: TODAY })).toEqual({ kind: 'milestone', isPaid: false })
+    expect(testToOffer({ path: open, stageScores: [], today: TODAY })?.kind).toBe('placement')
   })
 
   it('[learning-path-v2 AC34, AC35] the measured band only rises, whatever the learning band is', () => {
@@ -169,13 +169,31 @@ describe('milestone test', () => {
 
   it('[learning-path-v2 AC31] closes the test of the stage only when a session of the stage is done', () => {
     const inStage = (sessionsDone: number) =>
-      waitingForMilestone({ step: stepOf(['PART_1', 'MINI_TEST'], { sessionsDone, miniTestId: 'b'.repeat(24) }) })
-    expect(settle(inStage(1), 5).path.step).toMatchObject({ testDoneBy: TEST_ID, miniTestId: null })
+      waitingForMilestone({
+        step: stepOf(['PART_1', 'PART_2', 'MINI_TEST'], { number: 5, sessionsDone, miniTestId: 'b'.repeat(24) })
+      })
+    expect(settle(inStage(1), 5).path).toMatchObject({
+      step: { testDoneBy: TEST_ID, miniTestId: null },
+      current: { triedInStep: 5 },
+      lastTestStep: 5
+    })
+    // When only the Mini test stop is left, the stage ends on this sync: triedInStep moves to the next stage
+    expect(settle(inStage(2), 5).path).toMatchObject({
+      step: { testDoneBy: TEST_ID, miniTestId: null },
+      current: { triedInStep: 6 },
+      lastTestStep: 6
+    })
     expect(settle(inStage(0), 5).path.step).toMatchObject({ testDoneBy: null, miniTestId: 'b'.repeat(24) })
     // A stage from before the Mini test existed has nothing to close
     expect(
       settle(waitingForMilestone({ step: stepOf(['PART_1'], { sessionsDone: 1 }) }), 5).path.step!.testDoneBy
     ).toBe(null)
+  })
+
+  it('[learning-path-v2 AC54] marks a Mini test as silent when any part has no spoken answer', () => {
+    expect(isSilent(test({ kind: 'mini', wordless: 1, hasSilentPart: true }))).toBe(true)
+    expect(isSilent(test({ kind: 'mini', wordless: 2, hasSilentPart: false }))).toBe(false)
+    expect(isSilent(test({ kind: 'milestone', answers: 14, wordless: 1, hasSilentPart: true }))).toBe(false)
   })
 
   it('[learning-path-v2 AC28, AC32] a paid one that expired or was silent leaves a free try, one that counted does not', () => {
@@ -190,7 +208,7 @@ describe('milestone test', () => {
     )
     expect(expired.path).toMatchObject({ activeTestId: null, activeTestPaid: false, paidTryLeft: true, lastTest: null })
     expect(expired.path.current!.triedInStep).toBe(5)
-    const again = testToOffer({ path: expired.path, stageScores: [] })!
+    const again = testToOffer({ path: expired.path, stageScores: [], today: TODAY })!
     expect(again).toEqual({ kind: 'milestone', isPaid: true })
     expect(offerPrice(again, expired.path, PRICES)).toBe(0)
     expect(offerPrice(again, paid, PRICES)).toBe(100)

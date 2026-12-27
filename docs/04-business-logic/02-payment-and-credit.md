@@ -89,11 +89,11 @@ Queue `billing-queue`, job `billing:reconcile-payments`, repeated every 60 secon
 
 ## Deducting credits
 
-| When                                                                    | Where                    | Cost                                                                                   |
-| :---------------------------------------------------------------------- | :----------------------- | :------------------------------------------------------------------------------------- |
-| Creating a practice attempt                                             | `AttemptService.submit`  | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10)                  |
-| Creating a mock test                                                    | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100)           |
-| A milestone test taken again before another stage reaches the milestone | `PathTestService.start`  | The `MOCK` rule of the whole test; `descriptionKey` `credit_log.milestone_test_deduct` |
+| When                                                                       | Where                    | Cost                                                                                   |
+| :------------------------------------------------------------------------- | :----------------------- | :------------------------------------------------------------------------------------- |
+| Creating a practice attempt                                                | `AttemptService.submit`  | The `PRACTICE` rule of the question's part (seed: P1 5, P2 20, P3 10)                  |
+| Creating a mock test                                                       | `MockTestService.create` | The `MOCK` rule of the test type (seed: P1 40, P2 20, P3 50, whole test 100)           |
+| A milestone test taken again in the same stage after one that did not pass | `PathTestService.start`  | The `MOCK` rule of the whole test; `descriptionKey` `credit_log.milestone_test_deduct` |
 
 - The attempt is created first and charged next in the same transaction, so the ledger row points to the attempt (`refId` = attempt id). A failed charge removes both.
 - Attempts inside a mock test are **not** charged again, since the test was already charged.
@@ -123,7 +123,7 @@ The learning path gives credit back. A reward is a `plus` row with `refType: rew
 - Every session with new questions holds scored answers, so a reward always needs answers the learner paid for.
 - A stage that was started in the first version of the path has no Mini test. It pays 20 at once, with its last session.
 - A milestone test that passes several bands at once writes one row. A band is paid once per learner, also after the level went down and up again; a band above the limit of 100 counts as paid.
-- Placement test and Mini test are free, and so is a milestone test that a finished stage opened with its score. A paid milestone test is charged in the transaction that creates it, and only at the price the learner accepted (`acceptedPoints`, else `409`). It is never refunded because it cannot be lost: a failed answer is recorded again, and a test that ran out of time or had no words can be taken again without paying (`paidTryLeft`).
+- Placement test and Mini test are free, and so is the first milestone test (opened early by a qualifying stage score or normally at the milestone schedule) and one again after another finished stage. A paid milestone test is charged in the transaction that creates it, and only at the price the learner accepted (`acceptedPoints`, else `409`). It is never refunded because it cannot be lost: a failed answer is recorded again, and a test that ran out of time or had no words can be taken again without paying (`paidTryLeft`).
 
 ## Packages
 

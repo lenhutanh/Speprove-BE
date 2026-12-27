@@ -136,13 +136,25 @@ export class LearningPathMapper {
   }
 
   private toStep(
-    { path, week, today, stageScores }: SyncedPath,
+    { path, week, today, latest, stageScores }: SyncedPath,
     { doneInStep: done, unitNames }: Pick<PathActivity, 'doneInStep' | 'unitNames'>,
     prices: PathPrices
   ): LearningPathDto['step'] {
     const { step, studyDays } = path
     if (!step) return null
     const { number, sessionsDone, sessionsPlanned, themes, focus } = step
+    const latestByQuestion = new Map(latest.map((answer) => [answer.questionId, answer]))
+    const withLatest = (session: PathSession): PathSession => ({
+      ...session,
+      tasks: session.tasks.map((task) => {
+        if (!task.questionId || !task.doneAt) return task
+        const newer = latestByQuestion.get(task.questionId)
+        if (!newer || newer.id === task.attemptId || newer.submittedAt <= task.doneAt) return task
+        const before =
+          task.before ?? (task.attemptId && task.result ? { attemptId: task.attemptId, result: task.result } : null)
+        return { ...task, before, attemptId: newer.id, result: newer.summary }
+      })
+    })
     return {
       number,
       sessionsDone,
@@ -153,7 +165,7 @@ export class LearningPathMapper {
       lastTestId: stageScores[0]?.testId ?? null,
       stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
         ...stop,
-        session: done[index] ? this.toSession(done[index], prices, { unitNames }) : null
+        session: done[index] ? this.toSession(withLatest(done[index]), prices, { unitNames }) : null
       }))
     }
   }
@@ -308,6 +320,7 @@ export class LearningPathMapper {
       .map(({ band, weeks, passedAt }) => ({
         band,
         weeks,
+        passedAt,
         state: passedAt
           ? MILESTONE_STATE.PASSED
           : band === currentBand

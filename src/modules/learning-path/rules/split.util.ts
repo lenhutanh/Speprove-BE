@@ -1,5 +1,5 @@
 import type { PartKind } from '~/modules/content/public'
-import { MIN_GAP, MINUTES_PER_QUESTION, Pace, QUESTIONS_PER_SESSION } from '../learning-path.constants'
+import { MINUTES_PER_QUESTION, Pace, QUESTIONS_PER_SESSION } from '../learning-path.constants'
 import type { PartCounts, PartScores } from '../learning-path.type'
 import { rangeOfBand } from './difficulty.util'
 import { PARTS, perPart } from './score.util'
@@ -52,8 +52,9 @@ export const splitSessions = ({
   scores
 }: SplitInput): { counts: PartCounts; weakPart: PartKind | null } => {
   const counts = sessionsFor(pace, band)
-  const found = rangeOfBand(band).movesToWeakPart ? readGap(scores) : null
-  if (!found || found.gap < MIN_GAP - ROUNDING) return { counts, weakPart: null }
+  const { minGapToMove } = rangeOfBand(band)
+  const found = minGapToMove !== null ? readGap(scores) : null
+  if (minGapToMove === null || !found || found.gap < minGapToMove - ROUNDING) return { counts, weakPart: null }
 
   const { weakest, strongest } = found
   const takeFrom = (giver: PartKind): PartCounts => ({

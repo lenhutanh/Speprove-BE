@@ -311,16 +311,22 @@ export class AttemptService {
     return await this.attemptRepository.findMany({ mockTestId }, { sort: { order: 1 }, limit: 50 })
   }
 
-  public async countWordless(mockTestIds: string[]): Promise<Map<string, number>> {
+  public async summarizeWordless(
+    mockTestIds: string[]
+  ): Promise<Map<string, { wordless: number; spokenParts: Set<number> }>> {
+    if (mockTestIds.length === 0) return new Map()
     const attempts = await this.attemptRepository.findMany(
       { mockTestId: { $in: mockTestIds } },
-      { select: 'mockTestId summary.transcriptPreview', limit: MAX_READ }
+      { select: 'mockTestId part summary.transcriptPreview', limit: MAX_READ }
     )
-    const counts = new Map(mockTestIds.map((id) => [id, 0]))
-    for (const { mockTestId, summary } of attempts) {
-      if (mockTestId && isWordless(summary)) counts.set(mockTestId, (counts.get(mockTestId) ?? 0) + 1)
+    const summaries = new Map(mockTestIds.map((id) => [id, { wordless: 0, spokenParts: new Set<number>() }]))
+    for (const { mockTestId, part, summary } of attempts) {
+      const entry = mockTestId ? summaries.get(mockTestId) : undefined
+      if (!entry) continue
+      if (isWordless(summary)) entry.wordless++
+      else entry.spokenParts.add(part)
     }
-    return counts
+    return summaries
   }
 
   public async getAttemptsByMockTestId(mockTestId: string): Promise<AttemptResponseDto[]> {

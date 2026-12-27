@@ -81,7 +81,8 @@ export const readSample = (answers: ScoredAnswerDto[], now: Date) => {
   return { missing, level }
 }
 
-export const isSilent = (test: LevelTestDto): boolean => test.wordless * 2 >= test.answers
+export const isSilent = (test: LevelTestDto): boolean =>
+  test.wordless * 2 >= test.answers || (test.kind === LEVEL_TEST_TYPE.MINI && Boolean(test.hasSilentPart))
 
 /** The learner gets back a paid test that did not count (AC32). */
 const giveBack = (path: PathState): PathState => ({
@@ -146,9 +147,9 @@ const passMilestone = (path: PathState, before: Level, level: Level, testId: str
 }
 
 /** A lower result never takes the learner down: the milestone goes on (AC28). */
-const settleMilestone = (path: PathState, level: Level, testId: string): Settled => {
+const settleMilestone = (path: PathState, level: Level, testId: string, stepNumber: number | null): Settled => {
   if (path.level && level.overall > path.level.overall) return passMilestone(path, path.level, level, testId)
-  const current = path.current && { ...path.current, triedInStep: path.step?.number ?? null }
+  const current = path.current && { ...path.current, triedInStep: stepNumber }
   return { path: { ...path, current }, level: null, reward: null }
 }
 
@@ -184,20 +185,25 @@ export const settleTest = (path: PathState, test: LevelTestDto | null, now: Date
   const closed = closeTest(path, test, TEST_OUTCOME.COUNTED, at)
   if (test.kind === LEVEL_TEST_TYPE.MILESTONE) {
     const level = measuredLevel(test.result, LEVEL_SOURCE.MILESTONE, at)
-    const tested = { ...withMeasured(closed, level), lastTestStep: path.step?.number ?? null }
-    return settleMilestone({ ...tested, step: takeAsStageTest(path.step, test.id) }, level, test.id)
+    const step = takeAsStageTest(path.step, test.id)
+    // When this test itself closes the last stop (MINI_TEST) of the running stage on this sync, count it in the next stage
+    const isEndingStageNow =
+      step !== null && step.testDoneBy === test.id && step.sessionsPlanned - step.sessionsDone <= 1
+    const stepNumber = step ? step.number + (isEndingStageNow ? 1 : 0) : null
+    const tested = { ...withMeasured(closed, level), lastTestStep: stepNumber }
+    return settleMilestone({ ...tested, step }, level, test.id, stepNumber)
   }
   const level = measuredLevel(test.result, LEVEL_SOURCE.PLACEMENT, at)
   return { path: withMeasured(closed, level), level, reward: null }
 }
 
-type OfferInput = { path: PathState; stageScores: StageScore[] }
+type OfferInput = { path: PathState; stageScores: StageScore[]; today: string }
 
 type TestOffer = { kind: LevelTestKind; isPaid: boolean }
 
 /** The test the learner can start now, next to the one of the stage. A placement has no use after another test. */
-export const testToOffer = ({ path, stageScores }: OfferInput): TestOffer | null => {
-  const milestone = milestoneOffer(path, stageScores)
+export const testToOffer = ({ path, stageScores, today }: OfferInput): TestOffer | null => {
+  const milestone = milestoneOffer(path, stageScores, today)
   if (milestone) return { kind: LEVEL_TEST_TYPE.MILESTONE, ...milestone }
   const canPlace = !path.placementDone && path.measuredBand === null && path.silentTests < SILENT_TESTS_MAX
   return canPlace ? { kind: LEVEL_TEST_TYPE.PLACEMENT, isPaid: false } : null

@@ -106,30 +106,29 @@ type BandRange = {
   practiceMinutes: Record<PartKind, number>
   /** Questions less in a Part 1 session, because an answer takes longer */
   part1Less: number
-  movesToWeakPart: boolean
+  /** Minimum gap between strongest and weakest part to move one session, or null when no session moves */
+  minGapToMove: number | null
   difficulties: ContentDifficulty[]
 }
 const { EASY, MEDIUM, HARD } = CONTENT_DIFFICULTY
 export const BAND_RANGES: readonly BandRange[] = [
-  { below: 5, practiceMinutes: { 1: 45, 2: 20, 3: 15 }, part1Less: 1, movesToWeakPart: false, difficulties: [EASY] },
+  { below: 5, practiceMinutes: { 1: 45, 2: 20, 3: 15 }, part1Less: 1, minGapToMove: null, difficulties: [EASY] },
   {
     below: 7,
     practiceMinutes: { 1: 30, 2: 30, 3: 30 },
     part1Less: 0,
-    movesToWeakPart: false,
+    minGapToMove: 1,
     difficulties: [EASY, MEDIUM]
   },
   {
     below: Infinity,
     practiceMinutes: { 1: 30, 2: 30, 3: 30 },
     part1Less: 0,
-    movesToWeakPart: true,
+    minGapToMove: 0.5,
     difficulties: [MEDIUM, HARD]
   }
 ]
 
-/** The distance between the strongest and the weakest part that moves a session. */
-export const MIN_GAP = 0.5
 export const SESSIONS_PER_REVIEW = 4
 
 /** Days until a question comes back, after it was spoken on one, two, and three or more days of the stage. */

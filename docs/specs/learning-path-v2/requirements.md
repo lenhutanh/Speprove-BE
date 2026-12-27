@@ -98,11 +98,11 @@ In a trial with the Q3 content (112 units, difficulty ignored), 9 themes fill a 
 
 - **AC8.** [BE] The learning band when the stage starts decides the practice time, the move to the weak part and the difficulty (AC14), with one set of ranges:
 
-  |                                        | Below 5.0            | 5.0 to 6.5           | From 7.0              |
-  | :------------------------------------- | :------------------- | :------------------- | :-------------------- |
-  | Aim                                    | Build the base       | Train all parts      | Work on the weak part |
-  | Practice time, Part 1 / 2 / 3          | 45 / 20 / 15 minutes | 30 / 30 / 30 minutes | 30 / 30 / 30 minutes  |
-  | A session moves to the weak part (AC9) | No                   | No                   | One                   |
+  |                                        | Below 5.0            | 5.0 to 6.5            | From 7.0              |
+  | :------------------------------------- | :------------------- | :-------------------- | :-------------------- |
+  | Aim                                    | Build the base       | Train all parts       | Work on the weak part |
+  | Practice time, Part 1 / 2 / 3          | 45 / 20 / 15 minutes | 30 / 30 / 30 minutes  | 30 / 30 / 30 minutes  |
+  | A session moves to the weak part (AC9) | No                   | One (when gap >= 1.0) | One (when gap >= 0.5) |
 
   The equal time follows IELTS, which gives each part about the same time and rates the average performance across all parts ([band descriptors](https://ielts.org/cdn/ielts-downloadable-assets/ielts-guidance-and-support/ielts-guides/ielts-speaking-band-descriptors.pdf)). Below 5.0 Part 1 gets about half: the same document says that a band 4 speaker has enough vocabulary for familiar topics only. The formulas of AC7 give:
 
@@ -115,7 +115,7 @@ In a trial with the Q3 content (112 units, difficulty ignored), 9 themes fill a 
   | From 5.0  | 30   | 2 / 3 / 2      | 7        | 2, after 3 and 7                | 10    |
   | From 5.0  | 45   | 2 / 3 / 2      | 7        | 2, after 3 and 7                | 10    |
 
-- **AC9.** [BE] WHEN the learning band is 7.0 or more and the highest part score is at least 0.5 above the lowest, THEN one learning session moves from the strongest part to the weakest, and the total stays the same. On a tie the weakest is Part 2, then Part 3, then Part 1, and the strongest is Part 1, then Part 3, then Part 2. Every stage starts again from AC7, so moves never add up. Separate Part 3 has at most one session more than Part 2, because it continues a cue card: WHEN a move would break this, THEN the session comes from Part 1 instead. This happens only at the 15-minute pace with Part 3 the weakest and Part 2 the strongest, and gives 2 / 3 / 4.
+- **AC9.** [BE] WHEN the learning band is 5.0 to 6.5 and the highest part score is at least 1.0 above the lowest, OR the learning band is 7.0 or more and the gap is at least 0.5, THEN one learning session moves from the strongest part to the weakest, and the total stays the same. On a tie the weakest is Part 2, then Part 3, then Part 1, and the strongest is Part 1, then Part 3, then Part 2. Every stage starts again from AC7, so moves never add up. Separate Part 3 has at most one session more than Part 2, because it continues a cue card: WHEN a move would break this, THEN the session comes from Part 1 instead. This happens only at the 15-minute pace with Part 3 the weakest and Part 2 the strongest, and gives 2 / 3 / 4.
 
   Example at 30 or 45 minutes: Part 1 weak and Part 3 strong 3 / 3 / 1, Part 2 weak and Part 1 strong 1 / 4 / 2, Part 3 weak and Part 1 strong 1 / 3 / 3.
 
@@ -152,15 +152,15 @@ In a trial with the Q3 content (112 units, difficulty ignored), 9 themes fill a 
 - **AC22.** [BE] The Mini test has 3 Part 1 questions, 1 cue card and 2 Part 3 questions, picked at random from what the learner answered in this stage, those not spoken for longest first, whatever their scores: a test made of the weakest questions would measure too low. Repairing weak questions is the task of the list of AC52. WHEN there are not enough Part 3 questions, THEN it takes one the learner has not answered from the same cue card.
 - **AC23.** [BE] It is free, once per stage, opens when the other sessions of the stage are done, and has no deadline. It is **required**: the next stage starts only after it is scored. It has no pass or fail and never changes the learning band or the measured band. Its scores count for 30% of the stage (AC10) and become the latest scores of its questions.
 - **AC24.** [BE] WHEN it is scored, THEN the stage ends and the next one is built from the stage scores (AC10). The condition for an early milestone test (AC27) is checked at once, and the page offers the test WHEN it is met.
-- **AC54.** [BE] WHEN at least half of its answers contain no words, THEN the Mini test does not count: it gives no reward and no report, and the learner takes it again.
+- **AC54.** [BE] WHEN at least half of its answers contain no words, OR any part of the Mini test has no answer with words, THEN the Mini test does not count: it gives no reward and no report, and the learner takes it again.
 - **AC49.** [BE] [FE] Only a review session can be closed without an answer (AC53). A request to close the session of a Mini test by hand gives `409`, and the page has no button for it.
 - **AC25.** [FE] The result is the report of the stage, which only the Mini test opens: for each part the practice score and the Mini test score, the criterion that grew most, the one that still needs work, the reward, and the button to the next stage. It also says in one sentence what the next stage works on: the weak part, and the weak criterion ("Chặng này tập trung Part 2, chú ý ngữ pháp"). WHEN no session moves, which is always so below 7.0, THEN it names no weak part as the focus of the stage: it says that the stage builds the base with Part 1 (below 5.0) or trains the three parts evenly. It lists no questions to repeat: that is the task of the review sessions (AC52, AC53).
 
 ### 4.4. Milestone Test
 
 - **AC26.** [BE] The milestone test has the size of a full test: 9 Part 1 questions, 1 cue card, 4 Part 3 questions. It prefers questions the learner has not practiced from the themes learned in the milestone, then not practiced from other themes.
-- **AC27.** [BE] It is offered WHEN at least one stage was finished since the path started or since the last milestone test, and the score of one of these stages, which is the average of its three part scores (AC10), reaches the milestone, not rounded up. The planned weeks open no test any more; they are only an estimate. An offer that was not used stays open until the test is taken or the milestone changes, also after a weaker stage. It is never forced on the learner.
-- **AC28.** [BE] The first test of a milestone is free. WHEN the result is not above the learning band, THEN the learner keeps the band and goes on, and can take a new test with new questions: at any time for the price of a full mock test (100 credits today), or for free after finishing one more stage whose score reaches the milestone (AC27). This replaces the wait of v1.
+- **AC27.** [BE] It is offered early WHEN at least one stage was finished since the path started or since the last milestone test and its score (average of its three part scores, AC10, not rounded up) reaches the milestone; OR normally WHEN the learner reaches the final planned week of the milestone with at least half of its planned minutes studied. An offer that was not used stays open until the test is taken or the milestone changes, also after a weaker stage. It is never forced on the learner.
+- **AC28.** [BE] The first test of a milestone is free. WHEN the result is not above the learning band, THEN the learner keeps the band and goes on, and can take a new test with new questions: in the same stage for the price of a full mock test (100 credits today), or for free once one more stage finishes. This replaces the wait of v1.
 - **AC29.** [FE] After such a result the screen shows the band, the weakest part and what is missing. "Học tiếp" is the main button and the paid test, with its price, the second one.
 - **AC30.** [BE] WHEN the result is above the learning band, THEN the path moves to the first milestone above the result. The number of sessions and the split of the running stage stay, also WHEN the new band has another level (AC8); only sessions not started get questions of the new difficulty. A passed milestone has no second test.
 - **AC31.** [BE] WHEN a milestone test is completed during a stage of which at least one session is done, THEN the Mini test of that stage counts as done. It gives the reward of the Mini test, and its scores take the place of the 30% (AC10).
@@ -278,14 +278,14 @@ The first version was hard to explain: the size of a stage depended on the study
 | :-------------------- | :------------------------------------------- | :------------------------------------------------------------------------------------------------- |
 | Size of a stage       | `study days x 2`                             | Computed from practice time and pace (AC7, AC8)                                                    |
 | Reviews               | 1 or 3, for 6 and 7 days only                | One for four learning sessions, every schedule (AC7)                                               |
-| Move to the weak part | From 5.0, up to `round(N / 4)` sessions      | From 7.0, one session (AC9)                                                                        |
+| Move to the weak part | From 5.0, up to `round(N / 4)` sessions      | One session: from 5.0 when gap >= 1.0, from 7.0 when gap >= 0.5 (AC9)                              |
 | Difficulty            | Changes at 5.0 and above 6.0                 | Changes at 5.0 and at 7.0 (AC14)                                                                   |
 | Part 2 session        | Cue card with 0 to 2 Part 3 questions        | One cue card (AC12)                                                                                |
 | Choice of questions   | Any topic; the card with most questions left | Part 1 finishes, Part 2 starts new, Part 3 follows (AC13)                                          |
 | Suggestion to repeat  | One a day                                    | After each answer below the band (AC16)                                                            |
 | Order of the reviews  | Lowest score first                           | Spaced repetition: 1, 3, 7 days, longest overdue first, only questions of the running stage (AC52) |
 | Mini test             | Can be skipped                               | Required (AC23, AC49)                                                                              |
-| Milestone test        | By time or by practice average               | By the score of a finished stage (AC27, AC28)                                                      |
+| Milestone test        | By time or by practice average               | Early by stage score or normally at milestone schedule; free again after 1 more stage (AC27, AC28) |
 
 Known trade-offs: from 5.0 to 6.5, probably most learners, every stage has the same split, so the personal part is the review, the thing to improve and the difficulty. With 3 days a week a stage takes 3 to 5 weeks. A 45-minute Part 2 session holds about 10 minutes of new work, so the page says "up to 45 minutes".
 

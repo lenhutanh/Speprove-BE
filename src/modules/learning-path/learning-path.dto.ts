@@ -142,7 +142,9 @@ export type LearningPathDto = {
   /** "Nên ôn": the first questions of the list */
   review: ReviewItemDto[]
   encouragement: Encouragement | null
-  journey: { milestones: { band: number; weeks: number; state: MilestoneState; reward: number }[] } | null
+  journey: {
+    milestones: { band: number; weeks: number; state: MilestoneState; reward: number; passedAt: Date | null }[]
+  } | null
   tight: { reachableBand: number | null } | null
   news: { key: string; type: NewsType; points: number; at: Date; passed: PassedMilestone | null }[]
   /** Null before the survey */

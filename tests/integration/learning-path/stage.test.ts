@@ -14,13 +14,17 @@ import { seedPricing } from '../../support/pricing'
 import { addDays } from '~/modules/learning-path/rules/day.util'
 import {
   answerTask,
+  answerTest,
   balanceOf,
   finishSession,
   finishStage,
+  finishTest,
   MONDAY,
   newLearner,
   paths,
+  reachMiniTest,
   save,
+  startTest,
   travelTo
 } from './learning-path.fixtures'
 
@@ -293,6 +297,44 @@ describe('stages of the path', () => {
       travelTo(next.week!.endDate)
       expect(await listed()).toEqual([])
     })
+  })
+
+  it('[AC16] repeating a question of a finished session updates its score on the running stage road without mutating history', async () => {
+    const userId = await newLearner()
+    const first = await save(userId, { speakingBand: 5.5 })
+    const tasks = first.session!.tasks
+    for (const [index, task] of tasks.entries()) {
+      await answerTask(userId, task, { overall: index === tasks.length - 1 ? 4.5 : 6 })
+    }
+    const closed = await paths().getMine(userId)
+    expect(closed.step!.stops[0].session!.tasks.at(-1)!.result!.overall).toBe(4.5)
+
+    const repeatedId = await answerTask(userId, tasks.at(-1)!, { overall: 6.5 })
+    const updated = await paths().getMine(userId)
+    expect(updated.step!.stops[0].session!.tasks.at(-1)).toMatchObject({
+      attemptId: repeatedId,
+      result: { overall: 6.5 },
+      first: { result: { overall: 4.5 } }
+    })
+    // Diary keeps the original snapshot of that week
+    const { data } = await container.resolve(PathProgressService).getWeeks(userId, { page: 1, limit: 5 })
+    expect(data[0].sessions[0].tasks.at(-1)!.result!.overall).toBe(4.5)
+  })
+
+  it('[AC51] days away after finishing the previous stage do not leak into missed of the new stage', async () => {
+    const userId = await newLearner()
+    await save(userId, { speakingBand: 5.5, studyDays: [1, 3, 5, 6] })
+    const atMini = await reachMiniTest(userId, { overall: 5 })
+    const { mockTestId } = await startTest(userId, { kind: 'mini' })
+    travelTo(atMini.week!.endDate, '22:00:00')
+    await answerTest(userId, mockTestId, 0, { overall: 5 })
+    await finishTest(mockTestId, 'COMPLETED', 5)
+
+    travelTo(addDays(atMini.week!.endDate, 15))
+    await paths().getMine(userId)
+
+    const stored = await LearningPath.findOne({ userId }).lean()
+    expect(stored!.step).toMatchObject({ number: 2, sessionsDone: 0, missed: 0 })
   })
 
   it('[AC50] the diary shows a moved session as started, and the stage goes on', async () => {

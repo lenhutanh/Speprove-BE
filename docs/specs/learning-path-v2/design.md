@@ -121,18 +121,17 @@ All rules are pure functions in `rules/`. The numbers are in `learning-path.cons
 
 Every number stands in `learning-path.constants.ts`:
 
-| Constant                | Value                                                                                                                                                                                                                                           |
-| :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BAND_RANGES`           | One row for each range, found by `band < below`: 5, 7, no limit. A row has the practice minutes of each part (45 / 20 / 15, then 30 / 30 / 30 twice), `part1Less` (1, 0, 0), `movesToWeakPart` (false, false, true) and the difficulties (AC14) |
-| `QUESTIONS_PER_SESSION` | By pace and part: 3 / 1 / 2, 4 / 1 / 3, 5 / 1 / 4                                                                                                                                                                                               |
-| `MINUTES_PER_QUESTION`  | 4 / 10 / 5                                                                                                                                                                                                                                      |
-| `SESSIONS_PER_REVIEW`   | 4                                                                                                                                                                                                                                               |
-| `MIN_GAP`               | 0.5                                                                                                                                                                                                                                             |
+| Constant                | Value                                                                                                                                                                                                                                        |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BAND_RANGES`           | One row for each range, found by `band < below`: 5, 7, no limit. A row has the practice minutes of each part (45 / 20 / 15, then 30 / 30 / 30 twice), `part1Less` (1, 0, 0), `minGapToMove` (`null`, `1`, `0.5`) and the difficulties (AC14) |
+| `QUESTIONS_PER_SESSION` | By pace and part: 3 / 1 / 2, 4 / 1 / 3, 5 / 1 / 4                                                                                                                                                                                            |
+| `MINUTES_PER_QUESTION`  | 4 / 10 / 5                                                                                                                                                                                                                                   |
+| `SESSIONS_PER_REVIEW`   | 4                                                                                                                                                                                                                                            |
 
 `split.util.ts`, `splitSessions({ pace, band, scores })`:
 
 1. Sessions of a part = `ceil(practice minutes / (questions x minutes per question))`.
-2. WHEN the range moves a session, every part has a score and the gap is at least `MIN_GAP`: one session from the strongest to the weakest part. WHEN Part 3 would then have more than one session above Part 2, it comes from Part 1.
+2. WHEN `minGapToMove` is not null, every part has a score and the gap is at least `minGapToMove`: one session from the strongest to the weakest part. WHEN Part 3 would then have more than one session above Part 2, it comes from Part 1.
 3. `weakPart` is the part that got the session, else `null`.
 
 `orderParts` stays. `plan.util.ts`, `planStage(counts)`, puts a review after learning session `floor(i x n / reviews)` for each `i`, and `MINI_TEST` at the end. The study days are no input any more. [schedules.md](./schedules.md) shows every plan.
@@ -214,13 +213,14 @@ When the list is empty, a review session suggests the questions of this stage no
 
 The **score of a finished stage** is the average of its three part scores, each `0.7 x practice + 0.3 x test`. Both numbers are in `LearningStage.report.parts`, not rounded, so nothing new is stored. The average is rounded down to one decimal, as the page shows it: a page that shows 5.5 always has the test of 5.5. A stage without a report has no score.
 
-A stage **qualifies** when its number is at least `lastTestStep` (or 1 without a test) and its score reaches the milestone. The stage in which a test was taken counts too, because it ends after the test. Any qualifying stage keeps the offer open, so a weaker stage later does not take it away.
+A stage **qualifies** when its number is at least `lastTestStep` (or 1 without a test) and its score reaches the milestone. A milestone is also **due** when `today >= addWeeks(current.startedAt, plan.weeks - 1)` and `current.minutesDone` reaches at least half its planned minutes. After a failed try (`triedInStep !== null`), a new try is paid while `step.number <= triedInStep` and becomes free again once one more stage finishes (`step.number > triedInStep`). Any qualifying stage keeps the early offer open, so a weaker stage later does not take it away.
 
-| Case, not in maintenance                  | Price                                   |
-| :---------------------------------------- | :-------------------------------------- |
-| A stage qualifies                         | free                                    |
-| None does, but the milestone was tried    | full mock test, or 0 with `paidTryLeft` |
-| None does and the milestone was not tried | no offer                                |
+| Case, not in maintenance                      | Price                                   |
+| :-------------------------------------------- | :-------------------------------------- |
+| Failed before, `step.number <= triedInStep`   | full mock test, or 0 with `paidTryLeft` |
+| Failed before, `step.number > triedInStep`    | free                                    |
+| First try, a stage qualifies OR milestone due | free                                    |
+| First try, neither                            | no offer                                |
 
 `PathSyncService` reads the finished stages from `lastTestStep`, or from the stage before the running one when that is lower, with the index `{ userId, number }`. It adds the ones that this sync ends and gives them to the rules as `stageScores: { number, score, testId }[]`. The same list gives the score on the page (AC36) and the link to the last report, so `findLastReport` goes. `milestoneOffer` needs neither the date nor the latest answers any more. `current.minutesDone` stays in the document and is still counted, but no rule reads it.
 

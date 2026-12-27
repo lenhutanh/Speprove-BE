@@ -59,7 +59,7 @@ export class LevelTestService {
   }
 
   public async create(draft: LevelTestDraft): Promise<LevelTestDto> {
-    return this.toDto(await this.mockTestRepository.create(draft), 0)
+    return this.toDto(await this.mockTestRepository.create(draft), 0, false)
   }
 
   public async getById(id: string): Promise<LevelTestDto | null> {
@@ -81,8 +81,16 @@ export class LevelTestService {
 
   private async toDtos(tests: Entity<MockTestType>[]): Promise<LevelTestDto[]> {
     const completed = tests.filter((test) => test.status === MOCK_TEST_STATUS.COMPLETED).map((test) => test.id)
-    const wordless = await this.attemptService.countWordless(completed)
-    return tests.map((test) => this.toDto(test, wordless.get(test.id) ?? 0))
+    const summaries = await this.attemptService.summarizeWordless(completed)
+    return tests.map((test) => {
+      const summary = summaries.get(test.id)
+      const parts = [...new Set(test.items.map((item) => item.part))]
+      const hasSilentPart =
+        test.status === MOCK_TEST_STATUS.COMPLETED &&
+        summary !== undefined &&
+        parts.some((part) => !summary.spokenParts.has(part))
+      return this.toDto(test, summary?.wordless ?? 0, hasSilentPart)
+    })
   }
 
   private pickQuestionIds(units: CatalogUnitDto[], request: LevelTestRequest): string[] {
@@ -97,7 +105,7 @@ export class LevelTestService {
     }
   }
 
-  private toDto(test: Entity<MockTestType>, wordless: number): LevelTestDto {
+  private toDto(test: Entity<MockTestType>, wordless: number, hasSilentPart: boolean): LevelTestDto {
     if (!isLevelTest(test.type)) throw new Error(`Mock test ${test.id} is not a level test`)
     return {
       id: test.id,
@@ -106,6 +114,7 @@ export class LevelTestService {
       result: test.result ?? null,
       answers: test.items.length,
       wordless,
+      hasSilentPart,
       finishedAt: test.finishedAt ?? null,
       isExpired: isExpired(test)
     }

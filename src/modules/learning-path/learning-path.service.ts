@@ -136,7 +136,7 @@ export class LearningPathService {
     }
     const { path, week, latest, today } = synced
     const [doneInStep, beingScored, toReview] = await Promise.all([
-      this.weekRepository.findDoneSessions(userId, path.step?.sessionsDone ?? 0),
+      this.weekRepository.findDoneSessions(userId, path.step?.sessionsDone ?? 0, path.step?.id),
       this.learnerResultService.listQuestionsBeingScored(userId),
       this.pathReviewService.list(userId, path, latest, today, REVIEW_ON_PAGE.candidates)
     ])

@@ -41,10 +41,10 @@ const examReminder = ({ builtFor: { examDate } }: PathState, today: string): Rem
 }
 
 /** Told once in a stage. A paid test is never advertised. */
-const testReminder = (path: PathState, stageScores: StageScore[]): Reminder | null => {
+const testReminder = (path: PathState, stageScores: StageScore[], today: string): Reminder | null => {
   const { step, current, reminder, activeTestId } = path
   if (!step || !current || activeTestId || reminder.testToldInStep === step.number) return null
-  const offer = testToOffer({ path, stageScores })
+  const offer = testToOffer({ path, stageScores, today })
   if (offer?.kind !== LEVEL_TEST_TYPE.MILESTONE || offer.isPaid) return null
   return { kind: REMINDER_KIND.MILESTONE_TEST, band: current.band, state: { testToldInStep: step.number } }
 }
@@ -86,7 +86,7 @@ export const pickReminder = ({ path, week, stageScores, lastAnswerOn, today }: R
   if (isOver || lastAnswerOn === today || path.reminder.breakReminders >= BREAK_REMINDERS_MAX) return null
   return (
     examReminder(path, today) ??
-    testReminder(path, stageScores) ??
+    testReminder(path, stageScores, today) ??
     breakReminder(path, lastAnswerOn, today) ??
     sessionReminder(path, week, today)
   )

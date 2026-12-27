@@ -23,9 +23,9 @@
 | 30   | 2/3/2 | P1 P2 P3 Review P2 P1 P2 P3 Review Mini       | 8/3/6     | 10       | 3.3 / 2.5 / 2.0 / 1.7 / 1.4 |
 | 45   | 2/3/2 | P1 P2 P3 Review P2 P1 P2 P3 Review Mini       | 10/3/8    | 10       | 3.3 / 2.5 / 2.0 / 1.7 / 1.4 |
 
-## From 7.0, one session moved
+## From 5.0, one session moved
 
-The number of sessions and weeks stays as above. 30 and 45 minutes have the same plan.
+From band 5.0 to 6.5 a session moves when the gap between the strongest and the weakest part is at least 1.0; from band 7.0 when it is at least 0.5. The number of sessions and weeks stays as above. 30 and 45 minutes have the same plan.
 
 | Pace   | Weakest | Strongest | Split | Plan                                          |
 | :----- | :------ | :-------- | :---- | :-------------------------------------------- |

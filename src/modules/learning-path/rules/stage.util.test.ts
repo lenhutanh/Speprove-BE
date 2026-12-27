@@ -54,15 +54,25 @@ describe('start of a stage', () => {
     expect(step!.startedAt).toEqual(NOW)
   })
 
-  it('[AC9, AC11] gives the weakest part a session more from band 7.0, and always names the weakest criterion', () => {
-    const latest = [1, 1, 2, 2, 3, 3].map((part) =>
+  it('[AC9, AC11] gives the weakest part a session more from band 5.0 on a 1.0 gap and from 7.0 on a 0.5 gap', () => {
+    const smallGap = [1, 1, 2, 2, 3, 3].map((part) =>
+      spoken(part, part === 3 ? { overall: 5.5, fluency: 5.5, pronunciation: 5.5, lexical: 5.5, grammar: 5 } : 6)
+    )
+    const largeGap = [1, 1, 2, 2, 3, 3].map((part) =>
       spoken(part, part === 3 ? { overall: 4, fluency: 4, pronunciation: 4, lexical: 4, grammar: 3 } : 6)
     )
     const partThree = ({ step }: PathState) => step!.plan.filter((kind) => kind === 'PART_3').length
-    const [even, strong] = [start(activePath(6.5), latest), start(activePath(7), latest)]
-    expect(even.step!.focus).toEqual({ part: null, criterion: 'grammar' })
-    expect(strong.step!.focus).toEqual({ part: 3, criterion: 'grammar' })
-    expect([partThree(even), partThree(strong)]).toEqual([2, 3])
+    const [midSmall, midLarge, highSmall, foundationLarge] = [
+      start(activePath(6.5), smallGap),
+      start(activePath(6.5), largeGap),
+      start(activePath(7), smallGap),
+      start(activePath(4.5), largeGap)
+    ]
+    expect(midSmall.step!.focus).toEqual({ part: null, criterion: 'grammar' })
+    expect(midLarge.step!.focus).toEqual({ part: 3, criterion: 'grammar' })
+    expect(highSmall.step!.focus).toEqual({ part: 3, criterion: 'grammar' })
+    expect(foundationLarge.step!.focus).toEqual({ part: null, criterion: 'grammar' })
+    expect([partThree(midSmall), partThree(midLarge), partThree(highSmall)]).toEqual([2, 3, 3])
   })
 
   it('[AC5] has no theme when no forecast is published', () => {

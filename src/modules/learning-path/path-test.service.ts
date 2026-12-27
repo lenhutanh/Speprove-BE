@@ -124,7 +124,8 @@ export class PathTestService {
   private async themesOfMilestone(userId: string, { current, step }: PathState): Promise<string[]> {
     const endedAt = { $gte: startOfDay(current!.startedAt) }
     const stages = await this.stageRepository.findMany({ userId, endedAt }, { sort: { number: -1 }, limit: MAX_STAGES })
-    return [...stages.flatMap((stage) => stage.themes), ...step!.themes].map((theme) => theme.id)
+    const currentThemes = step && step.sessionsDone > 0 ? step.themes : []
+    return [...stages.flatMap((stage) => stage.themes), ...currentThemes].map((theme) => theme.id)
   }
 
   /** Returns null when another request changed the path first: nothing is created or charged then. */

@@ -55,32 +55,36 @@ describe('split of a stage', () => {
     }
   })
 
-  it('[AC9] moves one session to the weak part from band 7.0, for each pair of parts', () => {
-    const rows = rowsOf('From 7.0')
+  it('[AC9] moves one session to the weak part from band 5.0 (gap >= 1.0) and from band 7.0 (gap >= 0.5)', () => {
+    const rows = rowsOf('From 5.0, one session moved')
     expect(rows).toHaveLength(12)
     for (const [, minutes, weakest, strongest, split, plan] of rows) {
       const [weak, strong] = [weakest, strongest].map((part) => Number(part.replace('Part ', '')))
       for (const item of minutes.split(', ')) {
         const input = { pace: PACE_OF[item], scores: scoresOf(weak, strong) }
-        for (const band of [7, 8.5]) {
+        for (const band of [5, 6.5, 7, 8.5]) {
           const { counts, weakPart } = splitSessions({ ...input, band })
-          expect(text(counts), `${item} minutes, ${weakest} weak, ${strongest} strong`).toBe(split)
+          expect(text(counts), `${item} minutes, ${weakest} weak, ${strongest} strong, band ${band}`).toBe(split)
           expect(weakPart).toBe(weak)
           expect(planStage(counts)).toEqual(kindsOfPlan(plan))
         }
-        for (const band of [4.5, 5, 6.5]) expect(splitSessions({ ...input, band }).weakPart).toBeNull()
+        expect(splitSessions({ ...input, band: 4.5 }).weakPart).toBeNull()
       }
     }
   })
 
-  it('[AC9] moves nothing below half a band, and prefers Part 2, then Part 3 on a tie', () => {
-    const weakPart = (scores: PartScores) => splitSessions({ pace: 'NORMAL', band: 7, scores }).weakPart
-    expect(weakPart({ 1: 6, 2: 5.6, 3: 6 })).toBeNull()
-    expect(weakPart({ 1: 6, 2: 5.5, 3: 6 })).toBe(2)
-    expect(weakPart({ 1: 5, 2: 5, 3: 6 })).toBe(2)
-    expect(weakPart({ 1: 5, 2: 6, 3: 5 })).toBe(3)
+  it('[AC9] needs a gap of 1.0 at 5.0-6.5 and 0.5 from 7.0, and prefers Part 2, then Part 3 on a tie', () => {
+    const weakPart = (scores: PartScores, band = 7) => splitSessions({ pace: 'NORMAL', band, scores }).weakPart
+    expect(weakPart({ 1: 6, 2: 5.6, 3: 6 }, 7)).toBeNull()
+    expect(weakPart({ 1: 6, 2: 5.5, 3: 6 }, 7)).toBe(2)
+    expect(weakPart({ 1: 6, 2: 5.1, 3: 6 }, 5.5)).toBeNull()
+    expect(weakPart({ 1: 6, 2: 5.0, 3: 6 }, 5.5)).toBe(2)
+    expect(weakPart({ 1: 6, 2: 5.5, 3: 6 }, 6.5)).toBeNull()
+    expect(weakPart({ 1: 6, 2: 5.0, 3: 6 }, 6.5)).toBe(2)
+    expect(weakPart({ 1: 5, 2: 5, 3: 6 }, 7)).toBe(2)
+    expect(weakPart({ 1: 5, 2: 6, 3: 5 }, 7)).toBe(3)
     // 6.1 - 5.6 is a little less than 0.5 for the computer
-    expect(weakPart({ 1: 6.1, 2: 5.6, 3: 6 })).toBe(2)
+    expect(weakPart({ 1: 6.1, 2: 5.6, 3: 6 }, 7)).toBe(2)
   })
 
   it('[AC9] takes the session from Part 1, then Part 3, when two parts are the strongest', () => {

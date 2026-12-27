@@ -57,16 +57,26 @@ export const tightness = (
 }
 
 /**
- * Free once a stage that ended after the last test reaches the milestone, also when a later one is weaker (AC27). After
- * a try another test can be bought at any time (AC28). Time opens nothing, and there is no deadline.
+ * Free once a stage after the last test reaches the milestone (early, also after a weaker stage later) OR once the
+ * learner reaches the final week of the milestone with at least half its planned minutes (AC27). After a failed try,
+ * another try can be bought in the same stage and becomes free again after one more finished stage (AC28).
  */
-export const milestoneOffer = (path: PathState, stageScores: StageScore[]): { isPaid: boolean } | null => {
-  const { current, milestones, step, lastTestStep } = path
-  const isOpen = milestones.some(({ band, passedAt }) => band === current?.band && !passedAt)
-  if (!current || current.isMaintenance || !step || !isOpen) return null
+export const milestoneOffer = (
+  path: PathState,
+  stageScores: StageScore[],
+  today: string
+): { isPaid: boolean } | null => {
+  const { current, milestones, studyDays, pace, step, lastTestStep } = path
+  const plan = milestones.find(({ band, passedAt }) => band === current?.band && !passedAt)
+  if (!current || current.isMaintenance || !step || !plan) return null
+
+  if (current.triedInStep !== null) {
+    return { isPaid: step.number <= current.triedInStep }
+  }
 
   const from = lastTestStep ?? FIRST_STAGE
   const isReached = stageScores.some(({ number, score }) => number >= from && score !== null && score >= current.band)
-  if (isReached) return { isPaid: false }
-  return current.triedInStep === null ? null : { isPaid: true }
+  const minutesNeeded = Math.ceil((plan.weeks * studyDays.length) / 2) * minutesPerSession(pace)
+  const isDue = today >= addWeeks(current.startedAt, plan.weeks - 1) && current.minutesDone >= minutesNeeded
+  return isReached || isDue ? { isPaid: false } : null
 }

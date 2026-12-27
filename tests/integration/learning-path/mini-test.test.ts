@@ -138,6 +138,29 @@ describe('Mini test of a stage [learning-path-v2]', () => {
     })
   })
 
+  it('[AC54] a Mini test with an entire silent part (e.g. Part 2) does not count and gives no stage score', async () => {
+    const { userId } = await learnerAtMiniTest({}, bands(6))
+    const { mockTestId } = await startTest(userId, MINI)
+    const { items } = (await MockTest.findById(mockTestId).lean())!
+    for (const [index, { part, questionId }] of items.entries()) {
+      minutesLater(1)
+      await addAnswer(userId, new Date(), {
+        part,
+        questionId,
+        mockTestId,
+        order: index,
+        kind: 'LEVEL_TEST',
+        summary: { ...bands(part === 2 ? 1 : 5), transcriptPreview: part === 2 ? '' : 'I do' }
+      })
+    }
+    await finishTest(mockTestId, 'COMPLETED')
+
+    const silent = await paths().getMine(userId)
+    expect(silent.session!.test).toMatchObject({ state: 'SILENT', mockTestId })
+    expect(silent).toMatchObject({ balance: 110, step: { number: 1 } })
+    expect(await LearningStage.countDocuments({ userId })).toBe(0)
+  })
+
   it('[AC18] one that is finished on Sunday evening and read on Monday belongs to the old week', async () => {
     const { userId, path } = await learnerAtMiniTest()
     const { mockTestId } = await startTest(userId, MINI)

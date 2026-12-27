@@ -24,14 +24,18 @@ export class LearningWeekRepository extends BaseRepository<LearningWeekType> imp
     return await this.list(LEARNING_WEEK_LIST, query, { userId, $or: [{ kind: WEEK_KIND.PATH }, hasDoneTask] })
   }
 
-  public async findDoneSessions(userId: string, limit: number): Promise<PathSession[]> {
+  public async findDoneSessions(userId: string, limit: number, stepId?: string): Promise<PathSession[]> {
     if (limit === 0) return []
-    const filter = { userId, sessions: { $elemMatch: { doneAt: { $ne: null } } } }
+    const filter = { userId, kind: WEEK_KIND.PATH, sessions: { $elemMatch: { doneAt: { $ne: null } } } }
     const weeks = await this.findMany(filter, { sort: { startDate: -1 }, limit, select: 'sessions' })
-    return weeks
-      .flatMap((week) => week.sessions.filter((session) => session.doneAt !== null))
-      .sort((a, b) => Number(a.doneAt) - Number(b.doneAt))
-      .slice(-limit)
+    const done = weeks.flatMap((week) => week.sessions.filter((session) => session.doneAt !== null))
+    const ofStep = stepId ? done.filter((session) => String(session.stepId ?? '') === stepId) : []
+    if (ofStep.length >= limit) {
+      return ofStep
+        .sort((a, b) => (a.number ?? 0) - (b.number ?? 0) || Number(a.doneAt) - Number(b.doneAt))
+        .slice(-limit)
+    }
+    return done.sort((a, b) => Number(a.doneAt) - Number(b.doneAt)).slice(-limit)
   }
 
   public async save(userId: string, { kind, startDate, ...content }: WeekState): Promise<void> {
