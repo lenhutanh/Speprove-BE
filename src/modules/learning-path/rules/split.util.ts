@@ -32,7 +32,7 @@ const firstBy = (
   order: readonly PartKind[],
   scores: Record<PartKind, number>,
   isBetter: (a: number, b: number) => boolean
-) => order.reduce((best, part) => (isBetter(scores[part], scores[best]) ? part : best))
+) => order.reduce((best, part) => (isBetter(scores[part], scores[best]) ? part : best), order[0])
 
 /** Null when a part has no score yet: then nothing is known to be weak. */
 const readGap = (scores: PartScores | null) => {
@@ -76,7 +76,9 @@ export const orderParts = (counts: PartCounts): PartKind[] => {
     const others = possible.filter((part) => part !== order.at(-1))
     const candidates = others.length > 0 ? others : possible
     const next =
-      order.length === 0 && left[1] > 0 ? 1 : candidates.reduce((best, part) => (left[part] > left[best] ? part : best))
+      order.length === 0 && left[1] > 0
+        ? 1
+        : candidates.reduce((best, part) => (left[part] > left[best] ? part : best), candidates[0])
     order.push(next)
     left[next]--
   }

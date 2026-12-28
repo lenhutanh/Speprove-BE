@@ -27,12 +27,10 @@ const UNIT_PATH: Record<PartKind, `$${string}`> = {
   [PART_KIND.THREE]: '$question.parentId'
 }
 
-const UNIT_ID = {
-  $switch: {
-    branches: Object.entries(UNIT_PATH).map(([part, path]) => ({ case: { $eq: ['$part', Number(part)] }, then: path })),
-    default: null
-  }
-}
+const UNIT_ID = Object.entries(UNIT_PATH).reduceRight<Record<string, unknown> | null>(
+  (fallback, [part, path]) => ({ $cond: [{ $eq: ['$part', Number(part)] }, path, fallback] }),
+  null
+)
 
 const SCORE_FIELDS: readonly ScoreField[] = ['overall', ...CRITERIA]
 const forEachScore = <T>(toEntries: (field: ScoreField) => [string, T][]): Record<string, T> =>
