@@ -17,8 +17,14 @@ import { CREDIT_LOG_REF_TYPE, LEDGER_NOTE, PRICING_TYPE, WalletService } from '~
 import { QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { FILE_PURPOSE, FileService, PUBLIC_FILE_URL_SELECT } from '../../file/public'
-import { isLevelTest, MOCK_TEST_STATUS, OPEN_MOCK_TEST_STATUSES } from '../mock-test/mock-test.constants'
+import {
+  ANSWERABLE_MOCK_TEST_STATUSES,
+  isLevelTest,
+  MOCK_TEST_STATUS,
+  OPEN_MOCK_TEST_STATUSES
+} from '../mock-test/mock-test.constants'
 import type { IMockTestRepository } from '../mock-test/mock-test.repository.interface'
+import { isExpired } from '../mock-test/mock-test.util'
 import { ATTEMPT_KIND, ATTEMPT_STATUS, LEADERBOARD_SIZE } from './attempt.constants'
 import type { AttemptDetailResponseDto, AttemptLeaderboardDto, AttemptResponseDto } from './attempt.dto'
 import { AttemptMapper } from './attempt.mapper'
@@ -35,6 +41,7 @@ import { ATTEMPT_LIST } from './attempt.validation'
 import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
 import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 
+const ALREADY_ANSWERED = 'You have already submitted an answer for this question'
 const WORD_AUDIO_ACCURACY_LIMIT = 80
 
 @singleton()
@@ -86,6 +93,10 @@ export class AttemptService {
       attempt = await this.transactionRunner.run(async () => {
         await this.fileService.claimFiles(userId, FILE_PURPOSE.SPEAKING_AUDIO, [data.audioFileId])
 
+        if (data.mockTestId && target.failedAttemptId) {
+          return await this.answerAgain(target.failedAttemptId, data.mockTestId, data.audioFileId, idempotencyKey)
+        }
+
         const created = await this.attemptRepository.create({
           userId,
           kind: target.kind,
@@ -117,13 +128,53 @@ export class AttemptService {
       if (isDuplicateKeyError(error)) {
         const existing = idempotencyKey ? await this.attemptRepository.findOne({ userId, idempotencyKey }) : null
         if (existing) return { attempt: this.attemptMapper.toResponse(existing), created: false }
-        throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
+        throw new AppError(ERROR_CODES.CONFLICT, ALREADY_ANSWERED)
       }
       throw error
     }
 
     await this.enqueue(attempt)
     return { attempt: this.attemptMapper.toResponse(attempt), created: true }
+  }
+
+  /** The same answer with a new recording. The last one sends the test back to scoring. */
+  private async answerAgain(attemptId: string, mockTestId: string, audioFileId: string, idempotencyKey?: string) {
+    // Written first: of two answers sent at once, the second one reads again and sees that nothing is left
+    const test = await this.mockTestRepository.updateOne(
+      { _id: mockTestId, status: MOCK_TEST_STATUS.RETRY },
+      { $set: { finishedAt: new Date() } }
+    )
+    const attempt =
+      test &&
+      (await this.attemptRepository.transition(
+        attemptId,
+        ATTEMPT_STATUS.PENDING,
+        {
+          $set: {
+            audioFileId,
+            summary: null,
+            failure: null,
+            reconcileTries: 0,
+            ...(idempotencyKey && { idempotencyKey })
+          }
+        },
+        { mockTestId }
+      ))
+    if (!attempt) throw new AppError(ERROR_CODES.CONFLICT, ALREADY_ANSWERED)
+
+    await this.assessmentService.restart(attemptId)
+    const left = await this.attemptRepository.count({ mockTestId, status: ATTEMPT_STATUS.FAILED })
+    if (left === 0) await this.mockTestRepository.transition(mockTestId, MOCK_TEST_STATUS.PROCESSING)
+    return attempt
+  }
+
+  /** The place of the first answer that has to be recorded again, or -1. */
+  public async findFailedOrder(mockTestId: string): Promise<number> {
+    const failed = await this.attemptRepository.findOne(
+      { mockTestId, status: ATTEMPT_STATUS.FAILED },
+      { sort: { order: 1 } }
+    )
+    return failed?.order ?? -1
   }
 
   public async enqueue(attempt: Pick<Entity<AttemptType>, 'id' | 'audioFileId' | 'part' | 'question'>) {
@@ -147,7 +198,7 @@ export class AttemptService {
       forecastId: forecastId ?? null,
       question: toSnapshot(summary),
       isLast: false,
-      wasNotStarted: false
+      failedAttemptId: null
     }
   }
 
@@ -155,11 +206,15 @@ export class AttemptService {
     const mockTest = await this.mockTestRepository.findById(mockTestId)
     if (!mockTest) throw new AppError(ERROR_CODES.NOT_FOUND, 'Mock test not found')
     if (mockTest.userId !== userId) throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not own this mock test')
-    if (!OPEN_MOCK_TEST_STATUSES.includes(mockTest.status)) {
+    if (!ANSWERABLE_MOCK_TEST_STATUSES.includes(mockTest.status) || isExpired(mockTest)) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This mock test is not accepting answers')
     }
 
-    const order = mockTest.currentQuestionIndex
+    const failed =
+      mockTest.status === MOCK_TEST_STATUS.RETRY
+        ? await this.attemptRepository.findOne({ mockTestId, questionId, status: ATTEMPT_STATUS.FAILED })
+        : null
+    const order = failed?.order ?? mockTest.currentQuestionIndex
     const item = mockTest.items[order]
     if (!item || item.questionId !== questionId) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This is not the current question of the mock test')
@@ -171,7 +226,7 @@ export class AttemptService {
       forecastId: String(mockTest.forecastId),
       question: item.question as unknown as QuestionSnapshot,
       isLast: order === mockTest.items.length - 1,
-      wasNotStarted: mockTest.status === MOCK_TEST_STATUS.NOT_STARTED
+      failedAttemptId: failed?.id ?? null
     }
   }
 
@@ -196,7 +251,7 @@ export class AttemptService {
     if (!current || !OPEN_MOCK_TEST_STATUSES.includes(current.status)) {
       throw new AppError(ERROR_CODES.BAD_REQUEST, 'This mock test is not accepting answers')
     }
-    throw new AppError(ERROR_CODES.CONFLICT, 'You have already submitted an answer for this question')
+    throw new AppError(ERROR_CODES.CONFLICT, ALREADY_ANSWERED)
   }
 
   public async getDetails(userId: string, attemptId: string): Promise<AttemptDetailResponseDto> {
@@ -256,16 +311,22 @@ export class AttemptService {
     return await this.attemptRepository.findMany({ mockTestId }, { sort: { order: 1 }, limit: 50 })
   }
 
-  public async countWordless(mockTestIds: string[]): Promise<Map<string, number>> {
+  public async summarizeWordless(
+    mockTestIds: string[]
+  ): Promise<Map<string, { wordless: number; spokenParts: Set<number> }>> {
+    if (mockTestIds.length === 0) return new Map()
     const attempts = await this.attemptRepository.findMany(
       { mockTestId: { $in: mockTestIds } },
-      { select: 'mockTestId summary.transcriptPreview', limit: MAX_READ }
+      { select: 'mockTestId part summary.transcriptPreview', limit: MAX_READ }
     )
-    const counts = new Map(mockTestIds.map((id) => [id, 0]))
-    for (const { mockTestId, summary } of attempts) {
-      if (mockTestId && isWordless(summary)) counts.set(mockTestId, (counts.get(mockTestId) ?? 0) + 1)
+    const summaries = new Map(mockTestIds.map((id) => [id, { wordless: 0, spokenParts: new Set<number>() }]))
+    for (const { mockTestId, part, summary } of attempts) {
+      const entry = mockTestId ? summaries.get(mockTestId) : undefined
+      if (!entry) continue
+      if (isWordless(summary)) entry.wordless++
+      else entry.spokenParts.add(part)
     }
-    return counts
+    return summaries
   }
 
   public async getAttemptsByMockTestId(mockTestId: string): Promise<AttemptResponseDto[]> {

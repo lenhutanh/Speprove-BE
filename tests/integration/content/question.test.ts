@@ -9,7 +9,7 @@ import { importForecastSchema } from '~/modules/content/forecast/forecast.valida
 import { Question } from '~/modules/content/question/question.model'
 import { QuestionService } from '~/modules/content/question/question.service'
 import { Topic } from '~/modules/content/topic/topic.model'
-import { addTopic, createForecast } from '../../support/content'
+import { addTheme, addTopic, createForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor } from '../../support/tokens'
@@ -216,6 +216,76 @@ describe('question', () => {
     expect((await ids('status=DRAFT')).sort()).toEqual([card, part3].sort())
     expect(await ids('part=3&search=travel')).toEqual([part3])
     expect((await get('/question')).body.meta.total).toBe(3)
+  })
+
+  describe('[learning-path-v2 AC1, AC2] theme of a cue card', () => {
+    const card = { part: 2, content: 'Describe a place', category: 'PLACE' }
+
+    it('is empty unless it is sent, can be changed and removed, and only a cue card has it', async () => {
+      const travel = await addTheme('travel', { name: 'Du lịch' })
+      const created = await post('/question', { ...card, themeId: travel.id })
+      expect(created.body.data.theme).toEqual({ id: travel.id, name: 'Du lịch' })
+      expect((await post('/question', { ...card, content: 'Describe a person' })).body.data.theme).toBeNull()
+
+      const path = `/question/${idOf(created)}`
+      expect((await put(path, { category: 'EVENT' })).body.data.theme.id).toBe(travel.id)
+      expect((await put(`${path}/status`, { status: 'ACTIVE' })).body.data.theme.id).toBe(travel.id)
+      expect((await get(path)).body.data.theme.id).toBe(travel.id)
+      expect((await put(path, { themeId: null })).body.data.theme).toBeNull()
+      expect((await put(path, { themeId: travel.id })).body.data.theme.id).toBe(travel.id)
+
+      const part1 = await newPart1(await newTopic())
+      expect(part1.body.data).not.toHaveProperty('theme')
+      expect((await put(`/question/${idOf(part1)}`, { themeId: travel.id })).status).toBe(400)
+    })
+
+    it('has to exist', async () => {
+      const id = await newCueCard()
+
+      expect((await post('/question', { ...card, content: 'New one', themeId: 'a'.repeat(24) })).status).toBe(400)
+      expect((await put(`/question/${id}`, { themeId: 'a'.repeat(24) })).status).toBe(400)
+      expect(await Question.countDocuments()).toBe(1)
+    })
+
+    it('filters the list by cue card, and "none" does not give the questions of the other parts', async () => {
+      const travel = await addTheme('travel')
+      await newPart1(await newTopic())
+      const themed = idOf(await post('/question', { ...card, themeId: travel.id, difficulty: 'HARD' }))
+      const old = await newCueCard('Describe an old thing')
+      await Question.collection.updateOne({ _id: new mongoose.Types.ObjectId(old) }, { $unset: { themeId: '' } })
+      const ids = async (query: string) =>
+        (await get(`/question?${query}`)).body.data.map((question: { id: string }) => question.id)
+
+      expect(await ids(`themeId=${travel.id}`)).toEqual([themed])
+      expect(await ids('themeId=none')).toEqual([old])
+      expect(await ids(`themeId=${travel.id}&difficulty=HARD&part=2`)).toEqual([themed])
+      expect(await ids(`themeId=${travel.id}&difficulty=EASY`)).toEqual([])
+      expect((await get('/question?themeId=nope')).status).toBe(422)
+    })
+
+    it('goes by its slug to each new cue card of an import and not to the ones it reuses', async () => {
+      const travel = await addTheme('travel')
+      await newCueCard('Describe a place')
+      const send = (theme: string) =>
+        post('/question/import', {
+          part: 2,
+          cueCards: [
+            { content: 'Describe a place', category: 'PLACE', theme },
+            { content: 'Describe a person', category: 'PERSON', theme },
+            { content: 'Describe an event', category: 'EVENT' }
+          ]
+        })
+
+      expect((await send('nope')).status).toBe(422)
+      expect(await Question.countDocuments()).toBe(1)
+      expect((await send('travel')).body.data).toEqual({ created: 2, reused: 1 })
+      const stored = await Question.find().sort({ content: 1 }).lean<{ content: string; themeId: unknown }[]>()
+      expect(stored.map((question) => [question.content, question.themeId && String(question.themeId)])).toEqual([
+        ['Describe a person', travel.id],
+        ['Describe a place', null],
+        ['Describe an event', null]
+      ])
+    })
   })
 
   describe('[learning-path AC27, AC28] difficulty of a cue card', () => {

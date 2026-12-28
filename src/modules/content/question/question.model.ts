@@ -62,6 +62,12 @@ const part2Schema = new Schema({
     default: CONTENT_DIFFICULTY.MEDIUM
   },
 
+  themeId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Theme',
+    default: null
+  },
+
   bulletPoints: {
     type: [
       {

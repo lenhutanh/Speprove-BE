@@ -1,5 +1,7 @@
 import z from 'zod'
 import { ListQuery } from '~/core/persistence/list'
+import type { PartKind } from '../../content/public'
+import type { AttemptSummary } from './attempt.model'
 import { Criterion } from '../practice.constants'
 import {
   ATTEMPT_LIST,
@@ -47,6 +49,15 @@ export type ForecastSummary = {
 
 export type PracticedQuestion = { questionId: string; attempts: number; best: number | null }
 
-export type PracticedUnit = { unitId: string; lastAt: Date }
+export type LatestAnswer = {
+  id: string
+  questionId: string
+  part: PartKind
+  unitId: string | null
+  content: string
+  mockTestId: string | null
+  summary: AttemptSummary
+  submittedAt: Date
+}
 
 export type UnitTotals = { unitId: string | null; attempts: number } & Record<ScoreField, ScoreBucket>

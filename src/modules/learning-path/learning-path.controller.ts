@@ -4,12 +4,14 @@ import { ResponseTransformer } from '~/core/http/response-transformer.util'
 import { AuthenticatedRequest } from '~/core/types/request.type'
 import { LearningPathService } from './learning-path.service'
 import { PathProgressService } from './path-progress.service'
+import { PathTestService } from './path-test.service'
 
 @singleton()
 export class LearningPathController {
   constructor(
     private readonly learningPathService: LearningPathService,
-    private readonly pathProgressService: PathProgressService
+    private readonly pathProgressService: PathProgressService,
+    private readonly pathTestService: PathTestService
   ) {}
 
   public async getMine(req: AuthenticatedRequest, res: Response) {
@@ -38,12 +40,27 @@ export class LearningPathController {
   }
 
   public async startTest(req: AuthenticatedRequest, res: Response) {
-    const test = await this.learningPathService.startTest(req.user.id)
+    const test = await this.pathTestService.start(req.user.id, req.validated.body)
     return ResponseTransformer.success(res, test, 'Start level test successfully')
   }
 
-  public async completeTask(req: AuthenticatedRequest, res: Response) {
-    const path = await this.learningPathService.completeTask(req.user.id, req.validated.params.id)
-    return ResponseTransformer.success(res, path, 'Complete task successfully')
+  public async finishSession(req: AuthenticatedRequest, res: Response) {
+    const path = await this.learningPathService.finishSession(req.user.id, req.validated.params.id)
+    return ResponseTransformer.success(res, path, 'Finish session successfully')
+  }
+
+  public async saveReminder(req: AuthenticatedRequest, res: Response) {
+    const path = await this.learningPathService.saveReminder(req.user.id, req.validated.body)
+    return ResponseTransformer.success(res, path, 'Save reminder successfully')
+  }
+
+  public async getReport(req: AuthenticatedRequest, res: Response) {
+    const report = await this.learningPathService.getReport(req.user.id, req.validated.params.testId)
+    return ResponseTransformer.success(res, report, 'Get stage report successfully')
+  }
+
+  public async getReview(req: AuthenticatedRequest, res: Response) {
+    const items = await this.learningPathService.getReview(req.user.id, req.validated.query)
+    return ResponseTransformer.page(res, items, 'Get questions to review successfully')
   }
 }

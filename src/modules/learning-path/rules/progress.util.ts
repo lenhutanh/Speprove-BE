@@ -1,113 +1,53 @@
 import { vietnamDate } from '~/core/utils/period.util'
-import type { CompletedMockTestDto, ScoredAnswerDto } from '~/modules/practice/public'
-import { NEWS_MAX, NEWS_TYPE, REWARD_POINTS, TASK_TYPE, WEEKS_PER_STEP } from '../learning-path.constants'
-import type { PathNews, PathSession, PathState, PathStep, PathTask, WeekState } from '../learning-path.type'
-import { addWeeks } from './day.util'
-import { newId } from './recipe.util'
-
-type Match = { session: PathSession; task: PathTask }
-
-const openTasks = (week: WeekState): Match[] =>
-  week.sessions.flatMap((session) => session.tasks.filter((task) => !task.doneAt).map((task) => ({ session, task })))
-
-const isAnswer = ({ type }: PathTask) => type === TASK_TYPE.ANSWER || type === TASK_TYPE.REDO
-
-/** Gives each scored answer and mock test, in time order, to the first open task that waits for it. */
-export const applyResults = (
-  source: WeekState,
-  answers: ScoredAnswerDto[],
-  mockTests: CompletedMockTestDto[]
-): WeekState => {
-  const week = structuredClone(source)
-  const weekEnd = addWeeks(week.startDate, 1)
-  const usedIds = new Set(
-    week.sessions.flatMap(({ tasks }) => tasks.flatMap((task) => [task.attemptId, task.mockTestId]))
-  )
-  const isNew = (id: string, at: Date) => !usedIds.has(id) && vietnamDate(at) < weekEnd
-
-  const inTime = answers
-    .filter((answer) => isNew(answer.id, answer.submittedAt))
-    .sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime())
-  for (const { id, questionId, summary, submittedAt } of inTime) {
-    const match = openTasks(week).find(
-      ({ session, task }) => isAnswer(task) && task.questionId === questionId && submittedAt >= session.builtAt
-    )
-    if (match) Object.assign(match.task, { attemptId: id, result: summary, doneAt: submittedAt })
-  }
-
-  for (const { id, type, finishedAt } of mockTests.filter((test) => isNew(test.id, test.finishedAt))) {
-    const match = openTasks(week).find(({ session, task }) => task.mockType === type && finishedAt >= session.builtAt)
-    if (match) Object.assign(match.task, { mockTestId: id, doneAt: finishedAt })
-  }
-  return week
-}
-
-export const findTask = (week: WeekState | null, taskId: string): PathTask | undefined =>
-  week?.sessions.flatMap((session) => session.tasks).find((task) => task.id === taskId)
-
-export const completeTask = (source: WeekState, taskId: string, now: Date): WeekState => {
-  const week = structuredClone(source)
-  const task = findTask(week, taskId)
-  if (task && !task.doneAt) task.doneAt = now
-  return week
-}
-
-export const closeSessions = (week: WeekState): WeekState => ({
-  ...week,
-  sessions: week.sessions.map((session) => {
-    const doneAt = session.tasks.map((task) => task.doneAt)
-    if (session.doneAt || doneAt.length === 0 || doneAt.includes(null)) return session
-    return { ...session, doneAt: new Date(Math.max(...doneAt.map(Number))) }
-  })
-})
-
-/** Sessions that are done in `after` and were not in `before`. */
-export const newlyDone = (before: WeekState | null, after: WeekState | null): PathSession[] => {
-  const doneCount = (week: WeekState | null) => week?.sessions.filter((session) => session.doneAt) ?? []
-  const known = new Set(doneCount(before).flatMap((session) => session.tasks.map((task) => task.id)))
-  return doneCount(after).filter((session) => session.tasks.some((task) => !known.has(task.id)))
-}
+import type { ScoredAnswerDto } from '~/modules/practice/public'
+import { NEWS_MAX, SESSION_KIND } from '../learning-path.constants'
+import type { PathNews, PathSession, PathState, WeekState } from '../learning-path.type'
 
 export const nextSession = (week: WeekState | null): PathSession | null =>
   week?.sessions.find((session) => !session.doneAt) ?? null
 
-export const newStep = (number: number, studyDays: number[], sessionsDone = 0): PathStep => ({
-  id: newId(),
-  number,
-  sessionsPlanned: studyDays.length * WEEKS_PER_STEP,
-  sessionsDone
+export const hasDoneTask = (session: PathSession): boolean => session.tasks.some((task) => task.doneAt)
+
+export const replaceSession = (week: WeekState, changed: PathSession): WeekState => ({
+  ...week,
+  sessions: week.sessions.map((session) => (session.id === changed.id ? changed : session))
 })
 
-export const countSessions = (path: PathState, done: PathSession[]): PathState => {
-  const minutes = done.reduce((sum, session) => sum + session.minutes, 0)
-  const { current, step } = path
-  return {
-    ...path,
-    step: { ...step, sessionsDone: step.sessionsDone + done.length },
-    current: current && {
-      ...current,
-      minutesDone: current.minutesDone + minutes,
-      sessionsDone: current.sessionsDone + done.length
-    }
-  }
+/**
+ * Gives each task the newest answer with words that was sent after the session opened. It does not matter where the
+ * learner opened the question. `until` leaves out the answers from that day on.
+ */
+export const recordAnswers = (session: PathSession, latest: ScoredAnswerDto[], until?: string): PathSession => {
+  const { builtAt } = session
+  if (!builtAt || session.doneAt) return session
+  const isInTime = ({ submittedAt }: ScoredAnswerDto) =>
+    submittedAt >= builtAt && (!until || vietnamDate(submittedAt) < until)
+
+  const tasks = session.tasks.map((task) => {
+    const answer = latest.find((item) => item.questionId === task.questionId && isInTime(item))
+    if (!answer || answer.id === task.attemptId) return task
+    return { ...task, attemptId: answer.id, result: answer.summary, doneAt: task.doneAt ?? answer.submittedAt }
+  })
+  return { ...session, tasks }
 }
+
+/** A review and a Mini test do not end with their tasks: the learner, or the test, closes them. */
+export const closeWhenDone = (session: PathSession): PathSession => {
+  const isClosedByHand = session.kind === SESSION_KIND.REVIEW || session.kind === SESSION_KIND.MINI_TEST
+  const doneAt = session.tasks.map((task) => task.doneAt)
+  if (session.doneAt || isClosedByHand || doneAt.length === 0 || doneAt.includes(null)) return session
+  return { ...session, doneAt: new Date(Math.max(...doneAt.map(Number))) }
+}
+
+/** The time a finished session really took: a review without a repeat took none. */
+export const studiedMinutes = (session: PathSession): number =>
+  session.kind === SESSION_KIND.REVIEW && !hasDoneTask(session) ? 0 : session.minutes
+
+export const countInMilestone = (path: PathState, minutes: number): PathState['current'] =>
+  path.current && {
+    ...path.current,
+    minutesDone: path.current.minutesDone + minutes,
+    sessionsDone: path.current.sessionsDone + 1
+  }
 
 export const addNews = (news: PathNews[], ...added: PathNews[]): PathNews[] => [...news, ...added].slice(-NEWS_MAX)
-
-/** A step that is full makes room for the next one. Extra sessions go on into it. */
-export const finishSteps = (path: PathState, now: Date): { path: PathState; finished: PathStep[] } => {
-  const finished: PathStep[] = []
-  let step = path.step
-  while (step.sessionsDone >= step.sessionsPlanned) {
-    finished.push(step)
-    step = newStep(step.number + 1, path.studyDays, step.sessionsDone - step.sessionsPlanned)
-  }
-  const news = finished.map(({ id }): PathNews => ({
-    key: id,
-    type: NEWS_TYPE.STEP_DONE,
-    points: REWARD_POINTS.STEP,
-    at: now,
-    passed: null
-  }))
-  return { path: { ...path, step, news: addNews(path.news, ...news) }, finished }
-}

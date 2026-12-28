@@ -49,10 +49,17 @@ export class PracticeListener implements AssessmentListener {
     if (!attempt) return
 
     const settled = attempt.mockTestId
-      ? await this.refundService.failMockTestAttempt(event.attemptId, event.failure)
+      ? await this.failMockTestAnswer(attempt.mockTestId, event)
       : await this.refundService.failAttempt(event.attemptId, event.failure)
     if (!settled) {
       logger.warn(`[practice] attempt ${event.attemptId} failed but nothing was changed (already settled)`)
     }
+  }
+
+  private async failMockTestAnswer(mockTestId: string, event: { attemptId: string; failure: ScoringFailure }) {
+    const test = await this.refundService.failMockTestAttempt(event.attemptId, event.failure)
+    // Also when the attempt was settled before: the server may have stopped between the two steps
+    await this.mockTestService.refreshStatus(mockTestId)
+    return test
   }
 }

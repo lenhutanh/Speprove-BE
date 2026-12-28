@@ -4,7 +4,7 @@ import { vietnamDate } from '~/core/utils/period.util'
 import { AssessmentService } from '~/modules/assessment/public'
 import { PricingService } from '~/modules/billing/public'
 import { LearnerResultService, LevelTestService, ScoredAnswerDto } from '~/modules/practice/public'
-import { DAYS_PER_WEEK, LEARNING_PATH_TOKENS, PROGRESS_WEEKS, RECENT_ANSWERS } from './learning-path.constants'
+import { DAYS_PER_WEEK, LEARNING_PATH_TOKENS, PROGRESS_WEEKS } from './learning-path.constants'
 import type { ProgressDto, WeekHistoryDto } from './learning-path.dto'
 import { LearningPathMapper } from './learning-path.mapper'
 import type { Criteria, WeekQueryType } from './learning-path.type'
@@ -13,7 +13,8 @@ import { PathSyncService, SyncedPath } from './path-sync.service'
 import { addWeeks, daysBetween, startOfDay, weekStartOn } from './rules/day.util'
 import { averageCriteria, averageOf } from './rules/focus.util'
 import { isSilent } from './rules/level-test.util'
-import { toPathPrices } from './rules/recipe.util'
+import { criteriaByPart, criterionScores, recentAnswers } from './rules/score.util'
+import { toPathPrices } from './rules/task.util'
 
 const toTenth = (value: number | null): number | null => (value === null ? null : Math.round(value * 10) / 10)
 
@@ -45,18 +46,22 @@ export class PathProgressService {
     const synced = await this.pathSyncService.sync(userId)
     if (!synced) return { tests: [], recent: null, weeks: [] }
 
-    const [tests, recent, weeks] = await Promise.all([
+    const [tests, weeks] = await Promise.all([
       this.levelTestService.listCompleted(userId),
-      this.learnerResultService.listScored(userId, { limit: RECENT_ANSWERS, withWords: true }),
       this.getProgressWeeks(userId, synced)
     ])
+    const { path, latest } = synced
+    const recent = recentAnswers(latest, path.step?.scoresFrom ?? null)
     return {
       tests: tests.flatMap((test) => {
         const { id, kind, result, finishedAt } = test
         const isCounted = !isSilent(test) && finishedAt && result?.overall
         return isCounted ? [{ id, kind, overall: result.overall!, at: finishedAt }] : []
       }),
-      recent: recent.length > 0 ? { answers: recent.length, criteria: roundCriteria(averageCriteria(recent)) } : null,
+      recent:
+        recent.length > 0
+          ? { answers: recent.length, criteria: roundCriteria(criterionScores(criteriaByPart(recent))) }
+          : null,
       weeks
     }
   }

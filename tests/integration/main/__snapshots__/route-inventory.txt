@@ -46,6 +46,8 @@ GET /api/v1/group/:id
 GET /api/v1/learning-path/me
 GET /api/v1/learning-path/pace-options
 GET /api/v1/learning-path/progress
+GET /api/v1/learning-path/report/:testId
+GET /api/v1/learning-path/review
 GET /api/v1/learning-path/week
 GET /api/v1/mock-test
 GET /api/v1/mock-test/:id
@@ -64,6 +66,7 @@ GET /api/v1/pricing
 GET /api/v1/question
 GET /api/v1/question/:id
 GET /api/v1/question/:id/audio
+GET /api/v1/theme
 GET /api/v1/topic
 GET /api/v1/topic/:id
 GET /api/v1/vocabulary
@@ -119,6 +122,7 @@ POST /api/v1/permission
 POST /api/v1/permission-group
 POST /api/v1/question
 POST /api/v1/question/import
+POST /api/v1/theme
 POST /api/v1/topic
 POST /api/v1/topic/import
 POST /api/v1/vocabulary
@@ -145,7 +149,8 @@ PUT /api/v1/forecast/:id
 PUT /api/v1/forecast/:id/status
 PUT /api/v1/group/:id
 PUT /api/v1/learning-path/goal
-PUT /api/v1/learning-path/task/:id/complete
+PUT /api/v1/learning-path/reminder
+PUT /api/v1/learning-path/session/:id/finish
 PUT /api/v1/mock-test/:id/note
 PUT /api/v1/permission-group/:id
 PUT /api/v1/permission/:id
@@ -153,6 +158,9 @@ PUT /api/v1/pricing/:id
 PUT /api/v1/question/:id
 PUT /api/v1/question/:id/status
 PUT /api/v1/question/activate-drafts
+PUT /api/v1/theme/:id
+PUT /api/v1/theme/:id/status
+PUT /api/v1/theme/order
 PUT /api/v1/topic/:id
 PUT /api/v1/topic/:id/status
 PUT /api/v1/vocabulary/:id

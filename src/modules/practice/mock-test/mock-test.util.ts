@@ -1,6 +1,18 @@
 import { PART_KIND } from '../../content/public'
 import { CRITERIA, Criterion } from '../practice.constants'
-import type { MockTestResult } from './mock-test.model'
+import { LEVEL_TEST_TYPE, MILESTONE_TEST_OPEN_MS, OPEN_MOCK_TEST_STATUSES } from './mock-test.constants'
+import type { MockTestResult, MockTestType } from './mock-test.model'
+
+/** When an open milestone test closes. Other tests have no such time. */
+export const expiresAt = ({ type, status, createdAt }: Pick<MockTestType, 'type' | 'status' | 'createdAt'>) =>
+  type === LEVEL_TEST_TYPE.MILESTONE && OPEN_MOCK_TEST_STATUSES.includes(status)
+    ? new Date(createdAt.getTime() + MILESTONE_TEST_OPEN_MS)
+    : null
+
+export const isExpired = (test: Parameters<typeof expiresAt>[0], now = new Date()): boolean => {
+  const end = expiresAt(test)
+  return end !== null && end <= now
+}
 
 export const roundToHalf = (value: number): number => Math.round(value * 2) / 2
 

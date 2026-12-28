@@ -64,3 +64,5 @@ export interface AssessmentListener {
   onCompleted(event: { attemptId: string; result: AttemptResultSummary }): Promise<void>
   onFailed(event: { attemptId: string; failure: ScoringFailure }): Promise<void>
 }
+
+export type AnswerLimitations = Record<'fluency' | 'pronunciation' | 'lexical' | 'grammar', string | null>

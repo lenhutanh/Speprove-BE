@@ -8,6 +8,7 @@ import {
 import { defineList } from '~/core/persistence/list'
 import { duplicateIndexes, objectIdSchema } from '~/core/utils/validators.util'
 import { CONTENT_DIFFICULTY } from '../content-difficulty.constants'
+import { themeFilterSchema, themeSlugSchema } from '../theme/theme.validation'
 import { PART2_CATEGORY, PART_KIND, QUESTION_LIMITS, QUESTION_MESSAGES, QUESTION_STATUS } from './question.constants'
 import { normalizeQuestionContent } from './question.util'
 
@@ -32,6 +33,7 @@ export const questionBodySchema = z.discriminatedUnion('part', [
     part: z.literal(PART_KIND.TWO),
     category: z.enum(PART2_CATEGORY),
     difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
+    themeId: objectIdSchema.nullable().optional(),
     bulletPoints: bulletPointsSchema.default([])
   }),
   z.object({
@@ -57,6 +59,7 @@ const importCueCardsSchema = z
       content: questionContentSchema,
       category: z.enum(PART2_CATEGORY),
       difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
+      theme: themeSlugSchema.optional(),
       bulletPoints: bulletPointsSchema.default([])
     })
   )
@@ -92,6 +95,7 @@ const questionChanges = updateBodySchema({
   content: questionContentSchema.optional(),
   category: z.enum(PART2_CATEGORY).optional(),
   difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
+  themeId: objectIdSchema.nullable().optional(),
   bulletPoints: bulletPointsSchema.optional(),
   topicId: objectIdSchema.optional(),
   parentId: objectIdSchema.optional()
@@ -113,6 +117,7 @@ export const QUESTION_LIST = defineList({
     parentId: objectIdSchema.optional(),
     category: z.enum(PART2_CATEGORY).optional(),
     difficulty: z.enum(CONTENT_DIFFICULTY).optional(),
+    themeId: themeFilterSchema.optional(),
     status: z.enum(QUESTION_STATUS).optional()
   },
   searchable: ['content'],

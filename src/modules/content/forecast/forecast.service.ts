@@ -19,6 +19,7 @@ import { ERROR_CODES } from '~/core/errors/error.constants'
 import { Entity } from '~/core/persistence/entity.util'
 import { ITransactionRunner } from '~/core/persistence/transaction-runner.service.interface'
 import type { ForecastType } from './forecast.model'
+import { ThemeService } from '../theme/theme.service'
 import { TopicService } from '../topic/topic.service'
 import { QuestionService } from '../question/question.service'
 import { IForecastTopicRepository } from '~/modules/content/forecast-topic/forecast-topic.repository.interface'
@@ -38,6 +39,7 @@ export class ForecastService {
   constructor(
     @inject(FORECAST_TOKENS.IForecastRepository) private readonly forecastRepository: IForecastRepository,
     private readonly forecastMapper: ForecastMapper,
+    private readonly themeService: ThemeService,
     private readonly topicService: TopicService,
     private readonly questionService: QuestionService,
     @inject(FORECAST_TOPIC_TOKENS.IForecastTopicRepository)
@@ -175,6 +177,7 @@ export class ForecastService {
 
   public async importForecast({ quarter, year, part1, part23 }: ImportForecastBodyType) {
     const name = forecastPeriodName(quarter, year)
+    const themeIds = await this.themeService.resolveSlugs([...part1, ...part23].map(({ theme }) => theme))
     const forecast = await this.transactionRunner.run(async () => {
       const forecast = (await this.forecastRepository.updateOne(
         { quarter, year },
@@ -183,7 +186,11 @@ export class ForecastService {
       )) as Entity<ForecastType>
 
       const topics = await this.topicService.findOrCreateMany(
-        part1.map((item) => ({ name: item.topicName, difficulty: item.difficulty }))
+        part1.map((item) => ({
+          name: item.topicName,
+          difficulty: item.difficulty,
+          themeId: item.theme && themeIds.get(item.theme)
+        }))
       )
       const topicLinkIds = await this.addTopicLinks(
         forecast.id,
@@ -203,6 +210,7 @@ export class ForecastService {
           content: item.cueCard,
           category: item.category,
           difficulty: item.difficulty,
+          themeId: item.theme && themeIds.get(item.theme),
           bulletPoints: item.bullets
         }))
       )
@@ -310,12 +318,7 @@ export class ForecastService {
   }
 
   private async addQuestionLinks(forecastId: string, links: NewForecastQuestion[]): Promise<void> {
-    const questionIds = links.map((link) => link.questionId)
-    const existing = await this.forecastQuestionRepository.findMany(
-      { forecastId, questionId: { $in: questionIds } },
-      { limit: questionIds.length, select: 'questionId' }
-    )
-    const linked = new Set(existing.map((link) => String(link.questionId)))
+    const linked = await this.forecastQuestionRepository.findLinkedQuestionIds(forecastId)
     const added = links.filter((link) => !linked.has(link.questionId))
     if (added.length === 0) return
 

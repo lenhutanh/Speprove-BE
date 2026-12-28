@@ -2,6 +2,7 @@ import { IBaseRepository } from '~/core/persistence/base.repository.interface'
 import type { ForecastQuestionType } from './forecast-question.model'
 import type { PartKind } from '../question/question.constants'
 import {
+  OfferedLinkRow,
   ForecastContentRow,
   ForecastQuestionQueryType,
   OfferedQuestionRow,
@@ -9,6 +10,8 @@ import {
 } from './forecast-question.type'
 
 export interface IForecastQuestionRepository extends IBaseRepository<ForecastQuestionType> {
+  findOfferedLinks(forecastIds: string[], questionIds: string[]): Promise<OfferedLinkRow[]>
+  findLinkedQuestionIds(forecastId: string): Promise<Set<string>>
   orderStats(forecastId: string, part: PartKind, scopeIds?: string[]): Promise<OrderScopes>
   countContent(forecastIds: string[]): Promise<Map<string, ForecastContentRow>>
   findNeighbours(

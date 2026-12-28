@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PathState } from '../learning-path.type'
 import { replan } from './goal.util'
 import { enteredLevel } from './level-test.util'
-import { MON_WED_FRI, NOW, pathOf } from '../../../../tests/support/learning-path'
+import { MON_WED_FRI, NOW, pathOf, stepOf } from '../../../../tests/support/learning-path'
 
 const GOAL = { targetBand: 6.5, examDate: null }
 const LATER = '2027-01-04'
@@ -15,7 +15,7 @@ const started = replan(pathOf(), {
 const inProgress: PathState = {
   ...started,
   current: { ...started.current!, minutesDone: 90, sessionsDone: 3 },
-  step: { ...started.step, sessionsDone: 3 }
+  step: stepOf(['PART_1', 'PART_2', 'PART_3', 'PART_1', 'PART_2', 'MINI_TEST'], { sessionsDone: 3 })
 }
 const change = (path: PathState, overrides: Partial<Parameters<typeof replan>[1]> = {}) =>
   replan(path, { level: path.level, goal: GOAL, schedule: MON_WED_FRI, today: LATER, ...overrides })
@@ -31,7 +31,7 @@ describe('building the path again', () => {
     expect(change(pathOf(), { level: null })).toMatchObject({ phase: 'STARTER', milestones: [], current: null })
   })
 
-  it('[AC26] a new target or pace keeps the milestone, its study time, the start of the path and the step', () => {
+  it('[AC20, AC26] a new target or schedule keeps the milestone, its study time, the start of the path and the stage', () => {
     const next = change(inProgress, {
       goal: { targetBand: 7, examDate: null },
       schedule: { studyDays: [1, 2, 3, 4], pace: 'FAST' }
@@ -44,7 +44,7 @@ describe('building the path again', () => {
       [6.5, 6],
       [7, 6]
     ])
-    expect(next.step).toMatchObject({ id: inProgress.step.id, sessionsDone: 3, sessionsPlanned: 8 })
+    expect(next.step).toEqual(inProgress.step)
   })
 
   it('[AC26] another first milestone starts today with no study time', () => {

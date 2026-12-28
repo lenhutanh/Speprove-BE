@@ -16,6 +16,8 @@ const vietnamMidnight = (at: number): number =>
 
 export const vietnamDate = (at: Date): string => new Date(at.getTime() + VIETNAM_OFFSET_MS).toISOString().slice(0, 10)
 
+export const vietnamHour = (at: Date): number => new Date(at.getTime() + VIETNAM_OFFSET_MS).getUTCHours()
+
 export const periodOf = (days: StatsDays, now = Date.now()): Period => {
   const tomorrow = vietnamMidnight(now) + DAY_MS
   const startOf = (periods: number) => new Date(tomorrow - periods * days * DAY_MS)

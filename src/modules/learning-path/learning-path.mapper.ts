@@ -1,6 +1,7 @@
 import { singleton } from 'tsyringe'
 import type { Entity } from '~/core/persistence/entity.util'
-import { MOCK_TEST_STATUS } from '~/modules/practice/public'
+import { PART_KIND } from '~/modules/content/public'
+import { MOCK_TEST_TYPE } from '~/modules/practice/public'
 import {
   DAY_STATE,
   DAYS_PER_WEEK,
@@ -9,6 +10,7 @@ import {
   PATH_PHASE,
   PATH_STAGE,
   REWARD_POINTS,
+  SESSION_KIND,
   SESSION_STATE,
   SessionState,
   TASK_TYPE,
@@ -22,25 +24,31 @@ import type {
   PathSessionDto,
   PathTaskDto,
   PathWeekDto,
+  SessionTestDto,
   WeekHistoryDto
 } from './learning-path.dto'
 import type { Level, PathPrices, PathSession, PathTask, WeekState } from './learning-path.type'
 import type { LearningWeekType } from './learning-week.model'
 import type { SyncedPath } from './path-sync.service'
+import { isPaused } from './week-planner.service'
 import { addDays, daysBetween } from './rules/day.util'
+import { encourage } from './rules/encourage.util'
 import { suggestBand } from './rules/focus.util'
-import { rangeOf, testToOffer } from './rules/level-test.util'
-import { bandsBeforeExam } from './rules/milestone.util'
+import { miniTestState, offerPrice, rangeOf, testStateOf, testToOffer } from './rules/level-test.util'
+import { bandsBeforeExam, tightness } from './rules/milestone.util'
 import { nextSession } from './rules/progress.util'
-import { priceOf, totalPrice } from './rules/recipe.util'
 import { roadStops } from './rules/road.util'
-import { missingSampleParts } from './rules/week.util'
+import { practiceAverage } from './rules/score.util'
+import { rewardsOf } from './rules/stage.util'
+import { priceOf, totalPrice } from './rules/task.util'
+import { isExamMonth, missingSampleParts } from './rules/week.util'
 
-type PathActivity = {
-  /** The finished sessions of the step, oldest first */
+type PathActivity = Pick<LearningPathDto, 'review'> & {
+  /** The finished sessions of the stage, oldest first */
   doneInStep: PathSession[]
   /** The question of every answer without a score yet */
   beingScored: string[]
+  unitNames: ReadonlyMap<string, string>
 }
 
 @singleton()
@@ -56,45 +64,53 @@ export class LearningPathMapper {
       session: null,
       week: null,
       step: null,
+      review: [],
+      encouragement: null,
       journey: null,
       tight: null,
       news: [],
+      reminder: null,
       balance
     }
   }
 
   public toResponse(
     synced: SyncedPath,
-    { doneInStep, beingScored }: PathActivity,
+    { doneInStep, beingScored, unitNames, review }: PathActivity,
     prices: PathPrices
   ): LearningPathDto {
-    const { path, week, today, balance, recentAnswers } = synced
-    const { studyDays, pace, step } = path
-    const isPaused = path.builtFor.examDate !== null && path.builtFor.examDate < today
+    const { path, week, today, balance, latest, stageScores } = synced
+    const { studyDays, pace } = path
     const session = nextSession(week)
-    const suggested = suggestBand(path.level, recentAnswers)
+    const suggested = suggestBand(path, latest)
+    const practice = path.step && practiceAverage(latest, path.step.scoresFrom)
+    const stageScore = stageScores[0]?.score ?? null
 
     return {
-      stage: isPaused ? PATH_STAGE.PAUSED : path.phase,
+      stage: isPaused(path, today) ? PATH_STAGE.PAUSED : path.phase,
       goal: { ...path.builtFor, studyDays, pace },
-      level: path.level && this.toLevel(path.level),
+      level: path.level && {
+        ...this.toLevel(path.level, path.measuredBand),
+        practice,
+        stageScore
+      },
       levelHint: suggested === null ? null : { suggested },
       starter: this.toStarter(synced),
-      test: this.toTest(synced),
-      session: session && this.toSession(session, prices, beingScored),
+      test: this.toTest(synced, prices),
+      // A session that no forecast can fill yet is not shown
+      session: session?.builtAt
+        ? {
+            ...this.toSession(session, prices, { beingScored, unitNames }),
+            test: this.toSessionTest(session, synced, prices)
+          }
+        : null,
       week: week && this.toWeek(week),
-      step: {
-        number: step.number,
-        sessionsDone: step.sessionsDone,
-        sessionsPlanned: step.sessionsPlanned,
-        reward: REWARD_POINTS.STEP,
-        stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
-          ...stop,
-          session: doneInStep[index] ? this.toSession(doneInStep[index], prices) : null
-        }))
-      },
+      step: this.toStep(synced, { doneInStep, unitNames }, prices),
+      review,
+      encouragement: encourage(path, stageScore ?? practice),
       ...this.toJourney(synced),
       news: path.news,
+      reminder: { isOn: path.reminder.isOn, hour: path.reminder.hour },
       balance
     }
   }
@@ -119,20 +135,59 @@ export class LearningPathMapper {
     }
   }
 
+  private toStep(
+    { path, week, today, latest, stageScores }: SyncedPath,
+    { doneInStep: done, unitNames }: Pick<PathActivity, 'doneInStep' | 'unitNames'>,
+    prices: PathPrices
+  ): LearningPathDto['step'] {
+    const { step, studyDays } = path
+    if (!step) return null
+    const { number, sessionsDone, sessionsPlanned, themes, focus } = step
+    const latestByQuestion = new Map(latest.map((answer) => [answer.questionId, answer]))
+    const withLatest = (session: PathSession): PathSession => ({
+      ...session,
+      tasks: session.tasks.map((task) => {
+        if (!task.questionId || !task.doneAt) return task
+        const newer = latestByQuestion.get(task.questionId)
+        if (!newer || newer.id === task.attemptId || newer.submittedAt <= task.doneAt) return task
+        const before =
+          task.before ?? (task.attemptId && task.result ? { attemptId: task.attemptId, result: task.result } : null)
+        return { ...task, before, attemptId: newer.id, result: newer.summary }
+      })
+    })
+    return {
+      number,
+      sessionsDone,
+      sessionsPlanned,
+      themes,
+      focus,
+      rewards: rewardsOf(step),
+      lastTestId: stageScores[0]?.testId ?? null,
+      stops: roadStops({ step, week, studyDays, today }).map((stop, index) => ({
+        ...stop,
+        session: done[index] ? this.toSession(withLatest(done[index]), prices, { unitNames }) : null
+      }))
+    }
+  }
+
   private toSessionState({ doneAt, tasks }: PathSession, isOver: boolean): SessionState {
     if (doneAt) return SESSION_STATE.DONE
     if (tasks.some((task) => task.doneAt)) return SESSION_STATE.STARTED
     return isOver ? SESSION_STATE.MISSED : SESSION_STATE.OPEN
   }
 
-  private toLevel({ overall, average, source, fluency, pronunciation, lexical, grammar }: Level): PathLevelDto {
+  private toLevel(
+    { overall, average, source, fluency, pronunciation, lexical, grammar }: Level,
+    measured: number | null
+  ): Omit<PathLevelDto, 'practice' | 'stageScore'> {
     const isMeasured = average !== null
     return {
       overall,
       source,
       from: isMeasured ? rangeOf(average).from : null,
       to: isMeasured ? rangeOf(average).to : null,
-      criteria: isMeasured ? { fluency, pronunciation, lexical, grammar } : null
+      criteria: isMeasured ? { fluency, pronunciation, lexical, grammar } : null,
+      measured
     }
   }
 
@@ -148,29 +203,39 @@ export class LearningPathMapper {
     }
   }
 
-  private toTest(synced: SyncedPath): LearningPathDto['test'] {
+  private toTest(synced: SyncedPath, prices: PathPrices): LearningPathDto['test'] {
     const { path, openTest } = synced
-    if (openTest) {
-      const isScoring = openTest.status === MOCK_TEST_STATUS.PROCESSING
-      return {
-        kind: openTest.kind,
-        state: isScoring ? TEST_STATE.SCORING : TEST_STATE.IN_PROGRESS,
-        mockTestId: openTest.id
-      }
-    }
-    const kind = testToOffer(synced)
-    if (!kind) return null
+    if (openTest) return { kind: openTest.kind, state: testStateOf(openTest), mockTestId: openTest.id, points: 0 }
 
-    const isRepeat = path.lastTest?.kind === kind && path.lastTest.outcome !== TEST_OUTCOME.COUNTED
-    const last = isRepeat ? path.lastTest : null
-    const state = last?.outcome === TEST_OUTCOME.FAILED ? TEST_STATE.FAILED : TEST_STATE.SILENT
-    return { kind, state: last ? state : TEST_STATE.AVAILABLE, mockTestId: last?.id ?? null }
+    const offer = testToOffer(synced)
+    if (!offer) return null
+    const { lastTest } = path
+    const silentId = lastTest?.kind === offer.kind && lastTest.outcome === TEST_OUTCOME.SILENT ? lastTest.id : null
+    return {
+      kind: offer.kind,
+      state: silentId ? TEST_STATE.SILENT : TEST_STATE.AVAILABLE,
+      mockTestId: silentId,
+      points: offerPrice(offer, path, prices)
+    }
+  }
+
+  private toSessionTest(
+    { kind }: PathSession,
+    { path, miniTest, today }: SyncedPath,
+    { fullTest }: PathPrices
+  ): SessionTestDto | null {
+    if (kind !== SESSION_KIND.MINI_TEST) return null
+    return {
+      state: miniTestState(miniTest),
+      mockTestId: miniTest?.id ?? null,
+      mock: isExamMonth(path.builtFor.examDate, today) ? { type: MOCK_TEST_TYPE.FULL_TEST, points: fullTest } : null
+    }
   }
 
   private toSession(
-    { order, date, minutes, tasks }: PathSession,
+    { id, kind, number, order, date, minutes, tasks }: PathSession,
     prices: PathPrices,
-    beingScored: string[] = []
+    { beingScored = [], unitNames }: Partial<Pick<PathActivity, 'beingScored' | 'unitNames'>> = {}
   ): PathSessionDto {
     const waiting = [...beingScored]
     const isBeingScored = ({ doneAt, questionId, type }: PathTask) => {
@@ -181,17 +246,30 @@ export class LearningPathMapper {
       return index !== -1
     }
     return {
+      id: id ?? null,
+      kind: kind ?? SESSION_KIND.MIXED,
+      number: number ?? null,
       order,
       date,
       minutes,
       points: totalPrice(tasks, prices),
-      tasks: tasks.map((task) => ({ ...this.toTask(task, tasks, prices), scoring: isBeingScored(task) }))
+      tasks: tasks.map((task) => ({
+        ...this.toTask(task, tasks, prices),
+        unitName: (task.part !== PART_KIND.TWO && task.unitId && unitNames?.get(task.unitId)) || null,
+        scoring: isBeingScored(task)
+      })),
+      test: null
     }
   }
 
-  private toTask(task: PathTask, inSession: PathTask[], prices: PathPrices): Omit<PathTaskDto, 'scoring'> {
+  private toTask(task: PathTask, inSession: PathTask[], prices: PathPrices): Omit<PathTaskDto, 'scoring' | 'unitName'> {
     const { id, type, part, doneAt, wordCount, questionId, content, mockType, attemptId, mockTestId, result } = task
     const answer = inSession.find((item) => item.type === TASK_TYPE.ANSWER && item.questionId === questionId)
+    // The first version compared a repeat with the answer of the same session
+    const repeated =
+      type === TASK_TYPE.REDO && answer?.attemptId && answer.result
+        ? { attemptId: answer.attemptId, result: answer.result }
+        : null
     return {
       id,
       type,
@@ -212,10 +290,7 @@ export class LearningPathMapper {
       attemptId,
       mockTestId,
       result,
-      first:
-        type === TASK_TYPE.REDO && answer?.attemptId && answer.result
-          ? { attemptId: answer.attemptId, result: answer.result }
-          : null
+      first: task.before ?? repeated
     }
   }
 
@@ -229,6 +304,7 @@ export class LearningPathMapper {
       focus: week.focus,
       days: week.sessions.map((session) => ({
         date: session.date,
+        kind: session.kind,
         state: session.doneAt ? DAY_STATE.DONE : session === next ? DAY_STATE.NEXT : DAY_STATE.WAITING
       }))
     }
@@ -239,12 +315,12 @@ export class LearningPathMapper {
 
     const { band: currentBand } = path.current
     const reachable = bandsBeforeExam(path, path.builtFor.examDate, today)
-    const open = path.milestones.filter((milestone) => !milestone.passedAt)
     const milestones = path.milestones
       .filter(({ band, passedAt }) => passedAt || band === currentBand || reachable.includes(band))
       .map(({ band, weeks, passedAt }) => ({
         band,
         weeks,
+        passedAt,
         state: passedAt
           ? MILESTONE_STATE.PASSED
           : band === currentBand
@@ -254,7 +330,8 @@ export class LearningPathMapper {
       }))
     return {
       journey: { milestones },
-      tight: reachable.length < open.length ? { reachableBand: reachable.at(-1) ?? null } : null
+      // After the exam the page asks for a new date instead
+      tight: isPaused(path, today) ? null : tightness(path, path.builtFor.examDate, today)
     }
   }
 }

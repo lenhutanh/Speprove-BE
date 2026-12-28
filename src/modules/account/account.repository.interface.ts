@@ -17,6 +17,7 @@ export interface IAccountRepository extends IBaseRepository<AccountType> {
   findSummaries(ids: string[]): Promise<Entity<AccountType>[]>
   findIdsBySearch(search: string, limit: number): Promise<string[]>
   findStaffIds(groupIds: string[]): Promise<string[]>
+  findActiveIds(ids: string[]): Promise<string[]>
   countCreated(period: Period): Promise<Compared>
   countByGroupIds(groupIds: string[]): Promise<Map<string, number>>
 }

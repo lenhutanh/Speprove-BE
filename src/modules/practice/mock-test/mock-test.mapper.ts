@@ -5,6 +5,7 @@ import type { AttemptResponseDto } from '../attempt/attempt.dto'
 import { toQuestionDto } from '../attempt/attempt.mapper'
 import { MockTestResponseDto } from './mock-test.dto'
 import type { MockTestType } from './mock-test.model'
+import { expiresAt } from './mock-test.util'
 
 @singleton()
 export class MockTestMapper extends BaseMapper<Entity<MockTestType>, MockTestResponseDto> {
@@ -35,6 +36,7 @@ export class MockTestMapper extends BaseMapper<Entity<MockTestType>, MockTestRes
       startedAt: entity.startedAt,
       finishedAt: entity.finishedAt ?? undefined,
       refundedAt: entity.refundedAt ?? undefined,
+      expiresAt: expiresAt(entity) ?? undefined,
       attempts: options.attempts
     }
   }

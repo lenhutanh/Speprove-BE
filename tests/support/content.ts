@@ -4,10 +4,18 @@ import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.m
 import { PART_KIND, PartKind, QUESTION_STATUS } from '~/modules/content/question/question.constants'
 import { Question } from '~/modules/content/question/question.model'
 import { normalizeQuestionContent } from '~/modules/content/question/question.util'
+import { THEME_STATUS } from '~/modules/content/theme/theme.constants'
+import { Theme } from '~/modules/content/theme/theme.model'
 import { TOPIC_STATUS } from '~/modules/content/topic/topic.constants'
 import { Topic } from '~/modules/content/topic/topic.model'
 
-type UnitOptions = { questions?: number; hidden?: number; status?: string; difficulty?: string | null }
+type UnitOptions = {
+  questions?: number
+  hidden?: number
+  status?: string
+  difficulty?: string | null
+  themeId?: string
+}
 
 let counter = 0
 
@@ -52,7 +60,8 @@ export const addTopic = async (forecastId: string, options: UnitOptions = {}) =>
     name,
     slug: `topic-${counter}`,
     status: options.status ?? TOPIC_STATUS.ACTIVE,
-    difficulty: options.difficulty
+    difficulty: options.difficulty,
+    themeId: options.themeId
   })
   if (options.difficulty === null) await Topic.collection.updateOne({ _id: topic._id }, { $unset: { difficulty: 1 } })
   const link = await ForecastTopic.create({ forecastId, topicId: topic._id })
@@ -73,7 +82,12 @@ export const addCueCard = async (
   const card = await addQuestion(
     forecastId,
     PART_KIND.TWO,
-    { category: 'PLACE', status: options.status ?? QUESTION_STATUS.ACTIVE, difficulty: options.difficulty },
+    {
+      category: 'PLACE',
+      status: options.status ?? QUESTION_STATUS.ACTIVE,
+      difficulty: options.difficulty,
+      themeId: options.themeId
+    },
     {}
   )
   const questions = await addQuestions(
@@ -84,4 +98,10 @@ export const addCueCard = async (
     { parentId: card.questionId }
   )
   return { id: card.questionId, linkId: card.linkId, name: card.content, questions }
+}
+
+export const addTheme = async (slug: string, options: { name?: string; order?: number; status?: string } = {}) => {
+  const { name = slug, order = 1, status = THEME_STATUS.ACTIVE } = options
+  const theme = await Theme.create({ name, slug, order, status })
+  return { id: String(theme._id), name, slug }
 }

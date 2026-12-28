@@ -233,6 +233,19 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 2.17.1. A topic made from the admin screens starts as `DRAFT`. `PUT /topic/:id/status` takes `ACTIVE` or `INACTIVE` with the same transitions as a question. `DELETE /topic/:id` removes a draft only (`409` otherwise). `GET /topic` gives the `questionCount` of each topic: its active questions, the ones a forecast can use. `POST /topic/import` takes `{ names, difficulty? }` (one difficulty for the new topics of the list; 1 to 100 names of 1 to 150 characters, none repeated after the slug is made), reuses a topic that exists and keeps its status, creates the others as drafts in one transaction and answers `201` with `{ created, reused }`; more than 10 imports a minute per account answer `429`. A draft topic is never linked to a forecast.
 2.17.2. Topics and cue cards have a `difficulty` (`EASY`, `MEDIUM`, `HARD`), optional in every create, update and import, `part1[]` and `part23[]` of `POST /forecast/import` included; the default is `MEDIUM`. An import never changes the difficulty of content that exists. `GET /topic` and `GET /question` filter by `difficulty`; on `GET /question` the filter finds cue cards only. Learner routes do not return it.
+2.17.3. Topics and cue cards also have a `theme` (`{ id, name }` or `null`) in the admin answers. Create and update take `themeId` (an id, or `null` to take it away; one that does not exist answers `400`). The imports take the slug instead: `theme` for the whole list in `POST /topic/import`, and for each cue card or topic in `POST /question/import` and `POST /forecast/import`; an unknown slug refuses the import with `422`, and content that exists keeps its theme. `GET /topic` and `GET /question` filter by `themeId`, an id or `none`; on `GET /question` the filter finds cue cards only.
+
+#### 2.17.4. `/theme`
+
+| Method | Path                | Auth     | Permission   | Limit | Gap |
+| :----- | :------------------ | :------- | :----------- | :---- | :-- |
+| GET    | `/theme`            | required | THEME:LIST   | -     |     |
+| POST   | `/theme`            | required | THEME:CREATE | -     |     |
+| PUT    | `/theme/order`      | required | THEME:UPDATE | -     |     |
+| PUT    | `/theme/:id`        | required | THEME:UPDATE | -     |     |
+| PUT    | `/theme/:id/status` | required | THEME:UPDATE | -     |     |
+
+`GET /theme` answers `{ forecastId, themes, withoutTheme: { topics, cueCards } }`. Each theme has `id`, `name`, `slug`, `order`, `status`, `counts` (`part1`, `cueCards` and `part3` of the published forecast, each by difficulty) and `isEnough` (8 Part 1 questions, 2 cue cards and 5 Part 3 questions, what a default stage takes). Without a published forecast `forecastId` is `null` and every count is 0. `POST` and `PUT /theme/:id` take `{ name }`; a new theme is active and last, and a name that is taken answers `409`. `PUT /theme/order` takes `{ ids }` with every theme once and answers `409` when the list is not the current one. No route deletes a theme.
 
 ### 2.18. `/vocabulary`
 
@@ -305,17 +318,20 @@ Every HTTP route of the backend, generated from the `*.route.ts` files of the br
 
 ### 2.22. `/learning-path`
 
-| Method | Path                               | Auth     | Permission | Limit | Gap |
-| :----- | :--------------------------------- | :------- | :--------- | :---- | :-- |
-| GET    | `/learning-path/me`                | required | -          | -     |     |
-| PUT    | `/learning-path/goal`              | required | -          | -     |     |
-| GET    | `/learning-path/pace-options`      | required | -          | -     |     |
-| GET    | `/learning-path/progress`          | required | -          | -     |     |
-| GET    | `/learning-path/week`              | required | -          | -     |     |
-| POST   | `/learning-path/test`              | required | -          | -     |     |
-| PUT    | `/learning-path/task/:id/complete` | required | -          | -     |     |
+| Method | Path                                | Auth     | Permission | Limit | Gap |
+| :----- | :---------------------------------- | :------- | :--------- | :---- | :-- |
+| GET    | `/learning-path/me`                 | required | -          | -     |     |
+| PUT    | `/learning-path/goal`               | required | -          | -     |     |
+| GET    | `/learning-path/pace-options`       | required | -          | -     |     |
+| GET    | `/learning-path/progress`           | required | -          | -     |     |
+| GET    | `/learning-path/week`               | required | -          | -     |     |
+| POST   | `/learning-path/test`               | required | -          | -     |     |
+| PUT    | `/learning-path/session/:id/finish` | required | -          | -     |     |
+| PUT    | `/learning-path/reminder`           | required | -          | -     |     |
+| GET    | `/learning-path/review`             | required | -          | -     |     |
+| GET    | `/learning-path/report/:testId`     | required | -          | -     |     |
 
-2.22.1. Every route acts on the path of the caller. `GET /learning-path/me` brings the path up to date first, so reading it may close a session, pay a reward or build a new week; `stage` is `SURVEY` until the survey is saved. `PUT /learning-path/goal` takes `{ targetBand, examDate, studyDays, pace, speakingBand? }`: it is the survey and every later change; without `speakingBand` the level stays. `POST /learning-path/test` answers `{ mockTestId }`, the open level test when there is one, and `409` when no free test is open. `PUT /learning-path/task/:id/complete` is only for a `VOCAB` task (`409` otherwise, `404` when the task is not in the current week of the caller). `GET /learning-path/progress` gives the tests that counted and the averages of the last 12 weeks; `GET /learning-path/week` is a page (`page`, `limit`) of the weeks, newest first. The fields are in the [design](../specs/learning-path/design.md#29-api).
+2.22.1. Every route acts on the path of the caller. `GET /learning-path/me` brings the path up to date first, so reading it may close a session, pay a reward, end a stage or build a new week; `stage` is `SURVEY` until the survey is saved. `PUT /learning-path/goal` takes `{ targetBand, examDate, studyDays, pace, speakingBand? }`: it is the survey and every later change; without `speakingBand` the level stays. A `speakingBand` below the measured band answers `422`. `POST /learning-path/test` takes `{ kind?, acceptedPoints? }` (`placement`, `milestone` or `mini`; 0 points when missing) and answers `{ mockTestId }`, the open test of that kind when there is one; `409` when that test is not open or costs something else than `acceptedPoints`. `GET /learning-path/report/:testId` is the report of the stage that this test closed, `404` when there is none. `PUT /learning-path/session/:id/finish` closes the open review session, after any number of repeats; `409` for a session with new questions, for the Mini test, which is required, and for one that is not open. `GET /learning-path/pace-options` takes `from`, `target` and `examDate` (all optional) and gives, for each pace and 3 to 7 study days, the weeks, whether the target fits before the exam (`fits`, `null` when the band or the target is not known) and the band that does (`reachableBand`). `GET /learning-path/review` is a page (`page`, `limit`) of the questions of the running stage whose newest score is below the learning band and that are due (1, 3 or 7 days after they were spoken on one, two, or three and more days), the longest overdue first. `GET /learning-path/progress` gives the tests that counted and the averages of the last 12 weeks; `GET /learning-path/week` is a page (`page`, `limit`) of the weeks, newest first. The fields are in the [design](../specs/learning-path-v2/design.md#27-api).
 
 ## 3. Outside `/api/v1`
 

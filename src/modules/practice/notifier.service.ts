@@ -2,7 +2,7 @@ import { singleton } from 'tsyringe'
 import { SocketService } from '~/core/realtime/socket.service'
 import { NotificationService } from '../notification/public'
 import type { StageView } from '../assessment/public'
-import { isLevelTest, type LevelTestKind, type MockTestKind } from './mock-test/mock-test.constants'
+import { isLevelTest, LEVEL_TEST_TYPE, type LevelTestKind, type MockTestKind } from './mock-test/mock-test.constants'
 import { SOCKET_EVENTS } from './practice.constants'
 
 type AttemptEvent = {
@@ -14,6 +14,11 @@ type AttemptEvent = {
 }
 
 type TestOwner = { id: string; userId: string }
+
+const completedKindOf = (type: MockTestKind | LevelTestKind) => {
+  if (type === LEVEL_TEST_TYPE.MINI) return 'stage'
+  return isLevelTest(type) ? 'level' : 'mock'
+}
 
 @singleton()
 export class Notifier {
@@ -43,7 +48,7 @@ export class Notifier {
     await this.notificationService.notifyMockTestCompleted({
       userId: test.userId,
       mockTestId: test.id,
-      isLevelTest: isLevelTest(test.type)
+      kind: completedKindOf(test.type)
     })
   }
 

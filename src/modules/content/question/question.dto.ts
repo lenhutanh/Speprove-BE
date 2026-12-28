@@ -1,4 +1,5 @@
 import type { ContentDifficulty } from '../content-difficulty.constants'
+import type { ThemeRefDto } from '../theme/theme.dto'
 import type { QuestionStatus } from './question.constants'
 
 export type QuestionSummaryDto = {
@@ -30,6 +31,7 @@ export type QuestionResponseDto = {
   topicId?: string
   category?: string
   difficulty?: ContentDifficulty
+  theme?: ThemeRefDto | null
   bulletPoints?: string[]
   parentId?: string
   topicName?: string

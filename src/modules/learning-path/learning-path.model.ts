@@ -2,12 +2,22 @@ import mongoose from 'mongoose'
 import { createBaseSchema } from '~/core/persistence/base.schema'
 import { ACCOUNT_LIMITS } from '~/modules/account/public'
 import { CRITERIA, LEVEL_TEST_TYPE } from '~/modules/practice/public'
-import { BAND, LEVEL_SOURCE, NEWS_TYPE, PACE, PATH_PHASE, STUDY_DAYS, TEST_OUTCOME } from './learning-path.constants'
+import {
+  BAND,
+  BREAK_REMINDERS_MAX,
+  LEVEL_SOURCE,
+  NEWS_TYPE,
+  PACE,
+  PATH_PHASE,
+  REMINDER_HOUR,
+  STUDY_DAYS,
+  TEST_OUTCOME
+} from './learning-path.constants'
 import type { PathState } from './learning-path.type'
+import { embedded, stageFields } from './learning-stage.model'
 
 const { ObjectId } = mongoose.Schema.Types
 const bandNumber = { type: Number, min: BAND.MIN, max: BAND.MAX }
-const embedded = (definition: mongoose.SchemaDefinition) => new mongoose.Schema(definition, { _id: false, id: false })
 
 const levelSchema = embedded({
   overall: { ...bandNumber, required: true },
@@ -27,16 +37,22 @@ const currentSchema = embedded({
   band: { ...bandNumber, required: true },
   isMaintenance: { type: Boolean, required: true },
   startedAt: { type: String, required: true },
-  waitFrom: { type: String, default: null },
+  triedInStep: { type: Number, default: null },
   minutesDone: { type: Number, required: true },
   sessionsDone: { type: Number, required: true }
 })
 
 const stepSchema = embedded({
   id: { type: ObjectId, required: true },
-  number: { type: Number, required: true },
+  ...stageFields,
   sessionsPlanned: { type: Number, required: true },
-  sessionsDone: { type: Number, required: true }
+  sessionsDone: { type: Number, required: true },
+  scoresFrom: { type: Date, required: true },
+  missed: { type: Number, default: 0 },
+  sessionsRewarded: { type: Boolean, default: false },
+  testRewardId: { type: ObjectId, required: true },
+  miniTestId: { type: ObjectId, ref: 'MockTest', default: null },
+  testDoneBy: { type: ObjectId, ref: 'MockTest', default: null }
 })
 
 const lastTestSchema = embedded({
@@ -61,6 +77,13 @@ const newsSchema = embedded({
     }),
     default: null
   }
+})
+
+const reminderSchema = embedded({
+  isOn: { type: Boolean, required: true },
+  hour: { type: Number, min: REMINDER_HOUR.MIN, max: REMINDER_HOUR.MAX, required: true },
+  breakReminders: { type: Number, min: 0, max: BREAK_REMINDERS_MAX, default: 0 },
+  testToldInStep: { type: Number, default: null }
 })
 
 const learningPathSchema = createBaseSchema({
@@ -89,16 +112,24 @@ const learningPathSchema = createBaseSchema({
   startDate: { type: String, required: true },
   milestones: { type: [milestoneSchema], default: [] },
   current: { type: currentSchema, default: null },
-  step: { type: stepSchema, required: true },
+  step: { type: stepSchema, default: null },
+  measuredBand: { ...bandNumber, default: null },
+  learnedThemeIds: { type: [{ type: ObjectId, ref: 'Theme' }], default: [] },
+  themeRound: { type: Number, default: 1 },
+  paidTryLeft: { type: Boolean, default: false },
+  lastTestStep: { type: Number, default: null },
   activeTestId: { type: ObjectId, ref: 'MockTest', default: null },
+  activeTestPaid: { type: Boolean, default: false },
   lastTest: { type: lastTestSchema, default: null },
   placementDone: { type: Boolean, default: false },
   silentTests: { type: Number, default: 0 },
   rewardedBands: { type: [Number], default: [] },
-  news: { type: [newsSchema], default: [] }
+  news: { type: [newsSchema], default: [] },
+  reminder: { type: reminderSchema }
 })
 
 learningPathSchema.index({ userId: 1 }, { unique: true })
+learningPathSchema.index({ 'reminder.isOn': 1, 'reminder.hour': 1 })
 
 export type LearningPathType = PathState & {
   _id: mongoose.Types.ObjectId

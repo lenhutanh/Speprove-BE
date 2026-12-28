@@ -19,8 +19,10 @@ import { PracticeProducer } from '../jobs/practice.producer'
 import { Notifier } from '../notifier.service'
 import { RefundService } from '../refund.service'
 import {
+  ANSWERABLE_MOCK_TEST_STATUSES,
   INSTRUCTION_KEYS,
   INSTRUCTION_SCRIPTS,
+  isLevelTest,
   MOCK_TEST_PRICING_KEY,
   MOCK_TEST_QUESTIONS,
   MOCK_TEST_STATUS,
@@ -31,7 +33,7 @@ import { MockTestMapper } from './mock-test.mapper'
 import type { MockTestItem, MockTestType } from './mock-test.model'
 import type { IMockTestRepository } from './mock-test.repository.interface'
 import type { CreateMockTestBodyType, MockTestQueryType, SaveMockTestNoteBodyType } from './mock-test.type'
-import { aggregateResult } from './mock-test.util'
+import { aggregateResult, isExpired } from './mock-test.util'
 import { MOCK_TEST_LIST } from './mock-test.validation'
 import { MOCK_TEST_TOKENS } from '~/modules/practice/mock-test/mock-test.constants'
 import { ATTEMPT_TOKENS } from '~/modules/practice/attempt/attempt.constants'
@@ -194,13 +196,14 @@ export class MockTestService {
   public async getCurrentQuestion(userId: string, mockTestId: string) {
     const mockTest = await this.findOwned(userId, mockTestId)
 
-    const index = mockTest.currentQuestionIndex
-    const isOpen = mockTest.status === MOCK_TEST_STATUS.NOT_STARTED || mockTest.status === MOCK_TEST_STATUS.IN_PROGRESS
-    const current = isOpen ? mockTest.items[index] : undefined
+    const isRetry = mockTest.status === MOCK_TEST_STATUS.RETRY
+    const index = isRetry ? await this.attemptService.findFailedOrder(mockTestId) : mockTest.currentQuestionIndex
+    const isOpen = OPEN_MOCK_TEST_STATUSES.includes(mockTest.status) && !isExpired(mockTest)
+    const current = isOpen || isRetry ? mockTest.items[index] : undefined
     if (!current) return await this.finishedQuestion(mockTest.voiceId)
 
     const previous = index > 0 ? mockTest.items[index - 1] : undefined
-    const transitionKey = this.transitionKey(current, previous)
+    const transitionKey = isRetry ? null : this.transitionKey(current, previous)
     const texts = [current.question.content, ...(transitionKey ? [INSTRUCTION_SCRIPTS[transitionKey]] : [])]
     const [questionAudio, transitionAudio] = await this.voiceService.getAudios(mockTest.voiceId, texts, {
       partial: true
@@ -229,7 +232,7 @@ export class MockTestService {
     const saved = await this.mockTestRepository.updateOne(
       {
         _id: mockTestId,
-        status: { $in: [...OPEN_MOCK_TEST_STATUSES] },
+        status: { $in: [...ANSWERABLE_MOCK_TEST_STATUSES] },
         items: { $elemMatch: { questionId: data.questionId, part: PART_KIND.TWO } }
       },
       { $set: { 'items.$.note': data.note } }
@@ -271,13 +274,29 @@ export class MockTestService {
     }
 
     const allDone = attempts.every((attempt) => attempt.status === ATTEMPT_STATUS.DONE)
-    if (!allDone || mockTest.scoringQueuedAt) return
+    if (!allDone) {
+      if (isLevelTest(mockTest.type)) await this.askAgain(mockTestId)
+      return
+    }
+    if (mockTest.scoringQueuedAt) return
 
     const queued = await this.mockTestRepository.updateOne(
       { _id: mockTestId, scoringQueuedAt: null, status: MOCK_TEST_STATUS.PROCESSING },
       { $set: { scoringQueuedAt: new Date() } }
     )
     if (queued) await this.practiceProducer.aggregateMockTest({ mockTestId })
+  }
+
+  private async askAgain(mockTestId: string): Promise<void> {
+    const test = await this.mockTestRepository.transition(mockTestId, MOCK_TEST_STATUS.RETRY)
+    if (!test) return
+
+    this.notifier.mockTest(test)
+    try {
+      await this.notifier.levelTestFailed(test)
+    } catch (error) {
+      logger.warn(`[practice] retry notification failed for level test ${mockTestId}`, error)
+    }
   }
 
   public async aggregate(mockTestId: string): Promise<void> {

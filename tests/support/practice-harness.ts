@@ -117,6 +117,7 @@ export const harness = {
   emits: [] as { userId: string; event: string; data: Record<string, unknown> }[],
   notifications: { completed: [] as unknown[], levelTestFailed: [] as unknown[], refunded: [] as unknown[] },
   catalog: new Map() as Catalog,
+  themes: [] as { id: string; name: string }[],
   units: [] as CatalogUnitDto[],
   removedLinks: [] as string[],
   selection: {
@@ -140,6 +141,7 @@ export const harness = {
     this.emits = []
     this.notifications = { completed: [], levelTestFailed: [], refunded: [] }
     this.catalog = new Map()
+    this.themes = []
     this.units = []
     this.removedLinks = []
     this.selection = { topics: [], part1: {}, part2: null, part3: [] }
@@ -151,9 +153,14 @@ export const harness = {
   // A unit of the active forecast: a topic with Part 1 questions, or a cue card with Part 3 questions
   addUnit(
     part: 1 | 2,
-    options: { questions?: number; difficulty?: CatalogUnitDto['difficulty']; words?: number } = {}
+    options: {
+      questions?: number
+      difficulty?: CatalogUnitDto['difficulty']
+      words?: number
+      themeId?: string
+    } = {}
   ) {
-    const { questions = 3, difficulty = 'MEDIUM', words = 2 } = options
+    const { questions = 3, difficulty = 'MEDIUM', words = 2, themeId = null } = options
     const id = part === 2 ? this.addQuestion(2) : String(oid())
     const childPart = part === 2 ? 3 : 1
     const children = Array.from({ length: questions }, () => {
@@ -168,6 +175,7 @@ export const harness = {
       part,
       name: `Unit ${id}`,
       difficulty,
+      themeId,
       questions: [...(part === 2 ? [{ questionId: id, part: 2 }] : []), ...children].map((question) => ({
         ...question,
         linkId: String(oid()),
@@ -301,7 +309,19 @@ export function registerPracticeFakes() {
   } as never)
   container.registerInstance(ContentUnitService, {
     getCatalog: async () =>
-      harness.units.length > 0 ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', units: harness.units } : null,
+      harness.units.length > 0
+        ? { forecastId: FORECAST_ID, forecastSlug: 'q1-2026', themes: harness.themes, units: harness.units }
+        : null,
+    findNames: async (_part: number, ids: string[]) =>
+      new Map(harness.units.filter(({ id }) => ids.includes(id)).map(({ id, name }) => [id, name])),
+    findPracticeLinks: async (ids: string[]) =>
+      new Map(
+        harness.units.flatMap(({ questions }) =>
+          questions
+            .filter(({ questionId }) => ids.includes(questionId))
+            .map(({ questionId, linkId }) => [questionId, { forecastSlug: 'q1-2026', forecastQuestionId: linkId }])
+        )
+      ),
     findRemovedLinkIds: async (ids: string[]) => ids.filter((id) => harness.removedLinks.includes(id))
   } as never)
   container.registerInstance(ForecastTopicService, {

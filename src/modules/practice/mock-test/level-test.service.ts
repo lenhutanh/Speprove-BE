@@ -3,31 +3,24 @@ import { AppError } from '~/core/errors/app.error'
 import { ERROR_CODES } from '~/core/errors/error.constants'
 import { MAX_READ } from '~/core/persistence/base.repository.interface'
 import type { CreateInput, Entity } from '~/core/persistence/entity.util'
-import { shuffle } from '~/core/utils/random.util'
-import {
-  CatalogUnitDto,
-  CONTENT_DIFFICULTY,
-  ContentUnitService,
-  FORECAST_MESSAGES,
-  PART_KIND,
-  QuestionService
-} from '../../content/public'
+import { CatalogUnitDto, ContentUnitService, FORECAST_MESSAGES, QuestionService } from '../../content/public'
 import { VoiceService } from '../../content/voice/voice.service'
 import { AttemptService } from '../attempt/attempt.service'
 import { toSnapshot } from '../attempt/attempt.util'
-import {
-  isLevelTest,
-  LEVEL_TEST_QUESTIONS,
-  LEVEL_TEST_TYPE,
-  LevelTestKind,
-  MOCK_TEST_STATUS,
-  MOCK_TEST_TOKENS
-} from './mock-test.constants'
+import { notEnough, pickMilestone, pickPlacement, Practiced } from './level-test.util'
+import { isLevelTest, LEVEL_TEST_TYPE, MOCK_TEST_STATUS, MOCK_TEST_TOKENS } from './mock-test.constants'
 import type { LevelTestDto } from './mock-test.dto'
 import type { MockTestItem, MockTestType } from './mock-test.model'
 import type { IMockTestRepository } from './mock-test.repository.interface'
+import { isExpired } from './mock-test.util'
 
 type LevelTestDraft = CreateInput<MockTestType>
+
+export type LevelTestRequest =
+  | { kind: typeof LEVEL_TEST_TYPE.PLACEMENT; practiced: Practiced }
+  | { kind: typeof LEVEL_TEST_TYPE.MILESTONE; practiced: Practiced; themeIds: string[] }
+  /** The learning path knows which questions belong to the stage */
+  | { kind: typeof LEVEL_TEST_TYPE.MINI; questionIds: string[] }
 
 @singleton()
 export class LevelTestService {
@@ -40,11 +33,11 @@ export class LevelTestService {
   ) {}
 
   /** Picks the questions. It reads in parallel, so it stays outside the transaction that calls `create`. */
-  public async draft(userId: string, kind: LevelTestKind, avoidUnitIds: string[]): Promise<LevelTestDraft> {
+  public async draft(userId: string, request: LevelTestRequest): Promise<LevelTestDraft> {
     const catalog = await this.contentUnitService.getCatalog()
     if (!catalog) throw new AppError(ERROR_CODES.NOT_FOUND, FORECAST_MESSAGES.NONE_ACTIVE)
 
-    const questionIds = this.pickQuestionIds(catalog.units, avoidUnitIds)
+    const questionIds = this.pickQuestionIds(catalog.units, request)
     const [voice, summaries] = await Promise.all([
       this.voiceService.getRandomVoice(),
       this.questionService.getSummaries(questionIds)
@@ -60,13 +53,13 @@ export class LevelTestService {
       userId,
       forecastId: catalog.forecastId,
       voiceId: voice.id,
-      type: kind,
+      type: request.kind,
       items: items as unknown as MockTestItem[]
     }
   }
 
   public async create(draft: LevelTestDraft): Promise<LevelTestDto> {
-    return this.toDto(await this.mockTestRepository.create(draft), 0)
+    return this.toDto(await this.mockTestRepository.create(draft), 0, false)
   }
 
   public async getById(id: string): Promise<LevelTestDto | null> {
@@ -76,10 +69,11 @@ export class LevelTestService {
     return dto
   }
 
-  /** The finished tests of a learner, oldest first. */
+  /** The finished tests that measured a band, oldest first. A Mini test measures none. */
   public async listCompleted(userId: string): Promise<LevelTestDto[]> {
+    const type = { $in: [LEVEL_TEST_TYPE.PLACEMENT, LEVEL_TEST_TYPE.MILESTONE] }
     const tests = await this.mockTestRepository.findMany(
-      { userId, type: { $in: Object.values(LEVEL_TEST_TYPE) }, status: MOCK_TEST_STATUS.COMPLETED },
+      { userId, type, status: MOCK_TEST_STATUS.COMPLETED },
       { sort: { finishedAt: 1 }, limit: MAX_READ }
     )
     return await this.toDtos(tests)
@@ -87,40 +81,31 @@ export class LevelTestService {
 
   private async toDtos(tests: Entity<MockTestType>[]): Promise<LevelTestDto[]> {
     const completed = tests.filter((test) => test.status === MOCK_TEST_STATUS.COMPLETED).map((test) => test.id)
-    const wordless = await this.attemptService.countWordless(completed)
-    return tests.map((test) => this.toDto(test, wordless.get(test.id) ?? 0))
+    const summaries = await this.attemptService.summarizeWordless(completed)
+    return tests.map((test) => {
+      const summary = summaries.get(test.id)
+      const parts = [...new Set(test.items.map((item) => item.part))]
+      const hasSilentPart =
+        test.status === MOCK_TEST_STATUS.COMPLETED &&
+        summary !== undefined &&
+        parts.some((part) => !summary.spokenParts.has(part))
+      return this.toDto(test, summary?.wordless ?? 0, hasSilentPart)
+    })
   }
 
-  private pickQuestionIds(units: CatalogUnitDto[], avoidUnitIds: string[]): string[] {
-    const topic = this.pickUnit(units, PART_KIND.ONE, LEVEL_TEST_QUESTIONS.part1, avoidUnitIds)
-    const cueCard = this.pickUnit(units, PART_KIND.TWO, 1 + LEVEL_TEST_QUESTIONS.part3, avoidUnitIds)
-    return [
-      ...this.sample(this.questionsOf(topic, PART_KIND.ONE), LEVEL_TEST_QUESTIONS.part1),
-      cueCard.id,
-      ...this.sample(this.questionsOf(cueCard, PART_KIND.THREE), LEVEL_TEST_QUESTIONS.part3)
-    ]
+  private pickQuestionIds(units: CatalogUnitDto[], request: LevelTestRequest): string[] {
+    switch (request.kind) {
+      case LEVEL_TEST_TYPE.PLACEMENT:
+        return pickPlacement(units, request.practiced)
+      case LEVEL_TEST_TYPE.MILESTONE:
+        return pickMilestone(units, request.practiced, request.themeIds)
+      case LEVEL_TEST_TYPE.MINI:
+        if (request.questionIds.length === 0) throw notEnough()
+        return request.questionIds
+    }
   }
 
-  private pickUnit(units: CatalogUnitDto[], part: number, minQuestions: number, avoidUnitIds: string[]) {
-    const usable = shuffle(units.filter((unit) => unit.part === part && unit.questions.length >= minQuestions))
-    const fresh = usable.filter((unit) => !avoidUnitIds.includes(unit.id))
-    const isMedium = (unit: CatalogUnitDto) => unit.difficulty === CONTENT_DIFFICULTY.MEDIUM
-
-    const picked = fresh.find(isMedium) ?? fresh[0] ?? usable.find(isMedium) ?? usable[0]
-    if (!picked) throw new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, FORECAST_MESSAGES.NOT_ENOUGH_CONTENT)
-    return picked
-  }
-
-  private questionsOf(unit: CatalogUnitDto, part: number): string[] {
-    return unit.questions.filter((question) => question.part === part).map((question) => question.questionId)
-  }
-
-  private sample(ids: string[], size: number): string[] {
-    const picked = new Set(shuffle(ids).slice(0, size))
-    return ids.filter((id) => picked.has(id))
-  }
-
-  private toDto(test: Entity<MockTestType>, wordless: number): LevelTestDto {
+  private toDto(test: Entity<MockTestType>, wordless: number, hasSilentPart: boolean): LevelTestDto {
     if (!isLevelTest(test.type)) throw new Error(`Mock test ${test.id} is not a level test`)
     return {
       id: test.id,
@@ -129,7 +114,9 @@ export class LevelTestService {
       result: test.result ?? null,
       answers: test.items.length,
       wordless,
-      finishedAt: test.finishedAt ?? null
+      hasSilentPart,
+      finishedAt: test.finishedAt ?? null,
+      isExpired: isExpired(test)
     }
   }
 }

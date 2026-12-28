@@ -9,6 +9,8 @@ export const MOCK_TEST_STATUS = {
   NOT_STARTED: 'NOT_STARTED',
   IN_PROGRESS: 'IN_PROGRESS',
   PROCESSING: 'PROCESSING',
+  /** Only for a level test: every answer is settled and some could not be scored, so they are recorded again */
+  RETRY: 'RETRY',
   COMPLETED: 'COMPLETED',
   FAILED: 'FAILED'
 } as const
@@ -18,7 +20,8 @@ export type MockTestStatus = (typeof MOCK_TEST_STATUS)[keyof typeof MOCK_TEST_ST
 export const MOCK_TEST_ALLOWED_FROM: Record<MockTestStatus, readonly MockTestStatus[]> = {
   [MOCK_TEST_STATUS.NOT_STARTED]: [],
   [MOCK_TEST_STATUS.IN_PROGRESS]: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS],
-  [MOCK_TEST_STATUS.PROCESSING]: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS],
+  [MOCK_TEST_STATUS.PROCESSING]: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS, MOCK_TEST_STATUS.RETRY],
+  [MOCK_TEST_STATUS.RETRY]: [MOCK_TEST_STATUS.PROCESSING],
   [MOCK_TEST_STATUS.COMPLETED]: [MOCK_TEST_STATUS.PROCESSING],
   [MOCK_TEST_STATUS.FAILED]: [MOCK_TEST_STATUS.NOT_STARTED, MOCK_TEST_STATUS.IN_PROGRESS, MOCK_TEST_STATUS.PROCESSING]
 }
@@ -27,6 +30,15 @@ export const OPEN_MOCK_TEST_STATUSES: readonly MockTestStatus[] = [
   MOCK_TEST_STATUS.NOT_STARTED,
   MOCK_TEST_STATUS.IN_PROGRESS
 ]
+
+/** The statuses in which a test takes an answer. */
+export const ANSWERABLE_MOCK_TEST_STATUSES: readonly MockTestStatus[] = [
+  ...OPEN_MOCK_TEST_STATUSES,
+  MOCK_TEST_STATUS.RETRY
+]
+
+/** A milestone test must be finished in this time, else it starts again with new questions. */
+export const MILESTONE_TEST_OPEN_MS = 24 * 60 * 60 * 1000
 
 export const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -42,7 +54,9 @@ export type MockTestKind = (typeof MOCK_TEST_TYPE)[keyof typeof MOCK_TEST_TYPE]
 // Free tests of the learning path. They are not in MOCK_TEST_TYPE, so nobody can order one or count it as a mock test
 export const LEVEL_TEST_TYPE = {
   PLACEMENT: 'placement',
-  MILESTONE: 'milestone'
+  MILESTONE: 'milestone',
+  /** At the end of a stage, with questions the learner already knows */
+  MINI: 'mini'
 } as const
 
 export type LevelTestKind = (typeof LEVEL_TEST_TYPE)[keyof typeof LEVEL_TEST_TYPE]

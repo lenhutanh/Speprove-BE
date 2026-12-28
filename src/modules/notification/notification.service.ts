@@ -8,6 +8,7 @@ import { InAppChannel } from './channels/in-app/in-app.channel'
 import { NOTIFICATION_KIND, NOTIFICATION_REF_TYPE, NOTIFICATION_TOKENS } from './notification.constants'
 import {
   AssessmentRefundedInput,
+  CompletedTestKind,
   LevelTestFailedInput,
   MockTestCompletedInput,
   NotificationResponseDto,
@@ -24,8 +25,15 @@ import {
   levelTestCompletedTemplate,
   levelTestFailedTemplate,
   mockTestCompletedTemplate,
-  paymentSucceededTemplate
+  paymentSucceededTemplate,
+  stageTestCompletedTemplate
 } from './templates/notification-template.builder'
+
+const COMPLETED_TEMPLATES: Record<CompletedTestKind, () => { title: string; body: string }> = {
+  mock: mockTestCompletedTemplate,
+  level: levelTestCompletedTemplate,
+  stage: stageTestCompletedTemplate
+}
 
 @singleton()
 export class NotificationService {
@@ -108,7 +116,7 @@ export class NotificationService {
     await this.notifyUser({
       userId: input.userId,
       type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED,
-      ...(input.isLevelTest ? levelTestCompletedTemplate() : mockTestCompletedTemplate()),
+      ...COMPLETED_TEMPLATES[input.kind](),
       refType: NOTIFICATION_REF_TYPE.MOCK_TEST,
       refId: input.mockTestId,
       idempotencyKey: `mock-test-completed:${input.mockTestId}`

@@ -44,6 +44,8 @@ export type MockTestResponseDto = {
   startedAt: Date
   finishedAt?: Date
   refundedAt?: Date
+  /** Only for an open milestone test */
+  expiresAt?: Date
   attempts?: AttemptResponseDto[]
 }
 
@@ -56,5 +58,9 @@ export type LevelTestDto = {
   result: MockTestResultDto | null
   answers: number
   wordless: number
+  /** True when at least one part of the test had no answer with words */
+  hasSilentPart?: boolean
   finishedAt: Date | null
+  /** An open milestone test that was not finished in time */
+  isExpired: boolean
 }

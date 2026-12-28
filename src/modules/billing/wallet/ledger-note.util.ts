@@ -8,7 +8,9 @@ const KEY = {
   mockCharge: 'credit_log.session_deduct',
   mockRefund: 'credit_log.session_refund',
   stepReward: 'credit_log.step_reward',
-  milestoneReward: 'credit_log.milestone_reward'
+  miniTestReward: 'credit_log.mini_test_reward',
+  milestoneReward: 'credit_log.milestone_reward',
+  milestoneTestCharge: 'credit_log.milestone_test_deduct'
 } as const
 
 const label = (sessionType: string) => sessionType.replace(/_/g, ' ').toUpperCase()
@@ -50,9 +52,21 @@ export const LEDGER_NOTE = {
   }),
 
   stepReward: (step: number): LedgerNote => ({
-    description: `Hoàn thành chặng ${step} của lộ trình`,
+    description: `Học xong các buổi của chặng ${step}`,
     descriptionKey: KEY.stepReward,
     descriptionMetadata: { step }
+  }),
+
+  miniTestReward: (step: number): LedgerNote => ({
+    description: `Hoàn thành Mini test của chặng ${step}`,
+    descriptionKey: KEY.miniTestReward,
+    descriptionMetadata: { step }
+  }),
+
+  milestoneTestCharge: (band: number): LedgerNote => ({
+    description: `Làm lại bài lên mốc ${band.toFixed(1)}`,
+    descriptionKey: KEY.milestoneTestCharge,
+    descriptionMetadata: { band }
   }),
 
   milestoneReward: (band: number): LedgerNote => ({

@@ -98,6 +98,12 @@ export class AccountRepository extends BaseRepository<AccountType> implements IA
     return accounts.map((account) => account.id)
   }
 
+  public async findActiveIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return []
+    const filter = { _id: { $in: ids }, status: ACCOUNT_STATUS.ACTIVE }
+    return (await this.findMany(filter, { select: '_id', limit: ids.length })).map(({ id }) => id)
+  }
+
   public async countCreated({ from, previousFrom }: Period): Promise<Compared> {
     const [row] = await this.aggregate<Compared>([
       { $match: { createdAt: { $gte: previousFrom } } },

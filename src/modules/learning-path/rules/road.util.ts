@@ -1,9 +1,9 @@
-import { STOP_STATE, StopState } from '../learning-path.constants'
+import { SessionKind, STOP_STATE, StopState } from '../learning-path.constants'
 import type { PathStep, WeekState } from '../learning-path.type'
 import { addDays, addWeeks, isStudyDay } from './day.util'
 import { nextSession } from './progress.util'
 
-export type RoadStop = { number: number; state: StopState; date: string | null }
+export type RoadStop = { number: number; kind: SessionKind; state: StopState; date: string | null }
 
 type RoadInput = { step: PathStep; week: WeekState | null; studyDays: number[]; today: string }
 
@@ -31,11 +31,11 @@ const comingDates = ({ week, studyDays, today }: RoadInput, count: number): stri
 }
 
 export const roadStops = (input: RoadInput): RoadStop[] => {
-  const { sessionsDone, sessionsPlanned } = input.step
-  const dates = comingDates(input, sessionsPlanned - sessionsDone)
-  return Array.from({ length: sessionsPlanned }, (_, index) => {
+  const { plan, sessionsDone } = input.step
+  const dates = comingDates(input, plan.length - sessionsDone)
+  return plan.map((kind, index) => {
     const ahead = index - sessionsDone
-    if (ahead < 0) return { number: index + 1, state: STOP_STATE.DONE, date: null }
-    return { number: index + 1, state: ahead === 0 ? STOP_STATE.NEXT : STOP_STATE.LATER, date: dates[ahead] }
+    if (ahead < 0) return { number: index + 1, kind, state: STOP_STATE.DONE, date: null }
+    return { number: index + 1, kind, state: ahead === 0 ? STOP_STATE.NEXT : STOP_STATE.LATER, date: dates[ahead] }
   })
 }

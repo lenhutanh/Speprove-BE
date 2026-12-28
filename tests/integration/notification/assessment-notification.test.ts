@@ -24,8 +24,8 @@ describe('assessment notifications', () => {
     const userId = String(oid())
     const mockTestId = String(oid())
 
-    await service.notifyMockTestCompleted({ userId, mockTestId, isLevelTest: false })
-    await service.notifyMockTestCompleted({ userId, mockTestId, isLevelTest: false })
+    await service.notifyMockTestCompleted({ userId, mockTestId, kind: 'mock' })
+    await service.notifyMockTestCompleted({ userId, mockTestId, kind: 'mock' })
 
     const rows = await Notification.find({ userId }).lean()
     expect(rows).toHaveLength(1)
@@ -36,7 +36,8 @@ describe('assessment notifications', () => {
   it('[AC8] a level test has its own words, scored or failed', async () => {
     const userId = String(oid())
 
-    await service.notifyMockTestCompleted({ userId, mockTestId: String(oid()), isLevelTest: true })
+    await service.notifyMockTestCompleted({ userId, mockTestId: String(oid()), kind: 'level' })
+    await service.notifyMockTestCompleted({ userId, mockTestId: String(oid()), kind: 'stage' })
     await service.notifyLevelTestFailed({ userId, mockTestId: String(oid()) })
 
     const rows = await Notification.find({ userId }).sort({ createdAt: 1 }).lean()
@@ -46,7 +47,12 @@ describe('assessment notifications', () => {
         title: 'Bài kiểm tra của bạn đã có kết quả',
         refType: 'mock_test'
       },
-      { type: NOTIFICATION_KIND.LEVEL_TEST_FAILED, title: 'Bài kiểm tra bị lỗi khi chấm', refType: 'mock_test' }
+      {
+        type: NOTIFICATION_KIND.MOCK_TEST_COMPLETED,
+        title: 'Mini test của bạn đã có kết quả',
+        refType: 'mock_test'
+      },
+      { type: NOTIFICATION_KIND.LEVEL_TEST_FAILED, title: 'Có câu cần thu lại', refType: 'mock_test' }
     ])
   })
 

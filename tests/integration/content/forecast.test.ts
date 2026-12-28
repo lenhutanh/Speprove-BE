@@ -15,7 +15,7 @@ import { ForecastQuestion } from '~/modules/content/forecast-question/forecast-q
 import { ForecastTopic } from '~/modules/content/forecast-topic/forecast-topic.model'
 import { Question } from '~/modules/content/question/question.model'
 import { Topic } from '~/modules/content/topic/topic.model'
-import { addCueCard, addTopic, createForecast as addForecast } from '../../support/content'
+import { addCueCard, addTheme, addTopic, createForecast as addForecast } from '../../support/content'
 import { resetMongo, startMongo, stopMongo } from '../../support/mongo'
 import { setupTestContainer } from '../../support/test-container'
 import { accessTokenFor, accessTokenForUser } from '../../support/tokens'
@@ -443,6 +443,26 @@ describe('forecast', () => {
       }
     })
 
+    it('[learning-path-v2 AC2] gives a theme by its slug to new topics and cue cards, and refuses an unknown one', async () => {
+      const [travel, arts] = [await addTheme('travel'), await addTheme('arts')]
+      const themed = (part1: string, card: string) => ({
+        ...file,
+        part1: [{ ...file.part1[0], theme: part1 }, file.part1[1]],
+        part23: [{ ...file.part23[0], theme: card }]
+      })
+
+      const refused = await importFile(themed('arts', 'nope'))
+      expect([refused.status, refused.body.message]).toEqual([422, expect.stringContaining('nope')])
+      expect([await Forecast.countDocuments(), await Topic.countDocuments()]).toEqual([0, 0])
+
+      expect((await importFile(themed('arts', 'travel'))).status).toBe(201)
+      await importFile(themed('travel', 'arts'))
+      const topics = await Topic.find().sort({ slug: 1 }).lean()
+      expect(topics.map((topic) => topic.themeId && String(topic.themeId))).toEqual([arts.id, null])
+      const card = await Question.findOne({ part: 2 }).lean<{ themeId: unknown }>()
+      expect(String(card?.themeId)).toBe(travel.id)
+    })
+
     it('[AC5] a second import only adds: every link stays, new ones come after them, and the bank is not edited', async () => {
       const forecastId = (await importFile(file)).body.data.id
       const before = await linksOf(forecastId)
@@ -467,6 +487,19 @@ describe('forecast', () => {
       const lastPart3 = Math.max(...before.questions.filter((link) => link.part === 3).map((link) => link.order))
       expect(after.questions.find((link) => String(link.questionId) === String(added?._id))?.order).toBe(lastPart3 + 1)
       expect((await Question.findById(kept?.questionId).lean())?.bulletPoints).toEqual(['where it is'])
+    })
+
+    it('[AC5] imports a file with more questions than one read may return, twice', async () => {
+      const numbered = (count: number, text: string) => Array.from({ length: count }, (_, index) => `${text} ${index}?`)
+      const part1 = numbered(30, 'Topic').map((topicName) => ({ topicName, questions: numbered(20, topicName) }))
+
+      const first = await importFile({ ...file, part1 })
+      expect(first.status).toBe(201)
+      const before = await linksOf(first.body.data.id)
+      expect(before.questions).toHaveLength(600 + 1 + 2)
+
+      await importFile({ ...file, part1 })
+      expect(await linksOf(first.body.data.id)).toEqual(before)
     })
 
     it('[AC5] a second import of the same file changes nothing', async () => {

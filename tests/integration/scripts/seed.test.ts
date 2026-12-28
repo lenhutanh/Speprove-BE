@@ -35,15 +35,15 @@ describe('seed script', () => {
         PricingRule.countDocuments()
       ])
 
-    expect(permissionGroupCount).toBe(14)
-    expect(permissionCount).toBe(50)
+    expect(permissionGroupCount).toBe(15)
+    expect(permissionCount).toBe(53)
     expect(groupCount).toBe(2)
     expect(voiceCount).toBe(2)
     expect(packageCount).toBe(4)
     expect(pricingCount).toBe(PRICING_SEED.length)
 
     const adminGroup = await Group.findOne({ name: GROUP_NAME.ADMIN })
-    expect(adminGroup?.permissionIds).toHaveLength(50)
+    expect(adminGroup?.permissionIds).toHaveLength(53)
 
     const defaultVoice = await Voice.findOne({ isDefault: true })
     expect(defaultVoice?.name).toBe('Aria')
@@ -60,7 +60,7 @@ describe('seed script', () => {
     const second = await seedDatabase()
     expect(second.failedIndexes).toBe(0)
 
-    expect(await Permission.countDocuments()).toBe(50)
+    expect(await Permission.countDocuments()).toBe(53)
     expect(await Account.countDocuments()).toBe(1)
     expect(await CreditPackage.countDocuments()).toBe(4)
     expect(await PricingRule.countDocuments()).toBe(PRICING_SEED.length)

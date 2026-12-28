@@ -4,6 +4,8 @@ import type { ContentDifficulty } from '../content-difficulty.constants'
 import type { PartKind } from '../question/question.constants'
 import { FORECAST_QUESTION_LIST, importQuestionsSchema } from './forecast-question.validation'
 
+export type OfferedLinkRow = { linkId: string; forecastId: string; questionId: string }
+
 export type OfferedQuestionRow = {
   linkId: string
   questionId: string
@@ -12,6 +14,7 @@ export type OfferedQuestionRow = {
   topicId?: string
   parentId?: string
   difficulty?: ContentDifficulty
+  themeId?: string | null
 }
 
 export type NewForecastQuestion = {
