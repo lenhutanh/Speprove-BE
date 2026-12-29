@@ -19,16 +19,16 @@ export const TRANSCRIPT_SCORING_GUIDANCE = `Spoken English handling:
 
 export const FLUENCY_COHERENCE_RUBRIC = `Fluency & Coherence (FC):
 - Band 8-9: Effortless sustained flow; rare hesitation is mostly content-related; coherent progression and natural discourse markers across a developed turn.
-- Band 7: Speaks smoothly without noticeable effort (typical MLR >= 7 words, rare long pauses >= 1s); occasional mid-sentence language search does not break coherence; flexible connectives.
-- Band 6: Keeps going at length but with noticeable hesitation, repetition, or self-correction (MLR ~5-7); connectives used but not always smoothly.
-- Band 5: Slow or choppy flow (MLR < 5 or frequent long pauses); relies on repetition/self-correction; simple speech flows better than complex ideas.
+- Band 7: Speaks smoothly without noticeable effort (typical uninterrupted runs of 7+ words, rare long pauses >= 1s); occasional mid-sentence language search does not break coherence; flexible connectives.
+- Band 6: Keeps going at length but with noticeable hesitation, repetition, or self-correction (typical runs of 5-7 words); connectives used but not always smoothly.
+- Band 5: Slow or choppy flow (short runs under 5 words or frequent long pauses); relies on repetition/self-correction; simple speech flows better than complex ideas.
 - Band 1-4: Frequent long pauses, minimal linking, or very little communicable speech.`
 
 export const PRONUNCIATION_RUBRIC = `Pronunciation (PR):
-- Band 8-9: Wide range of pronunciation features (stress, rhythm, intonation, chunking) sustained naturally with minimal L1 accent impact; effortless intelligibility.
-- Band 7: Easy to understand throughout; natural stress-timed rhythm (nPVI ~45-65) and clear pitch variation; only occasional minor slips or slight L1 influence.
-- Band 6: Generally intelligible, but noticeable L1 accent features, occasional dropped endings (/t,d,s,z/) or unclear content words, moderate intonation range.
-- Band 5: Frequent mispronunciations, dropped endings, wrong word stress, or flat rhythm (nPVI < 35) causing occasional listener strain.
+- Band 8-9: Wide range of pronunciation features (stress, rhythm, intonation, chunking) sustained naturally with minimal accent impact; effortless intelligibility.
+- Band 7: Easy to understand throughout; natural stress-timed rhythm (vowel rhythm index ~45-65) and clear pitch variation; only occasional minor slips or slight accent influence.
+- Band 6: Generally intelligible, but noticeable accent features, occasional dropped endings (/t, d, s, z/) or unclear content words, moderate intonation range.
+- Band 5: Frequent mispronunciations, dropped endings, wrong word stress, or flat rhythm (vowel rhythm index < 35) causing occasional listener strain.
 - Band 1-4: Severe intelligibility breakdown across most of the utterance.`
 
 export const LEXICAL_RUBRIC = `Lexical Resource (LR):

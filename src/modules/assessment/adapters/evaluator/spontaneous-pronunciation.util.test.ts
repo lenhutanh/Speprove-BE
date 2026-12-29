@@ -139,4 +139,26 @@ describe('spontaneous-pronunciation.util', () => {
     expect(result.suspectWords[0]).not.toHaveProperty('spokenIpa')
     expect(result.contentWordsAccuracy).toBeGreaterThanOrEqual(70)
   })
+
+  it('scales suspect word cap by part (Part 1: 8, Part 3: 12, Part 2: 16)', () => {
+    const words = Array.from({ length: 20 }, (_, i) => makeWord(i, 'worked'))
+    const pronunciation: EvidencePronunciation = {
+      source: PRONUNCIATION_SOURCE.GOP,
+      accentMatched: PRONUNCIATION_ACCENT.EN_US,
+      gopMean: -6.0,
+      npviVowel: 40,
+      scores: { pron: 40, accuracy: 40 },
+      words: words.map((w) => ({
+        wordIndex: w.index,
+        score: 35,
+        errorType: 'Mispronunciation',
+        expectedIpa: 'wɜːkt',
+        phonemes: [{ symbol: 't', gop: -7.5, editOp: PRONUNCIATION_EDIT_OP.DELETION }]
+      }))
+    }
+
+    expect(selectSpontaneousPronunciationEvidence(words, pronunciation, 1).suspectWords).toHaveLength(8)
+    expect(selectSpontaneousPronunciationEvidence(words, pronunciation, 3).suspectWords).toHaveLength(12)
+    expect(selectSpontaneousPronunciationEvidence(words, pronunciation, 2).suspectWords).toHaveLength(16)
+  })
 })
