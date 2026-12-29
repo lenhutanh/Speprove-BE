@@ -244,7 +244,8 @@ const hasClearPhoneError = (detail: EvidencePronunciationWord): boolean => {
 
 export const selectSpontaneousPronunciationEvidence = (
   words: EvidenceWord[],
-  pronunciation: EvidencePronunciation | undefined
+  pronunciation: EvidencePronunciation | undefined,
+  part?: number
 ): SpontaneousPronunciationEvidence => {
   if (!pronunciation || words.length === 0) {
     return {
@@ -294,13 +295,15 @@ export const selectSpontaneousPronunciationEvidence = (
         ? Math.round(trimmedScore)
         : (pronunciation.rawScores?.accuracy ?? pronunciation.scores.accuracy)
 
+  const maxSuspectWords =
+    (part !== undefined ? GEMINI_JUDGE_LIMITS.MAX_SUSPECT_WORDS_BY_PART[part] : undefined) ??
+    GEMINI_JUDGE_LIMITS.MAX_SUSPECT_WORDS
+
   return {
     accentMatched: pronunciation.accentMatched,
     npviVowel: pronunciation.npviVowel,
     contentWordsAccuracy,
     eligibleContentWordCount: Math.max(contentGops.length, contentScores.length),
-    suspectWords: candidates
-      .slice(0, GEMINI_JUDGE_LIMITS.MAX_SUSPECT_WORDS)
-      .map(({ rankScore: _rank, ...rest }) => rest)
+    suspectWords: candidates.slice(0, maxSuspectWords).map(({ rankScore: _rank, ...rest }) => rest)
   }
 }

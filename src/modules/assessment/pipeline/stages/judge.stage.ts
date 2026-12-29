@@ -74,7 +74,11 @@ export class JudgeStage implements IStage {
       }
     }
 
-    const spontaneousPronunciation = selectSpontaneousPronunciationEvidence(state.words, rawPronunciation)
+    const spontaneousPronunciation = selectSpontaneousPronunciationEvidence(
+      state.words,
+      rawPronunciation,
+      state.input.part
+    )
     const pauseAnnotatedTranscript = formatTranscriptWithPauses(state.words, state.pauses)
 
     let audio = undefined

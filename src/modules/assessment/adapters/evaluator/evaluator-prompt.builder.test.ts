@@ -35,9 +35,10 @@ describe('EvaluatorPromptBuilder.build', () => {
   it('writes delivery numbers with pause ratio as rounded percentage and omits legacy Azure wording', () => {
     const prompt = builder.build(input(1))
 
-    expect(prompt).toContain('- Speech Rate: 102.9 WPM')
+    expect(prompt).toContain('Fluency & Coherence Metrics:')
+    expect(prompt).toContain('- Speech Rate: 102.9 words/min')
     expect(prompt).toContain('- Pause Ratio: 51%')
-    expect(prompt).toContain('- Mean Length of Run: 3 words')
+    expect(prompt).toContain('- Average Uninterrupted Run: 3 words')
     expect(prompt).toContain('- Long Pauses (>=1s): 1')
     expect(prompt).toContain('- Duration: 3.5 seconds')
     expect(prompt).toContain('- Word Count: 6')
@@ -47,14 +48,14 @@ describe('EvaluatorPromptBuilder.build', () => {
   it('uses zero for absent metrics and keeps transcript at the end', () => {
     const empty = builder.build(input(2, { speechAnalysis: {} }))
 
-    expect(empty).toContain('- Speech Rate: 0 WPM')
+    expect(empty).toContain('- Speech Rate: 0 words/min')
     expect(empty).toContain('- Pause Ratio: 0%')
     expect(empty).toContain('- Duration: 0 seconds')
     expect(empty).toContain('Question / cue card:\nDo you like music?')
     expect(empty.endsWith('I think that, it is good.')).toBe(true)
   })
 
-  it('includes pronunciation rubric, features, pause markers, neutral suspects, and anti-bias rules in audio-native mode', () => {
+  it('includes pronunciation rubric, separated metrics, pause markers, neutral suspects, and verification rules in audio-native mode', () => {
     const prompt = builder.build(
       input(1, {
         mode: 'audio-native',
@@ -102,15 +103,19 @@ describe('EvaluatorPromptBuilder.build', () => {
     )
 
     expect(prompt).toContain(PRONUNCIATION_RUBRIC)
-    expect(prompt).toContain('suspectWordsToListen')
+    expect(prompt).toContain('Fluency & Coherence Metrics:')
+    expect(prompt).toContain('Pronunciation & Prosody Metrics:')
+    expect(prompt).toContain('Strict separation between Fluency and Pronunciation feedback:')
+    expect(prompt).toContain('Verify EVERY item in suspectWordsToListen')
     expect(prompt).toContain('"word":"think"')
     expect(prompt).not.toContain('spokenIpa')
-    expect(prompt).toContain('Pitch F0 SD: 3.1 semitones')
-    expect(prompt).toContain('Vowel Rhythm nPVI: 48.8')
+    expect(prompt).not.toContain('Default to "rejected_clear_or_linked"')
+    expect(prompt).toContain('Pitch Variation: 3.1 semitones')
+    expect(prompt).toContain('Vowel Stress Rhythm: 48.8')
     expect(prompt).toContain('[pause 0.7s]')
     expect(prompt).toContain('NO DUPLICATION between issues and limitations')
     expect(prompt).toContain('targetSuggestion')
-    expect(prompt).toContain('NEVER mention internal metric jargon')
+    expect(prompt).toContain('NEVER mention internal metric acronyms')
     expect(prompt.length).toBeLessThan(12_000)
   })
 })
